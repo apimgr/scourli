@@ -8,8 +8,8 @@ to any deployment.
 
 Frontend routes honor `Accept` preferences in this order: JSON, HTML, then
 plain text. With no explicit preference, `search-cli` receives JSON, text
-browsers receive JavaScript-free HTML, known HTTP tools (including requests
-with no User-Agent) receive formatted text, and other clients receive HTML.
+browsers receive JavaScript-free HTML, recognized HTTP tools receive formatted
+text, and requests with an empty or missing User-Agent default to browser HTML.
 The text-browser variant preserves the server-rendered page content, links, and
 forms while omitting script elements; a normal browser still receives the
 interactive page.
