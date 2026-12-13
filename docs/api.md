@@ -236,8 +236,9 @@ configured. Language maps use the resolved request language, then their
 `default` entry. Supported formats are returned as `markdown`, `html`, or
 `text`; the source is never returned as rendered HTML. Without an entry, the
 handlers return the built-in Markdown derived from the project identity and
-terms defaults. Supported content placeholders are expanded before the source
-is returned.
+terms defaults. Empty, oversized, or unsupported entries use the built-in
+content. Supported content placeholders are expanded before the source is
+returned, and each source body is limited to 256 KiB.
 
 The Privacy endpoint mirrors the dynamic policy configuration rather than
 returning rendered page HTML; its API object follows the structured schema

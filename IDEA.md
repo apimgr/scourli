@@ -1923,7 +1923,7 @@ s         → Open settings
 - **Results Density**: Compact, comfortable, spacious
 - **Accent Color**: Customizable highlight color
 - Font size and results density accept the listed values; accent color is a six-digit hexadecimal color. Invalid saved or imported values fall back to the default. Changes appear immediately, save through the preferences form, and transfer through preference sync.
-- **Logo Customization**: Admin can set custom logo/branding
+- **Logo Customization**: The operator configures logo and branding values in `server.yml` or a `server.d/` drop-in.
 
 #### Filtering & Refinement
 

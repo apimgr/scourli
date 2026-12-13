@@ -118,25 +118,27 @@ content is reset to the built-in page with one configuration warning. The
 
 ### Branding and operator-authored page content
 
-Place branding settings in `server.yml` or any `{config_dir}/server.d/` drop-in. The optional
-`server.branding.content` entries extend or override built-in page content;
-they never replace the built-in About or Privacy text. Content is sanitized
-before rendering, and `header` and `footer` accept HTML only.
-Custom footer HTML appears before the Application Footer rows. The default
-"Made with" branding and version row remains visible when custom content is set.
+Place branding settings in `server.yml` or any `{config_dir}/server.d/` drop-in.
+`branding.content.{header,about,privacy,terms,footer}` is the only source of
+operator-authored page content; there is no `{config_dir}/html` file source.
+About and Privacy extend their built-in content, Terms replaces its built-in
+content, and Header and Footer are optional HTML fragments. A body can be one
+string or a language map using the resolved language, then `default`. Formats
+are `md` (default), `html`, or `txt`; Header and Footer require `html`. Every
+body is limited to 256 KiB and sanitized before it renders. Custom footer HTML
+appears before the Application Footer rows. The default "Made with" branding
+and version row remains visible when custom content is set.
 
 `server.branding.logo`, `server.branding.favicon`, and `server.seo.og_image`
 accept an HTTPS URL, a `data:` image URI, or a filename directly inside
-`{config_dir}/assets/`. Remote images are fetched server-side, checked against
-public DNS addresses and the image MIME allowlist, limited to 10 MiB, and
-refreshed after 24 hours. The last good cached copy remains available if a
-refresh fails. Local files are limited to 2 MiB and the supported SVG, PNG,
-ICO, WebP, and JPG formats; remote SVG is rejected. Data URIs are limited to
-256 KiB. The assets directory is private (`0700`) and its files are secured to
-`0600`. The server publishes cached images through its own static route, so
-visitors do not contact the configured image host. Cache files are derived data
-under `{cache_dir}/branding` and are not backed up or synced. With an empty or
-unusable value, the embedded image is used.
+`{data_dir}/assets/`. The one source limit is 256 KiB per image for remote
+responses, decoded data URIs, files, and web-form uploads. Supported file
+extensions are SVG, PNG, ICO, WebP, and JPG. The server moves existing assets
+from `{config_dir}/assets/` to `{data_dir}/assets/` at startup, secures the
+directory to `0700` and files to `0600`, and leaves an old file in place when
+the destination already contains that name. The server publishes cached images
+through its same-origin route; those derived cache files are not synced. With
+an empty or unusable value, the embedded image is used.
 
 Search-engine verification values live in the merged configuration under
 `server.seo.verification`. Provider values are checked against the format and
@@ -174,13 +176,12 @@ server:
             Géré par l'équipe Example.
 ```
 
-Supported entries are `header`, `about`, `privacy`, `footer`, and `terms`.
+Supported entries are `header`, `about`, `privacy`, `terms`, and `footer`.
 `header`, `about`, and `privacy` extend their built-in page content; `footer`
-replaces the custom branding block while preserving the default application
-footer; `terms` replaces the built-in terms page. Formats are `md`, `html`, or
-`txt` for About, Privacy, and Terms; Header and Footer require `html`. A body
-may be a single string or a language map with an optional `default` fallback.
-Each body is limited to 256 KiB.
+adds a block before the built-in application footer; `terms` replaces the
+built-in terms page. Each entry's `format` and `body` are set under
+`branding.content.{name}`. A body may be a single string or a language map with
+an optional `default` fallback. Every body is limited to 256 KiB.
 
 ### CLI Binary Distribution
 
