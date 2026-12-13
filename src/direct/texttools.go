@@ -24,6 +24,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
+	commonformat "github.com/apimgr/search/src/common/format"
 	"github.com/apimgr/search/src/common/i18n"
 )
 
@@ -488,6 +489,17 @@ func (h *WordHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	charNoSpaces := len(strings.ReplaceAll(term, " ", ""))
 	words := strings.Fields(term)
 	wordCount := len(words)
+	uniqueWords := make(map[string]struct{}, wordCount)
+	for _, word := range words {
+		word = strings.ToLower(strings.Trim(word, ".,!?:;\"'()[]{}"))
+		if word != "" {
+			uniqueWords[word] = struct{}{}
+		}
+	}
+	uniqueWordsPercent := 0.0
+	if wordCount > 0 {
+		uniqueWordsPercent = float64(len(uniqueWords)) / float64(wordCount) * 100
+	}
 
 	// Sentence count (rough estimate)
 	sentenceCount := 0
@@ -521,17 +533,11 @@ func (h *WordHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 
 	// Reading time (average 200 words per minute)
 	readingMins := float64(wordCount) / 200.0
-	readingTime := fmt.Sprintf("%.1f min", readingMins)
-	if readingMins < 1 {
-		readingTime = fmt.Sprintf("%d sec", int(readingMins*60))
-	}
+	readingTime := localizedWordTime(readingMins, uiLang)
 
 	// Speaking time (average 150 words per minute)
 	speakingMins := float64(wordCount) / 150.0
-	speakingTime := fmt.Sprintf("%.1f min", speakingMins)
-	if speakingMins < 1 {
-		speakingTime = fmt.Sprintf("%d sec", int(speakingMins*60))
-	}
+	speakingTime := localizedWordTime(speakingMins, uiLang)
 
 	// Word frequency (top 10)
 	wordFreq := make(map[string]int)
@@ -544,82 +550,92 @@ func (h *WordHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	}
 
 	data := map[string]interface{}{
-		"charCount":      charCount,
-		"charNoSpaces":   charNoSpaces,
-		"wordCount":      wordCount,
-		"sentenceCount":  sentenceCount,
-		"paragraphCount": paragraphCount,
-		"lineCount":      lineCount,
-		"avgWordLen":     avgWordLen,
-		"readingTime":    readingTime,
-		"speakingTime":   speakingTime,
+		"charCount":          charCount,
+		"charNoSpaces":       charNoSpaces,
+		"wordCount":          wordCount,
+		"uniqueWords":        len(uniqueWords),
+		"uniqueWordsPercent": uniqueWordsPercent,
+		"sentenceCount":      sentenceCount,
+		"paragraphCount":     paragraphCount,
+		"lineCount":          lineCount,
+		"avgWordLen":         avgWordLen,
+		"readingTime":        readingTime,
+		"speakingTime":       speakingTime,
 	}
 
 	return &Answer{
 		Type:        AnswerTypeWord,
 		Term:        truncateString(term, 50),
 		Title:       i18n.T(uiLang, "direct.text_statistics_title"),
-		Description: fmt.Sprintf("%d words, %d characters", wordCount, charCount),
-		Content:     formatWordContent(term, data, wordFreq),
-		Source:      "Text Analyzer",
+		Description: i18n.Tf(uiLang, "direct.word_summary", "words", commonformat.Count(int64(wordCount), uiLang), "characters", commonformat.Count(int64(charCount), uiLang)),
+		Content:     formatWordContent(uiLang, data, wordFreq),
+		Source:      i18n.T(uiLang, "direct.word_source"),
 		Data:        data,
 	}, nil
 }
 
-func formatWordContent(text string, stats map[string]interface{}, wordFreq map[string]int) string {
+func formatWordContent(lang string, stats map[string]interface{}, wordFreq map[string]int) string {
 	var html strings.Builder
 	html.WriteString("<div class=\"word-content\">")
-	html.WriteString("<h1>Text Statistics</h1>")
-
-	html.WriteString("<table class=\"stats-table\">")
+	fmt.Fprintf(&html, "<h1>%s</h1>", escapeHTML(i18n.T(lang, "direct.text_statistics_title")))
+	html.WriteString("<table class=\"stats-table\" aria-live=\"polite\">")
 	html.WriteString("<tbody>")
-	fmt.Fprintf(&html, "<tr><td>Characters</td><td>%d</td></tr>", stats["charCount"].(int))
-	fmt.Fprintf(&html, "<tr><td>Characters (no spaces)</td><td>%d</td></tr>", stats["charNoSpaces"].(int))
-	fmt.Fprintf(&html, "<tr><td>Words</td><td>%d</td></tr>", stats["wordCount"].(int))
-	fmt.Fprintf(&html, "<tr><td>Sentences</td><td>%d</td></tr>", stats["sentenceCount"].(int))
-	fmt.Fprintf(&html, "<tr><td>Paragraphs</td><td>%d</td></tr>", stats["paragraphCount"].(int))
-	fmt.Fprintf(&html, "<tr><td>Lines</td><td>%d</td></tr>", stats["lineCount"].(int))
-	fmt.Fprintf(&html, "<tr><td>Average Word Length</td><td>%.1f characters</td></tr>", stats["avgWordLen"].(float64))
-	fmt.Fprintf(&html, "<tr><td>Reading Time</td><td>%s</td></tr>", stats["readingTime"].(string))
-	fmt.Fprintf(&html, "<tr><td>Speaking Time</td><td>%s</td></tr>", stats["speakingTime"].(string))
+	writeWordStat := func(key string, value string) {
+		fmt.Fprintf(&html, "<tr><td>%s</td><td>%s</td></tr>", escapeHTML(i18n.T(lang, "direct.word_"+key)), escapeHTML(value))
+	}
+	writeWordStat("characters", commonformat.Count(int64(stats["charCount"].(int)), lang))
+	writeWordStat("characters_no_spaces", commonformat.Count(int64(stats["charNoSpaces"].(int)), lang))
+	writeWordStat("words", commonformat.Count(int64(stats["wordCount"].(int)), lang))
+	writeWordStat("unique_percentage", i18n.FormatPercent(stats["uniqueWordsPercent"].(float64)/100, lang))
+	writeWordStat("sentences", commonformat.Count(int64(stats["sentenceCount"].(int)), lang))
+	writeWordStat("paragraphs", commonformat.Count(int64(stats["paragraphCount"].(int)), lang))
+	writeWordStat("lines", commonformat.Count(int64(stats["lineCount"].(int)), lang))
+	writeWordStat("average_length", i18n.FormatDecimal(stats["avgWordLen"].(float64), lang, 1)+" "+i18n.T(lang, "direct.word_unit_characters"))
+	writeWordStat("reading_time", stats["readingTime"].(string))
+	writeWordStat("speaking_time", stats["speakingTime"].(string))
 	html.WriteString("</tbody></table>")
 
 	// Top words
-	if len(wordFreq) > 0 {
-		html.WriteString("<h2>Most Frequent Words</h2>")
-		html.WriteString("<ul class=\"word-freq\">")
+	fmt.Fprintf(&html, "<h2>%s</h2>", escapeHTML(i18n.T(lang, "direct.word_most_frequent")))
+	html.WriteString("<ul class=\"word-freq\">")
 
-		// Get top 10
-		type wordCount struct {
-			word  string
-			count int
-		}
-		var sorted []wordCount
-		for w, c := range wordFreq {
-			sorted = append(sorted, wordCount{w, c})
-		}
-		// Simple sort
-		for i := 0; i < len(sorted)-1; i++ {
-			for j := i + 1; j < len(sorted); j++ {
-				if sorted[j].count > sorted[i].count {
-					sorted[i], sorted[j] = sorted[j], sorted[i]
-				}
-			}
-		}
-
-		shown := 0
-		for _, wc := range sorted {
-			if shown >= 10 {
-				break
-			}
-			fmt.Fprintf(&html, "<li><strong>%s</strong>: %d</li>", escapeHTML(wc.word), wc.count)
-			shown++
-		}
-		html.WriteString("</ul>")
+	// Get top 10
+	type wordCount struct {
+		word  string
+		count int
 	}
+	var sorted []wordCount
+	for w, c := range wordFreq {
+		sorted = append(sorted, wordCount{w, c})
+	}
+	// Simple sort
+	for i := 0; i < len(sorted)-1; i++ {
+		for j := i + 1; j < len(sorted); j++ {
+			if sorted[j].count > sorted[i].count {
+				sorted[i], sorted[j] = sorted[j], sorted[i]
+			}
+		}
+	}
+
+	shown := 0
+	for _, wc := range sorted {
+		if shown >= 10 {
+			break
+		}
+		fmt.Fprintf(&html, "<li><strong>%s</strong>: %s</li>", escapeHTML(wc.word), commonformat.Count(int64(wc.count), lang))
+		shown++
+	}
+	html.WriteString("</ul>")
 
 	html.WriteString("</div>")
 	return html.String()
+}
+
+func localizedWordTime(minutes float64, lang string) string {
+	if minutes < 1 {
+		return i18n.Tf(lang, "direct.word_time_seconds", "time", commonformat.Count(int64(minutes*60), lang))
+	}
+	return i18n.Tf(lang, "direct.word_time_minutes", "time", i18n.FormatDecimal(minutes, lang, 1))
 }
 
 // BeautifyHandler handles beautify:{code} queries

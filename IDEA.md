@@ -1655,6 +1655,12 @@ word:This is a longer piece of text to analyze...
 - Unique words percentage
 - Text input area for live counting
 
+Words are whitespace-delimited. Unique-word matching is case-insensitive and
+trims surrounding common punctuation; the percentage is unique words divided
+by the whitespace-delimited word count. Editing the input refreshes all
+statistics. Reading and speaking estimates use 200 and 150 words per minute,
+respectively.
+
 ---
 
 ##### useragent:{string}

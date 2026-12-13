@@ -3555,7 +3555,7 @@ func (s *Server) handleDirect(w http.ResponseWriter, r *http.Request) {
 	if answer != nil && answer.Type == direct.AnswerTypeWiki {
 		answer.Content = s.proxyWikipediaImageSources(answer.Content)
 	}
-	s.renderDirectAnswer(w, r, answer)
+	s.renderDirectAnswer(w, r, answer, term)
 }
 
 func (s *Server) handleCacheDownload(w http.ResponseWriter, r *http.Request) {
@@ -3642,7 +3642,7 @@ func handleArchiveTodayDownload(w http.ResponseWriter, r *http.Request, download
 }
 
 // renderDirectAnswer renders a direct answer page
-func (s *Server) renderDirectAnswer(w http.ResponseWriter, r *http.Request, answer *direct.Answer) {
+func (s *Server) renderDirectAnswer(w http.ResponseWriter, r *http.Request, answer *direct.Answer, inputText string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	// HTML documents are never stored by the browser or an intermediary.
@@ -3662,8 +3662,9 @@ func (s *Server) renderDirectAnswer(w http.ResponseWriter, r *http.Request, answ
 	answer.Content = content
 
 	data := &DirectAnswerPageData{
-		PageData: *baseData,
-		Answer:   answer,
+		PageData:  *baseData,
+		Answer:    answer,
+		InputText: inputText,
 	}
 
 	s.renderPageTemplate(w, r, "direct", data)
@@ -3747,7 +3748,8 @@ func demoteDirectContentHeadings(content, pageTitle string) (string, error) {
 // DirectAnswerPageData contains data for rendering a direct answer page
 type DirectAnswerPageData struct {
 	PageData
-	Answer *direct.Answer
+	Answer    *direct.Answer
+	InputText string
 }
 
 // renderDirectAnswerFallback retains the fallback entry point without emitting

@@ -4461,7 +4461,7 @@ function appendBanner(banner) {
     // INITIALIZATION
     // ========================================================================
     function init() {
-        loadClientTranslations();
+        loadClientTranslations().then(initWordLiveCounting);
         applyTheme(getActiveSearchPreferences().theme || getPreferredTheme());
         applySearchPreferencesToForms();
         initLanguageSelector();
@@ -4505,6 +4505,103 @@ function appendBanner(banner) {
             });
             dialog.addEventListener('click', function(event) {
                 if (event.target === dialog && dialog.matches(':modal')) dialog.close();
+            });
+        });
+    }
+
+    function initWordLiveCounting() {
+        document.querySelectorAll('[data-live-word-input]').forEach(function(input) {
+            var container = input.closest('[data-live-word-stats]');
+            var stats = container && container.querySelector('.stats-table');
+            if (!stats) return;
+            var statLabels = {
+                charCount: 'direct.word_characters',
+                charNoSpaces: 'direct.word_characters_no_spaces',
+                wordCount: 'direct.word_words',
+                uniqueWordsPercent: 'direct.word_unique_percentage',
+                sentenceCount: 'direct.word_sentences',
+                paragraphCount: 'direct.word_paragraphs',
+                lineCount: 'direct.word_lines',
+                avgWordLen: 'direct.word_average_length',
+                readingTime: 'direct.word_reading_time',
+                speakingTime: 'direct.word_speaking_time'
+            };
+            var language = document.documentElement.lang || 'en';
+            var formatNumber = function(value, digits) {
+                return new Intl.NumberFormat(language, digits === undefined ? {} : {
+                    minimumFractionDigits: digits,
+                    maximumFractionDigits: digits
+                }).format(value);
+            };
+            var formatTime = function(minutes) {
+                var key = minutes < 1 ? 'direct.word_time_seconds' : 'direct.word_time_minutes';
+                var amount = minutes < 1 ? Math.floor(minutes * 60) : minutes;
+                return t(key).replace('{time}', formatNumber(amount, minutes < 1 ? 0 : 1));
+            };
+
+            input.addEventListener('input', function() {
+                var text = input.value;
+                var words = text.trim() ? text.trim().split(/\s+/u) : [];
+                var wordCount = words.length;
+                var uniqueWords = new Set(words.map(function(word) {
+                    return word.toLowerCase().replace(/^[.,!?;:"'()[\]{}]+|[.,!?;:"'()[\]{}]+$/g, '');
+                }).filter(Boolean));
+                var sentenceCount = (text.match(/[.!?]/g) || []).length;
+                if (sentenceCount === 0 && wordCount > 0) sentenceCount = 1;
+                var paragraphCount = text.split('\n\n').length;
+                var lineCount = text.split('\n').length;
+                var encoder = new TextEncoder();
+                var charCount = encoder.encode(text).length;
+                var charNoSpaces = encoder.encode(text.replaceAll(' ', '')).length;
+                var totalWordBytes = words.reduce(function(total, word) {
+                    return total + encoder.encode(word).length;
+                }, 0);
+                var readingMins = wordCount / 200;
+                var speakingMins = wordCount / 150;
+                var values = {
+                    charCount: formatNumber(charCount),
+                    charNoSpaces: formatNumber(charNoSpaces),
+                    wordCount: formatNumber(wordCount),
+                    uniqueWordsPercent: new Intl.NumberFormat(language, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(wordCount ? uniqueWords.size / wordCount : 0),
+                    sentenceCount: formatNumber(sentenceCount),
+                    paragraphCount: formatNumber(paragraphCount),
+                    lineCount: formatNumber(lineCount),
+                    avgWordLen: formatNumber(wordCount ? totalWordBytes / wordCount : 0, 1) + ' ' + t('direct.word_unit_characters'),
+                    readingTime: formatTime(readingMins),
+                    speakingTime: formatTime(speakingMins)
+                };
+
+                var statValues = {};
+                stats.querySelectorAll('tr').forEach(function(row) {
+                    if (row.cells.length !== 2) return;
+                    var key = Object.keys(statLabels).find(function(name) {
+                        return t(statLabels[name]) === row.cells[0].textContent.trim();
+                    });
+                    if (key) statValues[key] = row.cells[1];
+                });
+                Object.keys(values).forEach(function(name) {
+                    var value = statValues[name];
+                    if (value) value.textContent = values[name];
+                });
+
+                var frequencyList = container.querySelector('.word-freq');
+                if (frequencyList) {
+                    var frequencies = new Map();
+                    words.forEach(function(word) {
+                        word = word.toLowerCase().replace(/^[.,!?;:"'()[\]{}]+|[.,!?;:"'()[\]{}]+$/g, '');
+                        if (encoder.encode(word).length > 2) frequencies.set(word, (frequencies.get(word) || 0) + 1);
+                    });
+                    var topWords = Array.from(frequencies.entries()).sort(function(left, right) {
+                        return right[1] - left[1] || left[0].localeCompare(right[0]);
+                    }).slice(0, 10);
+                    frequencyList.replaceChildren.apply(frequencyList, topWords.map(function(entry) {
+                        var item = document.createElement('li');
+                        var word = document.createElement('strong');
+                        word.textContent = entry[0];
+                        item.append(word, document.createTextNode(': ' + formatNumber(entry[1])));
+                        return item;
+                    }));
+                }
             });
         });
     }

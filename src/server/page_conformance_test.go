@@ -945,7 +945,7 @@ func TestDirectAnswerPageSanitizesMarkupAndKeepsSafeControls(t *testing.T) {
 	}
 	request := newHTMLPageRequest(http.MethodGet, "/direct/qr/fixture", nil)
 	response := httptest.NewRecorder()
-	s.renderDirectAnswer(response, request, answer)
+	s.renderDirectAnswer(response, request, answer, "fixture")
 	body := response.Body.String()
 	if got := response.Header().Get("Cache-Control"); got != "no-store" {
 		t.Errorf("direct answer Cache-Control = %q, want no-store", got)
@@ -970,13 +970,22 @@ func TestDirectAnswerTypesRenderStandardShellAndHeadingHierarchy(t *testing.T) {
 	for _, answerType := range manager.GetHandlerTypes() {
 		t.Run(string(answerType), func(t *testing.T) {
 			s := newTestServer(t)
+			previousCSRF := s.csrf
+			testCSRF := NewCSRFMiddleware(s.config)
+			setTestCSRFSecret(testCSRF)
+			s.csrf = testCSRF
+			t.Cleanup(func() { s.csrf = previousCSRF })
 			answer := &direct.Answer{
 				Type: answerType, Term: "fixture", Title: "Fixture " + string(answerType),
 				Content: `<h1>Fixture ` + string(answerType) + `</h1><h3>Section</h3><h5>Nested section</h5><p><a href="https://example.test" rel="noopener noreferrer">Safe link</a></p><script>alert(1)</script>`,
 			}
+			inputText := "fixture"
+			if answerType == direct.AnswerTypeWord {
+				inputText = "<script>alert(1)</script>"
+			}
 			request := newHTMLPageRequest(http.MethodGet, "/direct/"+string(answerType)+"/fixture", nil)
 			response := httptest.NewRecorder()
-			s.renderDirectAnswer(response, request, answer)
+			s.renderDirectAnswer(response, request, answer, inputText)
 			if response.Code != http.StatusOK {
 				t.Fatalf("direct type %s status = %d", answerType, response.Code)
 			}
@@ -985,6 +994,9 @@ func TestDirectAnswerTypesRenderStandardShellAndHeadingHierarchy(t *testing.T) {
 			assertInternalLinksResolve(t, s.setupRoutes(), "/direct/"+string(answerType)+"/fixture", body)
 			if strings.Contains(body, "<script>alert(1)</script>") {
 				t.Fatal("sanitized direct fixture retained script markup")
+			}
+			if answerType == direct.AnswerTypeWord && (!strings.Contains(body, `<textarea class="form-input" id="word-live-input" data-live-word-input rows="6">&lt;script&gt;alert(1)&lt;/script&gt;</textarea>`) || strings.Contains(body, `<textarea class="form-input" id="word-live-input" data-live-word-input rows="6"><script>`)) {
+				t.Fatal("word page must render an escaped live input through its trusted template")
 			}
 			document, err := xhtml.Parse(strings.NewReader(body))
 			if err != nil {

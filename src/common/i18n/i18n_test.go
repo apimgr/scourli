@@ -116,6 +116,9 @@ func TestLocaleNumberFormatting(t *testing.T) {
 	if got := FormatNumber(1234.56, "de"); got != "1.234,56" {
 		t.Errorf("FormatNumber(de) = %q, want %q", got, "1.234,56")
 	}
+	if got := FormatDecimal(2, "fr", 1); got != "2,0" {
+		t.Errorf("FormatDecimal(fr) = %q, want %q", got, "2,0")
+	}
 	if got := FormatPercent(0.455, "en"); !strings.Contains(got, "45.5") || !strings.Contains(got, "%") {
 		t.Errorf("FormatPercent(en) = %q, want a localized 45.5%%", got)
 	}

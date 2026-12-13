@@ -10,13 +10,17 @@
   </header>
 
   {{/* Main content area */}}
-  <section class="section-card direct-content{{if .Answer.Error}} has-error{{end}}" aria-labelledby="direct-content-heading">
+  <section class="section-card direct-content{{if .Answer.Error}} has-error{{end}}" aria-labelledby="direct-content-heading"{{if eq (printf "%s" .Answer.Type) "word"}} data-live-word-stats aria-live="polite"{{end}}>
     <h2 class="section-card-title" id="direct-content-heading">{{t "common.details"}}</h2>
     {{if .Answer.Error}}
     <div class="alert alert-danger direct-error" role="alert">
       <span class="error-icon">!</span>
       <span class="error-message">{{.Answer.Error}}</span>
     </div>
+    {{end}}
+    {{if eq (printf "%s" .Answer.Type) "word"}}
+    <label class="form-label" for="word-live-input">{{t "direct.word_input_label"}}</label>
+    <textarea class="form-input" id="word-live-input" data-live-word-input rows="6">{{.InputText}}</textarea>
     {{end}}
     {{/* Content is pre-formatted HTML from handlers */}}
     {{.Answer.Content | safeHTML}}

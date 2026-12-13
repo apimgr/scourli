@@ -44,6 +44,7 @@ func TestBrowserLayoutContract(t *testing.T) {
 		"/",
 		"/search?q=core+search+fixture+layout+contract",
 		"/direct/qr/hello",
+		"/direct/word/the%20quick%20brown%20fox",
 		"/alerts/new?q=layout+contract",
 		"/server/about",
 		"/server/privacy",

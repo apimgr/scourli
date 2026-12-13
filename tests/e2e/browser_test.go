@@ -25,6 +25,33 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+func TestBrowserWordDirectAnswerUpdatesStatistics(t *testing.T) {
+	site := newCoreSearchTestSite(t)
+	ctx := newBrowserContext(t)
+	pf := watchForFailures(ctx)
+	var initialPercentage, updatedPercentage, updatedWords string
+	if err := chromedp.Run(ctx,
+		chromedp.Navigate(site.URL+"/direct/word/one%20two%20one"),
+		chromedp.WaitVisible(`[data-live-word-input]`, chromedp.ByQuery),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('[data-live-word-stats] tr')).find(row => row.cells[0].textContent === 'Unique words percentage').cells[1].textContent`, &initialPercentage),
+		chromedp.SetValue(`[data-live-word-input]`, "one two", chromedp.ByQuery),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('[data-live-word-stats] tr')).find(row => row.cells[0].textContent === 'Unique words percentage').cells[1].textContent`, &updatedPercentage),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('[data-live-word-stats] tr')).find(row => row.cells[0].textContent === 'Words').cells[1].textContent`, &updatedWords),
+	); err != nil {
+		t.Fatalf("exercise live word statistics: %v", err)
+	}
+	if initialPercentage != "66.7%" {
+		t.Errorf("initial unique-word percentage = %q, want 66.7%%", initialPercentage)
+	}
+	if updatedPercentage != "100.0%" || updatedWords != "2" {
+		t.Errorf("updated unique-word percentage/count = %q/%q, want 100.0%%/2", updatedPercentage, updatedWords)
+	}
+	console, loads := pf.snapshot()
+	if len(console) != 0 || len(loads) != 0 {
+		t.Errorf("browser console errors=%q, failed asset loads=%q", console, loads)
+	}
+}
+
 // TestBrowserHomeSearchFlow drives the real JS-enhanced search box end to
 // end: type a query, submit, and assert the results page that comes back
 // carries the query the user actually typed with no console errors along
@@ -314,6 +341,7 @@ func TestBrowserServiceWorkerRetriesAndDistinguishesUnavailableFromOffline(t *te
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/__e2e/unavailable-navigation"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Text("body", &body, chromedp.ByQuery),
 		chromedp.OuterHTML("html", &document, chromedp.ByQuery),
 	); err != nil {

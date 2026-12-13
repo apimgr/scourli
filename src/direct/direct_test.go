@@ -2068,6 +2068,47 @@ func TestWordHandlerData(t *testing.T) {
 	}
 }
 
+func TestWordHandlerUniquePercentageAndLiveInput(t *testing.T) {
+	h := NewWordHandler()
+	answer, err := h.HandleDirectQuery(context.Background(), "One, two ONE <script>")
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if got := answer.Data["uniqueWords"]; got != 3 {
+		t.Errorf("uniqueWords = %v, want 3", got)
+	}
+	if got := answer.Data["uniqueWordsPercent"]; got != 75.0 {
+		t.Errorf("uniqueWordsPercent = %v, want 75", got)
+	}
+	for _, want := range []string{
+		"Unique words percentage",
+		"&lt;script&gt;",
+	} {
+		if !strings.Contains(answer.Content, want) {
+			t.Errorf("Content does not contain %q", want)
+		}
+	}
+	if strings.Contains(answer.Content, "<script>") || strings.Contains(answer.Content, "<textarea") || strings.Contains(answer.Content, "data-live-word") {
+		t.Error("Content contains interactive markup that belongs in the page template")
+	}
+}
+
+func TestWordHandlerLocalizesVisibleStatistics(t *testing.T) {
+	h := NewWordHandler()
+	answer, err := h.HandleDirectQuery(WithLang(context.Background(), "fr"), "un deux")
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	for _, want := range []string{"Statistiques du texte", "Caractères", "Pourcentage de mots uniques", "Temps de lecture"} {
+		if !strings.Contains(answer.Content, want) {
+			t.Errorf("localized content does not contain %q", want)
+		}
+	}
+	if strings.Contains(answer.Content, "Unique words percentage") || answer.Description != "2 mots, 7 caractères" {
+		t.Errorf("French output was not localized: description=%q", answer.Description)
+	}
+}
+
 // --- BeautifyHandler ---
 
 func TestBeautifyHandlerDirect(t *testing.T) {

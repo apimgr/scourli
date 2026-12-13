@@ -18,6 +18,11 @@ func FormatNumber(value float64, lang string) string {
 	return numberPrinter(lang).Sprintf("%v", number.Decimal(value, number.Scale(2)))
 }
 
+// FormatDecimal formats a number with the requested fractional precision.
+func FormatDecimal(value float64, lang string, precision int) string {
+	return numberPrinter(lang).Sprintf("%.*f", precision, value)
+}
+
 // FormatPercent formats a ratio as a percentage; 0.455 is rendered as 45.5%.
 func FormatPercent(ratio float64, lang string) string {
 	return numberPrinter(lang).Sprintf("%v", number.Percent(ratio, number.Scale(1)))

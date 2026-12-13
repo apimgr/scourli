@@ -3410,7 +3410,7 @@ func TestRenderDirectAnswer_BasicStructure(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/direct/tldr/git", nil)
 	rec := httptest.NewRecorder()
-	s.renderDirectAnswer(rec, req, answer)
+	s.renderDirectAnswer(rec, req, answer, "git")
 	if rec.Code != http.StatusOK && rec.Code != http.StatusInternalServerError {
 		t.Errorf("renderDirectAnswer: unexpected status %d", rec.Code)
 	}
