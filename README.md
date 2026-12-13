@@ -202,7 +202,8 @@ search-cli --help
 
 The native GUI supports keyboard navigation and exposes internal accessibility
 labels, but the current toolkit does not bridge its accessibility tree to
-native screen readers. Use the TUI or CLI for assistive-technology workflows.
+native screen readers. Use the plain CLI commands as the screen-reader path;
+the full-screen TUI is not required to support screen readers.
 
 ## Configuration
 
