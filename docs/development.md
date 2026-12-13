@@ -163,8 +163,9 @@ tests/e2e.sh         # browser end-to-end, on demand
 ```
 
 The Docker and Incus binary suites read the running server's OpenAPI document.
-They request every declared API method/path and check public dispatch plus the
-unauthenticated response for protected routes. The browser suite starts one
+They request every declared API method/path, check public dispatch, and verify
+protected-route behavior. The token-check endpoint is called with the configured
+server token and must confirm its kind. The browser suite starts one
 dedicated child-process server on port 64000–64999, records its PID and log,
 and stops and waits for that process during teardown. Its local `httptest`
 servers are limited to provider and page fixtures.

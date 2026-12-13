@@ -100,6 +100,5 @@ Started: 2026-12-07
 - [x] PART 32 extended version compatibility: CLI treated minor-version drift as incompatible although AI.md only warns when major versions differ — compare major versions only and add a minor-drift regression case.
 - [ ] PART 32 full UI/config walk: startup, update lifecycle, mode selection, responsive layout, command coverage, and platform-specific paths still need requirement-by-requirement trace and comparison.
 - [ ] IDEA inventory: full instant-answer, direct-answer, UI, model, route, business-rule, and data-source inventory still needs code-level trace.
-- [ ] Operator-authored API page content: PART 16 says no handler reads `server.branding.content` and requires the single `operatorHTML` helper (AI.md:28877), but PART 14 requires `/api/{api_version}/server/about` and `/terms` to return the source content plus format, not rendered HTML (AI.md:31384, 31392). `src/api/api.go:2557-2575` reads the config directly to meet that JSON contract. Unresolved source-spec conflict; do not alter the API behavior without an AI.md clarification.
 
 ## Pass 6: Code Flow Trace

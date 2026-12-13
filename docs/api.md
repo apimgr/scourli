@@ -62,11 +62,17 @@ Convenience aliases that map to the canonical versioned handlers:
 | Alias | Canonical | Description |
 |-------|-----------|-------------|
 | `/api/healthz` | `/api/v1/server/healthz` | Health check |
-| `/api/v1/server/healthz.txt` | `/api/v1/server/healthz` | Health check (plain text) |
-| `/api/v1/server/auth/check` | — | Validate the bearer credential and identify its kind |
 | `/api/graphql` | `/api/v1/server/graphql` | GraphQL query endpoint |
 | `/api/mcp`, `/mcp` | `/api/v1/server/mcp` | MCP Streamable HTTP endpoint |
-| `/api/autodiscover` | — | Machine-readable server metadata (see [Integrations](integrations.md)) |
+
+### Machine-only endpoints
+
+These endpoints are for clients and operators, not browser navigation:
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/server/auth/check` | GET | Validate a bearer token and return its kind; requires `Authorization: Bearer` |
+| `/api/autodiscover` | GET | Machine-readable server metadata (see [Integrations](integrations.md)) |
 
 ## REST API
 
@@ -185,9 +191,11 @@ curl -q -LSsf "https://YOUR_SERVER/api/v1/autocomplete?q=priv"
 
 ### Other Public Endpoints
 
-The following read-only endpoints are available under `/api/v1/` without
-authentication. Each returns the canonical `{"ok": true, "data": {...}}`
-envelope (with `.txt` variants returning plain text where noted).
+The following public REST endpoints are available under `/api/v1/`. JSON
+responses use the canonical `{"ok": true, "data": {...}}` envelope unless a
+row documents a bodyless response; `.txt` representations return plain text.
+The list includes both reads and state-changing operations, which are marked in
+their descriptions.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
@@ -204,7 +212,7 @@ envelope (with `.txt` variants returning plain text where noted).
 | `/api/v1/server/preferences` | GET, POST | Read or update guest preferences |
 | `/api/v1/server/preferences/tools` | GET | Available tools metadata and browser-local storage declaration |
 | `/api/v1/server/preferences/sync` | GET | Export guest preferences as a URL and short code |
-| `/api/v1/server/preferences/sync/import` | GET | Validate and apply guest preferences from query values or a code |
+| `/api/v1/server/preferences/sync/import` | GET | State-changing: validate and apply guest preferences from query values or a code, then set preference cookies |
 | `/api/v1/server/about` | GET | About page source (`title`, localized `content`, `format`: `markdown`, `html`, or `text`); attributes City data to DB-IP (CC BY 4.0), while Country and ASN data use PDDL |
 | `/api/v1/server/privacy` | GET | Structured privacy data: summary, cookie categories, sharing, tracking, retention, third parties, CCPA state, and dynamic content |
 | `/api/v1/server/dpo` | GET | Data Protection Officer contact (`name`, `email`, `privacy_url`) |
@@ -214,7 +222,7 @@ envelope (with `.txt` variants returning plain text where noted).
 | `/api/v1/server/security` | GET | Security contacts in preference order, expiry, PGP metadata, and public page links |
 | `/api/v1/server/security/policy` | GET | Configured disclosure policy Markdown |
 | `/api/v1/server/security/thanks` | GET | Opt-in acknowledgments for disclosed reports |
-| `/api/v1/server/reports/{name}` | POST | Public intake for `csp`, `nel`, or `default`; accepts the AI-defined report media type per name, shares a per-IP token bucket, returns bodyless 204 for supported payloads or bodyless 429 with `Retry-After` |
+| `/api/v1/server/reports/{name}` | POST | Public intake for `csp`, `nel`, `default`, `deprecation`, `intervention`, `crash`, or `error`; accepts the AI-defined report media type per name, shares a per-IP token bucket, returns bodyless 204 for supported payloads or bodyless 429 with `Retry-After` |
 
 The engine endpoints are read-only. Their `enabled` field reports automatic
 runtime availability based on provider prerequisites and health; operators
