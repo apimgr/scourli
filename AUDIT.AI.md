@@ -88,6 +88,7 @@ Started: 2026-12-07
 - [x] PART 32 extended version compatibility: CLI treated minor-version drift as incompatible although AI.md only warns when major versions differ — compare major versions only and add a minor-drift regression case.
 - [ ] PART 32 full UI/config walk: startup, update lifecycle, mode selection, responsive layout, command coverage, and platform-specific paths still need requirement-by-requirement trace and comparison.
 - [ ] IDEA inventory: full instant-answer, direct-answer, UI, model, route, business-rule, and data-source inventory still needs code-level trace.
+- [ ] PART 16 browser E2E: full run `search-Uwzwzm` failed 26 cases requiring code/test triage: cookie consent, service-worker page variants, install prompt, custom bangs, infinite-scroll general/video, search history, image preview, OpenSearch copy, engine order, four video-preview flows, homepage widgets, notes migration, widget reorder, man-page interactions, chmod grid, archive timeline, responsive SVG sizing, mobile navigation/preferences, instant-answer interactions/controls, and no-JS category selection. Focused advanced-search and offline-fallback checks passed after their test and worker fixes; rerun the complete suite after resolving all remaining cases.
 
 ## Pass 6: Code Flow Trace
 - [x] PART 11 container init detection: `/run/openrc` alone classified application containers as system hosts — system-host detection now requires PID 1 to be `systemd`, `openrc-init`, or `init` with the OpenRC marker; the regression test covers marker-only false positives.
