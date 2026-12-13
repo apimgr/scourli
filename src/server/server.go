@@ -68,6 +68,7 @@ type Server struct {
 	securityReportsRecoveryFailed atomic.Bool
 	schemaMigrationFailed         atomic.Bool
 	databaseInitializationFailed  atomic.Bool
+	maintenanceTransitionMu       sync.Mutex
 	schemaMigrationSince          atomic.Int64
 	reportedMaintenanceSince      atomic.Int64
 	schemaRetry                   *database.SchemaRetry
@@ -146,6 +147,10 @@ type Server struct {
 	router chi.Router
 	cache  *search.ResultCache
 	db     *database.DB
+
+	// Handler is shared by the embedded and standalone server entry points.
+	handlerOnce sync.Once
+	handler     http.Handler
 
 	// Loopback port of the Tor PROXY-protocol backend listener; 0 when Tor is
 	// not running. Mirrors Metrics.torBackendPort so middleware can identify
@@ -1179,6 +1184,13 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 	if cfg.Server.MaintenanceMode {
 		s.reportedMaintenanceSince.Store(time.Now().UTC().UnixNano())
 	}
+	if s.maintenanceActive() {
+		reason := s.maintenanceReason()
+		if cfg.Server.MaintenanceMode && !s.schemaMigrationFailed.Load() {
+			reason = "operator"
+		}
+		s.recordMaintenanceEntry(reason)
+	}
 	var priorMaintenanceMode atomic.Bool
 	priorMaintenanceMode.Store(cfg.Server.MaintenanceMode)
 	cfg.OnReload(func(reloaded *config.ServerConfig) {
@@ -1186,8 +1198,14 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		previous := priorMaintenanceMode.Swap(current)
 		if current && !previous {
 			s.reportedMaintenanceSince.Store(time.Now().UTC().UnixNano())
+			s.recordMaintenanceEntry("operator")
 		} else if !current && previous {
 			s.reportedMaintenanceSince.Store(0)
+			status := s.buildHealthInfoSnapshot().Status
+			if status != "healthy" {
+				status = "degraded"
+			}
+			s.completeMaintenanceRecovery("operator_restart", status, true)
 		}
 	})
 	cfg.OnReload(func(reloaded *config.ServerConfig) {
@@ -1537,7 +1555,7 @@ func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
 	// The scheduler is ALWAYS RUNNING - no enable/disable check needed
 
 	// Setup routes
-	mux := s.databaseSyncMiddleware(s.overlayURLContext(s.setupRoutes()))
+	mux := s.databaseSyncMiddleware(s.Handler())
 
 	// Resolve HTTP port (0 means random port in 64xxx range)
 	httpPort := s.config.Server.GetHTTPPort()
@@ -1847,18 +1865,16 @@ func (s *Server) startSchemaMigrationRetry() {
 				if err := s.recoverAfterSchemaMigration(); err != nil {
 					return err
 				}
-				if !manualMaintenance && s.config.Server.Maintenance.Notify.OnExit {
-					if mailer := s.currentMailer(); mailer != nil {
-						if err := mailer.SendMaintenanceRecovered("self_healing", time.Now().UTC(), "healthy"); err != nil {
-							slog.Error("maintenance recovery notification failed", "err", err)
-						}
-					}
-				}
 				s.schemaMigrationFailed.Store(false)
 				s.databaseInitializationFailed.Store(false)
 				s.schemaMigrationSince.Store(0)
 				if !manualMaintenance {
 					s.reportedMaintenanceSince.Store(0)
+					status := s.buildHealthInfoSnapshot().Status
+					if status != "healthy" {
+						status = "degraded"
+					}
+					s.completeMaintenanceRecovery("self_healing", status, true)
 					slog.Info("Issue resolved, exiting maintenance mode", "reason", reason, "duration", time.Since(maintenanceSince).Round(time.Second))
 				} else {
 					slog.Info("Database recovery succeeded; operator maintenance mode remains enabled")
@@ -2255,6 +2271,7 @@ func (s *Server) NotifyStartup(hostname string) {
 	if s.logManager != nil && s.logManager.Audit() != nil {
 		s.logManager.Audit().LogServerStarted(config.Version, hostname, s.config.Server.Mode)
 	}
+	s.completeOperatorRestartRecovery()
 	if mailer := s.currentMailer(); mailer != nil {
 		if err := mailer.SendStartup(hostname, config.Version, s.config.Server.Mode); err != nil {
 			slog.Error("startup notification email failed", "err", err)

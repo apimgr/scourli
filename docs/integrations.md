@@ -141,6 +141,9 @@ token grants access to that alert's feed. Email verification is not required.
 
 RSS feeds are compatible with any standard RSS reader (Feedly, NetNewsWire,
 Miniflux, etc.) and support the Atom 1.0 and RSS 2.0 formats.
+The CLI can write a feed to standard output with
+`search-cli alerts rss RSS_TOKEN`; use the feed's RSS token, not its manage
+token.
 
 ## Prometheus Metrics
 

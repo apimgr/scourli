@@ -16,6 +16,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -62,7 +63,7 @@ func setDebugEnabledForTest(t *testing.T, enabled bool) {
 func TestAPIRoutesMatchAIAndIDEAContract(t *testing.T) {
 	server := newTestServer(t)
 	setDebugEnabledForTest(t, true)
-	server.Handler()
+	server.setupRoutes()
 	if server.router == nil {
 		t.Fatal("API route drift: server router was not initialized")
 	}
@@ -187,6 +188,46 @@ func TestAPIRoutesMatchAIAndIDEAContract(t *testing.T) {
 		if !registered[operation] {
 			t.Errorf("API route drift: %s is in OpenAPI but missing from the router", operation)
 		}
+	}
+}
+
+func TestHandlerInitializesOnceForConcurrentRequests(t *testing.T) {
+	config.SetDataDirOverride(newProjectTempDir(t))
+	t.Cleanup(func() { config.SetDataDirOverride("") })
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Scheduler.CatchUpWindow = "1ns"
+	cfg.Server.Scheduler.Tasks.GeoIPUpdate.Enabled = false
+	cfg.Server.Scheduler.Tasks.BlocklistUpdate.Enabled = false
+	cfg.Server.Scheduler.Tasks.CVEUpdate.Enabled = false
+	cfg.Server.Scheduler.Tasks.UpdateCheck.Enabled = false
+	cfg.Server.Scheduler.Tasks.DatabaseCheck.Enabled = false
+	cfg.Server.Scheduler.Tasks.DiskCheck.Enabled = false
+	cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	server := NewMaintenanceServer(cfg)
+	t.Cleanup(func() {
+		if err := server.CloseMaintenance(); err != nil {
+			t.Errorf("close isolated handler server: %v", err)
+		}
+	})
+	const requestCount = 16
+	var wait sync.WaitGroup
+	errors := make(chan error, requestCount)
+	wait.Add(requestCount)
+	for range requestCount {
+		go func() {
+			defer wait.Done()
+			handler := server.Handler()
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/about", nil))
+			if response.Code != http.StatusOK {
+				errors <- fmt.Errorf("GET /server/about returned %d, want 200", response.Code)
+			}
+		}()
+	}
+	wait.Wait()
+	close(errors)
+	for err := range errors {
+		t.Error(err)
 	}
 }
 
@@ -448,7 +489,7 @@ func TestDebugComponentsPageRequiresOperatorAndRendersGallery(t *testing.T) {
 	server := newTestServer(t)
 	setDebugEnabledForTest(t, true)
 	server.config.Server.Token = "component-gallery-test-token"
-	handler := server.Handler()
+	handler := server.setupRoutes()
 
 	unauthorized := httptest.NewRecorder()
 	handler.ServeHTTP(unauthorized, contentNegotiationRequest(http.MethodGet, "/debug/components", nil))
@@ -1070,6 +1111,8 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 	for _, marker := range []string{
 		"const STRINGS_CACHE = 'search-offline-strings'",
 		"const OFFLINE_VARIANT_KEY = '/__offline/current-variant'",
+		"const CLIENT_CONNECTIVITY_TTL_MS = 30000",
+		"const clientConnectivity = new Map()",
 		"lang: 'en', dir: 'ltr'",
 		"offline-strings.json",
 		"Object.assign({}, DEFAULT_STRINGS",
@@ -1079,7 +1122,9 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 		"return fetchWithTimeout(request, remaining)",
 		"timeoutError.name = 'TimeoutError'",
 		"const remaining = deadline - Date.now()",
-		"const offline = self.navigator.onLine === false",
+		"const offline = self.navigator.onLine === false || clientOffline",
+		"clientConnectivity.set(clientId, { online: data.online, receivedAt })",
+		"Array.from(clientConnectivity.values()).some((state) =>",
 		"<meta name=\"color-scheme\" content=\"dark light\">",
 		"<meta http-equiv=\"refresh\" content=\"10\">",
 		"unavailable_message: 'The site did not respond.",
@@ -1091,9 +1136,23 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 		"async function deleteOfflineCopies(cache, url)",
 		"data.type === 'OFFLINE_VARIANT'",
 		"cache.put(OFFLINE_VARIANT_KEY, new Response(data.variant))",
+		"data.type === 'CLIENT_CONNECTIVITY' && typeof data.online === 'boolean'",
+		"event.ports[0].postMessage({ type: 'CLIENT_CONNECTIVITY_ACK', online: data.online })",
 	} {
 		if !strings.Contains(workerText, marker) {
 			t.Errorf("service worker offline fallback missing shared-shell marker %q", marker)
+		}
+	}
+	app, err := GetStaticFile("js/app.js")
+	if err != nil {
+		t.Fatalf("GetStaticFile(js/app.js): %v", err)
+	}
+	for _, marker := range []string{
+		"function postClientConnectivity(registration)",
+		"worker.postMessage({ type: 'CLIENT_CONNECTIVITY', online: navigator.onLine })",
+	} {
+		if !strings.Contains(string(app), marker) {
+			t.Errorf("app connectivity reporting missing marker %q", marker)
 		}
 	}
 	if strings.Contains(workerText, "cookieStore") || strings.Contains(workerText, "__offline_pages__") {
@@ -4903,6 +4962,26 @@ func TestAlertEngineOptionsNilRegistry(t *testing.T) {
 	opts := s.alertEngineOptions([]string{"google"})
 	if len(opts) != 0 {
 		t.Errorf("alertEngineOptions() with nil registry = %v, want empty slice", opts)
+	}
+}
+
+func TestSafeAlertURLKeepsPrivateOriginsAndFallsBackToPath(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	const path = "/alerts/token.rss"
+
+	privateOrigin := httptest.NewRequest(http.MethodGet, "http://192.168.1.100:64580/", nil)
+	if got := safeAlertURL(privateOrigin, path); got != "http://192.168.1.100:64580"+path {
+		t.Errorf("safeAlertURL(private origin) = %q, want private LAN URL", got)
+	}
+
+	unresolvedOrigin := httptest.NewRequest(http.MethodGet, "http://0.0.0.0:64580/", nil)
+	if got := safeAlertURL(unresolvedOrigin, path); got != path {
+		t.Errorf("safeAlertURL(unresolved origin) = %q, want %q", got, path)
+	}
+
+	localHostname := httptest.NewRequest(http.MethodGet, "http://service.localhost:64580/", nil)
+	if got := safeAlertURL(localHostname, path); got != path {
+		t.Errorf("safeAlertURL(local hostname) = %q, want %q", got, path)
 	}
 }
 

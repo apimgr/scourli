@@ -97,11 +97,12 @@ server.
 | API | Keep unchanged |
 | Tor, `.onion`, I2P | Keep protocol names and `.onion` unchanged |
 | JSON | Keep unchanged |
-| token | Translate consistently as a bearer credential; do not confuse it with a search result |
+| token | Translate consistently as a credential; bearer tokens authenticate requests, while alert manage and RSS tokens grant scoped access through their URLs. Do not confuse tokens with search results |
 | paste | Translate as a text item submitted to a paste service; report source copy that refers to pastes if it does not fit Search |
 | rotate | Replace a credential with a new one while preserving its identity |
 | revoke | Disable a credential so it can no longer be used |
 | linked token | A separately revocable token associated with an owner |
+| RSS token | A private alert-feed credential; distinguish it from the alert's manage token |
 
 ## Review checklist
 

@@ -52,6 +52,7 @@ const (
 	TaskDiskCheck       TaskID = "disk_check"
 	TaskDatabaseCheck   TaskID = "database_check"
 	TaskHealthcheckSelf TaskID = "healthcheck_self"
+	TaskHealthProbe     TaskID = "health_probe"
 	TaskTorHealth       TaskID = "tor_health"
 	TaskI2PHealth       TaskID = "i2p_health"
 	TaskAlertsImmediate TaskID = "alerts_immediate"

@@ -1746,11 +1746,8 @@ func buildI2PInfo(mgr *i2p.I2PManager) I2PInfo {
 		return I2PInfo{Status: "disabled", State: "disabled", Provider: "none"}
 	}
 	lifecycle := mgr.LifecycleState()
-	provider, hostname := "", ""
-	if lifecycle != "starting" && lifecycle != "building" {
-		provider = mgr.ProviderName()
-		hostname = mgr.EepsiteAddress()
-	}
+	provider := mgr.ProviderName()
+	hostname := mgr.EepsiteAddress()
 	state := health.I2PState(lifecycle, provider, hostname)
 	return I2PInfo{Enabled: state.Enabled, Running: state.Running, Status: state.Status, State: state.State, Hostname: state.Hostname, Provider: state.Provider}
 }

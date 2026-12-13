@@ -926,11 +926,8 @@ func (h *Handler) buildHealthResponse() HealthResponse {
 	i2pCheck := ""
 	if h.config.I2PEnabled() && h.i2pManager != nil {
 		lifecycle := h.i2pManager.LifecycleState()
-		provider, hostname := "", ""
-		if lifecycle != "starting" && lifecycle != "building" {
-			provider = h.i2pManager.ProviderName()
-			hostname = h.i2pManager.EepsiteAddress()
-		}
+		provider := h.i2pManager.ProviderName()
+		hostname := h.i2pManager.EepsiteAddress()
 		i2pState := health.I2PState(lifecycle, provider, hostname)
 		i2pInfo = I2PInfo{Enabled: i2pState.Enabled, Running: i2pState.Running, Status: i2pState.Status, State: i2pState.State, Hostname: i2pState.Hostname, Provider: i2pState.Provider}
 		if i2pInfo.Enabled && i2pInfo.Status == "unavailable" {

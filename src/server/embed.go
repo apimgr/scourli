@@ -156,6 +156,9 @@ func (tr *TemplateRenderer) newFuncMap(i18nFuncs template.FuncMap) template.Func
 				return period
 			}
 			if i18nFuncs != nil {
+				if tFunc, ok := i18nFuncs["t"].(func(string) string); ok {
+					return tFunc("privacy.retention.period")
+				}
 				if tFunc, ok := i18nFuncs["t"].(func(string, ...interface{}) string); ok {
 					return tFunc("privacy.retention.period")
 				}
@@ -273,6 +276,9 @@ func (tr *TemplateRenderer) newFuncMap(i18nFuncs template.FuncMap) template.Func
 		"widgetName": func(widgetType string) string {
 			key := widgetI18nKey(widgetType)
 			if i18nFuncs != nil {
+				if tFunc, ok := i18nFuncs["t"].(func(string) string); ok {
+					return tFunc(key)
+				}
 				if tFunc, ok := i18nFuncs["t"].(func(string, ...interface{}) string); ok {
 					return tFunc(key)
 				}

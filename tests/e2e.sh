@@ -60,6 +60,8 @@ SIDECAR_STARTED=0
 # ShellCheck does not recognize cleanup functions invoked through trap.
 # shellcheck disable=SC2329
 __cleanup() {
+  local status=$?
+  trap - EXIT INT TERM
   if [ "$SIDECAR_STARTED" -eq 1 ]; then
     docker stop "$SIDECAR" >/dev/null 2>&1 || true
     docker rm "$SIDECAR" >/dev/null 2>&1 || true
@@ -69,15 +71,24 @@ __cleanup() {
   fi
   if [ -n "$E2E_TMP" ]; then
     case "$E2E_TMP" in
-      "${PROJECT_TMP_DIR}/runs/${INTERNAL_NAME}-"*) rm -rf -- "$E2E_TMP" ;;
+      "${PROJECT_TMP_DIR}/runs/${INTERNAL_NAME}-"*)
+        if [ "$status" -eq 0 ]; then
+          rm -r -- "$E2E_TMP"
+        else
+          printf 'Preserving E2E failure artifacts: %s\n' "$E2E_TMP" >&2
+        fi
+        ;;
       *)
         printf 'Refusing to remove unexpected test directory: %s\n' "$E2E_TMP" >&2
         return 1
         ;;
     esac
   fi
+  return "$status"
 }
-trap __cleanup EXIT INT TERM
+trap __cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 E2E_TMP=$(mktemp -d "${PROJECT_TMP_DIR}/runs/${INTERNAL_NAME}-XXXXXX")
 chmod 0700 "$E2E_TMP"

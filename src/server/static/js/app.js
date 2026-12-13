@@ -2880,12 +2880,23 @@ function appendBanner(banner) {
         }
     }
 
+    function postClientConnectivity(registration) {
+        if (!('serviceWorker' in navigator)) {
+            return;
+        }
+        var worker = navigator.serviceWorker.controller || (registration && registration.active);
+        if (worker) {
+            worker.postMessage({ type: 'CLIENT_CONNECTIVITY', online: navigator.onLine });
+        }
+    }
+
     function initServiceWorker() {
         if (!('serviceWorker' in navigator)) {
             return;
         }
         navigator.serviceWorker.addEventListener('controllerchange', function() {
             postOfflineVariant();
+            postClientConnectivity();
             if (serviceWorkerUpdateAccepted) {
                 reloadServiceWorkerUpdateOnce();
             }
@@ -2894,6 +2905,7 @@ function appendBanner(banner) {
         window.addEventListener('load', function() {
             navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function(registration) {
                 postOfflineVariant(registration);
+                postClientConnectivity(registration);
                 // Detect a new worker installing while an old one still controls the page
                 registration.addEventListener('updatefound', function() {
                     var newWorker = registration.installing;
@@ -3045,10 +3057,17 @@ function appendBanner(banner) {
     }
 
     function initOfflineIndicator() {
-        window.addEventListener('offline', showOfflineIndicator);
-        window.addEventListener('online', hideOfflineIndicator);
+        window.addEventListener('offline', function() {
+            showOfflineIndicator();
+            postClientConnectivity();
+        });
+        window.addEventListener('online', function() {
+            hideOfflineIndicator();
+            postClientConnectivity();
+        });
         if (!navigator.onLine) {
             showOfflineIndicator();
+            postClientConnectivity();
         }
     }
 

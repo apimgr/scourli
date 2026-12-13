@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -875,6 +877,9 @@ func TestGetPreferences(t *testing.T) {
 		if r.Method != http.MethodGet {
 			t.Errorf("method = %q, want GET", r.Method)
 		}
+		if accept := r.Header.Get("Accept"); accept != "application/json" {
+			t.Errorf("Accept = %q, want application/json", accept)
+		}
 		prefs := Preferences{Storage: "local", Fields: []string{"theme", "language"}}
 		w.Write(apiOKResp(t, prefs))
 	}))
@@ -1087,6 +1092,46 @@ func TestGetAlert(t *testing.T) {
 	}
 	if result.ManageToken != manageToken {
 		t.Errorf("result.ManageToken = %q, want %q", result.ManageToken, manageToken)
+	}
+}
+
+func TestGetAlertRSSEscapesTokenAndRedactsDebugPath(t *testing.T) {
+	const rssToken = "rss-token-secret"
+	const feed = "<?xml version=\"1.0\"?><rss><channel><title>Private alert</title></channel></rss>"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wantPath := version.APIPrefix + "/alerts/" + urlutil.EncodePathSegment(rssToken) + "/rss"
+		if r.URL.EscapedPath() != wantPath {
+			t.Errorf("escaped path = %q, want %q", r.URL.EscapedPath(), wantPath)
+		}
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %q, want GET", r.Method)
+		}
+		w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
+		if _, err := w.Write([]byte(feed)); err != nil {
+			t.Errorf("write feed response: %v", err)
+		}
+	}))
+	defer server.Close()
+
+	var debugOutput bytes.Buffer
+	previousLogOutput := log.Writer()
+	log.SetOutput(&debugOutput)
+	defer log.SetOutput(previousLogOutput)
+
+	client := NewClient(server.URL, "", 30)
+	client.SetDebug(true)
+	result, err := client.GetAlertRSS(rssToken)
+	if err != nil {
+		t.Fatalf("GetAlertRSS() error = %v", err)
+	}
+	if string(result) != feed {
+		t.Fatalf("GetAlertRSS() = %q, want raw XML feed %q", result, feed)
+	}
+	if strings.Contains(debugOutput.String(), rssToken) {
+		t.Fatalf("debug output exposed the RSS token: %s", debugOutput.String())
+	}
+	if !strings.Contains(debugOutput.String(), "/alerts/redacted/rss") {
+		t.Fatalf("debug output did not redact the RSS token path: %s", debugOutput.String())
 	}
 }
 

@@ -66,6 +66,7 @@ var commands = []Command{
 		{Name: "webhook_url", Label: "client.surface.arguments.webhook_url.label", Placeholder: "client.surface.enter_value", Key: "webhook_url"},
 	}},
 	{Path: []string{"alerts", "delete"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "manage_token", Label: "client.surface.arguments.manage_token.label", Placeholder: "client.surface.enter_value", Required: true}}},
+	{Path: []string{"alerts", "rss"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "rss_token", Label: "client.surface.arguments.rss_token.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"answer"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "slug", Label: "client.surface.arguments.slug.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"autocomplete"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "prefix", Label: "client.surface.arguments.prefix.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"bangs"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "filter", Label: "client.surface.arguments.filter.label", Placeholder: "client.surface.enter_value"}}},

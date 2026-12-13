@@ -285,8 +285,8 @@ func TestBrowserLayoutContract(t *testing.T) {
 	); err != nil {
 		t.Fatalf("inspect Home-only mobile navigation: %v", err)
 	}
-	if navigationState.Links != 1 || navigationState.Checkbox || navigationState.Panel || navigationState.Overlay {
-		t.Errorf("Home-only navigation must remain inline without a drawer: %+v", navigationState)
+	if navigationState.Links != 0 || navigationState.Checkbox || navigationState.Panel || navigationState.Overlay {
+		t.Errorf("Home-only navigation must remain empty on the homepage without a drawer: %+v", navigationState)
 	}
 	consoleErrors, _ := failures.snapshot()
 	warningMu.Lock()

@@ -165,7 +165,14 @@ tests/e2e.sh         # browser end-to-end, on demand
 The Docker and Incus binary suites read the running server's OpenAPI document.
 They request every declared API method/path, check public dispatch, and verify
 protected-route behavior. The token-check endpoint is called with the configured
-server token and must confirm its kind. The browser suite starts one
+server token and must confirm its kind. The Incus service suite runs its public
+API rate-limit burst assertion after endpoint coverage to avoid throttling the
+other checks. Its route checks rotate source addresses across
+`127.0.0.2`–`127.0.0.254`; the final public burst check uses stable address
+`127.0.0.1`, keeping its rate-limit client identity separate. The route
+inventory accepts HTTP 404 for the optional contact endpoint, while the health
+smoke check requests JSON explicitly. CLI status accepts the documented
+degraded-health report and exit behavior. The browser suite starts one
 dedicated child-process server on port 64000–64999, records its PID and log,
 and stops and waits for that process during teardown. Its local `httptest`
 servers are limited to provider and page fixtures.
@@ -213,13 +220,22 @@ limits in seconds (defaults: 300 and 600).
 `tests/incus.sh` builds host-platform debug binaries directly in its run-scoped
 temporary directory, uses the shared Go module/build caches, and keeps runtime
 config/data under `$PROJECT_TMP_DIR/runs/`. It runs the Tor owner SIGKILL check
-in each Tor-equipped systemd/OpenRC container and removes the temporary runtime
-directory and test instances on exit. It uses the shared Incus default profile,
+in each Tor-equipped systemd/OpenRC container. Missing-provider checks hide and
+restore discovered and common executable paths so alternate `PATH` aliases do
+not make a removed provider appear installed. Provider status assertions run
+after provider resolution. For the missing-I2P-provider check, the runner stops
+the server before hiding provider binaries, then starts it with those binaries
+hidden. It waits for the complete disabled/no-provider health state before
+asserting it, and prints the observed I2P state if it does not settle. The
+runner removes the temporary runtime directory and test instances on exit. It
+uses the shared Incus default profile,
 `incusbr0` network, and default storage pool. Its optional first
 argument selects `systemd`, `openrc`, or `all` (the default). `INCUS_CPUS` (default `2`),
 `INCUS_MEM` (default `4GiB`), and `INCUS_CPU_PRIORITY` (default `2`) set
 container resources. `INCUS_OP_TIMEOUT`, `INCUS_INSTALL_TIMEOUT`, and
 `INCUS_RUN_TIMEOUT` default to `60`, `900`, and `3600` seconds respectively.
+The runner uses the configured `server.port` when it is valid; otherwise, it
+discovers the active port from the server log's `Listening on` message.
 `tests/docker.sh` and `tests/incus.sh` default `DOCKER_TIMEOUT` to `3600`
 seconds for Docker operations. Both use the shared Go module/build caches at
 `$PROJECT_TMP_DIR/go/mod/` and `$PROJECT_TMP_DIR/go/build/`; `GO_CACHE` and

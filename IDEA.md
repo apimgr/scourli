@@ -185,6 +185,8 @@ This inventory records the search, alert, and project-specific preferences pages
 | GET | `/` | Search homepage | None | Render search and homepage widgets | N/A |
 | GET | `/search` | Search results | None | Render shareable search results | N/A; corresponds to `GET /api/v1/search` |
 | GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | N/A |
+| GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/v1/server/preferences` |
+| POST | `/server/preferences` | Save preferences | None; CSRF protected | Validate the single form, apply consent-gated preference writes, and redirect back with `303 See Other`; Reset clears noncredential site data | Preference and consent fields, including `theme`, `lang`, `widget`, and `search_pref_*`; Reset submits to `/server/preferences?action=reset`; API mirror: `POST /api/v1/server/preferences` |
 | GET | `/alerts/new` | Alert creation form | None | Render alert creation form | N/A |
 | POST | `/alerts` | Create alert | None | Create an accountless alert | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `POST /api/v1/alerts` |
 | GET | `/alerts/created` | Alert creation result | One-time signed result token | Render the one-time alert creation result | N/A |

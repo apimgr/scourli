@@ -430,7 +430,6 @@ defaults:
   limit: 20
 update:
   auto: false
-  check_interval: per_invocation
 ```
 
 Set `auth.token` in `cli.yml` for protected commands. Public searches do not
@@ -495,7 +494,13 @@ search-cli --output json "privacy"
 
 # Start the automatically selected GUI or TUI
 search-cli
+
+# Write a private alert's raw RSS feed to standard output
+search-cli alerts rss RSS_TOKEN
 ```
+
+Use the `rss_token` returned when creating the alert; the manage token is a
+different credential. The command writes the XML feed without formatting it.
 
 `--version` prints the actual binary name and a stable build metadata block:
 

@@ -757,6 +757,22 @@ func (c *Client) GetAlert(manageToken string) (*Alert, error) {
 	return &result, nil
 }
 
+// GetAlertRSS retrieves a private alert feed by its RSS token.
+func (c *Client) GetAlertRSS(rssToken string) ([]byte, error) {
+	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}/rss", map[string]string{"token": rssToken}, nil)
+	resp, err := c.doRequestWithAccept("GET", path, nil, "application/rss+xml")
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+
+	feed, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return feed, nil
+}
+
 // UpdateAlert updates a search alert by manage token via PATCH /api/v1/alerts/{manageToken}
 func (c *Client) UpdateAlert(manageToken string, req *UpdateAlertRequest) (*Alert, error) {
 	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
@@ -920,6 +936,10 @@ func acceptLanguage() string {
 
 // doRequest performs an HTTP request to the primary server (BaseURL).
 func (c *Client) doRequest(method, path string, body interface{}) (*http.Response, error) {
+	return c.doRequestWithAccept(method, path, body, "application/json")
+}
+
+func (c *Client) doRequestWithAccept(method, path string, body interface{}, accept string) (*http.Response, error) {
 	var bodyReader io.Reader
 	if body != nil {
 		bodyBytes, err := json.Marshal(body)
@@ -940,7 +960,7 @@ func (c *Client) doRequest(method, path string, body interface{}) (*http.Respons
 
 	// Fixed User-Agent per AI.md PART 32
 	req.Header.Set("User-Agent", fmt.Sprintf("%s-cli/%s", ProjectName, Version))
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	// Per AI.md PART 32 / PART 30: forward the caller's language preference so
 	// the server localizes responses to the same language the CLI renders in.
 	if lang := acceptLanguage(); lang != "" {
@@ -968,20 +988,20 @@ func (c *Client) doRequest(method, path string, body interface{}) (*http.Respons
 	}
 
 	if c.Debug {
-		log.Printf("debug: request %s %s", method, req.URL.String())
+		log.Printf("debug: request %s %s", method, debugRequestURL(req.URL))
 	}
 
 	start := time.Now()
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		if c.Debug {
-			log.Printf("debug: request %s %s failed after %s: %v", method, req.URL.String(), time.Since(start), err)
+			log.Printf("debug: request %s %s failed after %s: %v", method, debugRequestURL(req.URL), time.Since(start), err)
 		}
 		return nil, fmt.Errorf("%w", ErrConnection)
 	}
 
 	if c.Debug {
-		log.Printf("debug: response %s %s -> %d in %s", method, req.URL.String(), resp.StatusCode, time.Since(start))
+		log.Printf("debug: response %s %s -> %d in %s", method, debugRequestURL(req.URL), resp.StatusCode, time.Since(start))
 	}
 
 	if resp.StatusCode >= 400 {
@@ -1023,6 +1043,26 @@ func (c *Client) doRequest(method, path string, body interface{}) (*http.Respons
 		}
 	}
 	return resp, nil
+}
+
+func debugRequestURL(requestURL *url.URL) string {
+	if requestURL == nil {
+		return ""
+	}
+	debugURL := *requestURL
+	segments := strings.Split(debugURL.EscapedPath(), "/")
+	for index := 0; index+1 < len(segments); index++ {
+		if strings.EqualFold(segments[index], "alerts") && segments[index+1] != "" {
+			segments[index+1] = "redacted"
+		}
+	}
+	debugURL.RawPath = strings.Join(segments, "/")
+	if decodedPath, err := url.PathUnescape(debugURL.RawPath); err == nil {
+		debugURL.Path = decodedPath
+	} else {
+		debugURL.RawPath = ""
+	}
+	return debugURL.String()
 }
 
 func responseMaxAge(headers http.Header) (int64, bool) {

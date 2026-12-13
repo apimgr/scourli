@@ -73,12 +73,12 @@ GeoIP City database attribution: <a href="https://db-ip.com/">IP Geolocation by 
 | github.com/tdewolff/minify/v2 | v2.24.19 | MIT | 2025 Taco de Wolff |
 | github.com/tdewolff/parse/v2 | v2.8.16 | MIT | 2015 Taco de Wolff |
 | github.com/tursodatabase/libsql-client-go | v0.0.0-20240902231107-85af5b9d094d | MIT | 2023-2024 Turso Authors |
-| golang.org/x/crypto | v0.58.0 | BSD-3-Clause | 2009 The Go Authors |
+| golang.org/x/crypto | v0.60.0 | BSD-3-Clause | 2009 The Go Authors |
 | golang.org/x/image | v0.45.0 | BSD-3-Clause | 2009 The Go Authors |
-| golang.org/x/net | v0.62.0 | BSD-3-Clause | 2009 The Go Authors |
-| golang.org/x/sys | v0.49.0 | BSD-3-Clause | 2009 The Go Authors |
-| golang.org/x/term | v0.47.0 | BSD-3-Clause | 2009 The Go Authors |
-| golang.org/x/text | v0.43.0 | BSD-3-Clause | 2009 The Go Authors |
+| golang.org/x/net | v0.64.0 | BSD-3-Clause | 2009 The Go Authors |
+| golang.org/x/sys | v0.50.0 | BSD-3-Clause | 2009 The Go Authors |
+| golang.org/x/term | v0.48.0 | BSD-3-Clause | 2009 The Go Authors |
+| golang.org/x/text | v0.44.0 | BSD-3-Clause | 2009 The Go Authors |
 | golang.org/x/time | v0.15.0 | BSD-3-Clause | 2009 The Go Authors |
 | gopkg.in/natefinch/lumberjack.v2 | v2.2.1 | MIT | 2014 Nate Finch |
 | gopkg.in/yaml.v3 | v3.0.1 | MIT | 2011-2019 Canonical Ltd |
@@ -352,16 +352,16 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 | `go.uber.org/ratelimit` | MIT | [license file](https://github.com/uber-go/ratelimit/blob/v0.3.1/LICENSE) |
 | `go.uber.org/zap` | MIT | [license file](https://github.com/uber-go/zap/blob/v1.27.0/LICENSE) |
 | `go.yaml.in/yaml/v2` | Apache-2.0 | [license file](https://github.com/yaml/go-yaml/blob/v2.4.2/LICENSE) |
-| `golang.org/x/crypto` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/crypto/+/v0.58.0:LICENSE) |
+| `golang.org/x/crypto` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/crypto/+/v0.60.0:LICENSE) |
 | `golang.org/x/exp/slices` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/exp/+/746e56fc:LICENSE) |
 | `golang.org/x/image` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/image/+/v0.45.0:LICENSE) |
-| `golang.org/x/mod` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/mod/+/v0.41.0:LICENSE) |
-| `golang.org/x/net` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/net/+/v0.62.0:LICENSE) |
+| `golang.org/x/mod` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/mod/+/v0.42.0:LICENSE) |
+| `golang.org/x/net` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/net/+/v0.64.0:LICENSE) |
 | `golang.org/x/oauth2` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/oauth2/+/v0.36.0:LICENSE) |
-| `golang.org/x/sync` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/sync/+/v0.24.0:LICENSE) |
-| `golang.org/x/sys` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/sys/+/v0.49.0:LICENSE) |
-| `golang.org/x/term` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/term/+/v0.47.0:LICENSE) |
-| `golang.org/x/text` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/text/+/v0.43.0:LICENSE) |
+| `golang.org/x/sync` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE) |
+| `golang.org/x/sys` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE) |
+| `golang.org/x/term` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/term/+/v0.48.0:LICENSE) |
+| `golang.org/x/text` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE) |
 | `golang.org/x/time/rate` | BSD-3-Clause | [license file](https://cs.opensource.google/go/x/time/+/v0.15.0:LICENSE) |
 | `google.golang.org/api` | BSD-3-Clause | [license file](https://github.com/googleapis/google-api-go-client/blob/v0.276.0/LICENSE) |
 | `google.golang.org/api/internal/third_party/uritemplates` | BSD-3-Clause | [license file](https://github.com/googleapis/google-api-go-client/blob/v0.276.0/internal/third_party/uritemplates/LICENSE) |
@@ -391,12 +391,12 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 - **github.com/fsnotify/fsnotify v1.10.1** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **github.com/google/uuid v1.6.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **github.com/refraction-networking/utls v1.8.2** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-- **golang.org/x/crypto v0.58.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+- **golang.org/x/crypto v0.60.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **golang.org/x/image v0.45.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-- **golang.org/x/net v0.62.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-- **golang.org/x/sys v0.49.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-- **golang.org/x/term v0.47.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-- **golang.org/x/text v0.43.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+- **golang.org/x/net v0.64.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+- **golang.org/x/sys v0.50.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+- **golang.org/x/term v0.48.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+- **golang.org/x/text v0.44.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **golang.org/x/time v0.15.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **modernc.org/mathutil v1.7.1** — Neither the names of the authors nor the names of the contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 - **modernc.org/sqlite v1.53.0** — Neither the name of any copyright holder listed above nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.

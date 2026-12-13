@@ -190,7 +190,7 @@ func (s *Server) initScheduler(db *database.DB, start bool) {
 	sched.RegisterBuiltinTasks(handlers)
 	if s.currentHealthRegistry() != nil {
 		if err := sched.Register(&scheduler.Task{
-			ID:          scheduler.TaskID("health_core_refresh"),
+			ID:          scheduler.TaskHealthProbe,
 			Name:        "Refresh Core Health Checks",
 			Description: "Refresh cached database, cache, disk, and scheduler checks",
 			Schedule:    "@every 30s",

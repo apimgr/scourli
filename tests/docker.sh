@@ -433,7 +433,15 @@ while IFS="$(printf '\t')" read -r route_method route_template route_secured; do
             -d "$route_body" -o /dev/null -w '%{http_code}' "$route_url" || true)
     fi
     API_ROUTE_COUNT=$((API_ROUTE_COUNT + 1))
-    if [ "$route_secured" = true ]; then
+    if [ "$route_template" = '/api/v1/server/auth/check' ]; then
+        case "$status" in
+            2??) ;;
+            *)
+                printf 'FAILED: protected API route %s %s returned HTTP %s with a valid bearer token, expected success\n' "$route_method" "$route_template" "$status" >&2
+                exit 1
+                ;;
+        esac
+    elif [ "$route_secured" = true ]; then
         if [ "$status" != 401 ] && [ "$status" != 429 ]; then
             printf 'FAILED: protected API route %s %s returned HTTP %s without credentials, expected 401 or rate-limit 429\n' "$route_method" "$route_template" "$status" >&2
             exit 1

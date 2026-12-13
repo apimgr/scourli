@@ -46,8 +46,8 @@ func TestNoJSSingleLinkNavigationStaysInline(t *testing.T) {
 	); err != nil {
 		t.Fatalf("inspect no-JS Home-only navigation: %v", err)
 	}
-	if drawerElements != 0 || len(links) != 1 || links[0] != "/" {
-		t.Fatalf("no-JS Home-only navigation has %d drawer elements and links=%v; want only the inline Home link", drawerElements, links)
+	if drawerElements != 0 || len(links) != 0 {
+		t.Fatalf("no-JS Home-only navigation has %d drawer elements and links=%v; want no navigation links", drawerElements, links)
 	}
 }
 
@@ -67,6 +67,19 @@ func runNoJS(t *testing.T, steps ...chromedp.Action) string {
 		t.Fatalf("chromedp run: %v", err)
 	}
 	return html
+}
+
+func trustedE2EOriginHeaders(t *testing.T, rawURL string) network.Headers {
+	t.Helper()
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatalf("parse E2E server URL: %v", err)
+	}
+	host := "search.example.com"
+	if port := parsed.Port(); port != "" {
+		host += ":" + port
+	}
+	return network.Headers{"X-Forwarded-Host": host, "X-Forwarded-Proto": parsed.Scheme}
 }
 
 func TestNoJSResultDetailsDisclosure(t *testing.T) {
@@ -292,9 +305,9 @@ func TestNoJSAdvancedSearchUsesNativeForm(t *testing.T) {
 }
 
 func TestNoJSAlertCreationActivatesWithoutEmailVerification(t *testing.T) {
-	t.Setenv("DOMAIN", "search.example.com")
 	site := newTestSite(t)
 	html := runNoJS(t,
+		network.SetExtraHTTPHeaders(trustedE2EOriginHeaders(t, site.URL)),
 		chromedp.Navigate(site.URL+"/alerts/new?q=accountless%20monitor&category=general"),
 		chromedp.WaitVisible(`form[action="/alerts"]`, chromedp.ByQuery),
 		chromedp.SetValue("#email", "alerts@example.test", chromedp.ByQuery),
@@ -313,7 +326,6 @@ func TestNoJSAlertCreationActivatesWithoutEmailVerification(t *testing.T) {
 }
 
 func TestNoJSAlertManageLifecycle(t *testing.T) {
-	t.Setenv("DOMAIN", "search.example.com")
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	if err := chromedp.Run(ctx, emulation.SetScriptExecutionDisabled(true)); err != nil {
@@ -321,6 +333,7 @@ func TestNoJSAlertManageLifecycle(t *testing.T) {
 	}
 	var managePath, value, pageURL, deliveryState string
 	if err := chromedp.Run(ctx,
+		network.SetExtraHTTPHeaders(trustedE2EOriginHeaders(t, site.URL)),
 		chromedp.Navigate(site.URL+"/alerts/new?q=nojs%20alert%20original&category=general"),
 		chromedp.WaitVisible(`form[action="/alerts"]`, chromedp.ByQuery),
 		chromedp.SetValue("#email", "alerts@example.test", chromedp.ByQuery),
@@ -427,7 +440,7 @@ func TestNoJSAlertManageLifecycle(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+managePath),
 		chromedp.WaitVisible(".error-container", chromedp.ByQuery),
-		chromedp.Text(".error-code", &value, chromedp.ByQuery),
+		chromedp.Text(".page-title", &value, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("verify deleted no-JS alert token is revoked: %v", err)
 	}
@@ -760,7 +773,7 @@ func TestNoJSOwnerTokenManagementLifecycle(t *testing.T) {
 	); err != nil {
 		t.Fatalf("open saved-token forget confirmation without JavaScript: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `form[action="/server/preferences/tokens/forget"] button[type="submit"]`); err != nil {
+	if err := pressEnterAndWaitForMainFrameNavigation(ctx, `form[action="/server/preferences/token/forget"] button[type="submit"]`); err != nil {
 		t.Fatalf("forget saved owner token without JavaScript: %v", err)
 	}
 	if err := chromedp.Run(ctx,

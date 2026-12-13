@@ -349,6 +349,9 @@ curl -q -LSsf -X POST "https://YOUR_SERVER/api/v1/alerts" \
 
 # Manage alert with returned token
 curl -q -LSsf "https://YOUR_SERVER/api/v1/alerts/MANAGE_TOKEN"
+
+# Read the private feed with its RSS token
+search-cli alerts rss RSS_TOKEN
 ```
 
 ### Health and Status

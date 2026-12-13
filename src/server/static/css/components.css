@@ -252,7 +252,7 @@
 .badge-neutral { border-color: var(--color-border-strong); color: var(--color-text); }
 .badge-production { background: var(--color-success-bg); color: var(--color-text); }
 .badge-development { background: var(--color-warning-bg); color: var(--color-warning); }
-.badge-debug { background: var(--color-error-bg); color: var(--color-error); }
+.badge-debug { background: var(--color-error-bg); color: var(--color-text); }
 .badge-sm { font-size: var(--font-size-xs); }
 .badge-lg { font-size: var(--font-size-base); }
 .status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--font-weight-medium); }
@@ -3050,6 +3050,7 @@ dialog.modal.mobile-preferences-sheet .modal-body {
     container: widgets / inline-size;
     container-type: inline-size;
     inline-size: 100%;
+    min-inline-size: 0;
     max-inline-size: 900px;
     margin-block: var(--space-8);
     margin-inline: auto;
@@ -3059,7 +3060,8 @@ dialog.modal.mobile-preferences-sheet .modal-body {
 
 .widget-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    min-inline-size: 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: var(--space-4);
 }
 
@@ -3083,6 +3085,7 @@ dialog.modal.mobile-preferences-sheet .modal-body {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
     padding-block: var(--space-3);
     padding-inline: var(--space-4);
     background-color: var(--color-bg-secondary);
@@ -3091,16 +3094,21 @@ dialog.modal.mobile-preferences-sheet .modal-body {
 }
 
 .widget-title {
+    flex: 1 1 auto;
+    min-inline-size: 0;
     font-weight: 600;
     font-size: var(--font-size-sm);
     color: var(--color-text);
+    overflow-wrap: anywhere;
 }
 
 .widget-menu {
     display: inline-flex;
+    flex: 0 0 var(--tap-target);
     align-items: center;
     justify-content: center;
     inline-size: var(--tap-target);
+    min-inline-size: var(--tap-target);
     min-block-size: var(--tap-target);
     background: none;
     border: none;
@@ -3121,9 +3129,11 @@ dialog.modal.mobile-preferences-sheet .modal-body {
 
 .widget-collapse {
     display: inline-flex;
+    flex: 0 0 var(--tap-target);
     align-items: center;
     justify-content: center;
     inline-size: var(--tap-target);
+    min-inline-size: var(--tap-target);
     min-block-size: var(--tap-target);
     background: none;
     border: none;

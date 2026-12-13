@@ -58,6 +58,8 @@ func TestCalculateGUILayoutScalesMinimumsAndSidebarForDPI(t *testing.T) {
 func TestValidateSetupConnectionChecksProvidedToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/api/autodiscover":
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"name": "search"}})
 		case searchapi.APIPrefix + "/server/healthz":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"version": "1.2.3"}})
 		case searchapi.APIPrefix + "/server/auth/check":

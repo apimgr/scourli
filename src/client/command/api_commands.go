@@ -568,18 +568,19 @@ func runPreferencesSet(args []string) error {
 
 func newAlertsCommand() *command {
 	return &command{
-		Use:   "alerts [create|get|update|delete]",
+		Use:   "alerts [create|get|update|delete|rss]",
 		Short: "Manage saved search alerts",
 		Long: `Create, inspect, update and delete saved search alerts.
 
 Examples:
   ` + getBinaryName() + ` alerts create query="golang release" email=me@example.com frequency=daily
   ` + getBinaryName() + ` alerts get {manage_token}
+  ` + getBinaryName() + ` alerts rss {rss_token}
   ` + getBinaryName() + ` alerts update {manage_token} frequency=weekly
   ` + getBinaryName() + ` alerts delete {manage_token}`,
 		run: func(args []string) error {
 			if len(args) == 0 {
-				return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("alerts requires an action (create, get, update, delete)"))
+				return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("alerts requires an action (create, get, update, delete, rss)"))
 			}
 			switch args[0] {
 			case "create":
@@ -590,6 +591,8 @@ Examples:
 				return runAlertUpdate(args[1:])
 			case "delete":
 				return runAlertDelete(args[1:])
+			case "rss":
+				return runAlertRSS(args[1:])
 			default:
 				return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unknown alerts action {action}", "action", strconv.Quote(args[0])))
 			}
@@ -745,6 +748,26 @@ func runAlertGet(args []string) error {
 			return err
 		}
 		return renderAlert(alert)
+	})
+}
+
+func runAlertRSS(args []string) error {
+	if len(args) > 1 {
+		return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("invalid command-line arguments"))
+	}
+	rssToken, err := requireArg(args, "RSS token")
+	if err != nil {
+		return err
+	}
+	return withClient(func(c *api.Client) error {
+		feed, err := c.GetAlertRSS(rssToken)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stdout.Write(feed); err != nil {
+			return err
+		}
+		return nil
 	})
 }
 

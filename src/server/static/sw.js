@@ -18,6 +18,8 @@ const CACHE_VERSION = '__CACHE_VERSION__';
 const CACHE_NAME = 'search-cache-' + CACHE_VERSION;
 const STRINGS_CACHE = 'search-offline-strings';
 const OFFLINE_VARIANT_KEY = '/__offline/current-variant';
+const CLIENT_CONNECTIVITY_TTL_MS = 30000;
+const clientConnectivity = new Map();
 const MAX_CACHE_BYTES = 50 * 1024 * 1024;
 const STATIC_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const LARGE_CACHE_CHECK_BYTES = 1024 * 1024;
@@ -189,6 +191,18 @@ self.addEventListener('message', (event) => {
     event.waitUntil(caches.open(CACHE_NAME).then((cache) =>
       cache.put(OFFLINE_VARIANT_KEY, new Response(data.variant))
     ));
+    return;
+  }
+  if (data.type === 'CLIENT_CONNECTIVITY' && typeof data.online === 'boolean') {
+    const clientId = event.source && event.source.id;
+    const receivedAt = Date.now();
+    for (const [id, state] of clientConnectivity) {
+      if (receivedAt - state.receivedAt >= CLIENT_CONNECTIVITY_TTL_MS) clientConnectivity.delete(id);
+    }
+    if (clientId) clientConnectivity.set(clientId, { online: data.online, receivedAt });
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage({ type: 'CLIENT_CONNECTIVITY_ACK', online: data.online });
+    }
   }
 });
 
@@ -251,7 +265,11 @@ async function offlineFallbackResponse(request) {
   } catch (error) {
     strings = DEFAULT_STRINGS;
   }
-  const offline = self.navigator.onLine === false;
+  const now = Date.now();
+  const clientOffline = Array.from(clientConnectivity.values()).some((state) =>
+    now - state.receivedAt < CLIENT_CONNECTIVITY_TTL_MS && state.online === false
+  );
+  const offline = self.navigator.onLine === false || clientOffline;
   const title = offline ? strings.title : strings.unavailable_title;
   const heading = offline ? strings.heading : strings.unavailable_heading;
   const message = offline ? strings.message : strings.unavailable_message;

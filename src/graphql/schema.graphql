@@ -53,10 +53,6 @@ type ApiV1RootResultCliVersionsEntryValue {
   version: String
 }
 
-type AuthCheckResult {
-  kind: String
-}
-
 type AutodiscoverResult {
   api: AutodiscoverResultApi
   cliMinVersion: String
@@ -487,8 +483,6 @@ type Query {
   aboutPage: AboutPageResult
   "API root discovery"
   apiV1Root: ApiV1RootResult
-  "Validate an operator or owner token"
-  authCheck: AuthCheckResult
   "Autocomplete suggestions"
   autocomplete(q: String!): [String]
   "Autodiscover server settings"

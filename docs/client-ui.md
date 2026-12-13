@@ -10,9 +10,10 @@ The inventory follows the root help order:
 | CLI leaf | GUI screen | TUI view |
 | --- | --- | --- |
 | `alerts create` | Create alert | Create alert |
-| `alerts delete` | Delete alert | Delete alert |
 | `alerts get` | Read alert | Read alert |
 | `alerts update` | Update alert | Update alert |
+| `alerts delete` | Delete alert | Delete alert |
+| `alerts rss` | Alert RSS feed | Alert RSS feed |
 | `answer` | Direct answer | Direct answer |
 | `autocomplete` | Autocomplete | Autocomplete |
 | `bangs` | Bangs | Bangs |

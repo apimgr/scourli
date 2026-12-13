@@ -231,8 +231,6 @@ func pressEnterAndWaitForMainFrameNavigation(ctx context.Context, selector strin
 	})
 	if err := chromedp.Run(ctx,
 		chromedp.WaitVisible(selector, chromedp.ByQuery),
-		chromedp.ScrollIntoView(selector, chromedp.ByQuery),
-		waitForClickTarget(selector),
 		chromedp.Focus(selector, chromedp.ByQuery),
 		chromedp.KeyEvent(kb.Enter),
 	); err != nil {

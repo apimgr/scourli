@@ -241,10 +241,12 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 	}
 	baseData := s.newPageData(w, r, "", "alerts-created")
 	baseData.Title = s.getI18nManager().T(baseData.Lang, "alerts.created_title")
+	manageURL := safeAlertURL(r, "/alerts/manage/"+url.PathEscape(result.ManageToken))
+	rssURL := safeAlertURL(r, "/alerts/"+url.PathEscape(result.RSSToken)+".rss")
 	data := &AlertCreatedPageData{
 		PageData:      *baseData,
-		ManageURL:     httputil.BuildURL(r, "/alerts/manage/"+url.PathEscape(result.ManageToken)),
-		RSSURL:        httputil.BuildURL(r, "/alerts/"+url.PathEscape(result.RSSToken)+".rss"),
+		ManageURL:     manageURL,
+		RSSURL:        rssURL,
 		WebhookSecret: result.WebhookSecret,
 	}
 	viewCard := s.takeOwnerTokenViewCookie(w, r)
@@ -261,6 +263,22 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 		slog.Error("template render error", "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 	}
+}
+
+func safeAlertURL(r *http.Request, path string) string {
+	value, ok := httputil.BuildAbsoluteURL(r, path)
+	if !ok {
+		return path
+	}
+	parsed, err := url.Parse(value)
+	if err != nil {
+		return path
+	}
+	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return path
+	}
+	return value
 }
 
 func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
@@ -424,7 +442,7 @@ func (s *Server) renderManageAlert(w http.ResponseWriter, r *http.Request, token
 			return
 		}
 		if rssToken != "" {
-			feedURL = httputil.BuildURL(r, "/alerts/"+url.PathEscape(rssToken)+".rss")
+			feedURL = safeAlertURL(r, "/alerts/"+url.PathEscape(rssToken)+".rss")
 		}
 	}
 	webhookSecret, err := s.currentAlertManager().WebhookSecretForManageToken(r.Context(), token)

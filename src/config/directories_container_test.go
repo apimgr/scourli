@@ -29,6 +29,29 @@ func TestIsRunningInContainerOverrideTrue(t *testing.T) {
 	}
 }
 
+func TestIsSystemContainerInit(t *testing.T) {
+	tests := []struct {
+		name       string
+		proc1Comm  string
+		hasOpenRC  bool
+		wantSystem bool
+	}{
+		{name: "systemd", proc1Comm: "systemd", wantSystem: true},
+		{name: "OpenRC init", proc1Comm: "openrc-init", wantSystem: true},
+		{name: "OpenRC", proc1Comm: "init", hasOpenRC: true, wantSystem: true},
+		{name: "OpenRC marker under application init", proc1Comm: "tini", hasOpenRC: true, wantSystem: false},
+		{name: "OpenRC marker under generic init", proc1Comm: "init", hasOpenRC: false, wantSystem: false},
+		{name: "application container", proc1Comm: "tini", wantSystem: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isSystemContainerInit(tt.proc1Comm, tt.hasOpenRC); got != tt.wantSystem {
+				t.Fatalf("isSystemContainerInit(%q, %v) = %v, want %v", tt.proc1Comm, tt.hasOpenRC, got, tt.wantSystem)
+			}
+		})
+	}
+}
+
 // TestGetConfigDirNonContainer verifies GetConfigDir returns a non-container path when not in container.
 func TestGetConfigDirNonContainer(t *testing.T) {
 	setContainerOverride(t, false)

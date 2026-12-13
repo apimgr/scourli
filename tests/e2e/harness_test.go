@@ -619,7 +619,7 @@ func assertDirectAnswerFixture(t *testing.T, typeName, path, answer string) {
 		t.Error("directory answer is missing fixture result")
 	}
 	if typeName == "safe" {
-		for _, key := range []string{"direct.safe_check_related_domains", "direct.safe_detail_related_unavailable"} {
+		for _, key := range []string{"direct.safe_check_related_domains", "direct.safe_detail_clear"} {
 			if !containsAnyTranslation(answer, key) {
 				t.Errorf("safety answer is missing localized content for %q", key)
 			}
@@ -764,10 +764,10 @@ func assertInstantAnswerFixture(t *testing.T, typeName, html string) {
 		if !strings.Contains(html, `class="crypto-price-chart"`) {
 			t.Error("crypto answer is missing its 24-hour price chart")
 		}
-		if !strings.Contains(html, "65,000") && !strings.Contains(html, "65000") && !strings.Contains(html, "1500.00") {
+		if !strings.Contains(html, "65,000") && !strings.Contains(html, "65,000.00") && !strings.Contains(html, "1,500.00") {
 			t.Error("crypto answer is missing fixture price")
 		}
-		if strings.Contains(html, "Ethereum") && !strings.Contains(html, "0.5 ETH: $1500.00") {
+		if strings.Contains(html, "Ethereum") && !strings.Contains(html, "0.5 ETH: $1,500.00") {
 			t.Error("crypto amount conversion is missing the converted amount")
 		}
 	case "stocks":
@@ -886,8 +886,7 @@ func newTestSite(t *testing.T) *httptest.Server {
 	t.Helper()
 	ensureE2EServer(t)
 	return &httptest.Server{
-		URL:    e2eServerURL,
-		Client: http.DefaultClient,
+		URL: e2eServerURL,
 	}
 }
 
@@ -982,6 +981,9 @@ func buildE2EHandler(t *testing.T) http.Handler {
 		// Known operator token for the RequireOperator-gated routes.
 		cfg.Server.Token = e2eOperatorToken
 		cfg.Server.Healthz.Root.Enabled = true
+		cfg.Server.Pages.Contact.Enabled = true
+		cfg.Server.Pages.Contact.Email = "contact@example.test"
+		cfg.Server.Contact.General.Email = "contact@example.test"
 
 		// Keep rate limiting active while preventing page crawls from exercising
 		// limits that have separate coverage in src/server.
@@ -995,6 +997,8 @@ func buildE2EHandler(t *testing.T) http.Handler {
 			"upgrade-insecure-requests;", "",
 		)
 		cfg.Search.Widgets.Enabled = true
+		cfg.Search.Widgets.Weather.Enabled = true
+		cfg.Search.Widgets.Weather.DefaultCity = "New York"
 		cfg.Search.Widgets.Sports.Enabled = true
 		cfg.Server.Tracking = config.TrackingConfig{Type: "plausible", ID: trackingMarker}
 		securityDir, err := e2eRuntimeDirectory("DATA_DIR", "e2e-security")
@@ -1017,7 +1021,7 @@ func buildE2EHandler(t *testing.T) http.Handler {
 		}
 		for _, name := range []string{"duckduckgo", "google", "wikipedia"} {
 			engineConfig := cfg.Engines[name]
-			engineConfig.Categories = []string{"general"}
+			engineConfig.Categories = []string{"general", "images"}
 			cfg.Engines[name] = engineConfig
 		}
 		peerTubeConfig := cfg.Engines["peertube"]
@@ -1188,6 +1192,9 @@ func serveE2EBrowserFixture(writer http.ResponseWriter, request *http.Request) b
 		return true
 	case "/__e2e/unavailable-navigation":
 		e2eUnavailable.Add(1)
+		closeE2EFixtureConnection(writer)
+		return true
+	case "/__e2e/offline-navigation":
 		closeE2EFixtureConnection(writer)
 		return true
 	case "/__e2e/timeout-navigation":

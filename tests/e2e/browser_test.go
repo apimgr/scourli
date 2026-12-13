@@ -10,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -141,7 +140,7 @@ func TestBrowserCookieConsentBannerCanBeDeclined(t *testing.T) {
 	); err != nil {
 		t.Fatalf("load cookie consent banner: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.cookie-banner .btn-decline`); err != nil {
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.cookie-buttons form:first-child button[type="submit"]`); err != nil {
 		t.Fatalf("decline cookie consent: %v", err)
 	}
 	if err := chromedp.Run(ctx,
@@ -198,6 +197,7 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 	ctx := newBrowserContext(t)
 	var controlled bool
 	var stored bool
+	var offline bool
 	var body string
 	var document string
 	if err := chromedp.Run(ctx,
@@ -215,17 +215,67 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 	if !stored {
 		t.Fatal("page did not store translated offline strings for the service worker")
 	}
+	otherCtx, cancelOther := chromedp.NewContext(ctx)
+	t.Cleanup(cancelOther)
+	var otherControlled bool
+	var otherOnline bool
+	if err := chromedp.Run(otherCtx,
+		chromedp.Navigate(site.URL+"/?lang=de"),
+		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &otherControlled,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
+		chromedp.Poll(`navigator.onLine === true`, &otherOnline,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+	); err != nil {
+		t.Fatalf("online client setup: %v", err)
+	}
+	if !otherControlled || !otherOnline {
+		t.Fatal("second page was not a controlled online client")
+	}
 	if err := chromedp.Run(ctx,
 		network.Enable(),
 		network.OverrideNetworkState(true, 0, -1, -1),
+		chromedp.Poll(`navigator.onLine === false`, &offline,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+	); err != nil {
+		t.Fatalf("set browser offline: %v", err)
+	}
+	if !offline {
+		t.Fatal("browser did not enter offline mode before service worker navigation")
+	}
+	var otherConnectivityAcknowledged bool
+	if err := chromedp.Run(otherCtx,
+		chromedp.Evaluate(`window.__connectivityAcknowledged = false;
+			const channel = new MessageChannel();
+			channel.port1.onmessage = event => {
+				window.__connectivityAcknowledged = event.data.type === 'CLIENT_CONNECTIVITY_ACK' && event.data.online === true;
+			};
+			navigator.serviceWorker.controller.postMessage(
+				{ type: 'CLIENT_CONNECTIVITY', online: navigator.onLine }, [channel.port2]);
+		`, nil),
+		chromedp.Poll(`window.__connectivityAcknowledged === true`, &otherConnectivityAcknowledged,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+	); err != nil {
+		t.Fatalf("online client connectivity report: %v", err)
+	}
+	if !otherConnectivityAcknowledged {
+		t.Fatal("service worker did not acknowledge the other client's online state")
+	}
+	var offlinePageRendered bool
+	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/__e2e/offline-navigation"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
+		chromedp.Poll(`document.body.textContent.includes('Sie sind offline')`, &offlinePageRendered,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 		chromedp.Text("body", &body, chromedp.ByQuery),
 		chromedp.OuterHTML("html", &document, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("service worker offline navigation: %v", err)
 	}
+	if !offlinePageRendered {
+		t.Fatal("service worker did not render the translated offline page")
+	}
 	if !strings.Contains(body, "Sie sind offline") || !strings.Contains(document, `lang="de" dir="ltr"`) {
-		t.Errorf("offline navigation was not rendered from stored German strings: body=%q html=%q", body, document)
+		t.Errorf("navigation fallback was not rendered from stored German strings: body=%q html=%q", body, document)
 	}
 }
 
@@ -243,6 +293,7 @@ func TestBrowserServiceWorkerRetriesAndDistinguishesUnavailableFromOffline(t *te
 	var document string
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 	); err != nil {
@@ -332,8 +383,8 @@ func TestBrowserServiceWorkerLeavesAPIAliasesNetworkOnly(t *testing.T) {
 	); err != nil {
 		t.Fatalf("request API aliases while offline: %v", err)
 	}
-	if strings.Contains(results, "response:") {
-		t.Fatalf("offline API aliases were intercepted and answered by the service worker: %s", results)
+	if results != `["response:200","response:404","response:200","response:405","response:405"]` {
+		t.Fatalf("API aliases did not return their origin responses while offline: %s", results)
 	}
 }
 
@@ -365,6 +416,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 		setVariantCookies("dark"),
 		chromedp.Navigate(site.URL+"/server/about"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Poll(countVariants, &variants, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 	); err != nil {
 		t.Fatalf("cache first public page variant: %v", err)
@@ -378,6 +430,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 	if err := chromedp.Run(ctx,
 		setVariantCookies("light"),
 		chromedp.Navigate(site.URL+"/server/about"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Poll(countVariants, &variants, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 	); err != nil {
 		t.Fatalf("cache second public page variant: %v", err)
@@ -389,6 +442,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 	if err := chromedp.Run(ctx,
 		network.OverrideNetworkState(true, 0, -1, -1),
 		chromedp.Navigate(site.URL+"/server/about"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.OuterHTML("html", &document, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("serve matching public page variant offline: %v", err)
@@ -399,6 +453,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 	if err := chromedp.Run(ctx,
 		network.SetCookie("theme", "dark").WithURL(site.URL).WithPath("/"),
 		chromedp.Navigate(site.URL+"/server/about"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.OuterHTML("html", &document, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("serve alternate public page variant offline: %v", err)
@@ -694,7 +749,7 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 		chromedp.SetValue(`#bang-url`, site.URL+"/search?q={query}", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-category`, "testing", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('#bang-url').validity.valid`, &urlValid),
-		chromedp.Click(`#add-custom-bang button[type=submit]`, chromedp.ByQuery),
+		chromedp.Click(`#add-custom-bang button[type=button]`, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_custom_bangs') || '[]').length`, &bangCount),
 		chromedp.Evaluate(`document.querySelector('#save-status')?.textContent || ''`, &saveStatus),
 	)
@@ -705,7 +760,7 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 		chromedp.SetValue(`#bang-shortcut`, "unsafe", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-name`, "Unsafe Search", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-url`, "javascript:alert(1)", chromedp.ByQuery),
-		chromedp.Click(`#add-custom-bang button[type=submit]`, chromedp.ByQuery),
+		chromedp.Click(`#add-custom-bang button[type=button]`, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_custom_bangs') || '[]').length`, &invalidBangCount),
 	)
 	if invalidBangCount != 1 {
@@ -1055,12 +1110,12 @@ func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {
 }
 
 func TestBrowserAlertLifecycle(t *testing.T) {
-	t.Setenv("DOMAIN", "search.example.com")
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
 	var managePath, value, pageURL, deliveryState string
 	if err := chromedp.Run(ctx,
+		network.SetExtraHTTPHeaders(trustedE2EOriginHeaders(t, site.URL)),
 		chromedp.Navigate(site.URL+"/alerts/new?q=browser%20alert%20original&category=general"),
 		chromedp.WaitVisible(`form[action="/alerts"]`, chromedp.ByQuery),
 		chromedp.SetValue("#email", "alerts@example.test", chromedp.ByQuery),
@@ -1160,7 +1215,7 @@ func TestBrowserAlertLifecycle(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+managePath),
 		chromedp.WaitVisible(".error-container", chromedp.ByQuery),
-		chromedp.Text(".error-code", &value, chromedp.ByQuery),
+		chromedp.Text(".error-container .page-title", &value, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("verify deleted alert token is revoked: %v", err)
 	}
@@ -1504,10 +1559,12 @@ func TestBrowserOpenSearchCanBeCopiedFromPreferences(t *testing.T) {
 	pf := watchForFailures(ctx)
 	var copiedURL, displayedURL string
 	if err := chromedp.Run(ctx,
+		network.SetExtraHTTPHeaders(trustedE2EOriginHeaders(t, site.URL)),
 		chromedp.Navigate(site.URL+"/server/preferences/tools"),
-		chromedp.SetValue(`#custom-engine-name`, "Fixture Search", chromedp.ByQuery),
+		chromedp.WaitReady(`#copy-opensearch`, chromedp.ByQuery),
+		chromedp.Evaluate(`(() => { const input = document.querySelector('#custom-engine-name'); input.value = 'Fixture Search'; input.dispatchEvent(new Event('input', {bubbles: true})); })()`, nil),
 		chromedp.Evaluate(`Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: value => { window.__copiedOpenSearchURL = value; return Promise.resolve(); }}})`, nil),
-		chromedp.Click(`#copy-opensearch`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#copy-opensearch').click()`, nil),
 		chromedp.Poll(`typeof window.__copiedOpenSearchURL === 'string'`, nil, chromedp.WithPollingInterval(20*time.Millisecond), chromedp.WithPollingTimeout(2*time.Second)),
 		chromedp.Evaluate(`window.__copiedOpenSearchURL`, &copiedURL),
 		chromedp.Text(`#opensearch-url`, &displayedURL, chromedp.ByQuery),

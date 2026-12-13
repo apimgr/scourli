@@ -401,13 +401,23 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 			}
 			cw, ch = canvas.Size()
 		}
-		canvas.Draw(func(ctx *gg.Context) {
+		var fillErr error
+		if err := canvas.Draw(func(ctx *gg.Context) {
 			background := theme.Colors.Background
 			ctx.SetRGBA(float64(background.R), float64(background.G), float64(background.B), float64(background.A))
 			ctx.DrawRectangle(0, 0, float64(cw), float64(ch))
-			ctx.Fill()
+			if fillErr = ctx.Fill(); fillErr != nil {
+				return
+			}
 			ui.Window().DrawTo(render.NewCanvas(ctx, cw, ch))
-		})
+		}); err != nil {
+			status.Set(surface.Textf("client.surface.display_render_failed", "error", err.Error()))
+			return
+		}
+		if fillErr != nil {
+			status.Set(surface.Textf("client.surface.display_render_failed", "error", fillErr.Error()))
+			return
+		}
 		if err := canvas.Render(dc.RenderTarget()); err != nil {
 			status.Set(surface.Textf("client.surface.display_render_failed", "error", err.Error()))
 		}

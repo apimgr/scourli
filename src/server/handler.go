@@ -6,9 +6,8 @@
 // package: they wrap it in an httptest.Server instead of shelling out to a
 // compiled binary.
 //
-// setupRoutes is a pure registration pass — it builds a fresh chi router and
-// wires handlers, touching no listener, database, or scheduler — so calling it
-// more than once is safe and each caller gets an independent router.
+// setupRoutes wires the server's route registry, which is shared with API
+// handlers. Build it once so concurrent requests cannot mutate that registry.
 package server
 
 import "net/http"
@@ -19,5 +18,8 @@ import "net/http"
 // It is intended for tests and for embedding the server in another process;
 // a running service reaches the same handler through Start.
 func (s *Server) Handler() http.Handler {
-	return s.overlayURLContext(s.setupRoutes())
+	s.handlerOnce.Do(func() {
+		s.handler = s.overlayURLContext(s.setupRoutes())
+	})
+	return s.handler
 }

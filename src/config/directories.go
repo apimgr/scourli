@@ -186,13 +186,13 @@ func IsRunningInContainer() bool {
 	if os.Getenv("INVOCATION_ID") != "" || os.Getenv("RC_SVCNAME") != "" {
 		return false
 	}
-	if comm, err := os.ReadFile("/proc/1/comm"); err == nil && strings.TrimSpace(string(comm)) == "systemd" {
-		return false
+	proc1Comm := ""
+	if comm, err := os.ReadFile("/proc/1/comm"); err == nil {
+		proc1Comm = strings.TrimSpace(string(comm))
 	}
-	if os.Getppid() == 1 {
-		if _, err := os.Stat("/run/openrc"); err == nil {
-			return false
-		}
+	_, openRCError := os.Stat("/run/openrc")
+	if isSystemContainerInit(proc1Comm, openRCError == nil) {
+		return false
 	}
 
 	for _, indicator := range []string{"/.dockerenv", "/run/.containerenv", "/dev/lxc"} {
@@ -220,6 +220,10 @@ func IsRunningInContainer() bool {
 	}
 
 	return false
+}
+
+func isSystemContainerInit(proc1Comm string, hasOpenRC bool) bool {
+	return proc1Comm == "systemd" || proc1Comm == "openrc-init" || (proc1Comm == "init" && hasOpenRC)
 }
 
 // contains checks if s contains substr (simple helper to avoid strings import overhead)

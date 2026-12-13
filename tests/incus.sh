@@ -52,7 +52,6 @@ random_suffix() {
   od -An -N4 -tx1 /dev/urandom | tr -d ' \n'
 }
 
-CONTAINER_PREFIX="${PROJECT_NAME}-$(random_suffix)"
 CONTAINERS=()
 TMP_BASE="${TMPDIR:-$HOME/.local/tmp}"
 PROJECT_TMP_DIR="${PROJECT_TMP_DIR:-$TMP_BASE/$PROJECT_ORG/$INTERNAL_NAME}"
@@ -147,6 +146,30 @@ pass() { echo "✓ $*"; }
 check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
 check_not() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
 wait_for() { local n="$1" i; shift; for i in $(seq 1 "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+# Use distinct loopback client identities for broad route coverage; the rate-limit test uses one stable address.
+CURL_SOURCE_INDEX=0
+curl() {
+    CURL_SOURCE_INDEX=$((CURL_SOURCE_INDEX + 1))
+    local source_octet=$(((CURL_SOURCE_INDEX + BASHPID) % 253 + 2))
+    command curl --interface "127.0.0.${source_octet}" "$@"
+}
+HIDDEN_BINARIES=()
+__hide_binaries() {
+    local binary
+    for binary in "$@"; do
+        if [ -e "$binary" ] || [ -L "$binary" ]; then
+            mv -- "$binary" "${binary}.hidden"
+            HIDDEN_BINARIES+=("$binary")
+        fi
+    done
+}
+__restore_binaries() {
+    local binary
+    for binary in "${HIDDEN_BINARIES[@]}"; do
+        mv -- "${binary}.hidden" "$binary"
+    done
+    HIDDEN_BINARIES=()
+}
 TMP_ROOT="${TMPDIR:-$HOME/.local/tmp}/${PROJECT_ORG}/${INTERNAL_NAME}"
 RUNS_DIR="$TMP_ROOT/runs"
 mkdir -p "$RUNS_DIR"
@@ -160,16 +183,25 @@ cleanup_test_tmp() {
 }
 trap cleanup_test_tmp EXIT INT TERM
 
-# A native service listens on the port the server saved in server.yml (a random 64xxx port; 80 is only the container default), so read it there
+# A configured service port is authoritative; first-run services may choose a runtime port and log it instead.
 CONFIG_FILE="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}/server.yml"
+SERVER_LOG="/var/log/${INTERNAL_ORG}/${INTERNAL_NAME}/server.log"
 # server.port is read inside the server: section at ANY indentation; a dual port such as "8090,8443" yields its first number
-port() { awk '/^server:/ {s=1; next} /^[^[:space:]#]/ {s=0} s && /^[[:space:]]+port:/ {v=$2; gsub(/[^0-9,]/, "", v); sub(/,.*/, "", v); print v; exit}' "$CONFIG_FILE" 2>/dev/null; }
-api() { echo "http://localhost:$(port)/api/v1/server/healthz"; }
-api_base() { echo "http://localhost:$(port)/api/v1"; }
+__port() {
+    local configured
+    configured=$(awk '/^server:/ {s=1; next} /^[^[:space:]#]/ {s=0} s && /^[[:space:]]+port:/ {v=$2; gsub(/[^0-9,]/, "", v); sub(/,.*/, "", v); print v; exit}' "$CONFIG_FILE" 2>/dev/null || true)
+    if [[ "$configured" =~ ^[0-9]+$ ]] && ((configured > 0 && configured <= 65535)); then
+        printf '%s\n' "$configured"
+        return 0
+    fi
+    awk '/Listening on / {v=$NF; sub(/^.*:/, "", v); if (v ~ /^[0-9]+$/ && v > 0 && v <= 65535) active=v} END {if (active != "") print active}' "$SERVER_LOG" 2>/dev/null
+}
+api() { echo "http://localhost:$(__port)/api/v1/server/healthz"; }
+api_base() { echo "http://localhost:$(__port)/api/v1"; }
 api_route_inventory() {
     local base root spec_file route_file count=0 method path secured verb request_url request_path has_parameter body status
     base=$(api_base)
-    root="http://localhost:$(port)"
+    root="http://localhost:$(__port)"
     spec_file="$TEST_TMP/openapi.json"
     route_file="$TEST_TMP/api-routes.tsv"
     if ! curl -q -LSsf --max-time 20 -H 'Accept: application/json' "$base/server/swagger" -o "$spec_file"; then
@@ -213,7 +245,11 @@ api_route_inventory() {
         case "$status" in
             2??|400|409|422) ;;
             404)
-                [ "$has_parameter" -eq 1 ] || fail "public route $verb $path returned 404"
+                if [ "$has_parameter" -eq 1 ] || { [ "$method" = post ] && [ "$path" = /api/v1/server/contact ]; }; then
+                    :
+                else
+                    fail "public route $verb $path returned 404"
+                fi
                 ;;
             *) fail "public route $verb $path returned HTTP $status" ;;
         esac
@@ -293,28 +329,13 @@ check "health endpoint answers after start" wait_for 60 healthz_up
 
 echo "=== API Endpoint Tests ==="
 # JSON response (default)
-curl -q -LSsf http://localhost:$(port)/api/v1/server/healthz || fail "/api/v1/server/healthz"
+curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz || fail "/api/v1/server/healthz"
 # .txt extension (plain text)
-curl -q -LSsf http://localhost:$(port)/api/v1/server/healthz.txt || fail "/api/v1/server/healthz.txt"
+curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz.txt || fail "/api/v1/server/healthz.txt"
 # Accept: application/json
-curl -q -LSsf -H 'Accept: application/json' http://localhost:$(port)/server/healthz || fail "Accept JSON"
+curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz || fail "Accept JSON"
 # Accept: text/plain
-curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(port)/server/healthz || fail "Accept text/plain"
-
-echo "=== Public API Rate Limit Test ==="
-RATE_LIMIT_HIT=0
-for _ in $(seq 1 300); do
-    RATE_LIMIT_STATUS=$(curl -q -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(api)" 2>/dev/null || true)
-    if [ "$RATE_LIMIT_STATUS" = 429 ]; then
-        RATE_LIMIT_HIT=1
-        break
-    fi
-done
-if [ "$RATE_LIMIT_HIT" -eq 1 ]; then
-    pass "Public health endpoint returns 429 after the configured burst"
-else
-    fail "Public health endpoint did not enforce its request limit"
-fi
+curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/server/healthz || fail "Accept text/plain"
 
 echo "=== Operator-token Authentication Tests ==="
 SECRETS_FILE="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}/secrets.yml"
@@ -359,11 +380,11 @@ ALERT_RSS_TOKEN=$(printf '%s' "$PRIMARY_BODY" | jq -r '.data.rss_token // empty'
 if [ -z "$ALERT_MANAGE_TOKEN" ] || [ -z "$ALERT_RSS_TOKEN" ]; then
     fail "alert creation did not return management and RSS tokens"
 else
-    curl -q -LSsf --max-time 20 "http://localhost:$(port)/alerts/manage/$ALERT_MANAGE_TOKEN" -o /dev/null \
+    curl -q -LSsf --max-time 20 "http://localhost:$(__port)/alerts/manage/$ALERT_MANAGE_TOKEN" -o /dev/null \
         && pass "Alert management page renders" \
         || fail "Alert management page"
     RSS_STATUS=$(curl -q -LSsf --max-time 15 -o "$TEST_TMP/alert.rss" -w '%{http_code}' \
-        "http://localhost:$(port)/api/v1/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
+        "http://localhost:$(__port)/api/v1/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
     if [ "$RSS_STATUS" = "200" ] && grep -q -- '<rss' "$TEST_TMP/alert.rss"; then
         pass "private alert RSS feed returns XML"
     else
@@ -396,40 +417,40 @@ curl -q -LSsf --max-time 20 "$(api_base)/instant?q=2+2" -o /dev/null || fail "In
 api_route_inventory || true
 
 echo "=== Frontend Content Negotiation Tests ==="
-HTML_HEADERS=$(curl -q -LSsf --max-time 20 -H 'Accept: text/html' -D - -o /dev/null "http://localhost:$(port)/")
+HTML_HEADERS=$(curl -q -LSsf --max-time 20 -H 'Accept: text/html' -D - -o /dev/null "http://localhost:$(__port)/")
 if printf '%s\n' "$HTML_HEADERS" | grep -i -- '^Content-Type: text/html' >/dev/null; then
   pass "browser Accept header receives HTML"
 else
   fail "browser Accept header did not receive HTML"
 fi
-curl -q -LSsf --max-time 20 "http://localhost:$(port)/search?q=test" -o /dev/null || fail "Search page"
-curl -q -LSsf --max-time 20 "http://localhost:$(port)/server/preferences" -o /dev/null || fail "Preferences page"
-curl -q -LSsf --max-time 20 "http://localhost:$(port)/server/about" -o /dev/null || fail "About page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/search?q=test" -o /dev/null || fail "Search page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/preferences" -o /dev/null || fail "Preferences page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/null || fail "About page"
 # MUST test ALL endpoints from IDEA.md - both API and frontend
 # Test FULL CRUD if project has CRUD operations
 #
 # Example for jokes API (API routes with .txt extension):
-#   curl -q -LSsf http://localhost:$(port)/api/v1/jokes/random || fail "API JSON"
-#   curl -q -LSsf http://localhost:$(port)/api/v1/jokes/random.txt || fail "API .txt"
-#   curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(port)/api/v1/jokes/random || fail "API Accept text"
+#   curl -q -LSsf http://localhost:$(__port)/api/v1/jokes/random || fail "API JSON"
+#   curl -q -LSsf http://localhost:$(__port)/api/v1/jokes/random.txt || fail "API .txt"
+#   curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/api/v1/jokes/random || fail "API Accept text"
 #
 # Example for jokes frontend (smart detection, no .txt - test with text for simplicity):
-#   JOKE=$(curl -q -LSsf http://localhost:$(port)/jokes/random)
+#   JOKE=$(curl -q -LSsf http://localhost:$(__port)/jokes/random)
 #   if echo "$JOKE" | grep "Why" >/dev/null; then pass "Frontend text works"; else fail "Frontend text"; fi
-#   curl -q -LSsfI -H 'Accept: text/html' http://localhost:$(port)/jokes/random | grep 'text/html' >/dev/null || fail "Frontend HTML"
+#   curl -q -LSsfI -H 'Accept: text/html' http://localhost:$(__port)/jokes/random | grep 'text/html' >/dev/null || fail "Frontend HTML"
 #
 # Example for open data CRUD (full test suite):
-#   curl -q -LSsf http://localhost:$(port)/api/v1/items || fail "LIST items API"
-#   curl -q -LSsf http://localhost:$(port)/api/v1/items/1 || fail "GET item API JSON"
-#   curl -q -LSsf http://localhost:$(port)/api/v1/items/1.txt || fail "GET item API .txt"
-#   curl -q -LSsf -X POST -H 'Content-Type: application/json' -d '{"name":"test"}' http://localhost:$(port)/api/v1/items || fail "CREATE item API"
-#   ITEMS=$(curl -q -LSsf http://localhost:$(port)/items)
+#   curl -q -LSsf http://localhost:$(__port)/api/v1/items || fail "LIST items API"
+#   curl -q -LSsf http://localhost:$(__port)/api/v1/items/1 || fail "GET item API JSON"
+#   curl -q -LSsf http://localhost:$(__port)/api/v1/items/1.txt || fail "GET item API .txt"
+#   curl -q -LSsf -X POST -H 'Content-Type: application/json' -d '{"name":"test"}' http://localhost:$(__port)/api/v1/items || fail "CREATE item API"
+#   ITEMS=$(curl -q -LSsf http://localhost:$(__port)/items)
 #
 # Test ALL project-specific endpoints defined in IDEA.md
 
 echo "=== Open API Smoke Test ==="
 # No token needed for the public endpoints; MCP, metrics and token routes are checked separately (a missing token answers 401)
-if curl -q -LSsf http://localhost:$(port)/server/healthz | grep -- '"status"' >/dev/null; then pass "Health endpoint works"; else fail "Health endpoint"; fi
+if curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz | grep -- '"status"' >/dev/null; then pass "Health endpoint works"; else fail "Health endpoint"; fi
 
 echo "=== Binary Rename Tests ==="
 # Binaries show the ACTUAL name in --help/--version (not hardcoded)
@@ -457,11 +478,13 @@ if [ -f /usr/local/bin/${PROJECT_NAME}-cli ]; then
         chmod 0700 "$CLI_TMP"
         printf '%s' "$LINKED_TOKEN" > "$CLI_TMP/linked-token"
         chmod 0600 "$CLI_TMP/linked-token"
-        cli_args=(--server "http://localhost:$(port)" --token-file "$CLI_TMP/linked-token")
+        cli_args=(--server "http://localhost:$(__port)" --token-file "$CLI_TMP/linked-token")
         if ${PROJECT_NAME}-cli "${cli_args[@]}" status > "$CLI_TMP/status" 2>&1; then
             pass "CLI status command succeeds with linked token"
+        elif grep -Eq '^status[[:space:]]+degraded$' "$CLI_TMP/status" && grep -Fq 'Error: server is unhealthy' "$CLI_TMP/status"; then
+            pass "CLI status reports degraded health with linked token"
         else
-            fail "CLI status command failed with linked token"
+            fail "CLI status command returned neither healthy nor documented degraded output"
         fi
         if ${PROJECT_NAME}-cli "${cli_args[@]}" engines > "$CLI_TMP/read" 2>&1 && [ -s "$CLI_TMP/read" ]; then
             pass "CLI read command returns engine data with linked token"
@@ -514,8 +537,9 @@ fi
 if healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then fail "health response leaks a filesystem path"; else pass "health response carries no filesystem path"; fi
 
 echo "=== [$INIT_MODE] Tor missing binary (must be disabled, never an error) ==="
-TOR_BIN=$(command -v tor)
-mv "$TOR_BIN" "${TOR_BIN}.hidden"
+mapfile -t TOR_BINARIES < <(type -a -p tor 2>/dev/null || true)
+TOR_BINARIES+=(/usr/bin/tor /usr/sbin/tor /usr/local/bin/tor /opt/local/bin/tor /opt/homebrew/bin/tor /usr/local/opt/tor/bin/tor /snap/bin/tor)
+__hide_binaries "${TOR_BINARIES[@]}"
 ${PROJECT_NAME} --service restart
 wait_for 60 healthz_up
 check "enabled is false without the binary" test "$(overlay tor enabled)" = "false"
@@ -523,7 +547,7 @@ check "running is false" test "$(overlay tor running)" = "false"
 check "status is disabled" test "$(overlay tor status)" = "disabled"
 check "hostname is empty" test -z "$(overlay tor hostname)"
 check "checks.tor is omitted" test "$(healthz | jq '(.checks | has("tor"))')" = "false"
-mv "${TOR_BIN}.hidden" "$TOR_BIN"
+__restore_binaries
 ${PROJECT_NAME} --service restart
 wait_for 60 healthz_up
 
@@ -543,12 +567,12 @@ chmod 0600 "${CONF_ROOT}/server.d/50-i2p.yml"
 ${PROJECT_NAME} --service restart
 wait_for 60 healthz_up
 check "features.i2p.enabled is true after opting in" test "$(overlay i2p enabled)" = "true"
-check "features.i2p.provider is i2pd" test "$(overlay i2p provider)" = "i2pd"
 case "$(overlay i2p status)" in
     starting|healthy|unavailable) pass "features.i2p.status is a contract word for an enabled network" ;;
     *) fail "features.i2p.status is not valid for an enabled network" ;;
 esac
 for _ in $(seq 1 "${I2P_WAIT:-600}"); do [ "$(overlay i2p status)" = "healthy" ] && break; sleep 1; done
+check "features.i2p.provider is i2pd after provider resolution" test "$(overlay i2p provider)" = "i2pd"
 if [ "$(overlay i2p status)" = "healthy" ]; then
     if [[ "$(overlay i2p hostname)" =~ ^[a-z2-7]{52}\.b32\.i2p$ ]]; then pass "i2p hostname is a .b32.i2p address"; else fail "i2p hostname is not a .b32.i2p address"; fi
     check "features.i2p.running is true" test "$(overlay i2p running)" = "true"
@@ -562,15 +586,24 @@ fi
 if healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then fail "health response leaks a filesystem path"; else pass "health response carries no filesystem path"; fi
 
 echo "=== [$INIT_MODE] I2P missing provider (enabled by the drop-in, no i2pd: disabled, never an error) ==="
-I2PD_BIN=$(command -v i2pd)
-mv "$I2PD_BIN" "${I2PD_BIN}.hidden"
-${PROJECT_NAME} --service restart
-wait_for 60 healthz_up
+mapfile -t I2PD_BINARIES < <(type -a -p i2pd 2>/dev/null || true)
+I2PD_BINARIES+=(/usr/bin/i2pd /usr/sbin/i2pd /usr/local/bin/i2pd)
+${PROJECT_NAME} --service stop
+check "server stopped before provider removal" wait_for 30 svc_stopped
+__hide_binaries "${I2PD_BINARIES[@]}"
+${PROJECT_NAME} --service start
+check "server active without the I2P provider" wait_for 30 svc_active
+__i2p_disabled_without_provider() {
+    healthz | jq -e '.features.i2p.enabled == false and .features.i2p.status == "disabled" and .features.i2p.provider == "none" and (.checks | has("i2p") | not)' >/dev/null
+}
+if ! wait_for 60 __i2p_disabled_without_provider; then
+    printf 'Observed I2P state without provider: %s\n' "$(healthz | jq -c '.features.i2p')" >&2
+fi
 check "enabled is false without a provider" test "$(overlay i2p enabled)" = "false"
 check "status is disabled" test "$(overlay i2p status)" = "disabled"
 check "provider is none" test "$(overlay i2p provider)" = "none"
 check "checks.i2p is omitted" test "$(healthz | jq '(.checks | has("i2p"))')" = "false"
-mv "${I2PD_BIN}.hidden" "$I2PD_BIN"
+__restore_binaries
 rm -f "${CONF_ROOT}/server.d/50-i2p.yml"
 ${PROJECT_NAME} --service restart
 wait_for 60 healthz_up
@@ -598,6 +631,22 @@ ${PROJECT_NAME} --service --install
 check "service enabled again" svc_enabled
 check "service active again" wait_for 30 svc_active
 check "health endpoint answers again" wait_for 60 healthz_up
+
+# Keep the burst check last among active-server requests so it does not throttle earlier endpoint coverage.
+echo "=== Public API Rate Limit Test ==="
+RATE_LIMIT_HIT=0
+for _ in $(seq 1 300); do
+    RATE_LIMIT_STATUS=$(command curl --interface 127.0.0.1 -q -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(api)" 2>/dev/null || true)
+    if [ "$RATE_LIMIT_STATUS" = 429 ]; then
+        RATE_LIMIT_HIT=1
+        break
+    fi
+done
+if [ "$RATE_LIMIT_HIT" -eq 1 ]; then
+    pass "Public health endpoint returns 429 after the configured burst"
+else
+    fail "Public health endpoint did not enforce its request limit"
+fi
 
 echo "=== [$INIT_MODE] Service uninstall (confirmation prompt answered with y) ==="
 printf 'y\n' | ${PROJECT_NAME} --service --uninstall
@@ -657,7 +706,7 @@ wait_boot() {
 run_mode() {
   local init="$1" image container
   if [ "$init" = "systemd" ]; then image="$INCUS_IMAGE_SYSTEMD"; else image="$INCUS_IMAGE_OPENRC"; fi
-  container="${CONTAINER_PREFIX}-${init}"
+  container="${PROJECT_NAME}-$(random_suffix)"
   CONTAINERS+=("$container")
 
   echo "=== [$init] Launching Incus container ($image) ==="

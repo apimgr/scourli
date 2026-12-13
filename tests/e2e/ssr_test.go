@@ -22,6 +22,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -285,7 +286,7 @@ func TestSSRVideoSearchRendersPeerTubePreviewMetadata(t *testing.T) {
 	requireContains(t, body, "Fixture channel", "video channel")
 }
 
-func TestSSRAlertCreationPreservesFiltersAndOmitsURLsWithoutOrigin(t *testing.T) {
+func TestSSRAlertCreationPreservesFiltersAndUsesRelativeURLsWithoutOrigin(t *testing.T) {
 	s := newSession(t).withoutRedirects()
 	path := "/alerts/new?q=ssr+alert+fixture&category=files&language=de&region=ch&safe_search=2"
 	resp, form := s.get(path)
@@ -316,8 +317,8 @@ func TestSSRAlertCreationPreservesFiltersAndOmitsURLsWithoutOrigin(t *testing.T)
 	resp, created = s.get(location)
 	requireStatus(t, resp, http.StatusOK)
 	requireContains(t, created, "Your alert is active.", "created alert page")
-	requireNotContains(t, created, "/alerts/manage/", "created alert page without a safe origin")
-	requireNotContains(t, created, ".rss", "created alert page without a safe origin")
+	requireContains(t, created, `href="/alerts/manage/`, "relative alert management link")
+	requireContains(t, created, `href="/alerts/`, "relative private RSS link")
 }
 
 func TestSSRCoreSearchAggregatesResultsWithEngineFailure(t *testing.T) {
@@ -1021,9 +1022,9 @@ func TestSSRLanguageQueryChangesRenderedStrings(t *testing.T) {
 }
 
 // TestSSRThemePersistsAcrossRequest exercises the no-JS theme toggle: the
-// POST /theme endpoint (src/server/theme.go) stores the theme in a cookie and
-// redirects back, and the next render reflects it. This is the fallback path
-// for browsers with scripting disabled, so it must work with a plain POST and
+// shared /server/preferences POST stores the theme in a cookie and redirects
+// back, and the next render reflects it. This is the fallback path for
+// browsers with scripting disabled, so it must work with a plain POST and
 // the redirect must be a 303 so the browser replays as GET.
 func TestSSRThemePersistsAcrossRequest(t *testing.T) {
 	s := newSession(t).withoutRedirects()
@@ -1031,7 +1032,7 @@ func TestSSRThemePersistsAcrossRequest(t *testing.T) {
 
 	token, _ := s.csrfTokenFor("/")
 
-	requireRedirect(t, mustPost(s, "/theme", url.Values{
+	requireRedirect(t, mustPost(s, "/server/preferences", url.Values{
 		"csrf_token": {token},
 		"theme":      {"light"},
 		"redirect":   {"/"},
@@ -1040,7 +1041,7 @@ func TestSSRThemePersistsAcrossRequest(t *testing.T) {
 	// The session jar must now hold the theme cookie, and the next render
 	// must come back light.
 	_, body := s.get("/")
-	requireContains(t, body, `class="theme-light `, "theme after POST /theme")
+	requireContains(t, body, `class="theme-light `, "theme after POST /server/preferences")
 }
 
 // mustPost performs a form POST and returns the response, discarding the body.
@@ -1051,16 +1052,15 @@ func mustPost(s *session, path string, form url.Values) *http.Response {
 }
 
 // TestSSRThemeRedirectRejectsExternalTarget asserts the open-redirect guard:
-// handleThemeSet only honours a redirect path that is a single-slash
-// relative path, so an attacker-supplied absolute URL cannot be used to bounce
-// a visitor off-site after they toggle the theme.
+// the shared preferences handler only honours a safe single-slash relative
+// redirect, so an attacker-supplied URL cannot bounce a visitor off-site.
 func TestSSRThemeRedirectRejectsExternalTarget(t *testing.T) {
 	s := newSession(t).withoutRedirects()
 
 	token, _ := s.csrfTokenFor("/")
 
 	for _, target := range []string{"https://evil.example/", "//evil.example/"} {
-		requireRedirect(t, mustPost(s, "/theme", url.Values{
+		requireRedirect(t, mustPost(s, "/server/preferences", url.Values{
 			"csrf_token": {token},
 			"theme":      {"dark"},
 			"redirect":   {target},
@@ -1210,10 +1210,15 @@ func TestSSRMCPCallsKeepOwnerCredentialsNonPrivileged(t *testing.T) {
 	} {
 		t.Run(credential.name, func(t *testing.T) {
 			if credential.token == "" {
-				request := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getAboutPage","arguments":{}}}`
-				_, status := requestJSON(http.MethodPost, "/api/v1/server/mcp", request, "")
-				if status != http.StatusUnauthorized {
-					t.Fatalf("MCP call without a token status=%d, want %d", status, http.StatusUnauthorized)
+				previousTimeout := s.client.Timeout
+				s.client.Timeout = 3 * time.Second
+				defer func() { s.client.Timeout = previousTimeout }()
+				request := `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`
+				for _, path := range []string{"/api/v1/server/mcp", "/api/mcp", "/mcp"} {
+					_, status := requestJSON(http.MethodPost, path, request, "")
+					if status != http.StatusUnauthorized {
+						t.Errorf("MCP call to %s without a token status=%d, want %d", path, status, http.StatusUnauthorized)
+					}
 				}
 				return
 			}
@@ -1439,7 +1444,9 @@ func TestSSRTextBrowserGetsNoJSRender(t *testing.T) {
 	requireStatus(t, resp, http.StatusOK)
 	requireContains(t, body, "<!DOCTYPE html>", "text-browser home")
 	requireContains(t, body, "<title>", "text-browser home")
-	requireContains(t, body, `<form class="search-form" method="GET" action="/search" role="search">`, "text-browser home form")
+	requireContains(t, body, `<form class="search-form home-search"`, "text-browser home form")
+	requireContains(t, body, `method="get"`, "text-browser home form")
+	requireContains(t, body, `action="/search"`, "text-browser home form")
 	requireContains(t, body, `name="q"`, "text-browser home form")
 	requireNotContains(t, body, "<script", "text-browser home")
 
