@@ -232,6 +232,8 @@ This inventory records the search, alert, and project-specific preferences pages
 | Feature | User action | Why HTML and CSS cannot do it |
 |---|---|---|
 | Live word statistics | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
+| Search suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
+| Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
 
 #### Reliability ("Always Works")
 

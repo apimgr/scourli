@@ -1424,9 +1424,32 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `scheduler.disk_check.schedule` | `@every 5m` |
 | `scheduler.geoip_update.enabled` | `true` |
 | `scheduler.geoip_update.schedule` | `0 3 * * 0` |
+| `scheduler.geoip_update.retry_on_fail` | `true` |
+| `scheduler.geoip_update.retry_delay` | `1h` |
+| `scheduler.health_probe.enabled` | `true` |
+| `scheduler.health_probe.schedule` | `@every 30s` |
+| `scheduler.healthcheck_self.enabled` | `true` |
+| `scheduler.healthcheck_self.schedule` | `@every 5m` |
+| `scheduler.ip_block_cleanup.enabled` | `true` |
+| `scheduler.ip_block_cleanup.schedule` | `@every 1m` |
+| `scheduler.keyserver_retry.enabled` | `true` |
+| `scheduler.keyserver_retry.schedule` | `@every 15m` |
+| `scheduler.log_rotation.enabled` | `true` |
+| `scheduler.log_rotation.schedule` | `0 0 * * *` |
+| `scheduler.public_ip_refresh.enabled` | `true` |
+| `scheduler.public_ip_refresh.schedule` | `@every 12h` |
+| `scheduler.security_cleanup.enabled` | `true` |
+| `scheduler.security_cleanup.schedule` | `30 3 * * *` |
+| `scheduler.ssl_renewal.enabled` | `true` |
+| `scheduler.ssl_renewal.schedule` | `0 3 * * *` |
+| `scheduler.token_cleanup.enabled` | `true` |
+| `scheduler.token_cleanup.schedule` | `@every 15m` |
+| `scheduler.tor_health.enabled` | `true` |
+| `scheduler.tor_health.schedule` | `@every 10m` |
+| `scheduler.i2p_health.enabled` | `true` |
+| `scheduler.i2p_health.schedule` | `@every 10m` |
 | `scheduler.update_check.enabled` | `true` |
 | `scheduler.update_check.schedule` | `0 6 * * *` |
-| `scheduler.timezone` | `America/New_York` |
 | `server.security.encryption_key_version` | `1` |
 | `server.security.encryption_key` | `<redacted>` |
 | `web.headers.clear_site_data_execution_contexts` | `false` |
