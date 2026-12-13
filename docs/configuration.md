@@ -129,7 +129,7 @@ body is limited to 256 KiB and sanitized before it renders. Custom footer HTML
 appears before the Application Footer rows. The default "Made with" branding
 and version row remains visible when custom content is set.
 
-`server.branding.logo`, `server.branding.favicon`, and `server.seo.og_image`
+`branding.logo`, `branding.favicon`, and `seo.og_image`
 accept an HTTPS URL, a `data:` image URI, or a filename directly inside
 `{data_dir}/assets/`. The one source limit is 256 KiB per image for remote
 responses, decoded data URIs, files, and web-form uploads. Supported file
@@ -141,7 +141,7 @@ through its same-origin route; those derived cache files are not synced. With
 an empty or unusable value, the embedded image is used.
 
 Search-engine verification values live in the merged configuration under
-`server.seo.verification`. Provider values are checked against the format and
+`seo.verification`. Provider values are checked against the format and
 length required by AI.md; invalid values are ignored with a configuration
 warning. Custom tags accept exactly the `name` or `property` attribute plus a
 non-empty `content` value of at most 256 characters; invalid entries are
@@ -1143,11 +1143,11 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `server.backup.retention.max_backups` | `1` |
 | `server.backup.retention.max_total_size` | `10%` |
 | `server.baseurl` | `` |
-| `server.branding.description` | `A privacy-respecting metasearch engine` |
-| `server.branding.favicon` | `` |
-| `server.branding.logo` | `` |
-| `server.branding.tagline` | `Privacy-respecting metasearch` |
-| `server.branding.title` | `Search` |
+| `branding.description` | `A privacy-respecting metasearch engine` |
+| `branding.favicon` | `` |
+| `branding.logo` | `` |
+| `branding.tagline` | `Privacy-respecting metasearch` |
+| `branding.title` | `Search` |
 | `server.cache.db` | `0` |
 | `server.cache.host` | `localhost` |
 | `server.cache.min_idle` | `2` |
@@ -1488,23 +1488,23 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `server.security.nel.max_age_seconds` | `2592000` |
 | `server.security.nel.sample_rate` | `1` |
 | `server.security.reports.retention_days` | `365` |
-| `server.seo.canonical` | `true` |
-| `server.seo.default_description` | `A privacy-respecting metasearch engine` |
-| `server.seo.default_title` | `Search` |
-| `server.seo.keywords[0]` | `search` |
-| `server.seo.keywords[1]` | `privacy` |
-| `server.seo.keywords[2]` | `metasearch` |
-| `server.seo.noindex` | `true` |
-| `server.seo.opengraph.description` | `` |
-| `server.seo.opengraph.enabled` | `true` |
-| `server.seo.opengraph.image` | `` |
-| `server.seo.opengraph.site_name` | `Search` |
-| `server.seo.opengraph.type` | `website` |
-| `server.seo.title_separator` | ` - ` |
-| `server.seo.twitter.card` | `summary` |
-| `server.seo.twitter.creator` | `` |
-| `server.seo.twitter.enabled` | `true` |
-| `server.seo.twitter.site` | `` |
+| `seo.canonical` | `true` |
+| `seo.default_description` | `A privacy-respecting metasearch engine` |
+| `seo.default_title` | `Search` |
+| `seo.keywords[0]` | `search` |
+| `seo.keywords[1]` | `privacy` |
+| `seo.keywords[2]` | `metasearch` |
+| `seo.noindex` | `true` |
+| `seo.opengraph.description` | `` |
+| `seo.opengraph.enabled` | `true` |
+| `seo.opengraph.image` | `` |
+| `seo.opengraph.site_name` | `Search` |
+| `seo.opengraph.type` | `website` |
+| `seo.title_separator` | ` - ` |
+| `seo.twitter.card` | `summary` |
+| `seo.twitter.creator` | `` |
+| `seo.twitter.enabled` | `true` |
+| `seo.twitter.site` | `` |
 | `server.ssl.auto_tls` | `false` |
 | `server.ssl.cert` | `` |
 | `server.ssl.enabled` | `false` |

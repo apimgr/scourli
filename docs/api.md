@@ -231,7 +231,7 @@ cannot enable or disable engines through configuration or an API. A legacy
 the source file.
 
 The public About and Terms endpoints return operator-authored source from
-`server.branding.content.about` and `server.branding.content.terms` when
+`branding.content.about` and `branding.content.terms` when
 configured. Language maps use the resolved request language, then their
 `default` entry. Supported formats are returned as `markdown`, `html`, or
 `text`; the source is never returned as rendered HTML. Without an entry, the
@@ -242,7 +242,7 @@ returned, and each source body is limited to 256 KiB.
 
 The Privacy endpoint mirrors the dynamic policy configuration rather than
 returning rendered page HTML; its API object follows the structured schema
-defined by AI.md PART 12. The HTML page's `server.branding.content.privacy`
+defined by AI.md PART 12. The HTML page's `branding.content.privacy`
 extension is rendered by the server page renderer, not substituted for this
 structured API object. Its `data` object always contains `summary`
 (`data_stored_on_server`, `data_sold`, `user_control`), `cookies` (`essential`,
