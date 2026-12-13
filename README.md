@@ -208,9 +208,7 @@ the full-screen TUI is not required to support screen readers.
 ## Configuration
 
 On first run, Search creates a minimal `server.yml` and stores credentials in
-`secrets.yml`. The operator token is shown once in the startup banner. Any
-newly generated token is printed on its own line immediately after the banner,
-including in container stdout. Any
+`secrets.yml`. The final startup banner shows the operator token once when this start generated it, including in container stdout. Any
 non-secret setting may be stored in `server.yml` or an ordered `server.d/`
 drop-in. The server does not split files or move ordinary settings between
 them. Existing `yaml.d/` directories are renamed to `server.d/` at startup
@@ -284,7 +282,7 @@ file watcher (no signal required). The operator bearer token is stored at
 `server.metrics.auth.tokens` in the same file.
 The operator token uses the `adm_` prefix, metrics tokens use `mtr_`, and new
 owner tokens use `own_`; previously issued `tok_` owner tokens remain valid.
-Scheduled task settings under `server.scheduler.tasks` in
+Scheduled task settings under `scheduler.{task}` in
 a configuration file support per-task
 `enabled`, `schedule`, `retry_on_fail`, `retry_delay`, and `timeout` values.
 

@@ -813,7 +813,7 @@ configuration. Saved values take precedence on later starts; change them in
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `DB_TYPE` | SQLite (`sqlite`, `sqlite3`) or libSQL/Turso (`libsql`, `turso`); used with `DB_HOST` | inferred from `DB_HOST` or `sqlite` |
-| `DB_HOST` | libSQL host or SQLite absolute file path / `file:` URL; builds `server.database.url` | unset |
+| `DB_HOST` | libSQL host or SQLite absolute file path / `file:` URL; builds `db.url` | unset |
 | `DB_TOKEN` | libSQL authentication token; saved to `secrets.yml` | unset |
 | `DATABASE_DRIVER` | Deprecated alias for `DB_TYPE`; used when `DB_TYPE` is unset | deprecated |
 | `DATABASE_URL` | SQLite file path or `file:` URL, or a libSQL `libsql://` / `https://` URL; the URL scheme selects the driver | `{data_dir}/db/server.db` |
@@ -841,16 +841,20 @@ settings without printing their values. `DB_TOKEN` still applies to libSQL
 when `DATABASE_URL` is used because the URL does not contain its token. URLs containing a
 password or token are stored in `secrets.yml`; credential-free URLs stay in
 `server.yml`. Connection URLs are never written to logs or returned by APIs.
-Database connection pools are configured under `server.database.pool` with
+Database connection pools are configured under `db.pool` with
 defaults of 25 open connections, 5 idle connections, a 5 minute maximum
 lifetime, and a 1 minute maximum idle time.
 
 SQLite opens separate read and write handles for each database file. The write
 handle is limited to one connection; the read handle is query-only, and
-`server.database.pool.max_open` sets its open-connection limit. Remote libSQL
+`db.pool.max_open` sets its open-connection limit. Remote libSQL
 uses one pool for its connection. The database layer maps server table and
 index names to `srv_`-prefixed names for libSQL; configuration and application
 queries use the same logical names as SQLite.
+
+LibSQL verifies TLS using the system trust store. There is no `db.ssl_ca`
+setting; install a private CA in the host's trust store. The cache's
+`server.cache.tls_ca` setting is separate.
 
 The server creates and updates its schema automatically at startup. Schema
 changes are idempotent and additive; an unsuccessful update leaves the server
@@ -874,19 +878,18 @@ For a remote database, keep the URL and token in the secret configuration:
 
 ```yaml
 # server.yml
-server:
-  database:
-    driver: libsql
-    url: https://database.example.com
-    pool:
-      max_open: 25
-      max_idle: 5
-      max_lifetime: 5m
-      max_idle_time: 1m
-    cache:
-      path: /var/lib/search/db/cache.db
-      sync_interval: 30s
-      max_age: 1h
+db:
+  driver: libsql
+  url: https://database.example.com
+  pool:
+    max_open: 25
+    max_idle: 5
+    max_lifetime: 5m
+    max_idle_time: 1m
+  cache:
+    path: /var/lib/search/db/cache.db
+    sync_interval: 30s
+    max_age: 1h
 ```
 
 The SQLite mirror is always enabled with a remote primary. It is ignored when
@@ -896,9 +899,8 @@ location.
 
 ```yaml
 # secrets.yml
-server:
-  database:
-    token: ${TURSO_AUTH_TOKEN}
+db:
+  token: ${TURSO_AUTH_TOKEN}
 ```
 
 The token can also be carried as `authToken` in a `libsql://` URL. In either
@@ -1187,12 +1189,12 @@ The table below lists every YAML path emitted by the current `config.DefaultConf
 | `server.contact.general.email` | `` |
 | `server.contact.security.email` | `` |
 | `server.daemonize` | `false` |
-| `server.database.driver` | `sqlite` |
-| `server.database.pool.max_idle` | `5` |
-| `server.database.pool.max_idle_time` | `1m` |
-| `server.database.pool.max_lifetime` | `5m` |
-| `server.database.pool.max_open` | `25` |
-| `server.database.url` | `` |
+| `db.driver` | `sqlite` |
+| `db.pool.max_idle` | `5` |
+| `db.pool.max_idle_time` | `1m` |
+| `db.pool.max_lifetime` | `5m` |
+| `db.pool.max_open` | `25` |
+| `db.url` | `` |
 | `server.debug.block_profile_rate` | `1` |
 | `server.debug.log_bodies` | `false` |
 | `server.debug.log_cache` | `true` |
@@ -1403,28 +1405,32 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `server.restore.max_files` | `1000000` |
 | `server.restore.max_path_length` | `4096` bytes |
 | `server.scheduler.catch_up_window` | `1h` |
-| `server.scheduler.tasks.backup_daily.enabled` | `true` |
-| `server.scheduler.tasks.backup_daily.schedule` | `0 2 * * *` |
-| `server.scheduler.tasks.backup_hourly.enabled` | `false` |
-| `server.scheduler.tasks.backup_hourly.schedule` | `@hourly` |
-| `server.scheduler.tasks.blocklist_update.enabled` | `true` |
-| `server.scheduler.tasks.blocklist_update.schedule` | `0 4 * * *` |
-| `server.scheduler.tasks.cve_update.enabled` | `true` |
-| `server.scheduler.tasks.cve_update.schedule` | `0 5 * * *` |
-| `server.scheduler.tasks.database_check.enabled` | `true` |
-| `server.scheduler.tasks.database_check.schedule` | `@every 1m` |
-| `server.scheduler.tasks.disk_check.enabled` | `true` |
-| `server.scheduler.tasks.disk_check.schedule` | `@every 5m` |
-| `server.scheduler.tasks.geoip_update.enabled` | `true` |
-| `server.scheduler.tasks.geoip_update.schedule` | `0 3 * * 0` |
-| `server.scheduler.tasks.update_check.enabled` | `true` |
-| `server.scheduler.tasks.update_check.schedule` | `0 6 * * *` |
-| `server.scheduler.timezone` | `America/New_York` |
+| `scheduler.backup_daily.enabled` | `true` |
+| `scheduler.backup_daily.schedule` | `0 2 * * *` |
+| `scheduler.backup_hourly.enabled` | `false` |
+| `scheduler.backup_hourly.schedule` | `@hourly` |
+| `scheduler.blocklist_update.enabled` | `true` |
+| `scheduler.blocklist_update.schedule` | `0 4 * * *` |
+| `scheduler.blocklist_update.retry_on_fail` | `true` |
+| `scheduler.blocklist_update.retry_delay` | `1h` |
+| `scheduler.cve_update.enabled` | `true` |
+| `scheduler.cve_update.schedule` | `0 5 * * *` |
+| `scheduler.cve_update.retry_on_fail` | `true` |
+| `scheduler.cve_update.retry_delay` | `5m` |
+| `scheduler.database_check.enabled` | `true` |
+| `scheduler.database_check.schedule` | `@every 1m` |
+| `scheduler.disk_check.enabled` | `true` |
+| `scheduler.disk_check.schedule` | `@every 5m` |
+| `scheduler.geoip_update.enabled` | `true` |
+| `scheduler.geoip_update.schedule` | `0 3 * * 0` |
+| `scheduler.update_check.enabled` | `true` |
+| `scheduler.update_check.schedule` | `0 6 * * *` |
+| `scheduler.timezone` | `America/New_York` |
 | `server.security.encryption_key_version` | `1` |
 | `server.security.encryption_key` | `<redacted>` |
-| `server.security.headers.clear_site_data.execution_contexts` | `false` |
-| `server.security.headers.clear_site_data.on_consent_withdrawal` | `true` |
-| `server.security.headers.clear_site_data.on_token_revocation` | `true` |
+| `web.headers.clear_site_data_execution_contexts` | `false` |
+| `web.headers.clear_site_data_on_consent_withdrawal` | `true` |
+| `web.headers.clear_site_data_on_token_revocation` | `true` |
 | `server.security.headers.coep` | `unsafe-none` |
 | `server.security.headers.content_security_policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-to default; report-uri /api/v1/server/reports/csp` |
 | `server.security.headers.coop` | `unsafe-none` |

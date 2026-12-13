@@ -350,7 +350,7 @@ Scheduler status and task execution use the local configuration and shared
 scheduler database; no running server or operator token is required. `run`
 executes the task in the maintenance process with the same database lock and
 history as a server run. Enabling or disabling a skippable task updates its
-`enabled` setting under `server.scheduler.tasks` in the configuration file that
+`enabled` setting under `scheduler.{task}` in the configuration file that
 supplies it,
 and the running server applies the change on its next configuration reload.
 Required tasks cannot be disabled.
