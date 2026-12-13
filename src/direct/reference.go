@@ -37,9 +37,11 @@ func (h *UserAgentHandler) Type() AnswerType {
 
 func (h *UserAgentHandler) HandleDirectQuery(ctx context.Context, term string) (*Answer, error) {
 	term = strings.TrimSpace(term)
-	if term == "" || strings.ToLower(term) == "my" {
-		// Return current UA
-		term = version.BrowserUserAgent
+	if term == "" || strings.EqualFold(term, "my") {
+		term = requestUserAgentFromContext(ctx)
+		if term == "" {
+			term = "Unknown"
+		}
 	}
 
 	// Parse the user agent

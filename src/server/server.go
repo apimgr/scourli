@@ -3446,6 +3446,7 @@ func (s *Server) handleDirect(w http.ResponseWriter, r *http.Request) {
 	// the visitor's preference instead of a hardcoded unit.
 	ctx = direct.WithUnits(ctx, s.resolveUnits(r))
 	ctx = direct.WithGeoIPLookup(ctx, s.geoipLookup)
+	ctx = direct.WithRequestUserAgent(ctx, r.UserAgent())
 	if answerType == direct.AnswerTypeQR {
 		var logo []byte
 		if r.Method == http.MethodPost {

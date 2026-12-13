@@ -15,6 +15,18 @@ import (
 // AnswerType represents the type of direct answer
 type AnswerType string
 
+type requestUserAgentContextKey struct{}
+
+// WithRequestUserAgent adds the incoming HTTP request's user agent to ctx.
+func WithRequestUserAgent(ctx context.Context, userAgent string) context.Context {
+	return context.WithValue(ctx, requestUserAgentContextKey{}, userAgent)
+}
+
+func requestUserAgentFromContext(ctx context.Context) string {
+	userAgent, _ := ctx.Value(requestUserAgentContextKey{}).(string)
+	return userAgent
+}
+
 // Direct answer types - these are full-page results, not widgets
 const (
 	// Command reference

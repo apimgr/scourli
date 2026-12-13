@@ -2368,6 +2368,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
+	ctx = direct.WithRequestUserAgent(ctx, r.UserAgent())
 
 	answer, err := h.directManager.ProcessType(ctx, answerType, term)
 	if err != nil {

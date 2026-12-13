@@ -1154,6 +1154,22 @@ func TestUserAgentHandlerEmptyUsesDefault(t *testing.T) {
 	}
 }
 
+func TestUserAgentHandlerMyUsesRequestUserAgent(t *testing.T) {
+	h := NewUserAgentHandler()
+	ctx := WithRequestUserAgent(context.Background(), "Mozilla/5.0 Chrome/120.0.0.0")
+	answer, err := h.HandleDirectQuery(ctx, "my")
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if answer.Data["raw"] != "Mozilla/5.0 Chrome/120.0.0.0" {
+		t.Errorf("raw user agent = %v", answer.Data["raw"])
+	}
+	parsed := answer.Data["parsed"].(map[string]string)
+	if parsed["browser"] != "Chrome" {
+		t.Errorf("browser = %q, want Chrome", parsed["browser"])
+	}
+}
+
 func TestParseUserAgent(t *testing.T) {
 	tests := []struct {
 		name    string

@@ -1674,7 +1674,7 @@ useragent:my (detect current browser)
 - Parsed components breakdown
 - Raw string analysis
 - Known UA database match
-**Features**: `useragent:my` shows current browser's UA
+**Features**: `useragent:my` shows the incoming request's UA; if the request has no UA, it reports `Unknown`
 
 ---
 
