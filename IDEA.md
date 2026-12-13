@@ -227,6 +227,12 @@ This inventory records the search, alert, and project-specific preferences pages
 - **Infinite Scroll / Pagination**: User choice between continuous loading or page-based navigation
 - **Related Searches**: Suggestions for similar or refined queries
 
+### JavaScript features
+
+| Feature | User action | Why HTML and CSS cannot do it |
+|---|---|---|
+| Live word statistics | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
+
 #### Reliability ("Always Works")
 
 - **Engine Health Monitoring**: Track response times, error rates, and availability per engine

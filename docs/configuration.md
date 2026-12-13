@@ -1404,7 +1404,8 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `server.restore.max_expanded_size` | `50GB` |
 | `server.restore.max_files` | `1000000` |
 | `server.restore.max_path_length` | `4096` bytes |
-| `server.scheduler.catch_up_window` | `1h` |
+| `scheduler.catch_up_window` | `1h` |
+| `scheduler.timezone` | `America/New_York` |
 | `scheduler.backup_daily.enabled` | `true` |
 | `scheduler.backup_daily.schedule` | `0 2 * * *` |
 | `scheduler.backup_hourly.enabled` | `false` |
