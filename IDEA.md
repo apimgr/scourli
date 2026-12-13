@@ -238,6 +238,12 @@ This inventory records the search, alert, and project-specific preferences pages
 | Infinite scroll | Scroll through additional search result pages when the visitor enables continuous loading. | The next server-rendered page must be fetched and appended while preserving the current reading position. |
 | Related searches | View API-provided suggestions after a search and select one to search again. | Suggestions arrive asynchronously from the related-search API. |
 | Homepage widgets | View enabled widget data, update local tools, and reorder widgets on the homepage. | Widget data is asynchronous, while time, calculations, quick links, and notes use browser capabilities and browser-local storage. |
+| Image preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |
+| Video previews | Preview supported clips on desktop hover and mobile tap, scrub by touch, and open the full video on a double tap. | Playback is user-triggered, time-limited, and coordinated with pointer and touch gestures. |
+| Stopwatch and timers | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
+| Chmod permission grid | Toggle permission bits and immediately recalculate octal, symbolic, command, and warning output. | HTML and CSS cannot derive the combined output from multiple checkbox states. |
+| Archive timeline | Move the timeline slider to select an archived capture and keep its date label and native selector synchronized. | The slider position must map to the selected server-provided capture while preserving the form fallback. |
+| Manual page search | Filter manual sections as the visitor types and open matching sections. | The search applies to the rendered manual content held in the current document. |
 
 #### Reliability ("Always Works")
 
