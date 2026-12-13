@@ -20,7 +20,7 @@ Single self-contained binary. Runs with zero configuration on first start. No ad
 - Privacy First: No third-party analytics by default, consent-aware preferences, data control on your own machine
 - Tor Support: Full Tor integration with SOCKS5, circuit rotation, and .onion service
 - Portable Preferences: Save supported theme, language, search preferences, and custom CSS locally, then export/import them with a sync URL or code
-- Search Engine Preferences: Select engines per search category and drag to set their priority
+- Search Engine Preferences: Select which available engines to use for each search category
 - Server-rendered Preferences: Manage guest settings, including custom CSS, in one form; use separate tools for bangs, filters, and OpenSearch
 - Search Alerts: Accountless alerts that activate at creation, with private RSS and webhook delivery
 - Embeddable Search Bar: Native HTML form snippet that works without JavaScript or third-party embeds ([integration guide](docs/integrations.md#search-bar-widget))
