@@ -73,6 +73,9 @@ For example, `dns:example.com` looks up DNS records and `ascii:hello` renders
 an ASCII representation. Data-source details and individual result behavior
 are shown on the relevant result pages.
 
+`word:` includes a text input for live character, word, sentence, paragraph,
+line, frequency, timing, and unique-word percentage statistics.
+
 `wiki:` provides the article summary, a contents list, expandable text-only sections, infobox fields when present, related articles, and a language selector. Parsed Wikimedia markup is converted to escaped text before it reaches the page; if article details are unavailable, the summary remains available.
 
 `cache:` checks the Wayback Machine, Common Crawl, and Archive.today, shows available capture dates, and provides sanitized archived and live previews side by side when both are available. Archive.today dates come from its Memento timeline and open at Archive.today. Wayback captures include view and download links; Common Crawl captures include a bounded preview and attachment download. Previews are bounded, and live fetches reject private destinations and unsafe redirects. `safe:` checks only the domain root and reports matches from configured, loaded domain blocklists. Optional Google Safe Browsing and PhishTank credentials are configured under `search.safe` in `secrets.yml`; they are not read from environment variables. Every configured reputation provider must return clean for a Safe rating; missing keys, unavailable providers, and inconclusive results remain Unknown.
