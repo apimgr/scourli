@@ -1017,6 +1017,13 @@ Options:
 
 The table below lists every YAML path emitted by the current `config.DefaultConfig()` implementation and its default value. Sequence items use `[index]` suffixes. Empty credentials and generated secrets are shown as empty or `<redacted>`; replace them only through the documented configuration or secret-management workflow. This index complements the operational explanations above and is refreshed whenever configuration defaults change.
 
+Scheduler settings are in the root `scheduler:` section. It contains `timezone`,
+`catch_up_window`, and one direct entry per task (there is no `tasks:` wrapper).
+Each task accepts `enabled`, `schedule`, `retry_on_fail`, `retry_delay`, and
+`timeout`; task timeouts default to `1h`. Only tasks marked skippable in
+[AI.md PART 18](https://github.com/apimgr/search/blob/main/AI.md) can be disabled.
+Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
+
 | Merged YAML path | Default value |
 |---|---|
 | `cli.binary_download.dir` | `{data_dir}/cli` |
