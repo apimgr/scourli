@@ -457,7 +457,7 @@ The I2P eepsite is enabled by default in application containers and disabled
 by default on machines, virtual machines, and system containers. On first run
 only, `I2P_ENABLED=true|false` seeds `server.i2p.enabled`; later changes to
 the environment variable are ignored. Set `server.i2p.enabled` in `server.yml`
-or use `--i2p` / `--i2p=false` to override the setting for a start.
+or set `server.i2p.enabled` in `server.yml` to override the default.
 Its `.b32.i2p` address is omitted from `/api/autodiscover` unless
 `server.i2p.expose: true` is set in `server.yml`.
 

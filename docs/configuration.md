@@ -6,6 +6,9 @@ drop-ins, and `secrets.yml`. Any non-secret setting may be placed in
 environment variables documented below are read. Every-start environment
 values override files, and command-line flags override both. Init-only
 environment variables seed configuration on first run and are ignored later.
+Run `search --maintenance config show` to print the merged values with the
+source layer shown above each setting. Secret values and credential-bearing
+connection URLs are masked.
 
 ## Configuration File
 
@@ -522,8 +525,8 @@ server restarts; the periodic health task does not bypass that limit.
 I2P is enabled by default in application containers and disabled by default on
 bare metal, virtual machines, and system containers. On first run only,
 `I2P_ENABLED=true|false` seeds `server.i2p.enabled`; later changes to the
-environment variable are ignored. Set `server.i2p.enabled` in `server.yml` or
-use `--i2p` / `--i2p=false` for a per-start override. The server manages its
+environment variable are ignored. Set `server.i2p.enabled` in `server.yml` to
+override the default. The server manages its
 own dedicated `i2pd` process when the binary is available. That process has
 only a private loopback SAM bridge
 enabled; the server creates the SAM session and stream-forward connection on
@@ -989,7 +992,6 @@ Options:
   --mode MODE            Application mode (production|development|debug)
   --debug                Enable debug mode
   --daemon               Daemonize (detach from terminal)
-  --i2p                  Enable the I2P eepsite
   --config DIR           Config directory
   --data DIR             Data directory
   --cache DIR            Cache directory

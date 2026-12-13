@@ -234,6 +234,10 @@ This inventory records the search, alert, and project-specific preferences pages
 | Live word statistics | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
 | Search suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
 | Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
+| Custom bangs | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
+| Infinite scroll | Scroll through additional search result pages when the visitor enables continuous loading. | The next server-rendered page must be fetched and appended while preserving the current reading position. |
+| Related searches | View API-provided suggestions after a search and select one to search again. | Suggestions arrive asynchronously from the related-search API. |
+| Homepage widgets | View enabled widget data, update local tools, and reorder widgets on the homepage. | Widget data is asynchronous, while time, calculations, quick links, and notes use browser capabilities and browser-local storage. |
 
 #### Reliability ("Always Works")
 

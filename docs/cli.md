@@ -92,9 +92,6 @@ search --data /var/lib/apimgr/search
 # Start in development mode
 search --mode development
 
-# Enable the I2P eepsite for this run
-search --i2p
-
 # Start as daemon
 search --daemon
 ```
@@ -234,6 +231,9 @@ search --maintenance pgp export public [path]
 search --maintenance pgp export private <path>
 search --maintenance pgp import <file>
 search --maintenance pgp delete
+
+# Show merged configuration with source layers and masked secrets
+search --maintenance config show
 
 # Show maintenance help
 search --maintenance --help
