@@ -838,11 +838,15 @@ configuration. Saved values take precedence on later starts; change them in
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DB_TYPE` | SQLite (`sqlite`, `sqlite3`) or libSQL/Turso (`libsql`, `turso`); used with `DB_HOST` | inferred from `DB_HOST` or `sqlite` |
-| `DB_HOST` | libSQL host or SQLite absolute file path / `file:` URL; builds `db.url` | unset |
+| `DB_TYPE` | `sqlite`, `libsql`, `postgres`, `mysql` (`mariadb`), or `mssql`; used with the separate `DB_*` fields | `sqlite` |
+| `DB_HOST` | Host for a remote database, or an absolute SQLite file path / `file:` URL | `localhost` |
+| `DB_PORT` | Remote database port; empty uses the selected driver's default | unset |
+| `DB_NAME` | Remote database name | `search` |
+| `DB_USER` | Remote database username | `search` |
+| `DB_PASSWORD` | Remote database password; saved to `secrets.yml` | unset |
 | `DB_TOKEN` | libSQL authentication token; saved to `secrets.yml` | unset |
 | `DATABASE_DRIVER` | Deprecated alias for `DB_TYPE`; used when `DB_TYPE` is unset | deprecated |
-| `DATABASE_URL` | SQLite file path or `file:` URL, or a libSQL `libsql://` / `https://` URL; the URL scheme selects the driver | `{data_dir}/db/server.db` |
+| `DATABASE_URL` | SQLite, libSQL, PostgreSQL, MySQL/MariaDB, or MSSQL connection string; the URL scheme selects the driver | `{data_dir}/db/server.db` |
 | `CACHE_URL` | Valkey (`valkey://`, `valkeys://`, `unix://`) or Redis (`redis://`, `rediss://`) connection URL | unset (in-memory cache) |
 | `CACHE_TYPE` | `valkey`, `redis`, `memory`, or `none`; defaults to Valkey when `CACHE_HOST` is set | unset |
 | `CACHE_HOST` | Cache hostname/IP or absolute Unix socket (`unix:///run/valkey/valkey.sock`) | unset |
@@ -860,9 +864,11 @@ configuration. Saved values take precedence on later starts; change them in
 | `APPLICATION_NAME` | Application title | `Search` |
 | `APPLICATION_TAGLINE` | Application tagline | project default |
 
-`DB_TYPE` takes precedence over its deprecated `DATABASE_DRIVER` alias.
-`DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` are ignored with one
-warning; no supported database driver uses them.
+`DB_TYPE` takes precedence over its deprecated `DATABASE_DRIVER` alias. The
+separate `DB_*` values seed their matching `db.*` settings only when
+`DATABASE_URL` is unset; a connection URL takes precedence over the separate
+host, port, name, username, and password fields. `DB_PASSWORD` and `DB_TOKEN`
+are saved to `secrets.yml`.
 `DATABASE_URL` takes precedence over `DB_TYPE` and `DB_HOST`, and its scheme
 selects the driver. The server logs warnings for ignored or mismatched
 settings without printing their values. `DB_TOKEN` still applies to libSQL
@@ -880,9 +886,14 @@ uses one pool for its connection. The database layer maps server table and
 index names to `srv_`-prefixed names for libSQL; configuration and application
 queries use the same logical names as SQLite.
 
-LibSQL verifies TLS using the system trust store. There is no `db.ssl_ca`
-setting; install a private CA in the host's trust store. The cache's
-`cache.tls_ca` setting is separate.
+PostgreSQL, MySQL/MariaDB, and MSSQL TLS behavior follows `db.sslmode` and the
+connection-string options documented above. `db.ssl_ca`, `db.ssl_cert`, and
+`db.ssl_key` configure a private CA or client certificate; relative paths
+resolve inside `{config_dir}/ssl/`. These files are included in backups when
+referenced. LibSQL always verifies TLS against the system trust store and has
+no per-connection CA setting, so install a private CA in the host's trust
+store for a self-hosted sqld certificate. Cache TLS uses its separate
+`cache.tls_ca`, `cache.tls_cert`, and `cache.tls_key` settings.
 
 The server creates and updates its schema automatically at startup. Schema
 changes are idempotent and additive; an unsuccessful update leaves the server

@@ -199,7 +199,7 @@ This inventory records the search, alert, and project-specific preferences pages
 
 ### Homepage
 
-- `title`: `app_name` (`search`)
+- `title`: the localized `homepage.sections.search.title` value (`Search` in English), describing the page's function rather than repeating the app name
 - `description`: the localized `homepage.description` lead
 - `lead_component`: `Search form and suggestions`
 - `actions`: none
