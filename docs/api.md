@@ -30,6 +30,8 @@ over client detection.
 | `/api/graphql` | GET, POST | Read-only GraphQL query endpoint, unversioned alias |
 | `/api/v1/server/graphql` | GET, POST | Read-only GraphQL query endpoint, versioned canonical |
 | `/server/help/mcp` | GET | MCP client help page |
+| `/server/privacy` | GET | Privacy policy and configured data practices |
+| `/server/ccpa` | POST | Record a CCPA sale opt-out when `privacy.data.sold` is enabled |
 | `/api/mcp`, `/mcp` | POST | MCP direct aliases |
 | `/api/v1/server/mcp` | POST | Versioned MCP endpoint |
 | `/api/v1/cli/binaries/{filename}` | GET | Verified, operator-provisioned CLI binary; optional operator Bearer auth |
@@ -255,6 +257,12 @@ consent message, data usage and CCPA values reflect the current configuration
 and request cookie. `retention.period` uses the resolved request language when
 the configured value is a language map, then `default`; an empty value uses the
 localized built-in retention text.
+
+The server-rendered `/server/privacy` page displays the configured privacy
+notice. When `privacy.data.sold` is false, it displays the no-sale notice and
+does not show an opt-out control. When true, the page includes a CCPA opt-out
+form that posts to `/server/ccpa`; the preferences page exposes the same
+control and both routes update the same opt-out cookie.
 
 `GET /api/v1/server/contact` reports whether the form is enabled, its public
 abuse email (never the admin address), the security-policy URL, and the active

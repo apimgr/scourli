@@ -145,17 +145,16 @@ uses atomic updates with persisted-memory fallback during an outage.
 Missing enabled blocklist and CVE data is queued for a first-run refresh after the HTTP listener is ready; the refresh does not delay startup. GeoIP databases are loaded or downloaded during initialization and refreshed weekly by the built-in scheduler; blocklists refresh daily. The built-in `firehol_level1` source always filters IP addresses and CIDR ranges. Add operator-managed feeds under `security.blocklists.extra_sources` in `server.yml`:
 
 ```yaml
-server:
-  security:
-    blocklists:
-      enabled: true
-      auto_update: true
-      extra_sources:
-        - id: phishing_domains
-          type: domain
-          url: https://feeds.example.net/domains.txt
-          format: auto
-          enabled: true
+security:
+  blocklists:
+    enabled: true
+    auto_update: true
+    extra_sources:
+      - id: phishing_domains
+        type: domain
+        url: https://feeds.example.net/domains.txt
+        format: auto
+        enabled: true
 ```
 
 The built-in `firehol_level1` source is always active and cannot be disabled or removed. Additional sources use exactly `id`, `type`, `url`, `format`, and `enabled`: `id` is a unique lowercase identifier; `type` is `ip` or `domain`; `format` defaults to `auto` and accepts `plain`, `cidr`, or `hosts` (`cidr` and `hosts` require `type: ip`); and `url` must use HTTPS. Each connection resolves the host once, rejects private or special-use addresses, and connects to the validated address; redirects repeat those checks and reject credentials or fragments. IP feeds read the first field as an address or CIDR; `hosts` reads the first field as an address and ignores later hostnames. Domain feeds read one hostname per line; a leading `*.` matches subdomains but not the apex. Invalid lines are skipped and counted, but an update with no valid entries is rejected and leaves the previous file in use. Each source has its own last-success timestamp and health check; sources older than the fixed 72-hour freshness limit report `degraded`, as do sources that have never loaded. Configured CVE feeds use the same HTTPS-only, pinned-public-address policy.
@@ -302,11 +301,10 @@ or destination, and no inbound proxy listener is exposed.
 Block or allow traffic from specific countries (as a risk signal, not the sole gate):
 
 ```yaml
-server:
-  geoip:
-    deny_countries:
-      - CN
-      - RU
+geoip:
+  deny_countries:
+    - CN
+    - RU
 ```
 
 GeoIP is always active and has no operator enable/disable setting. Its ASN,
