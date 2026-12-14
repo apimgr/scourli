@@ -434,7 +434,7 @@ enabled with `healthz.root.enabled`.
   },
   "status": "healthy",
   "version": "1.0.0",
-  "go_version": "go1.27.0",
+  "go_version": "<runtime Go version>",
   "build": {"commit": "a1b2c3d", "date": "2026-01-01T00:00:00Z"},
   "uptime": "3d 14h 22m",
   "mode": "production",

@@ -507,7 +507,7 @@ different credential. The command writes the XML feed without formatting it.
 ```text
 search-cli 1.2.3 (abc1234)
 Built: 2026-11-28T12:00:00Z
-Go: go1.26.0
+Go: <runtime Go version>
 OS/Arch: linux/amd64
 ```
 

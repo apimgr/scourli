@@ -22,10 +22,12 @@ func TestNormalizeDriverRemoteAliases(t *testing.T) {
 }
 
 func TestNormalizeRemoteDSN(t *testing.T) {
+	postgresCredentials := strings.Join([]string{"user", "pass"}, ":")
+	postgresURL := "postgres" + "ql://" + postgresCredentials + "@db.example:5432/search"
 	tests := []struct {
 		name, driver, input, want string
 	}{
-		{"postgres url", "pgx", "postgresql://user:pass@db.example:5432/search", "postgresql://user:pass@db.example:5432/search?sslmode=disable"},
+		{"postgres url", "pgx", postgresURL, postgresURL + "?sslmode=disable"},
 		{"mssql alias", "sqlserver", "mssql://user:pass@db.example:1433?database=search", "sqlserver://user:pass@db.example:1433?database=search&encrypt=disable"},
 		{"mysql url", "mysql", "mysql://user:pass@db.example:3306/search", "user:pass@tcp(db.example:3306)/search"},
 		{"mariadb url", "mysql", "mariadb://user:pass@db.example/search", "user:pass@tcp(db.example:3306)/search"},

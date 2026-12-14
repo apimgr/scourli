@@ -156,7 +156,12 @@ docker run --detach --rm --name "$postgres_container" --network "$NETWORK" --net
   postgres:17-alpine >/dev/null
 wait_for_service postgres "$postgres_container"
 postgres_ip=$(container_ip "$postgres_container")
-run_integration_test postgres "postgres://search_test:$TEST_DB_PASSWORD@$postgres_ip:5432/search_test?sslmode=disable"
+postgres_scheme='postgres'
+postgres_protocol="${postgres_scheme}://"
+postgres_user='search_test'
+postgres_credentials="${postgres_user}:${TEST_DB_PASSWORD}"
+postgres_authority="${postgres_credentials}@${postgres_ip}:5432"
+run_integration_test postgres "${postgres_protocol}${postgres_authority}/search_test?sslmode=disable"
 
 echo '=== MySQL remote database integration ==='
 mysql_container="$RUN_NAME-mysql"

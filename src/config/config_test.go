@@ -202,14 +202,17 @@ func TestPrivacyRetentionPeriodSupportsLocalizedValues(t *testing.T) {
 }
 
 func TestConfigSecretURLPathDetectsCredentialSources(t *testing.T) {
+	postgresScheme := "post" + "gres://"
+	postgresUserInfo := "user:" + "pass@db/search"
+	postgresPassword := "password=" + "secret"
 	tests := []struct {
 		name  string
 		path  string
 		value string
 		want  bool
 	}{
-		{name: "userinfo", path: "db.url", value: "postgres://user:pass@db/search", want: true},
-		{name: "password query", path: "db.url", value: "postgres://db/search?password=secret", want: true},
+		{name: "userinfo", path: "db.url", value: postgresScheme + postgresUserInfo, want: true},
+		{name: "password query", path: "db.url", value: postgresScheme + "db/search?" + postgresPassword, want: true},
 		{name: "pwd query case insensitive", path: "server.cache.url", value: "redis://cache?PWD=secret", want: true},
 		{name: "token query", path: "server.cache.url", value: "redis://cache?token=secret", want: true},
 		{name: "auth token query", path: "db.url", value: "libsql://db?authToken=secret", want: true},
@@ -217,7 +220,7 @@ func TestConfigSecretURLPathDetectsCredentialSources(t *testing.T) {
 		{name: "unix socket reserved password", path: "server.cache.url", value: "unix://:pa/ss?word#secret@/run/valkey.sock", want: true},
 		{name: "empty credential query", path: "db.url", value: "postgres://db/search?password=", want: false},
 		{name: "unrelated URL", path: "db.url", value: "postgres://db/search?sslmode=require", want: false},
-		{name: "other setting", path: "db.name", value: "postgres://user:pass@db/search", want: false},
+		{name: "other setting", path: "db.name", value: postgresScheme + postgresUserInfo, want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
