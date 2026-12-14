@@ -21,7 +21,7 @@ over client detection.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/healthz` | GET | Optional public health alias; enabled by `server.healthz.root.enabled` |
+| `/healthz` | GET | Optional public health alias; enabled by `healthz.root.enabled` |
 | `/server/docs/swagger` | GET | Swagger UI |
 | `/api/v1/server/swagger` | GET | Versioned OpenAPI specification (JSON) |
 | `/api/v1` | GET | Versioned API discovery document; same envelope as `/api/autodiscover` |
@@ -288,8 +288,8 @@ boolean vocabulary (for example, `"true"`, `"yes"`, or `"1"`). Invalid values
 return HTTP 400 with a field validation error.
 
 `GET /api/v1/server/dpo` is public and always returns the standard success
-envelope. Its `email` uses `server.contact.dpo.email`, falling back to
-`server.contact.general.email`; it is an empty string when neither is set.
+envelope. Its `email` uses `contact.dpo.email`, falling back to
+`contact.general.email`; it is an empty string when neither is set.
 The response never exposes the admin address. The matching HTML page is
 `/server/dpo`.
 
@@ -412,7 +412,7 @@ endpoint identifies the credential class but does not grant operator access.
 
 Get server health status. This endpoint is public and also available at
 `/server/healthz`. The root `/healthz` alias is disabled by default and can be
-enabled with `server.healthz.root.enabled`.
+enabled with `healthz.root.enabled`.
 
 **Response:**
 
@@ -553,7 +553,7 @@ any already-valid owner token receives `409`. `DELETE
 `{"confirm":"<last four characters>"}`. It atomically deletes the owner, tokens,
 and resources, returning deleted `tokens` and `resources` counts. A missing or
 incorrect confirmation returns `400` and changes nothing. Sensitive issue,
-reveal, rotate, and primary revoke requests use `server.rate_limit.strict`.
+reveal, rotate, and primary revoke requests use `limit.strict`.
 Primary reveal and rotate responses also return their raw credential as
 `data.owner_token` and set `Cache-Control: no-store`.
 Creating a linked token returns the new raw credential once in
@@ -680,7 +680,7 @@ Valkey/Redis when configured. The `Retry-After` value is the number of seconds
 until the active window boundary; reporting endpoints return an empty 429 body.
 
 Rate-limited responses include `Retry-After`. Configure limits through
-`server.rate_limit` in `server.yml`; see [Configuration](configuration.md).
+`limit` in `server.yml`; see [Configuration](configuration.md).
 
 ## Error Responses
 

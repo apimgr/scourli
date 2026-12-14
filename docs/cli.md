@@ -259,7 +259,7 @@ DNS provider credentials. The previous key is stored wrapped in the database
 for a 30-day grace period; interrupted migrations resume at server startup.
 Another rotation is refused while that grace period is active.
 
-Backup creation uses `server.backup.encryption_password` from `secrets.yml`
+Backup creation uses `backup.encryption.password` from `secrets.yml`
 without prompting. Testing or restoring an encrypted archive prompts for that
 archive's password.
 
@@ -279,7 +279,7 @@ unless `--include-data` and `--include-ssl` are supplied. Referenced cache TLS
 files and external manually configured server certificates are included
 automatically.
 The backup copy of `secrets.yml` blanks `server.token` and
-`server.backup.encryption_password`; other configured credentials remain
+`backup.encryption.password`; other configured credentials remain
 available for restoring service configuration. Restore preserves the target
 server's operator token and does not import an archived token. If the target
 has no operator token, it remains blank so startup can generate a new one.
@@ -335,7 +335,7 @@ logical CPU count. A running search can be cancelled, and candidates already
 found remain available to apply.
 
 Email testing requires configured SMTP. The recipient defaults to
-`server.notifications.email.reply_to`; `--to ADDRESS` overrides it. The
+`notify.email.reply_to`; `--to ADDRESS` overrides it. The
 `--dry-run` option previews and validates every built-in and configured email
 template without connecting to SMTP.
 

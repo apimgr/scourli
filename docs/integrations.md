@@ -150,9 +150,9 @@ token.
 Search exposes Prometheus and Grafana dashboard services under
 `/server/metrics`, `/api/v1/server/metrics`, `/api/metrics`, and (by default)
 `/metrics`. Metrics are enabled by default, but each service requires its own
-bearer token. Configure `server.metrics.auth.tokens.prometheus` for Prometheus,
-`server.metrics.auth.tokens.grafana` for the dashboard, and
-`server.metrics.auth.tokens.loki` for outbound Loki delivery status. Keep all metrics
+bearer token. Configure `metrics.prometheus.token` for Prometheus,
+`metrics.grafana.token` for the dashboard, and
+`metrics.loki.token.pull` for outbound Loki delivery status. Keep all metrics
 endpoints internal and do not expose them through a public reverse proxy.
 The `/server/metrics/loki` endpoint returns local delivery status only and never
 probes Loki or returns log lines, destination URLs, or credentials.
@@ -181,7 +181,7 @@ scrape_configs:
 
 The token is sent in the `Authorization` header. Empty service tokens disable
 that service and return `403`; query-string tokens are not accepted. The
-`server.metrics.auth.allow_unauthenticated` escape hatch is only for a
+`metrics.allow_unauthenticated` escape hatch is only for a
 firewalled internal network. See [Configuration](configuration.md) for all
 metrics settings.
 

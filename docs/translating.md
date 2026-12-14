@@ -36,7 +36,7 @@ translation credits without contributor consent.
 Anyone may contribute. Open a pull request with one locale file, or send that
 file to the maintainer. Updating an existing language follows the same process:
 edit only `src/common/i18n/locales/{lang}.json`. Adding a new language also
-requires its registry and `config.server.i18n.available_languages` entries;
+requires its registry and `i18n.available_languages` entries;
 see [Configuration](configuration.md) and [Development](development.md).
 
 Locale files use UTF-8 JSON with the same structure and key order as `en.json`,

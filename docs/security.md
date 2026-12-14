@@ -79,8 +79,8 @@ data-URL images before the template marks the content safe.
 
 ### Privacy
 
-- **Privacy-aware access logs** — paths are logged without query strings or client IPs
-- **Security and audit logs** — selected abuse and authentication events include a client IP and may include a user agent for operator investigation
+- **Full client IP retention** — access, security, audit, rate-limit, and abuse records retain the full normalized client IP; IPv6 addresses are never truncated or grouped by prefix
+- **No third-party IP sharing** — client IPs are not sent to third parties; privacy controls and retention policies govern the stored records
 - **Debug logging** — request-body and SQL logging can expose sensitive data and should only be enabled in a controlled environment
 - **No user tracking** — no analytics, no fingerprinting
 - **Consent controls** — visitors can change preference and analytics consent from the privacy page; the granular dialog also submits as a normal form when JavaScript is unavailable
@@ -94,14 +94,13 @@ data-URL images before the template marks the content safe.
 Always use SSL in production:
 
 ```yaml
-server:
-  ssl:
+ssl:
+  enabled: true
+  letsencrypt:
     enabled: true
-    letsencrypt:
-      enabled: true
-      email: "operator@example.com"
-      domains:
-        - "search.example.com"
+    email: "operator@example.com"
+    domains:
+      - "search.example.com"
 ```
 
 ### Operator Token
@@ -113,7 +112,7 @@ chmod 600 /etc/apimgr/search/secrets.yml
 ```
 
 Backups include `secrets.yml` so restored instances retain their credentials,
-but blank `server.token` and `server.backup.encryption_password` in the archive.
+but blank `server.token` and `backup.encryption.password` in the archive.
 Restore keeps the target instance's operator token; if there is none, startup
 generates a fresh token.
 
@@ -122,18 +121,17 @@ generates a fresh token.
 Rate limiting is always on. Configure its limits:
 
 ```yaml
-server:
-  rate_limit:
-    read:
-      requests: 120
-      window: 60
-    write:
-      requests: 10
-      window: 60
-    health:
-      requests: 120
-      window: 60
-    global_burst: 240
+limit:
+  read:
+    requests: 120
+    window: 60
+  write:
+    requests: 10
+    window: 60
+  health:
+    requests: 120
+    window: 60
+  global_burst: 240
 ```
 
 Anonymous requests are limited per IP and valid Bearer tokens per token.
@@ -144,7 +142,7 @@ uses atomic updates with persisted-memory fallback during an outage.
 
 ### IP and Domain Blocklists
 
-Missing enabled blocklist and CVE data is queued for a first-run refresh after the HTTP listener is ready; the refresh does not delay startup. GeoIP databases are loaded or downloaded during initialization and refreshed weekly by the built-in scheduler; blocklists refresh daily. The built-in `firehol_level1` source always filters IP addresses and CIDR ranges. Add operator-managed feeds under `server.security.blocklists.extra_sources` in `server.yml`:
+Missing enabled blocklist and CVE data is queued for a first-run refresh after the HTTP listener is ready; the refresh does not delay startup. GeoIP databases are loaded or downloaded during initialization and refreshed weekly by the built-in scheduler; blocklists refresh daily. The built-in `firehol_level1` source always filters IP addresses and CIDR ranges. Add operator-managed feeds under `security.blocklists.extra_sources` in `server.yml`:
 
 ```yaml
 server:
@@ -272,7 +270,7 @@ environment.
 
 For enhanced privacy, Search automatically starts and manages an isolated Tor
 process for its hidden service when a Tor binary is found on `PATH` or configured
-in `server.tor.binary`. It does not attach to or manage the machine's system Tor
+in `tor.binary`. It does not attach to or manage the machine's system Tor
 daemon. Install the Tor binary on the deployment machine yourself:
 
 Run the package-manager command on the host yourself — not by AI. Install Tor
@@ -288,7 +286,7 @@ search
 
 The .onion address is displayed in the startup banner.
 
-When `server.tor.use_network` is enabled, Search routes its application-owned
+When `tor.use_network` is enabled, Search routes its application-owned
 search-engine requests through the managed Tor SOCKS listener and fails those
 requests closed if Tor is unavailable. Requests to destinations supplied by a
 visitor, including favicon lookup and image proxying, use their separate
@@ -313,9 +311,9 @@ server:
 
 GeoIP is always active and has no operator enable/disable setting. Its ASN,
 country, and city databases load from `{data_dir}/security/geoip/`; legacy
-`server.geoip.enabled` values are discarded during configuration migration.
+`geoip.enabled` values are discarded during configuration migration.
 
-Use `allow_countries` instead to allow only the listed ISO 3166-1 alpha-2 codes. If both lists are configured, `allow_countries` takes precedence. Both lists are empty by default. Named country-list presets may be stored under `server.geoip.presets` for reuse, but saving a preset never applies it: copy the codes into the deny or allow list and review them before saving. Presets are edited in `server.yml`; there is no preset API or bundled regulatory list.
+Use `allow_countries` instead to allow only the listed ISO 3166-1 alpha-2 codes. If both lists are configured, `allow_countries` takes precedence. Both lists are empty by default. Named country-list presets may be stored under `geoip.presets` for reuse, but saving a preset never applies it: copy the codes into the deny or allow list and review them before saving. Presets are edited in `server.yml`; there is no preset API or bundled regulatory list.
 
 Country data comes from the ip-location-db GitHub release assets. Downloads are validated as MMDB files using their type, metadata, and a known public IP lookup; upstream checksum files are not used because they can mismatch the database. A failed or invalid download preserves the installed database and marks that GeoIP check degraded. GeoIP lookup failures fail open and do not bypass authentication or other security checks.
 
