@@ -3,22 +3,38 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Expose internal `/debug/*`, metrics, or Tor control routes in OpenAPI.
-- Skip request validation, authorization, or consistent error envelopes.
-- Drift route definitions, OpenAPI, GraphQL, and server behavior.
+- Publish internal/debug, metrics, health-control, or Tor-control routes in public OpenAPI/GraphQL inventories.
+- Skip server-side input validation, authentication, authorization, or the canonical error envelope.
+- Let route registration, handler behavior, OpenAPI, GraphQL, tests, and docs drift apart.
+- Expose operator/owner data through public GraphQL or weaken TLS certificate validation.
 
 ## CRITICAL - ALWAYS DO
-- Follow the canonical versioned API route patterns and access rules.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Document every public route with correct methods, schemas, and responses.
-- Keep TLS and Let's Encrypt configuration secure and operator-controlled.
-- Keep GraphQL public and read-only; operator and owner data stays REST-only.
+- Follow the exact health/version responses, API version, route naming, methods, content negotiation, schemas, and status codes from the current PARTs.
+- Keep route and parameter inventories authoritative; update generated OpenAPI/GraphQL and their tests with each API change.
+- Keep public GraphQL read-only and limited to the specified public data; operator and owner actions remain REST-only.
+- Make TLS and certificate automation operator-configured, secure, and compatible with the specified ACME/Let's Encrypt flow.
+- Validate request size, content type, body, query, and path parameters before handling.
 
-## Key rules
-- The server owns API work; clients consume the server contract.
-- Internal routes remain internal and must be excluded from served/generated OpenAPI.
-- Treat documented one-off POST actions as the only exception to noun-only routes; keep route inventory, OpenAPI, GraphQL, and handlers aligned.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| What is the public API version? | Use the single current AI.md-defined version and path prefix. | PART 13, 14 |
+| Where are operator/owner actions exposed? | Versioned REST routes with the specified access controls. | PART 14 |
+| Is public GraphQL writable? | No; it is read-only and excludes protected data. | PART 14 |
+| Who controls TLS and Let's Encrypt? | The operator through the documented configuration. | PART 15 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| Public route | API/page route intentionally exposed to visitors |
+| Internal route | Operational endpoint excluded from public schema and docs |
+| Content negotiation | Selecting the defined representation based on request headers/path |
+| ACME | Certificate automation protocol used by the documented Let's Encrypt flow |
 
+## QUICK REFERENCE
+- Trace route registry → middleware → handler → schema → tests → docs.
+- Keep health/version metadata consistent across binaries, API, and deployment surfaces.
+- This file is a concise index; read the current complete applicable AI.md PARTs before acting.
+
+---
 For complete details, see AI.md PART 13, 14, 15.

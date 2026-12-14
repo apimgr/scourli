@@ -3,21 +3,36 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Place a Dockerfile in the repository root.
-- Add a `USER` directive or create a user in the Dockerfile; the binary starts as root and drops privileges after initialization.
-- Put build/runtime secrets in image layers.
+- Put Dockerfiles outside `docker/` or add a root-level Dockerfile.
+- Create a Docker user or `USER` directive when the server must start privileged for its specified initialization/drop flow.
+- Put secrets in image layers, build arguments, labels, or committed Compose defaults.
+- Publish production images from a local Makefile target.
 
 ## CRITICAL - ALWAYS DO
-- Store Docker build files under `docker/` and follow the multi-stage image requirements.
-- Start the application container as root so the binary can initialize permissions and drop privileges itself; keep runtime dependencies minimal and configure health checks.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Keep compose, image labels, build args, and docs consistent with the actual image.
+- Follow the current multi-stage Dockerfile, target, tag, label, port, health-check, and runtime contracts in PART 26.
+- Start the application as required for its own initialization and privilege drop; do not replace its process behavior with container-only privilege handling.
+- Keep runtime dependencies minimal and use the specified image health command and status semantics.
+- Keep Compose, image checks, deployment examples, security guidance, and actual image behavior synchronized.
+- Verify runtime behavior and Tor health with the prescribed image checks.
 
-## Key rules
-- Build locally without publishing; CI owns image publication.
-- Verify the produced image using the project image checks.
-- The container health command invokes the server binary with `--status`, as specified in PART 26; preserve PART 13's status exit semantics.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| Where do Dockerfiles live? | Under `docker/`. | PART 26 |
+| Who publishes images? | CI workflows; local Makefile builds do not publish. | PART 26, 27 |
+| How is container health checked? | Run the server's specified `--status` command. | PART 13, 26 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| Image target | The documented production or devel image build target |
+| Runtime image | Multi-stage image containing the built binary and required runtime files |
+| Health check | Container probe using the server's status contract |
 
+## QUICK REFERENCE
+- Keep image construction reproducible and secrets out of layers.
+- Run image/runtime tests through the project gate and clean task-owned containers afterward.
+- This file is a concise index; read the current complete applicable AI.md PART before acting.
+
+---
 For complete details, see AI.md PART 26.

@@ -3,21 +3,40 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Use Makefile targets in CI/CD.
-- Skip supported provider/platform workflows, security checks, or release verification.
-- Embed credentials or use mutable third-party actions without the prescribed pinning.
+- Call Makefile targets from CI.
+- Omit a required provider workflow, security gate, supported platform, or release artifact.
+- Use mutable third-party GitHub Actions refs, excessive permissions, or secrets on untrusted fork code.
+- Allow CI to publish credentials or release content containing unexpanded variables/placeholders.
+- Exclude hand-written source from secret scanning or silently allow unverified findings.
 
 ## CRITICAL - ALWAYS DO
-- Use explicit toolchain-container commands in workflows.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Keep CI behavior aligned across supported providers and use least-privilege permissions.
-- Build/test all required platforms and publish only through the documented workflows.
+- Keep GitHub Actions, Gitea Actions, Forgejo Actions, GitLab CI, and Jenkins behavior aligned with PART 27.
+- Use explicit commands, the documented Go/Docker toolchain, `CGO_ENABLED=0`, `GOFLAGS=-buildvcs=false`, and the canonical external cache paths.
+- Use least-privilege job permissions and full-SHA pins for third-party GitHub Actions.
+- Build all required targets and verify release checksums, SBOMs, notes, and provenance where supported.
+- Run secret scanning on code-changing push/PR ranges and the scheduled full-history scan with AI.md's verified/unknown policy and narrow exclusions.
+- Verify CI after every push and resolve failures before reporting completion.
 
-## Key rules
-- Workflows must match current project commands and generated artifact names.
-- Use the canonical per-project Go cache paths in each toolchain container; provider persistence is optional and cold builds must work.
-- Check CI runs after a push and resolve failures before reporting completion.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| Can CI invoke Makefile targets? | No; spell out commands in each workflow. | PART 25, 27 |
+| Which providers are required? | GitHub, Gitea, Forgejo, GitLab, and Jenkins. | PART 27 |
+| What is allowed in `.github/trufflehog-exclude.txt`? | Only the specified files/fixtures with documented reasons; never hand-written source. | PART 27, Secret Scan Job |
+| What blocks a range secret scan? | Verified and unknown findings; inspect and inline-allowlist only reviewed true false positives. | PART 27 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| Range scan | Secret scan of commits in a push/PR range; unknown findings block |
+| Full-history scan | Scheduled/new-branch scan; verified findings block and unverified noise is reported |
+| Generated-text guard | Workflow check preventing unresolved variables or spec placeholders from reaching releases |
+| Ephemeral runner | Disposable CI worker that does not persist project execution state |
 
+## QUICK REFERENCE
+- Keep provider workflows in parity; only provider-specific syntax may differ.
+- Check job results and external CI status after pushing.
+- This file is a concise index; read the current complete applicable AI.md PART before acting.
+
+---
 For complete details, see AI.md PART 27.

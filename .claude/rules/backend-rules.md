@@ -3,23 +3,41 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Leak internal errors, credentials, tokens, or sensitive request data.
-- Use bcrypt for configuration/backup passwords or store those passwords in plaintext.
-- Make Tor/I2P required for normal server startup.
-- Hold shared state locks across network requests, retries, or backoff waits.
+- Leak raw errors, credentials, tokens, private request data, or secret-bearing URLs to clients or logs.
+- Use bcrypt, plaintext credential storage, unparameterized queries, or non-constant-time credential comparisons.
+- Hold shared state locks during network requests, retries, or backoff waits.
+- Let an invalid remote database configuration silently fall back to SQLite or another driver.
+- Make Tor or I2P a required condition for normal application startup or turn the proxy into a visitor-selected relay.
 
 ## CRITICAL - ALWAYS DO
-- Validate all input server-side, use typed errors, and apply the prescribed cache behavior.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Use the canonical database schema, migrations, and transaction boundaries.
-- Hash login passwords with Argon2id; encrypt backup passwords at rest; hash API tokens with SHA-256.
-- Auto-enable Tor support when its binary is found; follow the specified I2P defaults.
+- Use the PART 9 error envelope, status, retry, cache TTL, invalidation, and failure behavior.
+- Keep all database operations parameterized and behind the specified store/schema/migration layer.
+- Support SQLite plus only the remote drivers and aliases listed in PART 10; remote drivers use the specified local SQLite mirror and recovery behavior.
+- Hash account login passwords with Argon2id where accounts exist, encrypt backup passwords at rest, and hash API tokens with SHA-256.
+- Redact secrets from diagnostics; apply CSRF, XSS, SSRF, IDOR, and path-traversal protections.
+- Enable Tor by default when its binary is available; keep I2P off by default outside the specified container mode and require its documented provider/SAM configuration.
 
-## Key rules
-- Follow PART 9 error handling and cache TTL/invalidation requirements.
-- Keep database access behind the specified data layer and secure secret rotation.
-- Treat operator backup passwords as encryption key material and redact them; hash API tokens with SHA-256.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| How are login passwords stored? | Argon2id hashes, only where login accounts are defined. | PART 11 |
+| How are backup passwords stored? | Encrypted at rest; never plaintext or hashed as a substitute. | PART 11 |
+| How are API tokens stored? | SHA-256 hash, with raw values delivered only as specified. | PART 11 |
+| Does a remote database failure switch to SQLite? | No; follow the specified failure and recovery behavior. | PART 10 |
+| Is Tor/I2P required for startup? | No; follow their independent defaults and provider availability. | PART 31 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| Typed error | Stable internal error category mapped to the specified public response |
+| Local mirror | SQLite copy used by remote database drivers under the configured data path |
+| Operator token | Server-management credential handled under PART 11's token rules |
+| Tor hidden service | Optional inbound onion service and application-owned outbound SOCKS support |
 
+## QUICK REFERENCE
+- Read the relevant security, database, and overlay-network subsection before changing any of these flows.
+- Validate and authorize on the server; never trust client state for security decisions.
+- This file is a concise index; read the current complete applicable AI.md PARTs before acting.
+
+---
 For complete details, see AI.md PART 9, 10, 11, 31.

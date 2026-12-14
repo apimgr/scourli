@@ -3,23 +3,38 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Enable CGO or build Go binaries on the host.
-- Omit required server/client flags, version metadata, or supported platforms.
-- Implement client-side application behavior that belongs in the server.
+- Enable CGO or build Go binaries directly on the host.
+- Omit the required companion client, supported target, canonical name, or specified CLI behavior.
+- Hardcode a Go version in docs/examples or embed build metadata outside the AI.md allowlist.
+- Make the client assume the official website is a running server.
 
 ## CRITICAL - ALWAYS DO
-- Build with `CGO_ENABLED=0` in the prescribed toolchain container.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Provide the `search` server and required `search-cli` companion.
-- Keep CLI behavior, help, errors, and completion surfaces consistent with the spec.
+- Build with `CGO_ENABLED=0` in the prescribed Go container and `GOFLAGS=-buildvcs=false`.
+- Provide the `search` server and required `search-cli` client; follow each binary's CLI, help, output, error, and config contract.
+- Build all eight OS/architecture combinations required by PART 7.
+- Embed only the specified version, commit, build epoch, and official-site fields; derive runtime date as specified.
+- Keep client commands aligned across CLI, TUI, and GUI where PART 32 requires shared behavior.
+- Protect client configuration paths and files with exact OS-specific permissions; use explicit configured server URLs.
 
-## Key rules
-- Build all 8 OS/architecture combinations listed in PART 7.
-- Use the canonical binary names and embed only allowed build metadata.
-- Keep server processing authoritative; the client presents server results.
-- Resolve client connections from explicit/configured server URLs; never assume the project's official website is a running API server.
-- Protect the CLI config directory and file with the exact permissions required by PART 32.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| What binaries are required? | `search` and `search-cli`. | PART 7, 8, 32 |
+| Which targets are built? | Linux, macOS, Windows, and FreeBSD, each for amd64 and arm64. | PART 7 |
+| Where are Go builds run? | In the maintained Go toolchain container with CGO disabled. | PART 7 |
+| Does the client contact the official website by default? | No; use the explicit/configured server URL. | PART 32 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| Server | Main `search` binary, runs as the service |
+| Client | Required `search-cli` binary, with the PART 32 CLI/TUI/GUI surfaces |
+| Build epoch | Canonical embedded build timestamp input used to derive runtime build date |
 
+## QUICK REFERENCE
+- Keep flags, help, completions, errors, translations, and docs synchronized.
+- Read PART 32 before changing client commands or mode-specific behavior.
+- This file is a concise index; read the current complete applicable AI.md PARTs before acting.
+
+---
 For complete details, see AI.md PART 7, 8, 32.

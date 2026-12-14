@@ -3,22 +3,40 @@
 ⚠️ **These rules are NON-NEGOTIABLE. Violations are bugs.** ⚠️
 
 ## CRITICAL - NEVER DO
-- Use a YAML config filename other than `server.yml`.
-- Hardcode developer defaults or silently accept invalid configuration.
-- Store secrets in plaintext or bypass the canonical secret handling.
+- Invent keys, defaults, environment overrides, or precedence.
+- Store secrets in `server.yml`, expose runtime configuration through an API/admin UI, or read unlisted environment variables as overrides.
+- Silently replace an invalid configured value with a different valid value.
+- Write configuration, secret, cache, or data files outside the specified paths or permissions.
 
 ## CRITICAL - ALWAYS DO
-- Use the exact configuration keys and documented defaults from the current AI.md PART 5 key reference; `server.*` is limited to process identity settings.
-- Write specification-based regression tests before implementation; preserve existing behavior while changing its form.
-- Validate configuration at startup and on reload; keep all settings configurable.
-- Support hot reload through the specified file watcher and preserve safe migration behavior.
+- Use the exact keys, types, defaults, and allowed values in the current AI.md PART 5 reference.
+- Keep `server.yml`, `server.d/` drop-ins, and `secrets.yml` as the file-only configuration surfaces; reload them using the specified file watcher.
+- Follow AI.md's closed environment-variable list and read-time/precedence rules; every-start variables override files, init-only values seed files once.
+- Validate all values and cross-field constraints at startup and reload; surface configuration errors through the specified health/readiness behavior.
+- Preserve safe migration behavior and align sample config, docs, schema, and tests.
+- Follow mode-specific behavior from PART 6 and process identity/privilege boundaries from PART 12.
 
-## Key rules
-- File config is `{config_dir}/server.yml`; split config follows the specified drop-in rules.
-- On privileged Windows installs, `{config_dir}` is `%PROGRAMDATA%\{internal_org}\{internal_name}\config`; data remains under its separate `data` directory.
-- Environment variables and CLI overrides follow the precedence defined in PART 5.
-- Keep sample config, docs, migrations, and runtime schema aligned.
+## KEY DECISIONS (pre-answered)
+| Question | Answer | Spec Reference |
+|----------|--------|----------------|
+| Is there a runtime configuration API or admin UI? | No; configuration is file-only. | PART 5 |
+| Where do secrets go? | `secrets.yml` with the specified restrictive permissions. | PART 5 |
+| Can any environment variable override any setting? | No; only the exact declared variables and documented operator references apply. | PART 5 |
+| How are application modes selected? | By the documented mode detection and precedence, never by guessed defaults. | PART 6 |
 
-- This file is a concise navigation summary; read the complete current applicable AI.md PARTs and follow their cross-references before making changes.
+## TERMINOLOGY
+| Term | Meaning |
+|------|---------|
+| `server.yml` | Main operator-managed configuration file |
+| `server.d/` | Supported configuration drop-ins |
+| `secrets.yml` | Separate file for secret values |
+| Init-only variable | Read once to seed configuration; subsequent changes do not override files |
+| Every-start variable | Read each start and has the documented precedence over file values |
 
+## QUICK REFERENCE
+- Read the PART 5 key reference before changing configuration behavior.
+- Preserve exact path, ownership, mode, reload, and migration requirements.
+- This file is a concise index; read the current complete applicable AI.md PARTs before acting.
+
+---
 For complete details, see AI.md PART 5, 6, 12.
