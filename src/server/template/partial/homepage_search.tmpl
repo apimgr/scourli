@@ -1,26 +1,23 @@
 {{define "homepage_search"}}
-<form action="{{ path "/search" }}" method="GET" class="search-form home-search" id="searchForm">
-  <noscript class="search-form__fallback">
-    <label for="nojs-category">{{t "search.category"}}</label>
-    <select id="nojs-category" name="category" class="search-form__fallback-select">
-      <option value="general">{{t "preferences.default_category_general"}}</option>
-      <option value="images">{{t "search.categories.images"}}</option>
-      <option value="videos">{{t "search.categories.videos"}}</option>
-      <option value="news">{{t "search.categories.news"}}</option>
-      <option value="maps">{{t "search.categories.maps"}}</option>
-      <option value="files">{{t "search.categories.files"}}</option>
-      <option value="music">{{t "preferences.default_category_music"}}</option>
-      <option value="science">{{t "search.categories.science"}}</option>
-      <option value="it">{{t "search.categories.it"}}</option>
-      <option value="social">{{t "search.categories.social"}}</option>
-    </select>
-  </noscript>
-  <input type="hidden" name="category" id="categoryInput" value="{{default "general" .Category}}">
+<form action="{{ path "/search" }}" method="GET" class="search-form home-search" id="searchForm" role="search">
   {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
   <div class="search-box">
-    <input type="text" name="q" id="searchQuery" placeholder="{{t "home.search_placeholder"}}" aria-label="{{t "common.search"}}" autofocus required autocomplete="off" spellcheck="true" class="search-input">
-    <button type="button" class="advanced-search-trigger" aria-label="{{t "search.advanced"}}" id="advancedSearchBtn">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="search-form-row">
+      <label class="visually-hidden" for="searchQuery">{{t "common.search"}}</label>
+      <input type="search" name="q" id="searchQuery" list="search-suggestions" placeholder="{{t "home.search_placeholder"}}" enterkeyhint="search" autofocus required autocomplete="off" spellcheck="true" class="input search-form-input search-input">
+      <datalist id="search-suggestions">
+        <option data-suggestion-template value=""></option>
+        {{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}
+      </datalist>
+      <button type="submit" class="btn btn-primary search-btn" aria-label="{{t "search.button"}}" data-loading-text="{{t "common.loading"}}">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.35-4.35"></path>
+        </svg>
+      </button>
+    </div>
+    <button type="button" class="advanced-search-trigger" aria-label="{{t "search.advanced"}}" popovertarget="advanced-search-fallback">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
         <circle cx="11" cy="8" r="2"></circle>
         <path d="M11 10v5"></path>
         <circle cx="11" cy="19" r="2"></circle>
@@ -31,60 +28,26 @@
         <path d="M17 14v5M17 10V5"></path>
       </svg>
     </button>
-    <button type="submit" class="search-btn" aria-label="{{t "search.button"}}">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="11" cy="11" r="8"></circle>
-        <path d="m21 21-4.35-4.35"></path>
-      </svg>
-    </button>
   </div>
 
-  <div class="category-tabs" role="tablist">
-    <button type="button" class="category-tab" data-category="general" role="tab" aria-selected="{{if eq .Category "general"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg>
-      <span class="tab-text">{{t "preferences.default_category_general"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="images" role="tab" aria-selected="{{if eq .Category "images"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
-      <span class="tab-text">{{t "search.categories.images"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="videos" role="tab" aria-selected="{{if eq .Category "videos"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"></rect><path d="m16 10 5-3v10l-5-3z"></path></svg>
-      <span class="tab-text">{{t "search.categories.videos"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="news" role="tab" aria-selected="{{if eq .Category "news"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M7 8h4v4H7zM14 8h4M14 12h4M7 16h11"></path></svg>
-      <span class="tab-text">{{t "search.categories.news"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="maps" role="tab" aria-selected="{{if eq .Category "maps"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"></path></svg>
-      <span class="tab-text">{{t "search.categories.maps"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="files" role="tab" aria-selected="{{if eq .Category "files"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>
-      <span class="tab-text">{{t "search.categories.files"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="music" role="tab" aria-selected="{{if eq .Category "music"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-      <span class="tab-text">{{t "preferences.default_category_music"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="science" role="tab" aria-selected="{{if eq .Category "science"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"></path></svg>
-      <span class="tab-text">{{t "search.categories.science"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="it" role="tab" aria-selected="{{if eq .Category "it"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="1"></rect><path d="M2 21h20M9 17l-1 4m7-4 1 4"></path></svg>
-      <span class="tab-text">{{t "search.categories.it"}}</span>
-    </button>
-    <button type="button" class="category-tab" data-category="social" role="tab" aria-selected="{{if eq .Category "social"}}true{{else}}false{{end}}">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"></path></svg>
-      <span class="tab-text">{{t "search.categories.social"}}</span>
-    </button>
-  </div>
+  <label class="form-group" for="categoryInput">{{t "search.category"}}
+    <select class="input" name="category" id="categoryInput">
+      <option value="general"{{if eq .Category "general"}} selected{{end}}>{{t "preferences.default_category_general"}}</option>
+      <option value="images"{{if eq .Category "images"}} selected{{end}}>{{t "search.categories.images"}}</option>
+      <option value="videos"{{if eq .Category "videos"}} selected{{end}}>{{t "search.categories.videos"}}</option>
+      <option value="news"{{if eq .Category "news"}} selected{{end}}>{{t "search.categories.news"}}</option>
+      <option value="maps"{{if eq .Category "maps"}} selected{{end}}>{{t "search.categories.maps"}}</option>
+      <option value="files"{{if eq .Category "files"}} selected{{end}}>{{t "search.categories.files"}}</option>
+      <option value="music"{{if eq .Category "music"}} selected{{end}}>{{t "preferences.default_category_music"}}</option>
+      <option value="science"{{if eq .Category "science"}} selected{{end}}>{{t "search.categories.science"}}</option>
+      <option value="it"{{if eq .Category "it"}} selected{{end}}>{{t "search.categories.it"}}</option>
+      <option value="social"{{if eq .Category "social"}} selected{{end}}>{{t "search.categories.social"}}</option>
+    </select>
+  </label>
 </form>
 
-<noscript>
-  <form action="{{ path "/search" }}" method="GET" class="advanced-search-fallback">
+<div id="advanced-search-fallback" class="advanced-search-fallback" popover>
+  <form action="{{ path "/search" }}" method="GET">
     <h2 class="advanced-search-fallback-title">{{t "search.advanced"}}</h2>
     <input type="hidden" name="category" value="general">
     {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
@@ -144,6 +107,7 @@
       <option value="in">{{t "search.advanced_modal.region_in"}}</option>
     </select>
     <button type="submit" class="btn btn-primary">{{t "search.button"}}</button>
+    <button type="button" class="btn btn-secondary" popovertarget="advanced-search-fallback" popovertargetaction="hide">{{t "common.close"}}</button>
   </form>
-</noscript>
+</div>
 {{end}}

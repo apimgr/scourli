@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "mode",
+    "banner_running_as_label": "running as",
+    "banner_listening_label": "listening on",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "token",
+    "banner_shown_once": "shown once",
+    "banner_started_label": "started on",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "en",
     "name": "English",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "Add",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -167,6 +179,8 @@
     "video_duration": "Duration",
     "loading_more_results": "Loading more results...",
     "no_more_results": "No more results",
+    "related_title": "Related searches",
+    "more_results_error": "More results could not be loaded. Use the page links to continue.",
     "pagination_label": "Search results pagination",
     "no_results_for": "No results found for \"{query}\"",
     "no_results_hint": "Try different keywords or check your spelling.",
@@ -260,6 +274,9 @@
     "copy_string": "Copy preference string",
     "custom_bangs_empty": "No custom bangs defined.",
     "custom_bang_deleted": "Bang deleted",
+    "custom_bang_updated": "Custom bang updated.",
+    "custom_bang_invalid": "Enter an HTTP or HTTPS URL template that contains {query}.",
+    "custom_bang_storage_failed": "This browser could not save the custom bang. Check its site storage settings and try again.",
     "opensearch_url_copied": "OpenSearch URL copied!",
     "opensearch_copy_manual": "URL updated above - copy manually",
     "exported_success": "Preferences exported!",
@@ -284,7 +301,7 @@
     "search_bangs_help_youtube": "for YouTube, and many more",
     "available_bangs": "Available Bangs",
     "homepage_widgets_heading": "Homepage Widgets",
-    "homepage_widgets_help": "Enable widgets to display on the homepage. These let you access useful information at a glance.",
+    "homepage_widgets_help": "Choose the widgets shown on the home page.",
     "widget_category_tools": "Tool Widgets",
     "widget_category_data": "Data Widgets",
     "widget_category_user": "User Widgets",
@@ -337,7 +354,6 @@
     "custom_css_label": "Stylesheet",
     "custom_css_limit": "Up to 64 characters. Custom CSS is included in preference exports.",
     "engines_help": "Choose search engines for each category. Providers that are unavailable on this server cannot be selected.",
-    "engines_order_help": "Drag engines to change their priority order.",
     "owner_tokens": {
       "heading": "Owner tokens",
       "never": "Never",
@@ -1109,11 +1125,12 @@
     },
     "pending_restart": "Restart required",
     "restart_reason": "Restart reasons",
-    "degraded_reasons": "Degraded reasons",
+    "degraded_reasons_title": "Degraded reasons",
     "degraded_reason_label": "Reason",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "The server operator token is invalid.",
-      "secrets_unreadable": "The secrets file could not be read."
+      "secrets_unreadable": "The secrets file could not be read.",
+      "config_conflict": "Conflicting legacy configuration keys were preserved."
     },
     "maintenance_details": "Maintenance details",
     "maintenance_reason": "Maintenance reason",
@@ -1126,6 +1143,18 @@
     "next_attempt": "Next attempt"
   },
   "widgets_ui": {
+    "javascript_required": "Widgets need JavaScript; the search form remains available without it.",
+    "unavailable": "This widget is currently unavailable.",
+    "no_data": "No data is available for this widget.",
+    "calculate": "Calculate",
+    "calculator_invalid": "Enter a valid arithmetic expression.",
+    "move_up": "Move widget up",
+    "move_down": "Move widget down",
+    "order_saved": "Widget order saved.",
+    "order_error": "Widget order could not be saved. Your current order is unchanged.",
+    "quicklinks_url": "Website URL",
+    "quicklinks_invalid": "Enter a valid HTTP or HTTPS URL.",
+    "quicklinks_storage_error": "This browser could not save the link. Check its site storage settings and try again.",
     "wikipedia_search_placeholder": "Search Wikipedia...",
     "wikipedia_enter_topic": "Enter a topic to search",
     "wikipedia_read_more": "Read more",
@@ -1202,6 +1231,8 @@
     "widget_name_stocks": "Stocks",
     "widget_name_crypto": "Crypto",
     "widget_name_rss": "RSS Feeds",
+    "move_up": "Move up",
+    "move_down": "Move down",
     "settings_unavailable": "No settings available for this widget.",
     "settings_weather_use_current_location": "Use current location (requires HTTPS)",
     "settings_weather_fetch_location": "Get weather for my current location",
@@ -1728,7 +1759,21 @@
     "ccpa_opt_out_description": "Under the California Consumer Privacy Act (CCPA), you may opt out of the sale of your personal information. Your choice is remembered on this device.",
     "ccpa_opt_out_status_active": "You have opted out of the sale of your personal information on this device.",
     "ccpa_opt_out_button": "Do Not Sell My Personal Information",
-    "ccpa_opt_in_button": "Allow Sale of My Personal Information"
+    "ccpa_opt_in_button": "Allow Sale of My Personal Information",
+    "cookies": {
+      "essential": "Required for the site to work, including the owner cookie, security tokens, and your consent choice.",
+      "preferences": "They remember settings such as theme, language, units, font size, and interface preferences.",
+      "analytics": "They help us understand how visitors use the site.",
+      "analytics_suffix_not_sold": "Analytics data is anonymized, used only to understand and improve the service, and is never sold.",
+      "analytics_suffix_sold": "Analytics data may be shared with or sold to third-party partners as described in this policy."
+    },
+    "consent": {
+      "message": "Essential cookies are always active. Optional preference and analytics cookies stay off until you accept them.",
+      "policy_label": "Privacy Policy",
+      "accept": "Accept",
+      "decline": "Decline",
+      "preferences": "Preferences"
+    }
   },
   "terms": {
     "last_updated": "Last updated: {date}",
@@ -2381,6 +2426,7 @@
     "report_privacy_link": "Submit a privacy request"
   },
   "pwa": {
+    "offline_message": "You are offline. The site did not respond.",
     "update_available": "A new version is available",
     "update_now": "Update Now",
     "update_later": "Later",
@@ -2489,7 +2535,7 @@
       },
       "database_recovered": {
         "subject": "Database Recovered - {app_name}",
-        "body": "The remote database is reachable again and the local mirror is synchronized.\n\nOutage duration: {duration}\nReplayed local writes: {replayed_writes}\nConflicts kept from the remote database: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "The remote database is reachable again and the local mirror is synchronized.\n\nProblem began: {since}\nOutage duration: {duration}\nReplayed local writes: {replayed}\nConflicts kept from the remote database: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "Server Recovered - {app_name}",
@@ -2513,15 +2559,15 @@
       },
       "ssl_expiring": {
         "subject": "SSL Certificate Expiring - {app_name}",
-        "body": "SSL CERTIFICATE EXPIRING\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nYour SSL certificate for {domain} is expiring soon.\n\nDomain:      {domain}\nExpires in:  {expires_in}\nExpiry date: {expiry_date}\n\nPlease renew your certificate before it expires to ensure uninterrupted secure connections.\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL CERTIFICATE EXPIRING\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nYour SSL certificate for {certificate_domain} is expiring soon.\n\nDomain:      {certificate_domain}\nExpires in:  {expires_in}\nExpiry date: {expiry_date}\n\nPlease renew your certificate before it expires to ensure uninterrupted secure connections.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "SSL Renewal Failed - {app_name}",
-        "body": "SSL CERTIFICATE RENEWAL FAILED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nAn attempt to renew your SSL certificate has failed.\n\nDomain:            {domain}\nError:             {error}\nDays until expiry: {days_left}\nNext retry:        {next_retry}\n\nPlease check your DNS-01 challenge configuration and certificate provider credentials.\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL CERTIFICATE RENEWAL FAILED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nAn attempt to renew your SSL certificate has failed.\n\nDomain:            {certificate_domain}\nError:             {error}\nDays until expiry: {days_left}\nNext retry:        {next_retry}\n\nPlease check your DNS-01 challenge configuration and certificate provider credentials.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "SSL Certificate Renewed - {app_name}",
-        "body": "SSL CERTIFICATE RENEWED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nYour SSL certificate for {domain} has been successfully renewed.\n\nDomain:      {domain}\nValid until: {valid_until}\n\nYour secure connections will continue without interruption.\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL CERTIFICATE RENEWED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nYour SSL certificate for {certificate_domain} has been successfully renewed.\n\nDomain:      {certificate_domain}\nValid until: {valid_until}\n\nYour secure connections will continue without interruption.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "Server Started - {app_name}",
@@ -3068,6 +3114,7 @@
       "value_8ec121c93e4a": "VALUE",
       "a_newer_version_of_binary_is_available_latest_yo_850221f8befb": "A newer version of {binary} is available: {latest} (you have {current}). Run '{binary} --update yes' to upgrade.",
       "alert_deleted_cb6b31f94e7a": "Alert deleted",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_98a97285f5ff": "{binary} {version} ({commit})",
       "built_date_4abe55261fa8": "Built: {date}",
       "build_info_9bbc6a767247": "Build Info:",
@@ -3591,7 +3638,7 @@
       "report_last_backup": "  Last backup:            {date}",
       "report_open_security_reports": "  Open security reports:  {count}",
       "report_owners": "  Owners:                 {count}",
-      "report_privacy_heading": "Privacy policy (server.privacy):",
+      "report_privacy_heading": "Privacy policy (privacy):",
       "report_privacy_retention": "  Retention period:       {period}",
       "report_resources": "  Resources:              {count}",
       "report_standard_retention": "  {standard}: {period}",
@@ -3728,7 +3775,7 @@
       "setup_save_failed": "Failed to save config: {error}",
       "unknown_action": "Error: unknown maintenance action {action}",
       "help_usage": "Usage: {binary} --maintenance --help",
-      "help_full": "Maintenance commands:\n\nbackup [file]                         - Create backup of all data\n                                        Default: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz[.enc]\nbackup test [file]                    - Verify a backup without touching live data\n                                        Default: the newest full backup in {backup_dir}; asks for the password of an encrypted backup\n\nrestore [file]                        - Restore from backup file (no file: the newest full backup)\n                                        Service must already be stopped; after restore, the CLI prints the detected service start command\n\nupdate [cmd]                          - Manage updates\n  check                               - Check for available updates\n  yes                                 - Download and install update\n  branch <name>                       - Switch update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Set application mode\n  production                          - Normal operation (default)\n  development                         - Verbose logging\n  debug                               - Development behavior with debug-mode diagnostics; reports `debug` and adds ` [debugging]` when enabled\n\nsetup                                 - Initialize first-run state or perform privileged recovery; never reset existing configuration\npgp export private | import | delete  - Security keypair operations; server.token OR root, typed action phrase and reason; every use is audited\n\nsecurity export TRACKING_ID --output FILE - Write an encrypted security report for the maintainer\n                                        secret rotate requires server.token OR root; root secrets require typed confirmation\n\nsecret rotate <name>                  - Rotate installation_secret, encryption_key, or a metrics token\n\ntoken                                 - Show masked server.token (adm_ plus its last 4 characters)\ntoken list|revoke <prefix>            - List or revoke API tokens\n\ndata export --owner <prefix> [--output FILE] - Export one owner's data\ndata delete --owner <prefix> [--yes]   - Delete one owner and its resources\n\ncompliance report                     - Print a compliance summary\nemail test [--to ADDRESS] [--dry-run]  - Send or preview email templates\nscheduler list|show|run|enable|disable|history - Manage scheduled tasks\nscheduler history <task>              - Show run history for one scheduled task\ntor <action>                           - Manage Tor hidden service\n\nExamples:\n  {binary} --maintenance backup\n  {binary} --maintenance backup test\n  {binary} --maintenance backup test /path/to/backup.tar.gz\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup",
+      "help_full": "Maintenance commands:\n\nbackup [file]                         - Create backup of all data\n                                        Default: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz[.enc]\nbackup test [file]                    - Verify a backup without touching live data\n                                        Default: the newest full backup in {backup_dir}; asks for the password of an encrypted backup\n\nrestore [file]                        - Restore from backup file (no file: the newest full backup)\n                                        Service must already be stopped; after restore, the CLI prints the detected service start command\n\nupdate [cmd]                          - Manage updates\n  check                               - Check for available updates\n  yes                                 - Download and install update\n  branch <name>                       - Switch update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Set application mode\n  production                          - Normal operation (default)\n  development                         - Verbose logging\n  debug                               - Development behavior with debug-mode diagnostics; reports `debug` and adds ` [debugging]` when enabled\n\nsetup                                 - Initialize first-run state or perform privileged recovery; never reset existing configuration\npgp export private | import | delete  - Security keypair operations; server.token OR root, typed action phrase and reason; every use is audited\n\nsecurity export TRACKING_ID --output FILE - Write an encrypted security report for the maintainer\n                                        secret rotate requires server.token OR root; root secrets require typed confirmation\n\nsecret rotate <name>                  - Rotate installation_secret, encryption_key, or a metrics token\n\ntoken                                 - Show masked server.token (adm_ plus its last 4 characters)\ntoken list|revoke <prefix>            - List or revoke API tokens\n\ndata export --owner <prefix> [--output FILE] - Export one owner's data\ndata delete --owner <prefix> [--yes]   - Delete one owner and its resources\n\ncompliance report                     - Print a compliance summary\nemail test [--to ADDRESS] [--dry-run]  - Send or preview email templates\nscheduler list|show|run|enable|disable|history - Manage scheduled tasks\nscheduler history <task>              - Show run history for one scheduled task\ntor <action>                           - Manage Tor hidden service\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nExamples:\n  {binary} --maintenance backup\n  {binary} --maintenance backup test\n  {binary} --maintenance backup test /path/to/backup.tar.gz\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup",
       "email_help_usage": "email test [--to ADDRESS] [--dry-run]",
       "email_help_description": "  Send a test message; --dry-run previews and validates every template",
       "scheduler_unknown_action": "Error: unknown scheduler action {action}",
@@ -3955,7 +4002,7 @@
       "shell_help_auto_detect": "The shell is detected automatically when you omit it."
     },
     "help": {
-      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --i2p                  Enable the I2P eepsite (default on in application containers)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without touching live data\n                           Without a file, tests the newest full backup; encrypted backups prompt for a password\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Set application mode\n    setup                  Initialize first-run state or provide privileged recovery guidance; never reset existing configuration\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/search --data /var/lib/search  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/search"
+      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without touching live data\n                           Without a file, tests the newest full backup; encrypted backups prompt for a password\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Set application mode\n    setup                  Initialize first-run state or provide privileged recovery guidance; never reset existing configuration\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/search --data /var/lib/search  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

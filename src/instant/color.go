@@ -36,7 +36,7 @@ func NewColorHandler() *ColorHandler {
 			regexp.MustCompile(`(?i)^color[:\s]+([a-z ]+)$`),
 			regexp.MustCompile(`(?i)^rgb[:\s]*\(?(\d{1,3})[,\s]+(\d{1,3})[,\s]+(\d{1,3})\)?$`),
 			regexp.MustCompile(`(?i)^hsl[:\s]*\(?(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)%[,\s]+(\d+(?:\.\d+)?)%\)?$`),
-			regexp.MustCompile(`(?i)^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$`),
+			regexp.MustCompile(`(?i)^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$`),
 		},
 	}
 }
@@ -108,7 +108,7 @@ func (h *ColorHandler) HandleInstantQuery(ctx context.Context, query string) (*A
 	name := colorName(hex)
 	colorNamesJSON, _ := json.Marshal(namedColors)
 	content := fmt.Sprintf(`<div class="color-result" data-color-names="%s">
-<input class="color-preview" type="color" value="#%s" aria-label="Choose a color">
+<form class="color-picker-form" method="get"><input type="hidden" name="category" value="general"><label>Choose a color <input class="color-preview" name="q" type="color" value="#%s"></label><button type="submit">Apply color</button></form>
 <strong class="instant-answer-emphasis">HEX:</strong> <span data-color-value="hex">#%s</span> <button class="copy-btn" data-js-copy data-color-copy="hex" data-copy="#%s">Copy HEX</button><br>
 <strong class="instant-answer-emphasis">RGB:</strong> <span data-color-value="rgb">%s</span> <button class="copy-btn" data-js-copy data-color-copy="rgb" data-copy="%s">Copy RGB</button><br>
 <strong class="instant-answer-emphasis">HSL:</strong> <span data-color-value="hsl">%s</span> <button class="copy-btn" data-js-copy data-color-copy="hsl" data-copy="%s">Copy HSL</button><br>
@@ -116,7 +116,7 @@ func (h *ColorHandler) HandleInstantQuery(ctx context.Context, query string) (*A
 <strong class="instant-answer-emphasis">Name:</strong> <span data-color-value="name">%s</span><br>
 <strong class="instant-answer-emphasis">Complementary:</strong> <span data-color-value="complementary">#%s</span> <button class="copy-btn" data-js-copy data-color-copy="complementary" data-copy="#%s">Copy</button>
 </div>`,
-		escapeHTML(string(colorNamesJSON)), hex, strings.ToUpper(hex), strings.ToUpper(hex), rgb, rgb, hsl, hsl, cmyk, cmyk,
+		escapeHTML(string(colorNamesJSON)), hex, hex, strings.ToUpper(hex), rgb, rgb, hsl, hsl, cmyk, cmyk,
 		escapeHTML(name), strings.ToUpper(complement), strings.ToUpper(complement))
 
 	return &Answer{

@@ -18,8 +18,7 @@ const CACHE_VERSION = '__CACHE_VERSION__';
 const CACHE_NAME = 'search-cache-' + CACHE_VERSION;
 const STRINGS_CACHE = 'search-offline-strings';
 const OFFLINE_VARIANT_KEY = '/__offline/current-variant';
-const CLIENT_CONNECTIVITY_TTL_MS = 30000;
-const clientConnectivity = new Map();
+const OFFLINE_CLIENT_STATE_PREFIX = '/__offline/client-state/';
 const MAX_CACHE_BYTES = 50 * 1024 * 1024;
 const STATIC_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const LARGE_CACHE_CHECK_BYTES = 1024 * 1024;
@@ -193,16 +192,11 @@ self.addEventListener('message', (event) => {
     ));
     return;
   }
-  if (data.type === 'CLIENT_CONNECTIVITY' && typeof data.online === 'boolean') {
-    const clientId = event.source && event.source.id;
-    const receivedAt = Date.now();
-    for (const [id, state] of clientConnectivity) {
-      if (receivedAt - state.receivedAt >= CLIENT_CONNECTIVITY_TTL_MS) clientConnectivity.delete(id);
-    }
-    if (clientId) clientConnectivity.set(clientId, { online: data.online, receivedAt });
-    if (event.ports && event.ports[0]) {
-      event.ports[0].postMessage({ type: 'CLIENT_CONNECTIVITY_ACK', online: data.online });
-    }
+  if (data.type === 'OFFLINE_STATE' && typeof data.online === 'boolean' && event.source?.id) {
+    const key = OFFLINE_CLIENT_STATE_PREFIX + encodeURIComponent(event.source.id);
+    event.waitUntil(caches.open(STRINGS_CACHE).then((cache) =>
+      cache.put(key, new Response(data.online ? 'online' : 'offline'))
+    ));
   }
 });
 
@@ -257,7 +251,7 @@ function escapeHtml(text) {
   }[character]));
 }
 
-async function offlineFallbackResponse(request) {
+async function offlineFallbackResponse(request, clientId) {
   let strings = DEFAULT_STRINGS;
   try {
     const stored = await (await caches.open(STRINGS_CACHE)).match('/offline-strings.json');
@@ -265,11 +259,15 @@ async function offlineFallbackResponse(request) {
   } catch (error) {
     strings = DEFAULT_STRINGS;
   }
-  const now = Date.now();
-  const clientOffline = Array.from(clientConnectivity.values()).some((state) =>
-    now - state.receivedAt < CLIENT_CONNECTIVITY_TTL_MS && state.online === false
-  );
-  const offline = self.navigator.onLine === false || clientOffline;
+  let offline = self.navigator.onLine === false;
+  if (clientId) {
+    try {
+      const state = await (await caches.open(STRINGS_CACHE)).match(OFFLINE_CLIENT_STATE_PREFIX + encodeURIComponent(clientId));
+      if (state) offline = (await state.text()) === 'offline';
+    } catch (error) {
+      // The worker's network state remains the fallback when Cache API is unavailable.
+    }
+  }
   const title = offline ? strings.title : strings.unavailable_title;
   const heading = offline ? strings.heading : strings.unavailable_heading;
   const message = offline ? strings.message : strings.unavailable_message;
@@ -380,7 +378,7 @@ self.addEventListener('fetch', (event) => {
           } catch (error) {
             // Fall through to the synthesized response if cache lookup fails.
           }
-          return offlineFallbackResponse(request);
+          return offlineFallbackResponse(request, event.clientId);
         })
     );
     return;

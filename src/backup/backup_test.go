@@ -220,7 +220,7 @@ func TestExternalServerTLSFilesRestoreToConfigSSLPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	configText := fmt.Sprintf("server:\n  ssl:\n    cert: %q\n    key: %q\n  logs:\n    remote:\n      syslog:\n        tls:\n          ca_file: collector-ca.pem\n          client_cert_file: client.pem\n          client_key_file: client-key.pem\n", certPath, keyPath)
+	configText := fmt.Sprintf("ssl:\n  cert: %q\n  key: %q\nlog:\n  syslog:\n    tls_ca_file: collector-ca.pem\n    tls_client_cert_file: client.pem\n    tls_client_key_file: client-key.pem\n", certPath, keyPath)
 	if err := os.WriteFile(filepath.Join(configDir, "server.yml"), []byte(configText), 0o600); err != nil {
 		t.Fatal(err)
 	}

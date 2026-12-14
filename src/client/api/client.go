@@ -124,7 +124,7 @@ var ProjectName = "search"
 var Version = "dev"
 
 // Client is the API client for the search server.
-// Per AI.md PART 32: single-server client; no cluster failover (AI.md line 2055).
+// The single-server client follows AI.md's single-instance deployment model; it has no cluster failover.
 type Client struct {
 	BaseURL string
 	Token   string
@@ -821,7 +821,7 @@ func (c *Client) GetMetrics() (string, error) {
 }
 
 // SetUserContext sets the user or org context for API requests
-// Per AI.md PART 32 line 41490-41498: --user flag for user/org context
+// Per AI.md PART 32 Client Flag Reference: --user supplies user or organization context.
 // @name = force user context
 // +name = force org context
 // name = auto-detect
@@ -905,7 +905,7 @@ func CurrentPlatform() string {
 }
 
 // get performs a GET request to the primary server.
-// Per AI.md line 2055: single-instance only; no cluster failover.
+// This single-instance deployment has no cluster failover.
 func (c *Client) get(path string) (*http.Response, error) {
 	return c.doRequest("GET", path, nil)
 }

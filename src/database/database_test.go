@@ -257,6 +257,21 @@ func TestRecoverableDatabaseManagerReconnectsAfterInitialFailure(t *testing.T) {
 	t.Cleanup(func() { _ = dm.Close() })
 }
 
+func TestRecoverableDatabaseManagerKeepsRejectedURLHandle(t *testing.T) {
+	dm, err := NewRecoverableDatabaseManager(&DatabaseConfig{
+		Driver:          "sqlite",
+		DSN:             "file:///srv/search/server.db?mode=ro",
+		DataDir:         t.TempDir(),
+		ConnectionError: "invalid db.url; use the URL form or the driver's native form",
+	})
+	if err == nil {
+		t.Fatal("NewRecoverableDatabaseManager() error = nil, want rejected URL failure")
+	}
+	if dm == nil {
+		t.Fatal("NewRecoverableDatabaseManager() returned a nil recovery handle for rejected URL")
+	}
+}
+
 func TestQueryHelpersRunAndCloseBoundedResults(t *testing.T) {
 	db := newInMemoryDB(t)
 	if _, err := db.Exec(context.Background(), "CREATE TABLE timeout_probe (value INTEGER)"); err != nil {
@@ -309,7 +324,7 @@ func TestNormalizeDriver(t *testing.T) {
 		{"turso", "libsql"},
 		{"LIBSQL", "libsql"},
 		{"TURSO", "libsql"},
-		{"postgres", "postgres"},
+		{"postgres", "pgx"},
 		{"mysql", "mysql"},
 		{"unknown", "unknown"},
 		{"", ""},

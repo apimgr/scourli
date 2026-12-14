@@ -1056,6 +1056,9 @@ func TestInitConfigDefaults(t *testing.T) {
 	if clicfg.GetInt("cache.ttl") != 300 {
 		t.Errorf("default cache.ttl = %d, want 300", clicfg.GetInt("cache.ttl"))
 	}
+	if clicfg.IsSet("update.check_interval") {
+		t.Error("unsupported update.check_interval default must not be defined")
+	}
 }
 
 func TestInitConfigCreatesDefaultFileWithPrivateMode(t *testing.T) {

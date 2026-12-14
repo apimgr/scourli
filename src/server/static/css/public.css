@@ -1,6 +1,6 @@
 @layer pages {
   @media (display-mode: standalone) {
-    .section-card[aria-labelledby="install-heading"] {
+    .install-card {
       display: none;
     }
   }

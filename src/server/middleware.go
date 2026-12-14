@@ -230,7 +230,7 @@ func projectPermissionsPolicy() string {
 func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Build", buildAssetStamp())
-		if m.config.Server.SEO.NoIndex || !isPublicSEORoute(r.URL.Path) {
+		if m.config.SEO.NoIndex || !isPublicSEORoute(r.URL.Path) {
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		}
 		headers := m.config.Server.Security.Headers

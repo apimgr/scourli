@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "מצב",
+    "banner_running_as_label": "פועל בשם",
+    "banner_listening_label": "מקשיב בכתובת",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "אסימון",
+    "banner_shown_once": "מוצג פעם אחת",
+    "banner_started_label": "הופעל בתאריך",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "he",
     "name": "Hebrew",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "הוספה",
     "save": "שמור",
     "cancel": "ביטול",
     "delete": "מחק",
@@ -109,6 +121,8 @@
     "recovery_code": "קוד שחזור"
   },
   "search": {
+    "more_results_error": "לא ניתן לטעון תוצאות נוספות. יש להשתמש בקישורי העמודים כדי להמשיך.",
+    "related_title": "חיפושים קשורים",
     "placeholder": "חפש באינטרנט...",
     "button": "חפש",
     "results": "תוצאות",
@@ -233,6 +247,9 @@
     "prev_page": "הקודם"
   },
   "preferences": {
+    "custom_bang_storage_failed": "הדפדפן לא הצליח לשמור את הקיצור המותאם אישית. יש לבדוק את הגדרות האחסון של האתר ולנסות שוב.",
+    "custom_bang_updated": "הקיצור המותאם אישית עודכן.",
+    "custom_bang_invalid": "יש להזין תבנית URL תקינה מסוג HTTP או HTTPS שמכילה את {query}.",
     "title": "העדפות",
     "general": "כללי",
     "interface": "ממשק",
@@ -337,7 +354,6 @@
     "custom_css_label": "גיליון סגנונות",
     "custom_css_limit": "עד 64 תווים. CSS מותאם אישית נכלל בייצוא ההעדפות.",
     "engines_help": "בחרו מנועי חיפוש לכל קטגוריה. אי אפשר לבחור ספקים שאינם זמינים בשרת הזה.",
-    "engines_order_help": "גררו מנועים כדי לשנות את סדר העדיפויות שלהם.",
     "owner_tokens": {
       "heading": "אסימוני בעלים",
       "never": "לעולם לא",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "ניסיונות שחזור",
     "last_attempt": "ניסיון אחרון",
     "next_attempt": "ניסיון הבא",
-    "degraded_reasons": "סיבות לירידה בתפקוד",
+    "degraded_reasons_title": "סיבות לירידה בתפקוד",
     "degraded_reason_label": "סיבה",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "אסימון מפעיל השרת אינו תקין.",
-      "secrets_unreadable": "לא ניתן לקרוא את קובץ הסודות."
+      "secrets_unreadable": "לא ניתן לקרוא את קובץ הסודות.",
+      "config_conflict": "מפתחות התצורה הישנים והסותרים נשמרו."
     }
   },
   "widgets_ui": {
+    "unavailable": "הווידג׳ט הזה אינו זמין כרגע.",
+    "quicklinks_url": "כתובת אתר",
+    "quicklinks_storage_error": "הדפדפן לא הצליח לשמור את הקישור. יש לבדוק את הגדרות האחסון של האתר ולנסות שוב.",
+    "quicklinks_invalid": "יש להזין כתובת URL תקינה מסוג HTTP או HTTPS.",
+    "order_saved": "סדר הווידג׳טים נשמר.",
+    "order_error": "לא ניתן לשמור את סדר הווידג׳טים. הסדר הנוכחי לא השתנה.",
+    "no_data": "אין נתונים זמינים לווידג׳ט הזה.",
+    "move_up": "העברת הווידג׳ט למטה",
+    "move_down": "העברת הווידג׳ט למעלה",
+    "javascript_required": "הווידג׳טים זקוקים ל-JavaScript; טופס החיפוש זמין גם בלעדיו.",
+    "calculator_invalid": "יש להזין ביטוי חשבוני תקין.",
+    "calculate": "חשב",
     "wikipedia_search_placeholder": "חפש ב-Wikipedia...",
     "wikipedia_enter_topic": "הזן נושא לחיפוש",
     "wikipedia_read_more": "קרא עוד",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "על פי חוק פרטיות הצרכן של קליפורניה (CCPA), באפשרותך לסרב למכירת המידע האישי שלך. הבחירה שלך נשמרת במכשיר זה.",
     "ccpa_opt_out_status_active": "סירבת למכירת המידע האישי שלך במכשיר זה.",
     "ccpa_opt_out_button": "אל תמכרו את המידע האישי שלי",
-    "ccpa_opt_in_button": "אפשר מכירה של המידע האישי שלי"
+    "ccpa_opt_in_button": "אפשר מכירה של המידע האישי שלי",
+    "cookies": {
+      "essential": "נחוצות להפעלת האתר, כולל קובץ ה־cookie של הבעלים, אסימוני אבטחה ובחירת ההסכמה שלך.",
+      "preferences": "הן זוכרות הגדרות כמו ערכת נושא, שפה, יחידות, גודל גופן והעדפות ממשק.",
+      "analytics": "הן עוזרות לנו להבין כיצד המבקרים משתמשים באתר.",
+      "analytics_suffix_not_sold": "נתוני האנליטיקה אנונימיים, משמשים רק להבנת השירות ושיפורו, ולעולם אינם נמכרים.",
+      "analytics_suffix_sold": "נתוני אנליטיקה עשויים להישתף עם שותפים חיצוניים או להימכר להם כמתואר במדיניות זו."
+    },
+    "consent": {
+      "message": "קובצי Cookie חיוניים פעילים תמיד. קובצי Cookie אופציונליים להעדפות ולניתוח נשארים כבויים עד שתאשרו אותם.",
+      "policy_label": "מדיניות פרטיות",
+      "accept": "אשר",
+      "decline": "דחה",
+      "preferences": "העדפות"
+    }
   },
   "terms": {
     "last_updated": "עודכן לאחרונה: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "הגשת בקשת פרטיות"
   },
   "pwa": {
+    "offline_message": "אין חיבור לאינטרנט. האתר לא הגיב.",
     "update_available": "גרסה חדשה זמינה",
     "update_now": "עדכן עכשיו",
     "update_later": "מאוחר יותר",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "מסד הנתונים שוחזר - {app_name}",
-        "body": "החיבור למסד הנתונים המרוחק חזר והמראה המקומית מסונכרנת.\n\nמשך ההשבתה: {duration}\nכתיבות מקומיות שהופעלו מחדש: {replayed_writes}\nהתנגשויות שנשמרו ממסד הנתונים המרוחק: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "החיבור למסד הנתונים המרוחק חזר והמראה המקומית מסונכרנת.\n\nהבעיה התחילה: {since}\nמשך ההשבתה: {duration}\nכתיבות מקומיות שהופעלו מחדש: {replayed}\nהתנגשויות שנשמרו ממסד הנתונים המרוחק: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "השרת חזר לפעולה - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "תוקף אישור SSL מסתיים - {app_name}",
-        "body": "תוקף תעודת SSL יפוג\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nתוקף אישור ה-SSL שלך עבור {domain} יפוג בקרוב.\n\nדומיין: {domain}\nיפוג בעוד: {expires_in}\nתאריך תפוגה: {expiry_date}\n\nאנא חדש את התעודה שלך לפני שתוקפו יפוג כדי להבטיח חיבורים מאובטחים ללא הפרעה.\n\n--\n{app_name}\n{app_url}"
+        "body": "תוקף תעודת SSL יפוג\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nתוקף אישור ה-SSL שלך עבור {certificate_domain} יפוג בקרוב.\n\nדומיין: {certificate_domain}\nיפוג בעוד: {expires_in}\nתאריך תפוגה: {expiry_date}\n\nאנא חדש את התעודה שלך לפני שתוקפו יפוג כדי להבטיח חיבורים מאובטחים ללא הפרעה.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "חידוש SSL נכשל - {app_name}",
-        "body": "חידוש תעודת SSL נכשל\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nניסיון לחדש את אישור ה-SSL שלך נכשל.\n\nדומיין: {domain}\nשגיאה: {error}\nימים עד תום: {days_left}\nניסיון חוזר הבא: {next_retry}\n\nאנא בדוק את תצורת אתגר ה-DNS-01 שלך ואת האישורים של ספק האישורים.\n\n--\n{app_name}\n{app_url}"
+        "body": "חידוש תעודת SSL נכשל\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nניסיון לחדש את אישור ה-SSL שלך נכשל.\n\nדומיין: {certificate_domain}\nשגיאה: {error}\nימים עד תום: {days_left}\nניסיון חוזר הבא: {next_retry}\n\nאנא בדוק את תצורת אתגר ה-DNS-01 שלך ואת האישורים של ספק האישורים.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "חודשה תעודת SSL - {app_name}",
-        "body": "תעודת SSL חודשה\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nאישור ה-SSL שלך עבור {domain} חודש בהצלחה.\n\nדומיין: {domain}\nתקף עד: {valid_until}\n\nהחיבורים המאובטחים שלך ימשיכו ללא הפרעה.\n\n--\n{app_name}\n{app_url}"
+        "body": "תעודת SSL חודשה\n\nמאת: {app_name} ({fqdn})\nזמן: {timestamp}\n\nאישור ה-SSL שלך עבור {certificate_domain} חודש בהצלחה.\n\nדומיין: {certificate_domain}\nתקף עד: {valid_until}\n\nהחיבורים המאובטחים שלך ימשיכו ללא הפרעה.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "השרת התחיל - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "גרסת CLI זו ישנה מדי; השרת דורש {version} — יש להריץ '{binary} --update yes' לשדרוג.",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} מעודכן ({version}).",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}) נבנה בתאריך {date}",
       "failed_to_initialize_client_92c1a0f91f24": "אתחול הלקוח נכשל",
       "total_total_results_page_page_of_pages_c5da60692f79": "סה״כ: {total} תוצאות (עמוד {page} מתוך {pages})",
@@ -3541,7 +3586,7 @@
       "report_last_backup": "גיבוי אחרון: {date}",
       "report_open_security_reports": "דוחות אבטחה פתוחים: {count}",
       "report_owners": "בעלים: {count}",
-      "report_privacy_heading": "מדיניות פרטיות (server.privacy):",
+      "report_privacy_heading": "מדיניות פרטיות (privacy):",
       "report_privacy_retention": "תקופת שמירה: {period}",
       "report_resources": "משאבים: {count}",
       "report_standard_retention": "{standard}: {period}",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "תקין",
       "backup_check_pgp_keypair_ok": "  זוג מפתחות PGP: תקין",
       "backup_check_pgp_keypair_missing": "  זוג מפתחות PGP: לא הוגדר בגיבוי הזה",
-      "help_full": "פקודות תחזוקה:\n\nbackup [file] [--include-ssl] [--include-data] - יצירת גיבוי\n                                        אופציונלי: לכלול קובצי SSL של התצורה וקובצי נתונים\n                                        ברירת מחדל: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - אימות גיבוי בלי לשנות נתונים פעילים\n                                        ברירת מחדל: הגיבוי המלא העדכני ביותר ב־{backup_dir}; סיסמה תתבקש אם הגיבוי מוצפן\n\nrestore [backup-file]                 - שחזור גיבוי לאחר אישור מוקלד\n                                        השירות חייב להיות עצור; לאחר השחזור, ה־CLI יציג את פקודת ההפעלה שזוהתה.\n                                        יש להפעיל מחדש את השרת כדי להחיל את התצורה ששוחזרה\n\nupdate [cmd]                          - ניהול עדכונים\n  check                               - בדיקת עדכונים זמינים\n  yes                                 - הורדה והתקנה של העדכון\n  branch <name>                       - החלפת ענף עדכון (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - הגדרת מצב היישום\n  production                          - הפעלה רגילה (ברירת מחדל)\n  development                         - רישום מפורט (נקודות קצה לניפוי שגיאות דורשות את הדגל debug)\n\nsetup                                 - איפוס תצורת השרת (בהפעלה ראשונה או עבור root בלבד)\n\npgp <action>                          - ניהול זוג מפתחות PGP (להרצת 'pgp help' לפרטים)\n\nsecurity list|show|export|update       - ניהול דוחות גילוי מתואם\n\nsecret rotate <name>                  - החלפת installation_secret או encryption_key\n\ntoken list|revoke <prefix>            - הצגת או ביטול אסימוני API\ndata export --owner <prefix> [--output FILE] - ייצוא נתוני בעלים אחד\ndata delete --owner <prefix> [--yes]   - מחיקת בעלים והמשאבים שלו\n\ncompliance report                     - הצגת סיכום תאימות\nemail test [--to ADDRESS] [--dry-run]  - שליחה או תצוגה מקדימה של תבניות דוא״ל\nscheduler list|show|run|enable|disable|history - ניהול משימות מתוזמנות\ntor <action>                           - ניהול שירות Tor מוסתר\n\nדוגמאות:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "פקודות תחזוקה:\n\nbackup [file] [--include-ssl] [--include-data] - יצירת גיבוי\n                                        אופציונלי: לכלול קובצי SSL של התצורה וקובצי נתונים\n                                        ברירת מחדל: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - אימות גיבוי בלי לשנות נתונים פעילים\n                                        ברירת מחדל: הגיבוי המלא העדכני ביותר ב־{backup_dir}; סיסמה תתבקש אם הגיבוי מוצפן\n\nrestore [backup-file]                 - שחזור גיבוי לאחר אישור מוקלד\n                                        השירות חייב להיות עצור; לאחר השחזור, ה־CLI יציג את פקודת ההפעלה שזוהתה.\n                                        יש להפעיל מחדש את השרת כדי להחיל את התצורה ששוחזרה\n\nupdate [cmd]                          - ניהול עדכונים\n  check                               - בדיקת עדכונים זמינים\n  yes                                 - הורדה והתקנה של העדכון\n  branch <name>                       - החלפת ענף עדכון (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - הגדרת מצב היישום\n  production                          - הפעלה רגילה (ברירת מחדל)\n  development                         - רישום מפורט (נקודות קצה לניפוי שגיאות דורשות את הדגל debug)\n\nsetup                                 - איפוס תצורת השרת (בהפעלה ראשונה או עבור root בלבד)\n\npgp <action>                          - ניהול זוג מפתחות PGP (להרצת 'pgp help' לפרטים)\n\nsecurity list|show|export|update       - ניהול דוחות גילוי מתואם\n\nsecret rotate <name>                  - החלפת installation_secret או encryption_key\n\ntoken list|revoke <prefix>            - הצגת או ביטול אסימוני API\ndata export --owner <prefix> [--output FILE] - ייצוא נתוני בעלים אחד\ndata delete --owner <prefix> [--yes]   - מחיקת בעלים והמשאבים שלו\n\ncompliance report                     - הצגת סיכום תאימות\nemail test [--to ADDRESS] [--dry-run]  - שליחה או תצוגה מקדימה של תבניות דוא״ל\nscheduler list|show|run|enable|disable|history - ניהול משימות מתוזמנות\ntor <action>                           - ניהול שירות Tor מוסתר\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nדוגמאות:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "נדרשת תחילית של אסימון הבעלים",
       "owner_prefix_ambiguous": "תחילית אסימון הבעלים אינה חד־משמעית",
       "owner_prefix_not_found": "אין אסימון בעלים שתואם לתחילית שסופקה",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "יצירת חשבון שירות המערכת נכשלה"
     },
     "help": {
-      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --i2p אפשר את ה-eepsite I2P (ברירת המחדל פועלת במכולות של יישומים)\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את server.backup.encryption_password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  מנהל ההתקן של מסד נתונים DATABASE_DRIVER\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/search --data /var/lib/search ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/search"
+      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את server.backup.encryption_password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  מנהל ההתקן של מסד נתונים DATABASE_DRIVER\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/search --data /var/lib/search ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

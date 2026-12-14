@@ -2151,7 +2151,7 @@ func TestAuditEntryWithAllFields(t *testing.T) {
 
 func TestMoreAuditActions(t *testing.T) {
 	// Test all spec-defined audit actions (AI.md PART 11)
-	// Two-tier auth: no sessions, no user accounts, no admin login (AI.md line 11398)
+	// Two-tier auth: no sessions, no user accounts, no admin login (AI.md PART 11 Authentication & Identity Rules).
 	actions := []struct {
 		action AuditAction
 		want   string
@@ -3496,7 +3496,7 @@ func TestLogEvent(t *testing.T) {
 }
 
 // ============================================================
-// MaskTokenID tests per AI.md PART 11 lines 15335-15337
+// MaskTokenID tests per AI.md PART 11 Audit Log Rules token/ID masking.
 // ============================================================
 
 func TestMaskTokenID(t *testing.T) {

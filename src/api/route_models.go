@@ -22,6 +22,7 @@ type privacyResponse struct {
 	ThirdParty privacyThirdPartyResponse `json:"third_party"`
 	CCPA       privacyCCPAResponse       `json:"ccpa"`
 	Content    privacyContentResponse    `json:"content"`
+	Extension  string                    `json:"extension"`
 }
 
 type privacySummaryResponse struct {

@@ -55,6 +55,16 @@ func TestAnswerSanitizerAllowsOnlyValidRasterDataImages(t *testing.T) {
 	}
 }
 
+func TestAnswerSanitizerAllowsCopyTargetWithoutCopyingSecretIntoMarkup(t *testing.T) {
+	got := sanitizeAnswerHTML(`<code id="password-value" class="copy-value">fixture-password</code><button data-js-copy data-copy-target="password-value">Copy</button>`)
+	if !strings.Contains(got, `data-copy-target="password-value"`) {
+		t.Fatalf("sanitizer removed the safe copy target: %s", got)
+	}
+	if strings.Contains(got, `data-copy="fixture-password"`) {
+		t.Fatal("sanitizer retained a secret in a data-copy attribute")
+	}
+}
+
 func TestAnswerSanitizerAllowsOnlySafeGeneratedSVGDownloads(t *testing.T) {
 	vector, err := qr.SVG("fixture", "M", "#000000", "#FFFFFF")
 	if err != nil {
@@ -74,17 +84,19 @@ func TestAnswerSanitizerAllowsOnlySafeGeneratedSVGDownloads(t *testing.T) {
 func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
 	root := t.TempDir()
 	configDir := filepath.Join(root, "config")
+	dataDir := filepath.Join(root, "data")
 	cacheDir := filepath.Join(root, "cache")
-	assetsDir := filepath.Join(configDir, "assets")
-	if err := os.MkdirAll(assetsDir, 0o700); err != nil {
+	legacyAssetsDir := filepath.Join(configDir, "assets")
+	assetsDir := filepath.Join(dataDir, "assets")
+	if err := os.MkdirAll(legacyAssetsDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(assetsDir, "logo.png"), validBrandingPNG(t), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(legacyAssetsDir, "logo.png"), validBrandingPNG(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	store := newBrandingAssetStore(configDir, cacheDir)
-	got, variants := store.resolveVariants(context.Background(), "server.branding.logo", "logo.png", "/default.svg", "logo")
+	store := newBrandingAssetStore(dataDir, configDir, cacheDir)
+	got, variants := store.resolveVariants(context.Background(), "branding.logo", "logo.png", "/default.svg", "logo")
 	if !strings.HasPrefix(got, "/static/branding/") {
 		t.Fatalf("resolved local asset = %q, want same-origin cache URL", got)
 	}
@@ -104,6 +116,14 @@ func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
 	}
 	if info, err := os.Stat(assetsDir); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("assets directory mode/info = %v, %v; want 700", info, err)
+	}
+	if _, err := os.Stat(filepath.Join(assetsDir, "logo.png")); err != nil {
+		t.Errorf("migrated branding asset missing: %v", err)
+	} else if info, err := os.Stat(filepath.Join(assetsDir, "logo.png")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("migrated branding asset mode/info = %v, %v; want 600", info, err)
+	}
+	if _, err := os.Stat(legacyAssetsDir); !os.IsNotExist(err) {
+		t.Errorf("legacy assets directory still exists: %v", err)
 	}
 	name = filepath.Base(strings.SplitN(variants["50"], "?", 2)[0])
 	if _, err := os.Stat(filepath.Join(cacheDir, "branding", name)); err != nil {
@@ -137,10 +157,10 @@ func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
 }
 
 func TestBrandingAssetStoreRejectsUnsafeSourcesAndUsesFallback(t *testing.T) {
-	store := newBrandingAssetStore(t.TempDir(), t.TempDir())
+	store := newBrandingAssetStore(t.TempDir(), t.TempDir(), t.TempDir())
 	for _, source := range []string{"../secret.png", "http://example.test/logo.png", "https://127.0.0.1/logo.png", "https://service.local/logo.png"} {
 		t.Run(source, func(t *testing.T) {
-			if got := store.resolve(context.Background(), "server.branding.logo", source, "/default.svg"); got != "/default.svg" {
+			if got := store.resolve(context.Background(), "branding.logo", source, "/default.svg"); got != "/default.svg" {
 				t.Errorf("resolve(%q) = %q, want embedded fallback", source, got)
 			}
 		})
@@ -150,8 +170,8 @@ func TestBrandingAssetStoreRejectsUnsafeSourcesAndUsesFallback(t *testing.T) {
 func TestBrandingAssetStoreCachesDataURI(t *testing.T) {
 	root := t.TempDir()
 	data := "data:image/png;base64," + base64.StdEncoding.EncodeToString(validBrandingPNG(t))
-	store := newBrandingAssetStore(filepath.Join(root, "config"), filepath.Join(root, "cache"))
-	got := store.resolve(context.Background(), "server.branding.logo", data, "/default.svg")
+	store := newBrandingAssetStore(filepath.Join(root, "data"), filepath.Join(root, "config"), filepath.Join(root, "cache"))
+	got := store.resolve(context.Background(), "branding.logo", data, "/default.svg")
 	if !strings.HasPrefix(got, "/static/branding/") {
 		t.Fatalf("resolved data URI = %q, want same-origin cache URL", got)
 	}
@@ -162,7 +182,7 @@ func TestHandleBrandingAssetServesOnlyHashedAssets(t *testing.T) {
 	cacheDir := filepath.Join(root, "cache")
 	config.SetCacheDirOverride(cacheDir)
 	t.Cleanup(func() { config.SetCacheDirOverride("") })
-	store := newBrandingAssetStore(filepath.Join(root, "config"), cacheDir)
+	store := newBrandingAssetStore(filepath.Join(root, "data"), filepath.Join(root, "config"), cacheDir)
 	asset, err := store.writeCached(strings.Repeat("a", 64)+".png", []byte("png bytes"))
 	if err != nil {
 		t.Fatal(err)

@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "حالت",
+    "banner_running_as_label": "اجراشده با نام",
+    "banner_listening_label": "در حال گوش‌دادن روی",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "توکن",
+    "banner_shown_once": "فقط یک‌بار نمایش داده می‌شود",
+    "banner_started_label": "شروع در",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "fa",
     "name": "Persian",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "افزودن",
     "save": "ذخیره",
     "cancel": "لغو",
     "delete": "حذف",
@@ -109,6 +121,8 @@
     "recovery_code": "کد بازیابی"
   },
   "search": {
+    "more_results_error": "نتایج بیشتر بارگیری نشد. برای ادامه از پیوندهای صفحه استفاده کنید.",
+    "related_title": "جستجوهای مرتبط",
     "placeholder": "جستجو در وب...",
     "button": "جستجو",
     "results": "نتایج",
@@ -233,6 +247,9 @@
     "prev_page": "قبلی"
   },
   "preferences": {
+    "custom_bang_storage_failed": "این مرورگر نتوانست میانبر سفارشی را ذخیره کند. تنظیمات ذخیره‌سازی سایت را بررسی و دوباره تلاش کنید.",
+    "custom_bang_updated": "میانبر سفارشی به‌روزرسانی شد.",
+    "custom_bang_invalid": "یک الگوی نشانی HTTP یا HTTPS معتبر حاوی {query} وارد کنید.",
     "title": "تنظیمات",
     "general": "عمومی",
     "interface": "رابط کاربری",
@@ -337,7 +354,6 @@
     "custom_css_label": "شیوه‌نامه",
     "custom_css_limit": "حداکثر ۶۴ نویسه. CSS سفارشی در خروجی تنظیمات گنجانده می‌شود.",
     "engines_help": "موتورهای جست‌وجو را برای هر دسته انتخاب کنید. ارائه‌دهندگانِ در دسترس نبودۀ این سرور قابل انتخاب نیستند.",
-    "engines_order_help": "برای تغییر ترتیب اولویت، موتورهای جست‌وجو را بکشید.",
     "owner_tokens": {
       "heading": "توکن‌های مالک",
       "never": "هرگز",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "تلاش‌های بازیابی",
     "last_attempt": "آخرین تلاش",
     "next_attempt": "تلاش بعدی",
-    "degraded_reasons": "دلایل افت عملکرد",
+    "degraded_reasons_title": "دلایل افت عملکرد",
     "degraded_reason_label": "دلیل",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "توکن اپراتور سرور نامعتبر است.",
-      "secrets_unreadable": "خواندن فایل اسرار ممکن نبود."
+      "secrets_unreadable": "خواندن فایل اسرار ممکن نبود.",
+      "config_conflict": "کلیدهای پیکربندی قدیمیِ متعارض حفظ شدند."
     }
   },
   "widgets_ui": {
+    "unavailable": "این ابزارک در حال حاضر در دسترس نیست.",
+    "quicklinks_url": "نشانی وب‌سایت",
+    "quicklinks_storage_error": "این مرورگر نتوانست پیوند را ذخیره کند. تنظیمات ذخیره‌سازی سایت را بررسی و دوباره تلاش کنید.",
+    "quicklinks_invalid": "یک نشانی معتبر HTTP یا HTTPS وارد کنید.",
+    "order_saved": "ترتیب ابزارک‌ها ذخیره شد.",
+    "order_error": "ترتیب ابزارک‌ها ذخیره نشد. ترتیب فعلی تغییر نکرده است.",
+    "no_data": "داده‌ای برای این ابزارک موجود نیست.",
+    "move_up": "انتقال ابزارک به پایین",
+    "move_down": "انتقال ابزارک به بالا",
+    "javascript_required": "ابزارک‌ها به جاوااسکریپت نیاز دارند؛ فرم جستجو بدون آن هم در دسترس است.",
+    "calculator_invalid": "یک عبارت حسابی معتبر وارد کنید.",
+    "calculate": "محاسبه",
     "wikipedia_search_placeholder": "جستجو در Wikipedia...",
     "wikipedia_enter_topic": "يک موضوع براي جستجو وارد کنيد",
     "wikipedia_read_more": "بيشتر بخوانيد",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "بر اساس قانون حریم خصوصی مصرف‌کننده کالیفرنیا (CCPA)، می‌توانید فروش اطلاعات شخصی خود را رد کنید. انتخاب شما روی این دستگاه به خاطر سپرده می‌شود.",
     "ccpa_opt_out_status_active": "شما فروش اطلاعات شخصی خود را روی این دستگاه رد کرده‌اید.",
     "ccpa_opt_out_button": "اطلاعات شخصی من را نفروشید",
-    "ccpa_opt_in_button": "اجازه فروش اطلاعات شخصی من"
+    "ccpa_opt_in_button": "اجازه فروش اطلاعات شخصی من",
+    "cookies": {
+      "essential": "برای کارکرد سایت ضروری هستند و کوکی مالک، توکن‌های امنیتی و انتخاب رضایت شما را شامل می‌شوند.",
+      "preferences": "تنظیماتی مانند پوسته، زبان، واحدها، اندازه قلم و ترجیحات رابط کاربری را به خاطر می‌سپارند.",
+      "analytics": "به ما کمک می‌کنند بفهمیم بازدیدکنندگان چگونه از سایت استفاده می‌کنند.",
+      "analytics_suffix_not_sold": "داده‌های تحلیلی ناشناس‌سازی می‌شوند، فقط برای درک و بهبود سرویس استفاده می‌شوند و هرگز فروخته نمی‌شوند.",
+      "analytics_suffix_sold": "داده‌های تحلیلی ممکن است همان‌طور که در این خط‌مشی شرح داده شده با شرکای ثالث به اشتراک گذاشته یا به آن‌ها فروخته شوند."
+    },
+    "consent": {
+      "message": "کوکی‌های ضروری همیشه فعال هستند. کوکی‌های اختیاری ترجیحات و تحلیل تا زمانی که آن‌ها را نپذیرید غیرفعال می‌مانند.",
+      "policy_label": "خط‌مشی حریم خصوصی",
+      "accept": "پذيرش",
+      "decline": "رد",
+      "preferences": "تنظیمات"
+    }
   },
   "terms": {
     "last_updated": "آخرین به‌روزرسانی: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "ثبت درخواست حریم خصوصی"
   },
   "pwa": {
+    "offline_message": "آفلاین هستید. سایت پاسخ نداد.",
     "update_available": "نسخه جدیدی در دسترس است",
     "update_now": "اکنون به‌روزرسانی کنید",
     "update_later": "بعداً",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "بازیابی پایگاه داده - {app_name}",
-        "body": "اتصال به پایگاه داده راه دور برقرار شد و نسخه محلی همگام‌سازی شده است.\n\nمدت قطعی: {duration}\nنوشتن‌های محلی بازپخش‌شده: {replayed_writes}\nتعارض‌های حفظ‌شده از پایگاه داده راه دور: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "اتصال به پایگاه داده راه دور برقرار شد و نسخه محلی همگام‌سازی شده است.\n\nمشکل شروع شد: {since}\nمدت قطعی: {duration}\nنوشتن‌های محلی بازپخش‌شده: {replayed}\nتعارض‌های حفظ‌شده از پایگاه داده راه دور: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "بازیابی سرور - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "گواهی SSL در حال انقضا - {app_name}",
-        "body": "گواهی SSL در حال انقضا است\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nگواهی SSL شما برای {domain} به زودی منقضی می شود.\n\nدامنه: {domain}\nمنقضی می شود: {expires_in}\nتاریخ انقضا: {expiry_date}\n\nلطفاً گواهینامه خود را قبل از منقضی شدن آن تمدید کنید تا از اتصالات ایمن بدون وقفه اطمینان حاصل کنید.\n\n--\n{app_name}\n{app_url}"
+        "body": "گواهی SSL در حال انقضا است\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nگواهی SSL شما برای {certificate_domain} به زودی منقضی می شود.\n\nدامنه: {certificate_domain}\nمنقضی می شود: {expires_in}\nتاریخ انقضا: {expiry_date}\n\nلطفاً گواهینامه خود را قبل از منقضی شدن آن تمدید کنید تا از اتصالات ایمن بدون وقفه اطمینان حاصل کنید.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "تمدید SSL انجام نشد - {app_name}",
-        "body": "تمدید گواهی SSL ناموفق بود\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nتلاش برای تمدید گواهی SSL شما ناموفق بود.\n\nدامنه: {domain}\nخطا: {error}\nروزهای تا انقضا: {days_left}\nتلاش مجدد بعدی: {next_retry}\n\nلطفاً پیکربندی چالش DNS-01 و اعتبار ارائه دهنده گواهی را بررسی کنید.\n\n--\n{app_name}\n{app_url}"
+        "body": "تمدید گواهی SSL ناموفق بود\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nتلاش برای تمدید گواهی SSL شما ناموفق بود.\n\nدامنه: {certificate_domain}\nخطا: {error}\nروزهای تا انقضا: {days_left}\nتلاش مجدد بعدی: {next_retry}\n\nلطفاً پیکربندی چالش DNS-01 و اعتبار ارائه دهنده گواهی را بررسی کنید.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "گواهی SSL تمدید شد - {app_name}",
-        "body": "گواهی SSL تمدید شد\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nگواهی SSL شما برای {domain} با موفقیت تمدید شد.\n\nدامنه: {domain}\nاعتبار تا: {valid_until}\n\nاتصالات امن شما بدون وقفه ادامه خواهد داشت.\n\n--\n{app_name}\n{app_url}"
+        "body": "گواهی SSL تمدید شد\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nگواهی SSL شما برای {certificate_domain} با موفقیت تمدید شد.\n\nدامنه: {certificate_domain}\nاعتبار تا: {valid_until}\n\nاتصالات امن شما بدون وقفه ادامه خواهد داشت.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "سرور شروع شد - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "این CLI بیش از حد قدیمی است؛ سرور به {version} نیاز دارد — برای ارتقا '{binary} --update yes' را اجرا کنید.",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} به‌روز است ({version}).",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}) ساخته‌شده در {date}",
       "failed_to_initialize_client_92c1a0f91f24": "مقداردهی اولیه کارخواه ناموفق بود",
       "total_total_results_page_page_of_pages_c5da60692f79": "مجموع: {total} نتیجه (صفحه {page} از {pages})",
@@ -3541,7 +3586,7 @@
       "report_last_backup": "آخرین نسخه پشتیبان: {date}",
       "report_open_security_reports": "باز کردن گزارش های امنیتی: {count}",
       "report_owners": "صاحبان: {count}",
-      "report_privacy_heading": "سیاست حفظ حریم خصوصی (server.privacy):",
+      "report_privacy_heading": "سیاست حفظ حریم خصوصی (privacy):",
       "report_privacy_retention": "دوره نگهداری: {period}",
       "report_resources": "منابع: {count}",
       "report_standard_retention": "{standard}: {period}",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "تأیید",
       "backup_check_pgp_keypair_ok": "  جفت‌کلید PGP: تأیید",
       "backup_check_pgp_keypair_missing": "  جفت‌کلید PGP: در این نسخه پشتیبان پیکربندی نشده است",
-      "help_full": "دستورهای نگهداری:\n\nbackup [file] [--include-ssl] [--include-data] - ایجاد نسخه پشتیبان\n                                        اختیاری: شامل‌کردن فایل‌های SSL پیکربندی و فایل‌های داده\n                                        پیش‌فرض: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - بررسی نسخه پشتیبان بدون تغییر داده‌های زنده\n                                        پیش‌فرض: جدیدترین نسخه پشتیبان کامل در {backup_dir}؛ برای نسخه رمزگذاری‌شده گذرواژه درخواست می‌شود\n\nrestore [backup-file]                 - بازیابی نسخه پشتیبان پس از تأیید تایپ‌شده\n                                        سرویس باید متوقف باشد؛ پس از بازیابی، CLI فرمان شروع شناسایی‌شده را چاپ می‌کند.\n                                        برای اعمال پیکربندی بازیابی‌شده سرور را دوباره راه‌اندازی کنید\n\nupdate [cmd]                          - مدیریت به‌روزرسانی‌ها\n  check                               - بررسی به‌روزرسانی‌های موجود\n  yes                                 - دریافت و نصب به‌روزرسانی\n  branch <name>                       - تغییر شاخه به‌روزرسانی (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - تنظیم حالت برنامه\n  production                          - کارکرد عادی (پیش‌فرض)\n  development                         - ثبت گزارش مفصل (نقاط پایانی اشکال‌زدایی به پرچم debug نیاز دارند)\n\nsetup                                 - بازنشانی پیکربندی سرور (فقط اجرای نخست یا کاربر root)\n\npgp <action>                          - مدیریت جفت‌کلید PGP (برای جزئیات 'pgp help' را اجرا کنید)\n\nsecurity list|show|export|update       - مدیریت گزارش‌های افشای هماهنگ\n\nsecret rotate <name>                  - چرخاندن installation_secret یا encryption_key\n\ntoken list|revoke <prefix>            - فهرست یا ابطال توکن‌های API\ndata export --owner <prefix> [--output FILE] - خروجی‌گرفتن از داده‌های یک مالک\ndata delete --owner <prefix> [--yes]   - حذف یک مالک و منابعش\n\ncompliance report                     - چاپ خلاصه انطباق\nemail test [--to ADDRESS] [--dry-run]  - ارسال یا پیش‌نمایش قالب‌های ایمیل\nscheduler list|show|run|enable|disable|history - مدیریت وظایف زمان‌بندی‌شده\ntor <action>                           - مدیریت سرویس پنهان Tor\n\nنمونه‌ها:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "دستورهای نگهداری:\n\nbackup [file] [--include-ssl] [--include-data] - ایجاد نسخه پشتیبان\n                                        اختیاری: شامل‌کردن فایل‌های SSL پیکربندی و فایل‌های داده\n                                        پیش‌فرض: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - بررسی نسخه پشتیبان بدون تغییر داده‌های زنده\n                                        پیش‌فرض: جدیدترین نسخه پشتیبان کامل در {backup_dir}؛ برای نسخه رمزگذاری‌شده گذرواژه درخواست می‌شود\n\nrestore [backup-file]                 - بازیابی نسخه پشتیبان پس از تأیید تایپ‌شده\n                                        سرویس باید متوقف باشد؛ پس از بازیابی، CLI فرمان شروع شناسایی‌شده را چاپ می‌کند.\n                                        برای اعمال پیکربندی بازیابی‌شده سرور را دوباره راه‌اندازی کنید\n\nupdate [cmd]                          - مدیریت به‌روزرسانی‌ها\n  check                               - بررسی به‌روزرسانی‌های موجود\n  yes                                 - دریافت و نصب به‌روزرسانی\n  branch <name>                       - تغییر شاخه به‌روزرسانی (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - تنظیم حالت برنامه\n  production                          - کارکرد عادی (پیش‌فرض)\n  development                         - ثبت گزارش مفصل (نقاط پایانی اشکال‌زدایی به پرچم debug نیاز دارند)\n\nsetup                                 - بازنشانی پیکربندی سرور (فقط اجرای نخست یا کاربر root)\n\npgp <action>                          - مدیریت جفت‌کلید PGP (برای جزئیات 'pgp help' را اجرا کنید)\n\nsecurity list|show|export|update       - مدیریت گزارش‌های افشای هماهنگ\n\nsecret rotate <name>                  - چرخاندن installation_secret یا encryption_key\n\ntoken list|revoke <prefix>            - فهرست یا ابطال توکن‌های API\ndata export --owner <prefix> [--output FILE] - خروجی‌گرفتن از داده‌های یک مالک\ndata delete --owner <prefix> [--yes]   - حذف یک مالک و منابعش\n\ncompliance report                     - چاپ خلاصه انطباق\nemail test [--to ADDRESS] [--dry-run]  - ارسال یا پیش‌نمایش قالب‌های ایمیل\nscheduler list|show|run|enable|disable|history - مدیریت وظایف زمان‌بندی‌شده\ntor <action>                           - مدیریت سرویس پنهان Tor\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nنمونه‌ها:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "پیشوند توکن مالک الزامی است",
       "owner_prefix_ambiguous": "پیشوند توکن مالک مبهم است",
       "owner_prefix_not_found": "هیچ توکن مالکی با پیشوند داده‌شده مطابقت ندارد",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "ایجاد حساب سرویس سیستم ناموفق بود"
     },
     "help": {
-      "full": "{binary} - موتور متاجستجو با احترام به حریم خصوصی\n\nاستفاده:\n  {binary} [گزینه‌ها] سرور را با پرچم‌های اختیاری راه‌اندازی کنید\n  {binary} [فرمان] یک فرمان را اجرا کنید\n\nپرچم های زمان اجرا:\n  --mode <mode> تنظیم حالت برنامه (تولید | توسعه | اشکال زدایی)\n  --data <dir> فهرست راهنمای داده را تنظیم کنید\n  --config <dir> دایرکتوری پیکربندی را تنظیم کنید\n  --cache <dir> فهرست راهنما را تنظیم کنید\n  --log <dir> فهرست فهرست را تنظیم کنید\n  --backup <dir> دایرکتوری پشتیبان را تنظیم کنید\n  --pid <file> مسیر فایل PID را تنظیم کنید\n  --address <addr> آدرس گوش دادن را تنظیم کنید\n  --port <پورت[,https]> تنظیم پورت(های) گوش دادن\n  --i2p eepsite I2P را فعال کنید (پیش‌فرض در کانتینرهای برنامه روشن است)\n  --baseurl <path> پیشوند مسیر URL را برای پراکسی معکوس تنظیم کنید (پیش‌فرض: /)\n  --color <mode> تنظیم حالت خروجی رنگ (auto|on|off)\n  --lang <code> تنظیم زبان برای خروجی (پیش‌فرض: خودکار، از LANG env)\n  --daemon Daemonize (جدا کردن از ترمینال، فقط Unix)\n  --debug حالت اشکال زدایی را فعال کنید (گزارش دقیق، نقاط پایانی اشکال زدایی)\n\nاطلاعات:\n  --help، -h این پیام راهنما را نمایش دهید\n  --version، -v نمایش اطلاعات نسخه\n  --status وضعیت و سلامت سرور را نمایش دهید\n\nادغام پوسته:\n  تکمیل‌های --shell [SHELL] چاپ اسکریپت تکمیل پوسته\n  --shell init [SHELL] دستور چاپ پوسته init برای eval\n  --shell --help نمایش کمک پوسته\n\nمدیریت خدمات:\n  --service <action> مدیریت خدمات (نیاز به امتیازات):\n    --install سرویس سیستم را نصب، فعال و شروع کنید\n    --uninstall سرویس سیستم را متوقف، غیرفعال و حذف کنید\n    شروع سرویس را شروع کنید\n    توقف سرویس را متوقف کنید\n    راه اندازی مجدد سرویس را مجددا راه اندازی کنید\n    بارگذاری مجدد پیکربندی بارگیری مجدد (SIGHUP)\n    --disable شروع خودکار سرویس را متوقف و غیرفعال کنید\n    --help دستورات سرویس و وضعیت فعلی را نمایش دهید\n\nتعمیر و نگهداری:دستورات نگهداری --maintenance <action>:\n    پشتیبان گیری [فایل] ایجاد آرشیو پشتیبان\n    تست پشتیبان [فایل] یک نسخه پشتیبان را بدون بازیابی آن تأیید کنید\n                           پیکربندی server.backup.encryption_password در secrets.yml برای رمزگذاری\n    بازیابی <file> بازیابی از پشتیبان\n                           در صورت رمزگذاری رمز عبور را وارد کنید\n    به روز رسانی نام مستعار برای --update بله\n    حالت تغییر حالت نگهداری\n    تنظیم تنظیمات را به حالت پیش فرض بازنشانی کنید\n    pgp مدیریت جفت کلید <action> PGP (تولید/صادرات/وارد کردن)\n    مخفی چرخش <name> راز نصب یا رمزگذاری را بچرخانید\n    لیست توکن|لغو <prefix> مدیریت توکن های API\n    صادرات داده --owner <prefix> [--output FILE]\n                             صادر کردن داده های یک مالک (FILE ممکن است - برای stdout)\n    حذف داده ها --owner <prefix> [--yes]\n                             یک مالک و منابع آن را حذف کنید\n    گزارش انطباق چاپ خلاصه انطباق\n    تست ایمیل [--to ADDRESS] [--dry-run]\n                           ارسال یا پیش نمایش الگوهای ایمیل\n    لیست زمانبندی|نمایش|اجرا|فعال|غیرفعال کردن|تاریخچه\n                           وظایف برنامه ریزی شده را بازرسی و کنترل کنید\n    --help نمایش دستورات تعمیر و نگهداری\n\nبه روز رسانی ها:\n  --update [فرمان فرعی] مدیریت به روز رسانی:\n    بررسی به روز رسانی های موجود را بررسی کنید\n    بله آپدیت را دانلود و نصب کنید (پیش فرض)\n    شاخه <name> تنظیم شاخه به روز رسانی (پایدار|بتا|توسعه؛ نام مستعار: روزانه، رول، توسعه، توسعه)\n\nسرویس مخفی Tor:\n  --maintenance tor <subcommand> مدیریت سرویس مخفی Tor (با یک در حال اجرا صحبت می کند\n                           سرور روی نقطه پایانی کنترل حلقه بک خود):\n    وضعیت وضعیت سرویس مخفی Tor را مشاهده کنید\n    اعتبار سنجی پیکربندی Tor\n    راه اندازی مجدد فرآیند Tor را مجدداً راه اندازی کنید\n    regenerate آدرس .onion را بازسازی کنید\n    شروع جستجوی آدرس روشویی <prefix>\n    vanity application آدرس vanity پیدا شده را اعمال کنیدکلیدهای import <path> یک فایل کلید Tor موجود را وارد کنید\n\nمتغیرهای محیطی:\n  DOMAIN لغو نام میزبان عمومی\n  حالت برنامه MODE (تولید | توسعه | اشکال زدایی)\n  درایور پایگاه داده DATABASE_DRIVER\n  رشته اتصال پایگاه داده DATABASE_URL\n  اتصال سرور SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           احراز هویت SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           هویت فرستنده و حمل و نقل SMTP\n  I2P_ENABLED eepsite I2P را فعال یا غیرفعال کنید\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           دایرکتوری های پیکربندی، داده و گزارش\n  DATABASE_DIR، BACKUP_DIR پایگاه داده و فهرست های پشتیبان\n  PORT، LISTEN درگاه سرور و نشانی گوش‌دادن، در هر راه‌اندازی بررسی می‌شوند\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           عنوان و توضیحات اولین اجرا\n  DEBUG ویژگی های اشکال زدایی را فعال کنید\n  رفتار ترمینال استاندارد NO_COLOR، TERM\n\nمثال ها:\n  {binary} سرور را با پیش‌فرض شروع کنید\n  {binary} --port 8080 شروع به کار در پورت 8080\n  توسعه {binary} --mode شروع در حالت توسعه\n  {binary} --config /etc/search --data /var/lib/search فهرست های سفارشی\n  {binary} --service --install نصب به عنوان سرویس سیستم\n  {binary} --service بارگذاری مجدد پیکربندی بارگذاری مجدد\n  {binary} --update بررسی به روز رسانی را بررسی کنید\n\nبرای اطلاعات بیشتر: https://github.com/apimgr/search"
+      "full": "{binary} - موتور متاجستجو با احترام به حریم خصوصی\n\nاستفاده:\n  {binary} [گزینه‌ها] سرور را با پرچم‌های اختیاری راه‌اندازی کنید\n  {binary} [فرمان] یک فرمان را اجرا کنید\n\nپرچم های زمان اجرا:\n  --mode <mode> تنظیم حالت برنامه (تولید | توسعه | اشکال زدایی)\n  --data <dir> فهرست راهنمای داده را تنظیم کنید\n  --config <dir> دایرکتوری پیکربندی را تنظیم کنید\n  --cache <dir> فهرست راهنما را تنظیم کنید\n  --log <dir> فهرست فهرست را تنظیم کنید\n  --backup <dir> دایرکتوری پشتیبان را تنظیم کنید\n  --pid <file> مسیر فایل PID را تنظیم کنید\n  --address <addr> آدرس گوش دادن را تنظیم کنید\n  --port <پورت[,https]> تنظیم پورت(های) گوش دادن\n  --baseurl <path> پیشوند مسیر URL را برای پراکسی معکوس تنظیم کنید (پیش‌فرض: /)\n  --color <mode> تنظیم حالت خروجی رنگ (auto|on|off)\n  --lang <code> تنظیم زبان برای خروجی (پیش‌فرض: خودکار، از LANG env)\n  --daemon Daemonize (جدا کردن از ترمینال، فقط Unix)\n  --debug حالت اشکال زدایی را فعال کنید (گزارش دقیق، نقاط پایانی اشکال زدایی)\n\nاطلاعات:\n  --help، -h این پیام راهنما را نمایش دهید\n  --version، -v نمایش اطلاعات نسخه\n  --status وضعیت و سلامت سرور را نمایش دهید\n\nادغام پوسته:\n  تکمیل‌های --shell [SHELL] چاپ اسکریپت تکمیل پوسته\n  --shell init [SHELL] دستور چاپ پوسته init برای eval\n  --shell --help نمایش کمک پوسته\n\nمدیریت خدمات:\n  --service <action> مدیریت خدمات (نیاز به امتیازات):\n    --install سرویس سیستم را نصب، فعال و شروع کنید\n    --uninstall سرویس سیستم را متوقف، غیرفعال و حذف کنید\n    شروع سرویس را شروع کنید\n    توقف سرویس را متوقف کنید\n    راه اندازی مجدد سرویس را مجددا راه اندازی کنید\n    بارگذاری مجدد پیکربندی بارگیری مجدد (SIGHUP)\n    --disable شروع خودکار سرویس را متوقف و غیرفعال کنید\n    --help دستورات سرویس و وضعیت فعلی را نمایش دهید\n\nتعمیر و نگهداری:دستورات نگهداری --maintenance <action>:\n    پشتیبان گیری [فایل] ایجاد آرشیو پشتیبان\n    تست پشتیبان [فایل] یک نسخه پشتیبان را بدون بازیابی آن تأیید کنید\n                           پیکربندی server.backup.encryption_password در secrets.yml برای رمزگذاری\n    بازیابی <file> بازیابی از پشتیبان\n                           در صورت رمزگذاری رمز عبور را وارد کنید\n    به روز رسانی نام مستعار برای --update بله\n    حالت تغییر حالت نگهداری\n    تنظیم تنظیمات را به حالت پیش فرض بازنشانی کنید\n    pgp مدیریت جفت کلید <action> PGP (تولید/صادرات/وارد کردن)\n    مخفی چرخش <name> راز نصب یا رمزگذاری را بچرخانید\n    لیست توکن|لغو <prefix> مدیریت توکن های API\n    صادرات داده --owner <prefix> [--output FILE]\n                             صادر کردن داده های یک مالک (FILE ممکن است - برای stdout)\n    حذف داده ها --owner <prefix> [--yes]\n                             یک مالک و منابع آن را حذف کنید\n    گزارش انطباق چاپ خلاصه انطباق\n    تست ایمیل [--to ADDRESS] [--dry-run]\n                           ارسال یا پیش نمایش الگوهای ایمیل\n    لیست زمانبندی|نمایش|اجرا|فعال|غیرفعال کردن|تاریخچه\n                           وظایف برنامه ریزی شده را بازرسی و کنترل کنید\n    --help نمایش دستورات تعمیر و نگهداری\n\nبه روز رسانی ها:\n  --update [فرمان فرعی] مدیریت به روز رسانی:\n    بررسی به روز رسانی های موجود را بررسی کنید\n    بله آپدیت را دانلود و نصب کنید (پیش فرض)\n    شاخه <name> تنظیم شاخه به روز رسانی (پایدار|بتا|توسعه؛ نام مستعار: روزانه، رول، توسعه، توسعه)\n\nسرویس مخفی Tor:\n  --maintenance tor <subcommand> مدیریت سرویس مخفی Tor (با یک در حال اجرا صحبت می کند\n                           سرور روی نقطه پایانی کنترل حلقه بک خود):\n    وضعیت وضعیت سرویس مخفی Tor را مشاهده کنید\n    اعتبار سنجی پیکربندی Tor\n    راه اندازی مجدد فرآیند Tor را مجدداً راه اندازی کنید\n    regenerate آدرس .onion را بازسازی کنید\n    شروع جستجوی آدرس روشویی <prefix>\n    vanity application آدرس vanity پیدا شده را اعمال کنیدکلیدهای import <path> یک فایل کلید Tor موجود را وارد کنید\n\nمتغیرهای محیطی:\n  DOMAIN لغو نام میزبان عمومی\n  حالت برنامه MODE (تولید | توسعه | اشکال زدایی)\n  درایور پایگاه داده DATABASE_DRIVER\n  رشته اتصال پایگاه داده DATABASE_URL\n  اتصال سرور SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           احراز هویت SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           هویت فرستنده و حمل و نقل SMTP\n  I2P_ENABLED eepsite I2P را فعال یا غیرفعال کنید\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           دایرکتوری های پیکربندی، داده و گزارش\n  DATABASE_DIR، BACKUP_DIR پایگاه داده و فهرست های پشتیبان\n  PORT، LISTEN درگاه سرور و نشانی گوش‌دادن، در هر راه‌اندازی بررسی می‌شوند\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           عنوان و توضیحات اولین اجرا\n  DEBUG ویژگی های اشکال زدایی را فعال کنید\n  رفتار ترمینال استاندارد NO_COLOR، TERM\n\nمثال ها:\n  {binary} سرور را با پیش‌فرض شروع کنید\n  {binary} --port 8080 شروع به کار در پورت 8080\n  توسعه {binary} --mode شروع در حالت توسعه\n  {binary} --config /etc/search --data /var/lib/search فهرست های سفارشی\n  {binary} --service --install نصب به عنوان سرویس سیستم\n  {binary} --service بارگذاری مجدد پیکربندی بارگذاری مجدد\n  {binary} --update بررسی به روز رسانی را بررسی کنید\n\nبرای اطلاعات بیشتر: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

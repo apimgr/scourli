@@ -1,18 +1,41 @@
 {{define "widgets"}}
 {{if and .WidgetsEnabled (gt (len .EnabledWidgets) 0)}}
-<div class="widget-grid" id="widget-grid">
-  {{range .EnabledWidgets}}
-  <div class="widget widget-{{.}}" data-widget="{{.}}" data-loaded="false" draggable="true">
-    <div class="widget-header">
-      <span class="widget-title">{{widgetName .}}</span>
-      <button class="widget-menu" aria-label="{{t "widgets_ui.widget_options"}}">&#8942;</button>
-      <button type="button" class="widget-collapse" aria-label="{{t "widgets_ui.collapse"}}" aria-expanded="true" aria-controls="widget-body-{{.}}">&#8722;</button>
+<div class="grid widget-grid" id="widget-grid">
+  {{range $index, $widget := .EnabledWidgets}}
+  <details class="panel widget widget-{{$widget}}" data-widget="{{$widget}}" open>
+    <summary class="panel-header">
+      <span class="panel-title">{{widgetName $widget}}</span>
+      <span class="panel-chevron" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="panel-actions">
+      <button class="btn btn-icon" type="submit" form="widget-order-up-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{t "widgets_ui.move_up"}}" title="{{t "widgets_ui.move_up"}}" {{if eq $index 0}}disabled{{end}}>↑</button>
+      <button class="btn btn-icon" type="submit" form="widget-order-down-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{t "widgets_ui.move_down"}}" title="{{t "widgets_ui.move_down"}}" {{if eq $index (sub (len $.EnabledWidgets) 1)}}disabled{{end}}>↓</button>
     </div>
-    <div class="widget-content" id="widget-body-{{.}}">
-      <div class="widget-loading" aria-live="polite">{{t "widgets_ui.loading"}}</div>
+    <form id="widget-order-up-{{$widget}}" class="visually-hidden" method="post" action="{{path "/server/preferences/widgets"}}">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="widget" value="{{$widget}}">
+      <input type="hidden" name="direction" value="up">
+    </form>
+    <form id="widget-order-down-{{$widget}}" class="visually-hidden" method="post" action="{{path "/server/preferences/widgets"}}">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="widget" value="{{$widget}}">
+      <input type="hidden" name="direction" value="down">
+    </form>
+    <div class="panel-body widget-content" id="widget-body-{{$widget}}">
+      <p class="widget-loading" role="status" data-widget-status data-loading-label="{{t "widgets_ui.loading"}}" data-unavailable-label="{{t "widgets_ui.unavailable"}}">{{t "widgets_ui.javascript_required"}}</p>
+      <p class="widget-empty" data-widget-empty hidden>{{t "widgets_ui.no_data"}}</p>
+      {{if eq $widget "clock"}}<time class="widget-clock" data-widget-clock hidden></time>{{end}}
+      {{if eq $widget "weather"}}<template data-weather-controls><div class="cluster"><button type="button" class="btn btn-secondary" data-weather-fetch>{{t "widgets_ui.settings_weather_fetch_location"}}</button><span role="status" aria-live="polite" data-weather-status data-location-prompt="{{t "widgets_ui.settings_weather_location_opted_in"}}" data-location-secure="{{t "widgets_ui.settings_weather_location_requires_https"}}" data-location-denied="{{t "widgets_ui.settings_weather_location_permission_denied"}}" data-location-unavailable="{{t "widgets_ui.settings_weather_location_unavailable"}}" data-location-timeout="{{t "widgets_ui.settings_weather_location_timeout"}}" data-location-failed="{{t "widgets_ui.settings_weather_location_failed"}}" data-location-unsupported="{{t "widgets_ui.settings_weather_location_unsupported"}}" data-location-acquired="{{t "widgets_ui.settings_weather_location_acquired"}}"></span></div></template>{{end}}
+      {{if eq $widget "notes"}}<label class="visually-hidden" for="homepage-notes">{{widgetName $widget}}</label><textarea class="input notes-textarea" id="homepage-notes" data-widget-notes placeholder="{{t "widgets_ui.notes_placeholder"}}" hidden></textarea><p class="widget-storage-error" data-notes-error hidden>{{t "widgets_ui.notes_storage_error"}}</p>{{end}}
+      {{if eq $widget "quicklinks"}}<ul class="hub-list quicklinks-list" data-widget-links hidden></ul><form class="widget-quicklink-form" data-widget-quicklink-form data-empty-label="{{t "widgets_ui.quicklinks_empty"}}" data-invalid-label="{{t "widgets_ui.quicklinks_invalid"}}" data-storage-error="{{t "widgets_ui.quicklinks_storage_error"}}" hidden><label for="homepage-quicklink-name">{{t "preferences.name_label"}}</label><input class="input" id="homepage-quicklink-name" name="name" required><label for="homepage-quicklink-url">{{t "widgets_ui.quicklinks_url"}}</label><input class="input" id="homepage-quicklink-url" name="url" type="url" required><button type="submit" class="btn btn-secondary">{{t "common.add"}}</button></form>{{end}}
+      {{if eq $widget "calculator"}}<form class="widget-calculator" data-widget-calculator hidden><label for="homepage-calculator">{{widgetName $widget}}</label><input class="input" id="homepage-calculator" name="expression" inputmode="decimal" autocomplete="off" required><button type="submit" class="btn btn-secondary">{{t "widgets_ui.calculate"}}</button><output data-calculator-result aria-live="polite"></output></form>{{end}}
+      {{if eq $widget "calculator"}}<p class="text-muted" data-calculator-error hidden>{{t "widgets_ui.calculator_invalid"}}</p>{{end}}
+      <dl class="widget-data" data-widget-data hidden></dl>
     </div>
-  </div>
+  </details>
   {{end}}
 </div>
+<template id="widget-data-item-template"><div><dt class="widget-data-key" data-widget-key></dt><dd class="widget-data-value" data-widget-value></dd></div></template>
+<template id="quicklink-item-template"><li><a class="hub-link"><span class="hub-title" data-quicklink-name></span></a><button type="button" class="btn btn-secondary" data-quicklink-delete>{{t "common.delete"}}</button></li></template>
 {{end}}
 {{end}}

@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -154,14 +155,15 @@ func (mirror *localMirror) applyStatements(ctx context.Context, statements []cap
 	defer func() { _ = tx.Rollback() }()
 	changedTables := make(map[string]struct{})
 	for _, statement := range statements {
-		operation, table := QueryMetricLabels(statement.query)
+		query := normalizeMirrorSQL(statement.query)
+		operation, table := QueryMetricLabels(query)
 		if isMirrorExcludedTable(table) {
 			continue
 		}
 		if operation != "" {
 			changedTables[table] = struct{}{}
 		}
-		if _, err := tx.ExecContext(ctx, statement.query, statement.args...); err != nil {
+		if _, err := tx.ExecContext(ctx, query, statement.args...); err != nil {
 			return fmt.Errorf("apply mirrored %s statement: %w", operation, err)
 		}
 	}
@@ -172,6 +174,10 @@ func (mirror *localMirror) applyStatements(ctx context.Context, statements []cap
 		}
 	}
 	return tx.Commit()
+}
+
+func normalizeMirrorSQL(query string) string {
+	return regexp.MustCompile(`(?i)\bdbo\.`).ReplaceAllString(query, "")
 }
 
 func openLocalMirror(path string, maxOpen int, interval, maxAge time.Duration) (*localMirror, error) {
@@ -997,9 +1003,6 @@ func inspectTableColumns(ctx context.Context, source queryOnly, table string) ([
 }
 
 func (mirror *localMirror) replaceTable(ctx context.Context, source *sql.DB, table mirroredTable) error {
-	if table.createSQL == "" {
-		return fmt.Errorf("table %s has no creation statement", table.name)
-	}
 	rows, err := source.QueryContext(ctx, `SELECT `+quotedColumnList(table.columns)+` FROM `+quoteIdentifier(table.name))
 	if err != nil {
 		return fmt.Errorf("read source rows: %w", err)
@@ -1036,6 +1039,9 @@ func (mirror *localMirror) replaceTable(ctx context.Context, source *sql.DB, tab
 	defer func() { _ = tx.Rollback() }()
 	var localTable string
 	if err := tx.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`, table.name).Scan(&localTable); errors.Is(err, sql.ErrNoRows) {
+		if table.createSQL == "" {
+			return fmt.Errorf("table %s has no creation statement", table.name)
+		}
 		if _, err := tx.ExecContext(ctx, table.createSQL); err != nil {
 			return fmt.Errorf("create local table: %w", err)
 		}

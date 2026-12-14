@@ -469,20 +469,21 @@ const (
 // Report holds the fields of a coordinated-disclosure security report,
 // per AI.md PART 11 "Security-mode form fields" table.
 type Report struct {
-	TrackingID        string
-	IDWindow          int64
-	Severity          string
-	Component         string
-	BodyEnc           []byte
-	BodyAlg           string
-	ContactEnc        []byte
-	CreditPref        string
-	CreditName        string
-	ResearcherComment string
-	DisclosureDate    *time.Time
-	CVERequested      bool
-	TokenHash         string
-	Summary           string
+	TrackingID         string
+	IDWindow           int64
+	Severity           string
+	Component          string
+	BodyEnc            []byte
+	BodyAlg            string
+	ContactEnc         []byte
+	ResearcherLanguage string
+	CreditPref         string
+	CreditName         string
+	ResearcherComment  string
+	DisclosureDate     *time.Time
+	CVERequested       bool
+	TokenHash          string
+	Summary            string
 }
 
 // GenerateTrackingID allocates a new "sec_" + 16 random hex character
@@ -531,10 +532,10 @@ func ReportTokenMatches(rawToken, storedHash string) bool {
 // EncryptAESGCM) — plaintext is never written to disk, per AI.md PART 11.
 func InsertReport(ctx context.Context, db *database.DB, report Report) error {
 	table := database.ServerTableName(db, "security_reports")
-	query := fmt.Sprintf("INSERT INTO %s (tracking_id, id_window, severity, component, body_enc, body_alg, contact_enc, credit_pref, credit_name, researcher_comment, disclosure_date, cve_requested, token_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", table)
+	query := fmt.Sprintf("INSERT INTO %s (tracking_id, id_window, severity, component, body_enc, body_alg, contact_enc, researcher_language, credit_pref, credit_name, researcher_comment, disclosure_date, cve_requested, token_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", table)
 	_, err := db.Exec(ctx, query,
 		report.TrackingID, report.IDWindow, report.Severity, report.Component,
-		report.BodyEnc, report.BodyAlg, report.ContactEnc, report.CreditPref,
+		report.BodyEnc, report.BodyAlg, report.ContactEnc, report.ResearcherLanguage, report.CreditPref,
 		report.CreditName, report.ResearcherComment, report.DisclosureDate,
 		boolToInt(report.CVERequested), report.TokenHash)
 	if err != nil {

@@ -3,7 +3,7 @@
   <h1 class="page-title" id="error-title">{{.StatusCode}}</h1>
   <p class="page-lead">{{.StatusText}}</p>
   <p>{{t "errors.recovery_heading"}}</p>
-  <div class="alert alert-danger error-message" role="alert">{{.Message}}</div>
+  <div class="alert alert-error error-message" role="alert">{{.Message}}</div>
 
   {{if and .Config.IsAppModeDevelopment .ErrorDetails}}
   <details class="error-details">

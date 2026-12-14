@@ -131,7 +131,7 @@ func pgpOpenDB(cfg *config.ServerConfig) (*database.DatabaseManager, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("database configuration is unavailable")
 	}
-	dm, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Server.Database, config.GetDatabaseDir()))
+	dm, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir()))
 	if err != nil {
 		return nil, err
 	}

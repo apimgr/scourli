@@ -13,7 +13,7 @@ import (
 func (s *Server) handlePreferencesImport(w http.ResponseWriter, r *http.Request) {
 	mgr := s.getI18nManager()
 	result := prefsync.Import(r, "search", mgr.DefaultLanguage(), mgr.SupportedLanguageCodes())
-	if CanSetPreferenceCookie(r) {
+	if CanSetPreferenceCookie(r) && r.Method != http.MethodHead && !isHEADOnlyRequest(r) {
 		prefsync.Apply(w, r, "search", result)
 	}
 	w.Header().Set("Cache-Control", "no-store")

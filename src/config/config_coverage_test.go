@@ -174,9 +174,9 @@ func TestInitialConfigWritesOnlyNonDefaultValues(t *testing.T) {
 	if err := yaml.Unmarshal(data, &document); err != nil {
 		t.Fatalf("parse server.yml: %v", err)
 	}
-	logs := mappingValue(mappingValue(document.Content[0], "server"), "logs")
+	logs := mappingValue(document.Content[0], "log")
 	if got := mappingValue(logs, "level"); got == nil || got.Value != "debug" {
-		t.Fatalf("server.logs.level = %#v, want debug", got)
+		t.Fatalf("log.level = %#v, want debug", got)
 	}
 	if mappingValue(logs, "defaults") != nil {
 		t.Fatalf("default log settings should not be written: %#v", logs)
@@ -215,6 +215,22 @@ func TestPeekServerAuditSettingsUsesMergedLogsDropIns(t *testing.T) {
 	}
 	if !validAuditFilename("a1._-z") || validAuditFilename("../audit.log") || validAuditFilename(".hidden") || validAuditFilename(strings.Repeat("a", 65)) {
 		t.Fatal("audit filename validation did not enforce the basename contract")
+	}
+}
+
+func TestEarlyPeeksReadCanonicalPIDAndAuditSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.yml")
+	content := "server:\n  port: 64580\n  pid: false\nlog:\n  audit:\n    file: audit-canonical.jsonl\n    group: audit-readers\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	enabled, found, err := PeekServerPIDFile(path)
+	if err != nil || !found || enabled {
+		t.Fatalf("PeekServerPIDFile() = (%t, %t, %v), want (false, true, nil)", enabled, found, err)
+	}
+	filename, group, err := PeekServerAuditSettings(path)
+	if err != nil || filename != "audit-canonical.jsonl" || group != "audit-readers" {
+		t.Fatalf("PeekServerAuditSettings() = (%q, %q, %v), want canonical values", filename, group, err)
 	}
 }
 

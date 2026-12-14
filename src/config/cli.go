@@ -20,8 +20,6 @@ type ProcessOptions struct {
 	Daemon            bool
 	Debug             bool
 	DebugSet          bool
-	I2P               bool
-	I2PSet            bool
 	Service           string
 	Maintenance       string
 	Update            string
@@ -134,7 +132,6 @@ func parseProcessOptions(arguments []string) (ProcessOptions, error) {
 	flags.BoolVar(&options.Status, "status", false, "Show server status")
 	flags.BoolVar(&options.Daemon, "daemon", false, "Daemonize")
 	flags.BoolVar(&options.Debug, "debug", false, "Enable debug mode")
-	flags.BoolVar(&options.I2P, "i2p", false, "Enable I2P")
 	flags.StringVar(&options.Service, "service", "", "Service management action")
 	flags.StringVar(&options.Maintenance, "maintenance", "", "Maintenance action")
 	flags.BoolVar(&options.BackupIncludeSSL, "include-ssl", false, "Include SSL files in backup")
@@ -161,8 +158,6 @@ func parseProcessOptions(arguments []string) (ProcessOptions, error) {
 		switch parsed.Name {
 		case "debug":
 			options.DebugSet = true
-		case "i2p":
-			options.I2PSet = true
 		}
 	})
 	return options, nil
@@ -241,11 +236,6 @@ func applyProcessOptions(options ProcessOptions) error {
 	}
 	if options.BaseURL != "" {
 		SetBaseURLOverride(options.BaseURL)
-	}
-	if options.I2PSet {
-		SetI2PFlagOverride(true, options.I2P)
-	} else {
-		SetI2PFlagOverride(false, false)
 	}
 	if options.Lang != "" {
 		if err := os.Setenv("SEARCH_LANG", options.Lang); err != nil {

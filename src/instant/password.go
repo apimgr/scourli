@@ -9,11 +9,24 @@ import (
 	"math/big"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // PasswordHandler generates secure passwords
 type PasswordHandler struct {
 	patterns []*regexp.Regexp
+}
+
+type passwordOptionsKey struct{}
+
+type passwordOptions struct {
+	length   int
+	sets     []string
+	provided bool
+}
+
+func WithPasswordOptions(ctx context.Context, length int, sets []string) context.Context {
+	return context.WithValue(ctx, passwordOptionsKey{}, passwordOptions{length: length, sets: append([]string(nil), sets...), provided: true})
 }
 
 func NewPasswordHandler() *PasswordHandler {
@@ -53,30 +66,55 @@ func (h *PasswordHandler) HandleInstantQuery(ctx context.Context, query string) 
 			length = 64
 		}
 	}
+	options, _ := ctx.Value(passwordOptionsKey{}).(passwordOptions)
+	if options.length >= 8 && options.length <= 64 {
+		length = options.length
+	}
+	charset := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}|;:,.<>?"
+	if options.provided {
+		var selected strings.Builder
+		for _, set := range options.sets {
+			switch set {
+			case "lowercase":
+				selected.WriteString("abcdefghijklmnopqrstuvwxyz")
+			case "uppercase":
+				selected.WriteString("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+			case "numbers":
+				selected.WriteString("0123456789")
+			case "symbols":
+				selected.WriteString("!@#$%^&*()-_=+[]{}|;:,.<>?")
+			}
+		}
+		charset = selected.String()
+		if charset == "" {
+			return &Answer{Type: AnswerTypePassword, Query: query, Title: "Password Generator", Content: `<p>Select at least one character type.</p>`}, nil
+		}
+	}
 
-	password, err := generatePassword(length)
+	password, err := generateFromCharset(length, charset, rand.Reader)
 	if err != nil {
 		return nil, err
 	}
 
-	strength := passwordStrength(length, 26+26+10+len("!@#$%^&*()-_=+[]{}|;:,.<>?"))
+	strength := passwordStrength(length, len(charset))
 	return &Answer{
 		Type:  AnswerTypePassword,
 		Query: query,
 		Title: "Password Generator",
 		Content: fmt.Sprintf(`<div class="password-result" data-password-widget>
-<label>Length <input class="password-length" type="number" min="8" max="64" value="%d"></label>
+<form class="password-options" method="get"><input type="hidden" name="q" value="password %d"><label>Length <input class="password-length" type="number" name="password_length" min="8" max="64" value="%d"></label>
 <fieldset><legend>Character types</legend>
-<label><input type="checkbox" data-password-set="lowercase" checked> Lowercase</label>
-<label><input type="checkbox" data-password-set="uppercase" checked> Uppercase</label>
-<label><input type="checkbox" data-password-set="numbers" checked> Numbers</label>
-<label><input type="checkbox" data-password-set="symbols" checked> Symbols</label>
+<label><input type="checkbox" name="password_charset" value="lowercase" data-password-set="lowercase" checked> Lowercase</label>
+<label><input type="checkbox" name="password_charset" value="uppercase" data-password-set="uppercase" checked> Uppercase</label>
+<label><input type="checkbox" name="password_charset" value="numbers" data-password-set="numbers" checked> Numbers</label>
+<label><input type="checkbox" name="password_charset" value="symbols" data-password-set="symbols" checked> Symbols</label>
 </fieldset>
+<button type="submit" data-action="regenerate-password">Generate password</button></form>
 <strong class="instant-answer-emphasis">Secure Password:</strong><br>
-<code class="password-value">%s</code> <button class="copy-btn" data-js-copy data-copy="%s">Copy</button><br>
+<code class="password-value copy-value" id="password-value">%s</code> <button class="copy-btn" data-js-copy data-copy-target="password-value">Copy</button><br>
 <strong class="instant-answer-emphasis">Strength:</strong> <meter class="password-strength-meter" min="0" max="100" value="%d"></meter> <span class="password-strength-label">%s</span>
-<button type="button" data-action="regenerate-password">Regenerate</button>
-</div>`, length, escapeHTML(password), escapeHTML(password), minInt(strength, 100), passwordStrengthLabel(strength)),
+
+</div>`, length, length, escapeHTML(password), minInt(strength, 100), passwordStrengthLabel(strength)),
 		Data: map[string]interface{}{
 			"password": password,
 			"length":   length,

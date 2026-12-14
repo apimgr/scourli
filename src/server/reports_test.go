@@ -1,58 +1,23 @@
 package server
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/apimgr/search/src/config"
 )
 
-func TestBrowserReportIPUsesDailyHashByDefault(t *testing.T) {
+func TestBrowserReportIPRetainsFullClientAddress(t *testing.T) {
 	configuration := config.DefaultServerConfig()
-	configuration.Server.Security.InstallationSecret = "browser-report-test-secret"
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/server/reports/nel", nil)
 	request.RemoteAddr = "74.50.113.149:4567"
 	server := &Server{config: configuration}
 
-	got := server.browserReportIP(request, time.Date(2026, 12, 4, 13, 45, 12, 0, time.FixedZone("EST", -5*60*60)))
-	if got == "74.50.113.149" {
-		t.Fatal("browser-report logger exposed the raw client IP with default privacy settings")
-	}
-	if len(got) != 64 {
-		t.Fatalf("hashed IP length = %d, want 64 hexadecimal characters", len(got))
-	}
-	if _, err := hex.DecodeString(got); err != nil {
-		t.Fatalf("hashed IP %q is not hexadecimal: %v", got, err)
-	}
-}
-
-func TestBrowserReportIPHashRotatesDailyAndCanBeDisabled(t *testing.T) {
-	firstDay := time.Date(2026, 12, 4, 23, 59, 0, 0, time.UTC)
-	secondDay := firstDay.Add(2 * time.Minute)
-	first := hashBrowserReportIP("74.50.113.149", "browser-report-test-secret", firstDay)
-	if sameDay := hashBrowserReportIP("74.50.113.149", "browser-report-test-secret", firstDay.Add(30*time.Second)); sameDay != first {
-		t.Fatal("same-day IP hash changed")
-	}
-	if nextDay := hashBrowserReportIP("74.50.113.149", "browser-report-test-secret", secondDay); nextDay == first {
-		t.Fatal("IP hash did not rotate at UTC midnight")
-	}
-	if otherIP := hashBrowserReportIP("74.50.113.150", "browser-report-test-secret", firstDay); otherIP == first {
-		t.Fatal("different client IPs produced the same hash")
-	}
-
-	configuration := config.DefaultServerConfig()
-	configuration.Server.Privacy.HashReportIPs = false
-	configuration.Server.Security.InstallationSecret = "browser-report-test-secret"
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/server/reports/nel", nil)
-	request.RemoteAddr = "74.50.113.149:4567"
-	server := &Server{config: configuration}
-	if got := server.browserReportIP(request, firstDay); got != "74.50.113.149" {
-		t.Fatalf("disabled hash_report_ips logged %q, want raw IP", got)
+	if got := server.browserReportIP(request); got != "74.50.113.149" {
+		t.Fatalf("browser-report client IP = %q, want full address", got)
 	}
 }
 

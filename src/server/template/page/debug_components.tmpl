@@ -56,29 +56,29 @@
   <section class="section-card" aria-labelledby="{{.IDPrefix}}gallery-fields-heading">
     <h2 class="section-card-title" id="{{.IDPrefix}}gallery-fields-heading">{{t "component_gallery.fields_heading"}}</h2>
     <div class="form-group">
-      <label class="form-group-label form-label" for="{{.IDPrefix}}gallery-input">{{t "component_gallery.default_input"}}</label>
-      <input class="input form-input" id="{{.IDPrefix}}gallery-input" value="{{t "component_gallery.editable_value"}}" autocomplete="off">
+      <label class="form-group-label" for="{{.IDPrefix}}gallery-input">{{t "component_gallery.default_input"}}</label>
+      <input class="input" id="{{.IDPrefix}}gallery-input" value="{{t "component_gallery.editable_value"}}" autocomplete="off">
       <p class="form-group-help">{{t "component_gallery.help_below_control"}}</p>
     </div>
     <div class="form-group">
-      <label class="form-group-label form-label" for="{{.IDPrefix}}gallery-invalid">{{t "component_gallery.invalid_input"}}</label>
-      <input class="input form-input" id="{{.IDPrefix}}gallery-invalid" aria-invalid="true" aria-describedby="{{.IDPrefix}}gallery-input-error" value="{{t "component_gallery.invalid_value"}}">
+      <label class="form-group-label" for="{{.IDPrefix}}gallery-invalid">{{t "component_gallery.invalid_input"}}</label>
+      <input class="input" id="{{.IDPrefix}}gallery-invalid" aria-invalid="true" aria-describedby="{{.IDPrefix}}gallery-input-error" value="{{t "component_gallery.invalid_value"}}">
       <p class="form-group-error" id="{{.IDPrefix}}gallery-input-error" role="alert"><span aria-hidden="true">⚠</span> {{t "component_gallery.validation_example"}}</p>
     </div>
     <div class="form-group form-group--success">
-      <label class="form-group-label form-label" for="{{.IDPrefix}}gallery-valid">{{t "component_gallery.valid_input"}}</label>
-      <input class="input form-input" id="{{.IDPrefix}}gallery-valid" aria-describedby="{{.IDPrefix}}gallery-valid-help" value="{{t "component_gallery.validated_value"}}">
+      <label class="form-group-label" for="{{.IDPrefix}}gallery-valid">{{t "component_gallery.valid_input"}}</label>
+      <input class="input" id="{{.IDPrefix}}gallery-valid" aria-describedby="{{.IDPrefix}}gallery-valid-help" value="{{t "component_gallery.validated_value"}}">
       <p class="form-group-help" id="{{.IDPrefix}}gallery-valid-help">{{t "component_gallery.validation_passed"}}</p>
     </div>
     <div class="responsive-grid responsive-grid-tablet">
       <div class="form-group">
-        <label class="form-group-label form-label" for="{{.IDPrefix}}gallery-select">{{t "component_gallery.select"}}</label>
-        <select class="input form-input" id="{{.IDPrefix}}gallery-select"><option>{{t "component_gallery.default_option"}}</option><option>{{t "component_gallery.another_option"}}</option></select>
-        <div class="input form-input" role="textbox" aria-readonly="true" aria-label="{{t "component_gallery.select"}}">{{t "component_gallery.default_option"}}</div>
+        <label class="form-group-label" for="{{.IDPrefix}}gallery-select">{{t "component_gallery.select"}}</label>
+        <select class="input" id="{{.IDPrefix}}gallery-select"><option>{{t "component_gallery.default_option"}}</option><option>{{t "component_gallery.another_option"}}</option></select>
+        <div class="input" role="textbox" aria-readonly="true" aria-label="{{t "component_gallery.select"}}">{{t "component_gallery.default_option"}}</div>
       </div>
       <div class="form-group">
-        <label class="form-group-label form-label" for="{{.IDPrefix}}gallery-textarea">{{t "component_gallery.textarea"}}</label>
-        <textarea class="input form-input" id="{{.IDPrefix}}gallery-textarea" rows="3">{{t "component_gallery.textarea_content"}}</textarea>
+        <label class="form-group-label" for="{{.IDPrefix}}gallery-textarea">{{t "component_gallery.textarea"}}</label>
+        <textarea class="input" id="{{.IDPrefix}}gallery-textarea" rows="3">{{t "component_gallery.textarea_content"}}</textarea>
       </div>
     </div>
     <div class="cluster">
@@ -186,7 +186,7 @@
     <h2 class="section-card-title" id="{{.IDPrefix}}gallery-banner-heading">{{t "component_gallery.banner_features_heading"}}</h2>
     <div class="site-banner site-banner-info">{{t "component_gallery.information_banner"}}</div><div class="site-banner site-banner-warning">{{t "component_gallery.warning_banner"}}</div>
     <div class="site-banner site-banner-error">{{t "component_gallery.error_banner"}}</div><div class="site-banner site-banner-success">{{t "component_gallery.success_banner"}}</div>
-    <div class="cookie-banner"><p class="cookie-message">{{t "component_gallery.cookie_consent_banner"}}</p><button class="btn btn-accept" type="button">{{t "common.accept"}}</button><button class="btn btn-decline" type="button">{{t "common.decline"}}</button></div>
+    <div class="cookie-banner"><p class="cookie-message">{{t "component_gallery.cookie_consent_banner"}}</p><button class="btn btn-primary" type="button">{{t "common.accept"}}</button><button class="btn btn-secondary" type="button">{{t "common.decline"}}</button></div>
     <div class="code-block"><code class="copy-value long-string">{{t "component_gallery.long_wrapping_value"}}</code><button class="btn copy-btn" data-js-copy type="button" aria-label="{{t "common.copy"}}">{{t "common.copy"}}</button><span class="ip-address">192.0.2.1</span><span class="hash">0123456789abcdef</span><span class="api-token">own_••••XXXX</span></div>
     <dl class="stats-grid"><dt>{{t "component_gallery.total_requests"}}</dt><dd>42</dd></dl>
     <ul class="feature-list"><li class="feature-enabled">{{t "common.enabled"}}</li><li class="feature-disabled">{{t "common.disabled"}}</li></ul>

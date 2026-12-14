@@ -64,7 +64,7 @@ cleanup() {
   fi
   if [ -n "$RUNTIME_DIR" ]; then
     case "$RUNTIME_DIR" in
-      "$RUNS_DIR/$INTERNAL_NAME-"*) rm -rf -- "$RUNTIME_DIR" || cleanup_status=1 ;;
+      "$RUNS_DIR/$INTERNAL_NAME-"*) rm -r -- "$RUNTIME_DIR" || cleanup_status=1 ;;
       *)
         printf 'Refusing to remove unexpected runtime directory: %s\n' "$RUNTIME_DIR" >&2
         return 1
@@ -163,7 +163,7 @@ BOOTSTRAP_LOG="$TEST_TMP/bootstrap.log"
 cleanup_test() {
     kill "${SERVER_PID:-}" "${BOOTSTRAP_PID:-}" 2>/dev/null || true
     case "$TEST_TMP" in
-        "/test-runs/$INTERNAL_NAME-"*) rm -rf -- "$TEST_TMP" ;;
+        "/test-runs/$INTERNAL_NAME-"*) rm -r -- "$TEST_TMP" ;;
         *) printf 'Refusing to remove unexpected test directory: %s\n' "$TEST_TMP" >&2; return 1 ;;
     esac
 }

@@ -127,7 +127,7 @@ func (s *Server) feedEntries() []feedQuery {
 	defer s.feedQueriesMu.RUnlock()
 	items := append([]feedQuery(nil), s.feedQueries...)
 	sort.Slice(items, func(i, j int) bool { return feedQueryLess(items[i], items[j]) })
-	limit := s.config.Server.SEO.Feed.MaxItems
+	limit := s.config.SEO.Feed.MaxItems
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
@@ -150,10 +150,10 @@ func xmlText(value string) string {
 }
 
 func (s *Server) feedTitle() string {
-	if title := strings.TrimSpace(s.config.Server.SEO.Feed.Title); title != "" {
+	if title := strings.TrimSpace(s.config.SEO.Feed.Title); title != "" {
 		return title
 	}
-	if title := strings.TrimSpace(s.config.Server.Branding.Title); title != "" {
+	if title := strings.TrimSpace(s.config.Branding.Title); title != "" {
 		return title
 	}
 	return s.config.Server.Title

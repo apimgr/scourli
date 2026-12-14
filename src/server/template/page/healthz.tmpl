@@ -31,9 +31,9 @@
 
   {{if .Health.DegradedReasons}}
   <section class="section-card" aria-labelledby="health-degraded-heading">
-    <h2 class="section-card-title" id="health-degraded-heading">{{t "health.degraded_reasons"}}</h2>
+    <h2 class="section-card-title" id="health-degraded-heading">{{t "health.degraded_reasons_title"}}</h2>
     <ul>
-      {{range .Health.DegradedReasons}}<li>{{t (printf "health.degraded_reason.%s" .)}}</li>{{end}}
+      {{range .Health.DegradedReasons}}<li>{{t (printf "health.degraded_reasons.%s" .)}}</li>{{end}}
     </ul>
   </section>
   {{end}}
@@ -211,11 +211,6 @@
   {{/* Footer */}}
   <footer class="health-footer">
     <p>{{t "health.last_updated"}} <time datetime="{{.Health.Timestamp.Format "2006-01-02T15:04:05Z07:00"}}">{{.TimestampDisplay}}</time></p>
-    <p class="auto-refresh">
-      {{t "health.auto_refresh_in"}}
-      <span data-js-health-countdown>30</span>s
-    </p>
   </footer>
 </div>
-{{/* Per AI.md PART 16: NO inline JS - auto-refresh in app.js */}}
 {{end}}

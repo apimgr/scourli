@@ -151,8 +151,6 @@ type DisplayEnv struct {
 	// Environment
 	// Runtime OS (linux, darwin, windows, freebsd, etc.)
 	OS string
-	// Terminal supports colors
-	HasColor bool
 }
 
 // DetectDisplayEnv detects the current display environment
@@ -178,40 +176,10 @@ func DetectDisplayEnv() DisplayEnv {
 	env.IsScreen = os.Getenv("STY") != ""
 	env.IsTmux = os.Getenv("TMUX") != ""
 
-	// Color support detection
-	env.HasColor = detectColorSupport()
-
 	// Platform-specific display detection
 	env.detectPlatformDisplay()
 
 	return env
-}
-
-// detectColorSupport checks if the terminal supports colors
-func detectColorSupport() bool {
-	// Check NO_COLOR environment variable (standard)
-	if os.Getenv("NO_COLOR") != "" {
-		return false
-	}
-
-	// Check TERM environment variable
-	termEnv := os.Getenv("TERM")
-	if termEnv == "" || termEnv == "dumb" {
-		return false
-	}
-
-	// Check COLORTERM for truecolor support
-	if os.Getenv("COLORTERM") != "" {
-		return true
-	}
-
-	// Check FORCE_COLOR
-	if os.Getenv("FORCE_COLOR") != "" {
-		return true
-	}
-
-	// Most modern terminals support color
-	return true
 }
 
 // DetectDisplayMode determines the appropriate display mode based on environment.

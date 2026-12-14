@@ -2,10 +2,13 @@
 <div class="container container-lg">
   <h1 class="page-title">{{.Title}}</h1>
   <form class="search-form" method="GET" action="{{ path "/search" }}" role="search">
-    <label for="q">{{index .Labels "search.placeholder"}}</label>
-    <input class="search-input input" id="q" type="search" name="q" value="{{.Search.Query}}" required autofocus>
+    <div class="search-form-row">
+      <label class="visually-hidden" for="q">{{index .Labels "search.placeholder"}}</label>
+      <input class="search-form-input search-input input" id="q" type="search" name="q" value="{{.Search.Query}}" list="nojs-search-suggestions" enterkeyhint="search" required autofocus>
+      <datalist id="nojs-search-suggestions">{{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}</datalist>
+      <button class="search-btn btn btn-primary" type="submit" data-loading-text="{{index .Labels "common.loading"}}">{{index .Labels "search.button"}}</button>
+    </div>
     <input type="hidden" name="category" value="{{.Search.Category}}">
-    <button class="search-btn btn btn-primary" type="submit">{{index .Labels "search.button"}}</button>
   </form>
   <nav aria-label="{{index .Labels "search.categories_label"}}">
     <ul class="hub-list">

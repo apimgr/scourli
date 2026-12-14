@@ -1,10 +1,27 @@
 {{define "content"}}
-<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
+<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-infinite-scroll="{{.Prefs.InfiniteScroll}}" data-related-label="{{t "search.related_title"}}" data-more-error="{{t "search.more_results_error"}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
   <header class="page-header">
     <h1 class="page-title">{{t "search.results_for"}} <q>{{.Query}}</q></h1>
   </header>
-  <div class="search-actions">
-    <a class="create-alert-link" href="{{ path "/alerts/new" }}?q={{urlquery .Query}}&category={{.Category}}&safe_search={{.SafeSearch}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}">{{t "alerts.create_title"}}</a>
+  <div class="search-results-toolbar">
+    <form action="{{ path "/search" }}" method="GET" class="search-form search-results-search" role="search">
+      <div class="search-form-row">
+        <label class="visually-hidden" for="results-search-query">{{t "common.search"}}</label>
+        <input class="input search-form-input" id="results-search-query" name="q" type="search" value="{{.Query}}" list="results-search-suggestions" placeholder="{{t "home.search_placeholder"}}" enterkeyhint="search">
+        <datalist id="results-search-suggestions">
+          {{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}
+        </datalist>
+        <button class="btn btn-primary" type="submit" data-loading-text="{{t "common.loading"}}">{{t "search.button"}}</button>
+      </div>
+      <input type="hidden" name="category" value="{{.Category}}">
+      <input type="hidden" name="per_page" value="{{.PerPage}}">
+      <input type="hidden" name="safe_search" value="{{.SafeSearch}}">
+      {{range .FilterFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
+    </form>
+    <div class="search-actions">
+      <a class="create-alert-link" href="{{ path "/alerts/new" }}?q={{urlquery .Query}}&category={{.Category}}&safe_search={{.SafeSearch}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}">{{t "alerts.create_title"}}</a>
+    </div>
   </div>
   {{/* Category tabs */}}
   <div class="search-categories">
@@ -159,7 +176,7 @@
   </div>
   {{else}}
   {{/* Standard Results List */}}
-  <div class="results-list" id="results-container">
+  <div class="results-list" id="results-container" aria-live="polite">
     {{range .Results}}
     <article class="result-item">
       <div class="result-favicon">
@@ -203,6 +220,9 @@
     {{end}}
   </div>
   {{end}}
+
+  <template id="related-searches-template"><section class="section-card related-searches" aria-labelledby="related-searches-heading"><h2 class="section-card-title" id="related-searches-heading" data-related-heading></h2><ul class="hub-list related-list"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></ul></section></template>
+  <template id="related-search-item-template"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></template>
 
   {{/* Infinite Scroll Trigger */}}
   <div class="infinite-scroll-trigger" id="scroll-trigger"></div>

@@ -50,7 +50,7 @@ func (h *UUIDHandler) HandleInstantQuery(ctx context.Context, query string) (*An
 <strong class="instant-answer-emphasis">UUID v4:</strong> <code data-uuid-format="standard">%s</code> <button class="copy-btn" data-js-copy data-copy="%s">Copy</button><br>
 <strong class="instant-answer-emphasis">Uppercase:</strong> <code data-uuid-format="uppercase">%s</code> <button class="copy-btn" data-js-copy data-copy="%s">Copy</button><br>
 <strong class="instant-answer-emphasis">No dashes:</strong> <code data-uuid-format="compact">%s</code> <button class="copy-btn" data-js-copy data-copy="%s">Copy</button><br>
-<button type="button" data-action="uuid-regenerate">Generate another</button>
+<a href="?q=uuid" data-action="uuid-regenerate">Generate another</a>
 </div>`,
 			id.String(), id.String(),
 			strings.ToUpper(id.String()), strings.ToUpper(id.String()),

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -95,6 +96,19 @@ func TestOperatorContentHeadingsRelevelFromShallowestWithoutSkipping(t *testing.
 	}
 }
 
+func TestOperatorHTMLResolvesAndSanitizesPrivacyExtension(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Branding.Content = map[string]config.BrandingPageContent{
+		"privacy": {Format: "html", Body: "<p>{project_name}</p><script>alert(1)</script>"},
+	}
+	server := &Server{config: cfg}
+	request := httptest.NewRequest("GET", "/api/v1/server/privacy", nil)
+	got := string(server.operatorHTML(request, "privacy"))
+	if strings.Contains(got, "<script") || !strings.Contains(got, "<p>search</p>") {
+		t.Fatalf("operatorHTML() = %q, want sanitized resolved privacy extension", got)
+	}
+}
+
 func TestStrictOperatorFooterBlocksHTTPAndDataURLs(t *testing.T) {
 	got := string(sanitizeOperatorHTML(`<p><a href="http://example.test">HTTP</a><a href="https://example.test">HTTPS</a><img src="data:image/png;base64,AAAA" alt="data"><img src="/static/logo.png" alt="local"></p>`, true))
 	if strings.Contains(got, `href="http://example.test"`) || strings.Contains(got, `src="data:`) {
@@ -106,9 +120,17 @@ func TestStrictOperatorFooterBlocksHTTPAndDataURLs(t *testing.T) {
 }
 
 func TestCookieConsentBannerIsAlwaysPresentInPageData(t *testing.T) {
-	page := NewPageData(&config.ServerConfig{}, "Search", "index")
+	configuration := config.DefaultServerConfig()
+	configuration.Privacy.Consent.PolicyText = "Custom policy"
+	configuration.Privacy.Consent.PolicyURL = "/custom-policy"
+	configuration.Privacy.Consent.ButtonsDecline = "No thanks"
+	configuration.Privacy.Consent.ButtonsAccept = "Continue"
+	page := NewPageData(configuration, "Search", "index")
 	if page.CookieConsent == nil || !page.CookieConsent.Enabled {
 		t.Fatal("cookie consent must always be enabled")
+	}
+	if page.CookieConsent.PolicyText != "Custom policy" || page.CookieConsent.PolicyURL != "/custom-policy" || page.CookieConsent.DeclineText != "No thanks" || page.CookieConsent.AcceptText != "Continue" {
+		t.Fatalf("cookie consent settings were not copied to page data: %+v", page.CookieConsent)
 	}
 }
 

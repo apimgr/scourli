@@ -857,10 +857,10 @@ func configureE2EOfflineProviders(cfg *config.ServerConfig) {
 			}
 		}
 	}
-	cfg.Server.Scheduler.Tasks.GeoIPUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.BlocklistUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.CVEUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.UpdateCheck.Enabled = false
+	cfg.Scheduler.GeoIPUpdate.Enabled = false
+	cfg.Scheduler.BlocklistUpdate.Enabled = false
+	cfg.Scheduler.CVEUpdate.Enabled = false
+	cfg.Scheduler.UpdateCheck.Enabled = false
 	for name, engineConfig := range cfg.Engines {
 		engineConfig.Timeout = 1
 		cfg.Engines[name] = engineConfig

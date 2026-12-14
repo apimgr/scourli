@@ -22,6 +22,11 @@ func (writer *bannerWriteCounter) Write(value []byte) (int, error) {
 	return writer.Buffer.Write(value)
 }
 
+func (writer *bannerWriteCounter) WriteString(value string) (int, error) {
+	writer.writes++
+	return writer.Buffer.WriteString(value)
+}
+
 func TestBuildBannerInfoUsesResolvedFQDN(t *testing.T) {
 	t.Setenv("DOMAIN", "search.example.com")
 	cfg := config.DefaultServerConfig()
@@ -59,7 +64,7 @@ func TestBuildBannerInfoAllowsDevelopmentTLD(t *testing.T) {
 	}
 }
 
-func TestBuildBannerInfoCapturesStartupTimeAndConfiguredSMTPAddress(t *testing.T) {
+func TestBuildBannerInfoCapturesStartupTimeWithoutClaimingSMTPListener(t *testing.T) {
 	t.Setenv("TZ", "America/New_York")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.Notifications.Email.SMTP.Host = "smtp.example.test"
@@ -69,17 +74,17 @@ func TestBuildBannerInfoCapturesStartupTimeAndConfiguredSMTPAddress(t *testing.T
 	if _, err := time.Parse("January 02, 2006 at 15:04:05 MST", info.StartupDatetime); err != nil {
 		t.Fatalf("StartupDatetime = %q, want human-readable startup timestamp: %v", info.StartupDatetime, err)
 	}
-	if info.SMTPAddress != "smtp.example.test:2525" {
-		t.Fatalf("SMTPAddress = %q, want configured host:port", info.SMTPAddress)
+	if info.SMTPAddress != "" {
+		t.Fatalf("SMTPAddress = %q, want empty because the server has no SMTP listener", info.SMTPAddress)
 	}
 }
 
 func TestBannerLabelsUseLocalizedCatalogKeys(t *testing.T) {
 	info := &BannerInfo{Language: "en", Mode: "debug"}
-	if got := bannerTextf(info, "listening_on", "url", "https://search.example.test"); got != "Listening on https://search.example.test" {
+	if got := bannerText(info, "banner_listening_label"); got != "listening on" {
 		t.Fatalf("localized listening label = %q", got)
 	}
-	if got := bannerTextf(info, "admin_token_once", "token", "adm_secret"); got != "Admin token (shown once): adm_secret" {
+	if got := bannerText(info, "banner_admin_token_label"); got != "token" {
 		t.Fatalf("localized one-time token label = %q", got)
 	}
 	if got := bannerModeText(info); got != "debug" {
@@ -88,6 +93,43 @@ func TestBannerLabelsUseLocalizedCatalogKeys(t *testing.T) {
 	icon, _ := bannerModeIcon(info.Mode)
 	if icon != "🐛" {
 		t.Fatalf("debug mode icon = %q, want 🐛", icon)
+	}
+}
+
+func TestServerBannerUsesOneOrderedGroup(t *testing.T) {
+	info := &BannerInfo{
+		AppName: "search-cli", Version: "1.2.3", Language: "en", Mode: "production", Debug: true,
+		RunUser: "search", RunGroup: "search", GlobalIPv4: "198.51.100.8", HTTPPort: 8080,
+		TorAddr: "http://exampleonion.onion", I2PAddr: "http://example.b32.i2p",
+		HTTPAddr: "http://search.example.test:8080", SetupToken: "adm_generated",
+		StartupDatetime: "December 04, 2026 at 18:19:15 EST",
+	}
+	b := serverBanner(info)
+	if len(b.Groups) != 1 || len(b.After) != 0 {
+		t.Fatalf("server banner groups/after = %d/%d, want one group and no after lines", len(b.Groups), len(b.After))
+	}
+	lines := b.Groups[0]
+	want := []string{
+		"search-cli: 1.2.3",
+		"mode: production [debugging]",
+		"running as: search search",
+		"listening on: 198.51.100.8:8080",
+		"http://exampleonion.onion",
+		"http://example.b32.i2p",
+		"http://search.example.test:8080",
+		"token: adm_generated (shown once)",
+		"started on December 04, 2026 at 18:19:15 EST",
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("server banner lines = %d, want %d", len(lines), len(want))
+	}
+	for index, expected := range want {
+		if lines[index].Plain != expected {
+			t.Errorf("server banner line %d = %q, want %q", index+1, lines[index].Plain, expected)
+		}
+	}
+	if !lines[7].NoWrap {
+		t.Fatal("generated admin-token line must not wrap")
 	}
 }
 
@@ -113,11 +155,11 @@ func TestBannerDisclosesSetupTokenWithoutInteractiveTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	outputText := string(output)
-	if strings.Count(outputText, "Admin token (shown once): adm_test-token") != 1 {
-		t.Fatalf("setup token disclosure count = %d, want 1: %s", strings.Count(outputText, "Admin token (shown once): adm_test-token"), outputText)
+	if strings.Count(outputText, "token: adm_test-token (shown once)") != 1 {
+		t.Fatalf("setup token disclosure count = %d, want 1: %s", strings.Count(outputText, "token: adm_test-token (shown once)"), outputText)
 	}
-	if !strings.HasSuffix(strings.TrimSpace(outputText), "Admin token (shown once): adm_test-token") {
-		t.Fatalf("setup token was not printed on a separate line after the banner: %s", outputText)
+	if strings.Index(outputText, "token: adm_test-token (shown once)") > strings.Index(outputText, "started on ") {
+		t.Fatalf("setup token was not printed before the final timestamp: %s", outputText)
 	}
 }
 
@@ -133,7 +175,7 @@ func TestStartupBannerUsesOneWrite(t *testing.T) {
 	if writer.writes != 1 {
 		t.Fatalf("startup banner writes = %d, want 1", writer.writes)
 	}
-	if !strings.Contains(writer.String(), "Admin token (shown once): adm_example") {
+	if !strings.Contains(writer.String(), "token: adm_example (shown once)") {
 		t.Fatalf("one-time token disclosure missing from single startup write: %s", writer.String())
 	}
 }
@@ -145,7 +187,7 @@ func TestStartupBannerOmitsTokenWhenNotGenerated(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("writeBanner() error = %v", err)
 	}
-	if strings.Contains(writer.String(), "Admin token") {
+	if strings.Contains(writer.String(), "token:") {
 		t.Fatalf("startup banner disclosed a token without a generated token: %s", writer.String())
 	}
 }
@@ -185,7 +227,7 @@ func TestCompactBannerIncludesI2PAddress(t *testing.T) {
 	}
 }
 
-func TestPlainBannerOmitsOverlayAndSMTPExtras(t *testing.T) {
+func TestPlainBannerPreservesOverlayAndSMTPLines(t *testing.T) {
 	display.InitOutput("off")
 	t.Cleanup(func() { display.InitOutput("auto") })
 	previous := os.Stdout
@@ -212,8 +254,8 @@ func TestPlainBannerOmitsOverlayAndSMTPExtras(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(output)
-	if strings.Contains(text, "search.onion") || strings.Contains(text, "search.b32.i2p") || strings.Contains(text, "smtp.example.test") {
-		t.Fatalf("plain banner included overlay or SMTP extras: %s", text)
+	if !strings.Contains(text, "search.onion") || !strings.Contains(text, "search.b32.i2p") || !strings.Contains(text, "smtp.example.test") {
+		t.Fatalf("plain banner dropped required lines: %s", text)
 	}
 	if strings.ContainsRune(text, '\033') {
 		t.Fatalf("plain banner emitted ANSI escapes when colors are disabled: %q", text)

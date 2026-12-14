@@ -227,14 +227,14 @@ func TestMainShellDispatch(t *testing.T) {
 // authorizeRestore — restore authorization tiers (AI.md PART 21)
 // ============================================================
 
-// TestAuthorizeRestore covers every restore authorization tier: first-run,
+// TestAuthorizeRestore covers every restore authorization tier: empty database,
 // root, service-user with a valid/invalid/missing token, and any other user.
 func TestAuthorizeRestore(t *testing.T) {
 	const expectedToken = "correct-operator-token"
 
 	tests := []struct {
 		name            string
-		isFirstRun      bool
+		isEmptyDatabase bool
 		isRoot          bool
 		isServiceUser   bool
 		expectedToken   string
@@ -243,8 +243,8 @@ func TestAuthorizeRestore(t *testing.T) {
 		wantErrContains string
 	}{
 		{
-			name:       "first run is always allowed",
-			isFirstRun: true,
+			name:            "empty database is always allowed",
+			isEmptyDatabase: true,
 		},
 		{
 			name:   "root is always allowed",
@@ -282,17 +282,17 @@ func TestAuthorizeRestore(t *testing.T) {
 		},
 		{
 			name:            "random user is denied",
-			isFirstRun:      false,
+			isEmptyDatabase: false,
 			isRoot:          false,
 			isServiceUser:   false,
 			wantErr:         true,
 			wantErrContains: "this operation requires root or the operator token",
 		},
 		{
-			name:          "first run wins even if also service user",
-			isFirstRun:    true,
-			isServiceUser: true,
-			expectedToken: expectedToken,
+			name:            "empty database wins even if also service user",
+			isEmptyDatabase: true,
+			isServiceUser:   true,
+			expectedToken:   expectedToken,
 		},
 		{
 			name:   "root wins even without a configured token",
@@ -302,7 +302,7 @@ func TestAuthorizeRestore(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := authorizeRestore(tt.isFirstRun, tt.isRoot, tt.isServiceUser, tt.expectedToken, tt.presentedToken)
+			err := authorizeRestore(tt.isEmptyDatabase, tt.isRoot, tt.isServiceUser, tt.expectedToken, tt.presentedToken)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("authorizeRestore() error = %v, wantErr %v", err, tt.wantErr)
 			}

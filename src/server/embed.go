@@ -686,35 +686,36 @@ type PageData struct {
 	Page                    string
 	NavigationLinks         []NavigationLink
 	// GalleryContexts contains the four explicit theme and direction samples on the debug gallery.
-	GalleryContexts    []ComponentGalleryContext
-	Theme              string
-	ThemeMode          string
-	NextTheme          string
-	Lang               string
-	LangName           string
-	LangPinned         bool
-	Dir                string
-	AvailableLanguages []i18n.Language
-	Config             *config.ServerConfig
-	Homepage           api.HomepageResponse
-	User               interface{}
-	CSRF               string
-	CSRFToken          string
-	Flash              *FlashMessage
-	Data               interface{}
-	Query              string
-	Category           string
-	BuildDate          string
-	Announcements      []Announcement
-	TorEnabled         bool
-	TorStatus          string
-	OnionAddress       string
-	I2PAddress         string
-	WidgetsEnabled     bool
-	MCPEnabled         bool
-	EnabledWidgets     []string
-	CookieConsent      *CookieConsentData
-	// DataSold reflects server.privacy.data.sold — drives dynamic privacy
+	GalleryContexts          []ComponentGalleryContext
+	Theme                    string
+	ThemeMode                string
+	NextTheme                string
+	Lang                     string
+	LangName                 string
+	LangPinned               bool
+	Dir                      string
+	AvailableLanguages       []i18n.Language
+	Config                   *config.ServerConfig
+	Homepage                 api.HomepageResponse
+	User                     interface{}
+	CSRF                     string
+	CSRFToken                string
+	Flash                    *FlashMessage
+	Data                     interface{}
+	Query                    string
+	Category                 string
+	InstantAnswerCompletions []string
+	BuildDate                string
+	Announcements            []Announcement
+	TorEnabled               bool
+	TorStatus                string
+	OnionAddress             string
+	I2PAddress               string
+	WidgetsEnabled           bool
+	MCPEnabled               bool
+	EnabledWidgets           []string
+	CookieConsent            *CookieConsentData
+	// DataSold reflects privacy.data.sold — drives dynamic privacy
 	// messaging and gates the CCPA "Do Not Sell" opt-out toggle on the privacy
 	// page (independent of whether the cookie-consent banner is enabled).
 	DataSold bool
@@ -856,9 +857,16 @@ type SearchPageData struct {
 	TimeFrom      string
 	TimeTo        string
 	FilterQuery   string
+	FilterFields  []SearchFilterField
 	Pagination    *Pagination
 	Error         string
 	InstantAnswer interface{}
+}
+
+// SearchFilterField is one repeated or scalar filter preserved by a new query.
+type SearchFilterField struct {
+	Name  string
+	Value string
 }
 
 // HealthPageData extends PageData with health-specific fields
@@ -1115,10 +1123,13 @@ type Announcement struct {
 type CookieConsentData struct {
 	Enabled         bool
 	Message         string
+	PolicyText      string
 	PolicyURL       string
+	DeclineText     string
+	AcceptText      string
 	ShowPreferences bool
 	PreferencesText string
-	// DataSold reflects server.privacy.data.sold — true if user data may be sold
+	// DataSold reflects privacy.data.sold — true if user data may be sold
 	DataSold bool
 
 	// CCPAOptedOut reflects the ccpa_opt_out request cookie — true when the visitor
@@ -1161,19 +1172,22 @@ func NewPageData(cfg *config.ServerConfig, title, page string) *PageData {
 		}
 	}
 
-	// server.privacy.data.sold drives dynamic privacy messaging and gates the
+	// privacy.data.sold drives dynamic privacy messaging and gates the
 	// CCPA opt-out toggle; surfaced on PageData for the privacy page.
-	dataSold := cfg.Server.Privacy.Data.Sold
+	dataSold := cfg.Privacy.Data.Sold
 	pd.DataSold = dataSold
 
 	// Cookie consent is always enabled per AI.md PART 16 and uses the canonical
 	// privacy configuration for its message and policy link.
-	consent := cfg.Server.Privacy.Consent
-	message := cfg.Server.Privacy.ConsentMessage()
+	consent := cfg.Privacy.Consent
+	message := cfg.Privacy.ConsentMessage()
 	pd.CookieConsent = &CookieConsentData{
 		Enabled:         true,
 		Message:         message,
-		PolicyURL:       consent.Policy.URL,
+		PolicyText:      consent.PolicyText,
+		PolicyURL:       consent.PolicyURL,
+		DeclineText:     consent.ButtonsDecline,
+		AcceptText:      consent.ButtonsAccept,
 		ShowPreferences: consent.ShowPreferences,
 		PreferencesText: consent.PreferencesText,
 		DataSold:        dataSold,

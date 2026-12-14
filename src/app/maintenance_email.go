@@ -36,7 +36,7 @@ func runMaintenanceEmail(action string, args []string) {
 	if cfg == nil {
 		return
 	}
-	appName := cfg.Server.Branding.Title
+	appName := cfg.Branding.Title
 	if appName == "" {
 		appName = config.ProjectName
 	}

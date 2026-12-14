@@ -3,10 +3,241 @@ package database
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
 
 	_ "modernc.org/sqlite"
 )
+
+func TestNormalizeDriverRemoteAliases(t *testing.T) {
+	tests := map[string]string{
+		"postgres": "pgx", "pgsql": "pgx", "postgresql": "pgx",
+		"mysql": "mysql", "mariadb": "mysql", "mssql": "sqlserver",
+	}
+	for input, want := range tests {
+		if got := normalizeDriver(input); got != want {
+			t.Errorf("normalizeDriver(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestNormalizeRemoteDSN(t *testing.T) {
+	tests := []struct {
+		name, driver, input, want string
+	}{
+		{"postgres url", "pgx", "postgresql://user:pass@db.example:5432/search", "postgresql://user:pass@db.example:5432/search?sslmode=disable"},
+		{"mssql alias", "sqlserver", "mssql://user:pass@db.example:1433?database=search", "sqlserver://user:pass@db.example:1433?database=search&encrypt=disable"},
+		{"mysql url", "mysql", "mysql://user:pass@db.example:3306/search", "user:pass@tcp(db.example:3306)/search"},
+		{"mariadb url", "mysql", "mariadb://user:pass@db.example/search", "user:pass@tcp(db.example:3306)/search"},
+		{"native mysql", "mysql", "user:pass@tcp(db.example:3306)/search", "user:pass@tcp(db.example:3306)/search"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := normalizeRemoteDSN(test.driver, test.input)
+			if err != nil {
+				t.Fatalf("normalizeRemoteDSN() error = %v", err)
+			}
+			if got != test.want {
+				t.Errorf("normalizeRemoteDSN() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestBindDialectPlaceholders(t *testing.T) {
+	tests := []struct{ driver, input, want string }{
+		{"pgx", "SELECT ?, '?' -- ?\n, ?", "SELECT $1, '?' -- ?\n, $2"},
+		{"sqlserver", "SELECT ?, [a?b], ?", "SELECT @p1, [a?b], @p2"},
+		{"mysql", "SELECT ?, '?'", "SELECT ?, '?'"},
+	}
+	for _, test := range tests {
+		if got := bindDialectPlaceholders(test.driver, test.input); got != test.want {
+			t.Errorf("bindDialectPlaceholders(%q) = %q, want %q", test.driver, got, test.want)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLServerDDL(t *testing.T) {
+	got := adaptDatabaseSQL("sqlserver", "CREATE TABLE IF NOT EXISTS dbo.srv_probe (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL)")
+	want := "IF OBJECT_ID(N'dbo.srv_probe', N'U') IS NULL CREATE TABLE dbo.srv_probe (id BIGINT IDENTITY(1,1) PRIMARY KEY, label NVARCHAR(MAX) NOT NULL)"
+	if got != want {
+		t.Errorf("adaptDatabaseSQL() = %q, want %q", got, want)
+	}
+}
+
+func TestAdaptDatabaseSQLServerQuotesKeyColumn(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS dbo.srv_rate_limits (key TEXT PRIMARY KEY, task_id TEXT NOT NULL, count INTEGER)`
+	got := adaptDatabaseSQL("sqlserver", query)
+	for _, expected := range []string{"[key] NVARCHAR(400) PRIMARY KEY", "task_id NVARCHAR(400) NOT NULL"} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(sqlserver) = %q, missing indexable column %q", got, expected)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLServerBooleanDefaults(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS dbo.srv_probe (enabled BOOLEAN NOT NULL DEFAULT TRUE, disabled BOOLEAN DEFAULT FALSE)`
+	got := adaptDatabaseSQL("sqlserver", query)
+	for _, expected := range []string{"enabled BIT NOT NULL DEFAULT 1", "disabled BIT DEFAULT 0"} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(sqlserver) = %q, missing %q", got, expected)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLPostgresDateTime(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS srv_probe (last_run DATETIME, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, id TEXT PRIMARY KEY)`
+	got := adaptDatabaseSQL("pgx", query)
+	for _, expected := range []string{
+		"last_run TIMESTAMP",
+		"created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(pgx) = %q, missing %q", got, expected)
+		}
+	}
+	if strings.Contains(got, "DATETIME") {
+		t.Errorf("adaptDatabaseSQL(pgx) retained unsupported DATETIME type in %q", got)
+	}
+}
+
+func TestAdaptDatabaseSQLRemoteTableListingColumns(t *testing.T) {
+	query := `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
+	for _, driver := range []string{"pgx", "mysql", "sqlserver"} {
+		got := adaptDatabaseSQL(driver, query)
+		if !strings.Contains(got, "SELECT table_name, '' FROM information_schema.tables") {
+			t.Errorf("adaptDatabaseSQL(%s) = %q, want name and sql result columns", driver, got)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLIndexedTextTypes(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS srv_audit_log (id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, shortcut TEXT UNIQUE, fingerprint TEXT NOT NULL, engine TEXT, status TEXT, frequency TEXT, task_id TEXT NOT NULL)`
+	got := adaptDatabaseSQL("mysql", query)
+	for _, expected := range []string{
+		"id VARCHAR(255) PRIMARY KEY",
+		"actor_type VARCHAR(255) NOT NULL",
+		"actor_id VARCHAR(255)",
+		"action VARCHAR(255) NOT NULL",
+		"resource_type VARCHAR(255)",
+		"resource_id VARCHAR(255)",
+		"shortcut VARCHAR(255) UNIQUE",
+		"fingerprint VARCHAR(255) NOT NULL",
+		"engine VARCHAR(255)",
+		"status VARCHAR(255)",
+		"frequency VARCHAR(255)",
+		"task_id VARCHAR(255) NOT NULL",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(mysql) = %q, missing %q", got, expected)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLDefaultTextTypes(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS srv_audit_log (severity TEXT DEFAULT 'info', category TEXT, note TEXT NOT NULL DEFAULT '')`
+	got := adaptDatabaseSQL("mysql", query)
+	for _, expected := range []string{
+		"severity VARCHAR(400) DEFAULT 'info'",
+		"note VARCHAR(400) NOT NULL DEFAULT ''",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(mysql) = %q, missing %q", got, expected)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLQuotesKeyColumn(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS srv_rate_limits (key TEXT PRIMARY KEY, count INTEGER); SELECT key, count FROM srv_rate_limits WHERE key = ?`
+	got := adaptDatabaseSQL("mysql", query)
+	for _, expected := range []string{
+		"`key` VARCHAR(255) PRIMARY KEY",
+		"SELECT `key`, count",
+		"WHERE `key` = ?",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(mysql) = %q, missing %q", got, expected)
+		}
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLBlobConversionIsIdempotent(t *testing.T) {
+	query := `CREATE TABLE srv_probe (body BLOB NOT NULL)`
+	got := adaptDatabaseSQL("mysql", query)
+	if !strings.Contains(got, "body LONGBLOB NOT NULL") {
+		t.Fatalf("adaptDatabaseSQL(mysql) = %q, want LONGBLOB", got)
+	}
+	if repeated := adaptDatabaseSQL("mysql", got); repeated != got {
+		t.Errorf("repeated MySQL adaptation changed SQL: %q -> %q", got, repeated)
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLCreateIndex(t *testing.T) {
+	query := `CREATE INDEX IF NOT EXISTS srv_idx_probe_owner ON srv_probe(owner_id)`
+	got := adaptDatabaseSQL("mysql", query)
+	if got != `CREATE INDEX srv_idx_probe_owner ON srv_probe(owner_id)` {
+		t.Errorf("adaptDatabaseSQL(mysql) = %q, want CREATE INDEX without IF NOT EXISTS", got)
+	}
+}
+
+func TestAdaptDatabaseSQLMySQLPartialTokenIndexes(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{
+			name:  "active token index",
+			query: `CREATE INDEX IF NOT EXISTS srv_idx_api_tokens_active ON srv_api_tokens(revoked_at) WHERE revoked_at IS NULL`,
+			want:  `CREATE INDEX srv_idx_api_tokens_active ON srv_api_tokens (revoked_at)`,
+		},
+		{
+			name:  "primary owner conditional uniqueness",
+			query: `CREATE UNIQUE INDEX IF NOT EXISTS srv_idx_api_tokens_primary_owner ON srv_api_tokens(owner_id) WHERE kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL`,
+			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_primary_owner ON srv_api_tokens ((CASE WHEN kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL THEN owner_id ELSE NULL END))`,
+		},
+		{
+			name:  "linked token conditional uniqueness",
+			query: `CREATE UNIQUE INDEX IF NOT EXISTS srv_idx_api_tokens_linked_name ON srv_api_tokens(owner_id, name) WHERE kind = 'linked' AND revoked_at IS NULL`,
+			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_linked_name ON srv_api_tokens ((CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN owner_id ELSE NULL END), (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN name ELSE NULL END))`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := adaptDatabaseSQL("mysql", test.query); got != test.want {
+				t.Errorf("adaptDatabaseSQL(mysql) = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestAdaptDatabaseSQLServerIndexedTextAndTimestampTypes(t *testing.T) {
+	query := `CREATE TABLE IF NOT EXISTS dbo.srv_probe (timestamp DATETIME, expires_at TIMESTAMP NOT NULL, id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, owner_id TEXT, name TEXT, alert_id TEXT, fingerprint TEXT, status TEXT, frequency TEXT)`
+	got := adaptDatabaseSQL("sqlserver", query)
+	for _, expected := range []string{
+		"timestamp DATETIME",
+		"expires_at DATETIME2 NOT NULL",
+		"id NVARCHAR(400) PRIMARY KEY",
+		"actor_type NVARCHAR(400) NOT NULL",
+		"actor_id NVARCHAR(400)",
+		"action NVARCHAR(400) NOT NULL",
+		"resource_type NVARCHAR(400)",
+		"resource_id NVARCHAR(400)",
+		"owner_id NVARCHAR(400)",
+		"name NVARCHAR(400)",
+		"alert_id NVARCHAR(400)",
+		"fingerprint NVARCHAR(400)",
+		"status NVARCHAR(400)",
+		"frequency NVARCHAR(400)",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("adaptDatabaseSQL(sqlserver) = %q, missing %q", got, expected)
+		}
+	}
+	if strings.Contains(got, "NVARCHAR(MAX) PRIMARY KEY") || strings.Contains(got, "NVARCHAR(MAX) UNIQUE") {
+		t.Errorf("adaptDatabaseSQL(sqlserver) left an unindexable key type in %q", got)
+	}
+}
 
 // --- GetMode branches ---
 

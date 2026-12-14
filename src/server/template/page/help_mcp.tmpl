@@ -22,7 +22,7 @@
 
   <section id="overview" class="section-card" aria-labelledby="mcp-overview-heading">
     <h2 class="section-card-title" id="mcp-overview-heading">{{t "mcp_help.overview_title"}}</h2>
-    <p>{{tf "mcp_help.overview_body" "app_name" .Config.Server.Branding.Title}}</p>
+    <p>{{tf "mcp_help.overview_body" "app_name" .Config.Branding.Title}}</p>
   </section>
 
   <section id="endpoint" class="section-card" aria-labelledby="mcp-endpoint-heading">
@@ -54,7 +54,7 @@
     <h2 class="section-card-title" id="mcp-connect-heading">{{t "mcp_help.connect_title"}}</h2>
     <h3>{{t "mcp_help.claude_code_title"}}</h3>
     <div class="code-block">
-      <pre tabindex="0"><code id="mcp-claude-command" class="copy-value" tabindex="0">claude mcp add --transport http {{.Config.Server.Branding.Title}} {{.MCPURL}} --header "Authorization: Bearer $MCP_TOKEN"</code></pre>
+      <pre tabindex="0"><code id="mcp-claude-command" class="copy-value" tabindex="0">claude mcp add --transport http {{.Config.Branding.Title}} {{.MCPURL}} --header "Authorization: Bearer $MCP_TOKEN"</code></pre>
       <button type="button" class="copy-btn" data-js-copy data-copy-target="mcp-claude-command" aria-label="{{t "common.copy"}}" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
     </div>
 
@@ -62,7 +62,7 @@
     <div class="code-block">
       <pre tabindex="0"><code id="mcp-client-config" class="copy-value" tabindex="0">{
   "mcpServers": {
-    "{{.Config.Server.Branding.Title}}": {
+    "{{.Config.Branding.Title}}": {
       "type": "http",
       "url": "{{.MCPURL}}",
       "headers": {

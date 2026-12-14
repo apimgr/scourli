@@ -176,6 +176,7 @@ func (l *Lookup) LoadDatabases() error {
 			if downloadErr := l.downloadDatabase(db.url, path); downloadErr != nil {
 				l.degraded[db.name] = true
 				loadErrors = append(loadErrors, fmt.Sprintf("%s: %v", db.name, downloadErr))
+				continue
 			} else {
 				if markerErr := writeLastUpdated(filepath.Join(l.dbDir, db.marker), time.Now().UTC()); markerErr != nil {
 					l.degraded[db.name] = true
@@ -184,6 +185,11 @@ func (l *Lookup) LoadDatabases() error {
 					delete(l.degraded, db.name)
 				}
 			}
+		}
+		if err := validateGeoIPDatabase(path, db.file); err != nil {
+			l.degraded[db.name] = true
+			loadErrors = append(loadErrors, fmt.Sprintf("%s validation: %v", db.name, err))
+			continue
 		}
 		reader, err := openMMDB(path)
 		if err != nil {
@@ -221,7 +227,7 @@ func (l *Lookup) removeLegacyFiles() error {
 }
 
 // downloadDatabase downloads and validates an MMDB database before publication.
-func (l *Lookup) downloadDatabase(url, destPath string) error {
+func (l *Lookup) downloadDatabase(url, destPath string, sourceFile ...string) error {
 	client := l.httpClient
 	if client == nil {
 		client = commonhttputil.RetryingClient(&http.Client{Timeout: 5 * time.Minute})
@@ -252,7 +258,11 @@ func (l *Lookup) downloadDatabase(url, destPath string) error {
 		removeCandidate()
 		return fmt.Errorf("failed to write GeoIP database: %w", errors.Join(copyErr, bodyCloseErr, fileCloseErr))
 	}
-	if err := validateGeoIPDatabase(tmpPath, filepath.Base(destPath)); err != nil {
+	validationName := filepath.Base(destPath)
+	if len(sourceFile) > 0 && sourceFile[0] != "" {
+		validationName = sourceFile[0]
+	}
+	if err := validateGeoIPDatabase(tmpPath, validationName); err != nil {
 		removeCandidate()
 		return fmt.Errorf("validate downloaded GeoIP database: %w", err)
 	}
@@ -285,10 +295,10 @@ func validateGeoIPDatabase(path, filename string) error {
 	case countryFile:
 		expectedType = "Country (compat=GeoLite2-Country)"
 	case cityIPv4File:
-		expectedType = "DBIP-Location (compat=City)"
+		expectedType = "city ipv4"
 		expectedIPVersion = 4
 	case cityIPv6File:
-		expectedType = "DBIP-Location (compat=City)"
+		expectedType = "city ipv6"
 		expectedIPVersion = 6
 	default:
 		return fmt.Errorf("unrecognized GeoIP database filename %q", filename)
@@ -350,23 +360,34 @@ func (l *Lookup) UpdateDatabases() error {
 			continue
 		}
 		path := filepath.Join(l.dbDir, db.file)
-		stageDir, err := os.MkdirTemp(l.dbDir, ".geoip-update-*")
+		stageFile, err := os.CreateTemp(l.dbDir, ".geoip-update-*")
 		if err != nil {
-			updateErrors = append(updateErrors, fmt.Sprintf("%s staging directory: %v", db.name, err))
+			updateErrors = append(updateErrors, fmt.Sprintf("%s staging file: %v", db.name, err))
 			continue
 		}
-		stagePath := filepath.Join(stageDir, db.file)
-		if err := l.downloadDatabase(db.url, stagePath); err != nil {
+		stagePath := stageFile.Name()
+		if err := stageFile.Close(); err != nil {
+			if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
+			}
+			updateErrors = append(updateErrors, fmt.Sprintf("%s staging file close: %v", db.name, err))
+			continue
+		}
+		if err := os.Remove(stagePath); err != nil {
+			updateErrors = append(updateErrors, fmt.Sprintf("%s staging file prepare: %v", db.name, err))
+			continue
+		}
+		if err := l.downloadDatabase(db.url, stagePath, db.file); err != nil {
 			l.degraded[db.name] = true
-			if removeErr := os.RemoveAll(stageDir); removeErr != nil {
-				slog.Warn("failed to remove temporary GeoIP update directory", "path", stageDir, "error", removeErr)
+			if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
 			}
 			updateErrors = append(updateErrors, fmt.Sprintf("%s: %v", db.name, err))
 			continue
 		}
 		reader, err := installValidatedDatabase(stagePath, path)
-		if removeErr := os.RemoveAll(stageDir); removeErr != nil {
-			slog.Warn("failed to remove temporary GeoIP update directory", "path", stageDir, "error", removeErr)
+		if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
 		}
 		if err != nil {
 			l.degraded[db.name] = true
@@ -395,53 +416,42 @@ func (l *Lookup) UpdateDatabases() error {
 	return nil
 }
 
-// installValidatedDatabase parses a downloaded database before replacing the
-// live file and restores the previous file if publication or reopening fails.
+// installValidatedDatabase verifies and atomically replaces a live database
+// using a staging file from the same directory, retaining a rollback copy.
 func installValidatedDatabase(stagePath, livePath string) (*mmdbReader, error) {
-	staged, err := openMMDB(stagePath)
-	if err != nil {
+	if filepath.Clean(filepath.Dir(stagePath)) != filepath.Clean(filepath.Dir(livePath)) {
+		return nil, fmt.Errorf("GeoIP staging file must be in the live database directory")
+	}
+	if err := validateGeoIPDatabase(stagePath, filepath.Base(livePath)); err != nil {
 		return nil, fmt.Errorf("validate staged GeoIP database: %w", err)
 	}
-	staged.Close()
 
-	dir := filepath.Dir(livePath)
-	backupFile, err := os.CreateTemp(dir, ".geoip-previous-*")
-	if err != nil {
-		return nil, fmt.Errorf("create GeoIP rollback path: %w", err)
-	}
-	backupPath := backupFile.Name()
-	if err := backupFile.Close(); err != nil {
-		_ = os.Remove(backupPath)
-		return nil, fmt.Errorf("close GeoIP rollback path: %w", err)
-	}
-	if err := os.Remove(backupPath); err != nil {
-		return nil, fmt.Errorf("prepare GeoIP rollback path: %w", err)
-	}
 	_, statErr := os.Stat(livePath)
 	hadPrevious := statErr == nil
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, fmt.Errorf("inspect live GeoIP database: %w", statErr)
 	}
+	backupPath := ""
+	var err error
 	if hadPrevious {
-		if err := os.Rename(livePath, backupPath); err != nil {
-			return nil, fmt.Errorf("stage previous GeoIP database: %w", err)
+		backupPath, err = copyGeoIPBackup(livePath)
+		if err != nil {
+			return nil, err
 		}
 	}
 	rollback := func(cause error) error {
-		removeErr := os.Remove(livePath)
-		if errors.Is(removeErr, os.ErrNotExist) {
-			removeErr = nil
-		}
 		var restoreErr error
 		if hadPrevious {
-			restoreErr = os.Rename(backupPath, livePath)
+			restoreErr = replaceGeoIPFile(backupPath, livePath)
+		} else if removeErr := os.Remove(livePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			restoreErr = removeErr
 		}
-		return errors.Join(cause, removeErr, restoreErr)
+		return errors.Join(cause, restoreErr)
 	}
-	if err := os.Rename(stagePath, livePath); err != nil {
+	if err := replaceGeoIPFile(stagePath, livePath); err != nil {
 		if hadPrevious {
-			if restoreErr := os.Rename(backupPath, livePath); restoreErr != nil {
-				return nil, errors.Join(fmt.Errorf("publish GeoIP database: %w", err), fmt.Errorf("restore previous GeoIP database: %w", restoreErr))
+			if removeErr := os.Remove(backupPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				slog.Warn("failed to remove GeoIP rollback copy after publication failure", "path", backupPath, "error", removeErr)
 			}
 		}
 		return nil, fmt.Errorf("publish GeoIP database: %w", err)
@@ -456,6 +466,46 @@ func installValidatedDatabase(stagePath, livePath string) (*mmdbReader, error) {
 		}
 	}
 	return reader, nil
+}
+
+func copyGeoIPBackup(livePath string) (string, error) {
+	backup, err := os.CreateTemp(filepath.Dir(livePath), ".geoip-previous-*")
+	if err != nil {
+		return "", fmt.Errorf("create GeoIP rollback copy: %w", err)
+	}
+	backupPath := backup.Name()
+	source, err := os.Open(livePath)
+	if err != nil {
+		return "", errors.Join(
+			fmt.Errorf("open live GeoIP database for rollback copy: %w", err),
+			backup.Close(),
+			os.Remove(backupPath),
+		)
+	}
+	_, copyErr := io.Copy(backup, source)
+	syncErr := backup.Sync()
+	closeSourceErr := source.Close()
+	closeBackupErr := backup.Close()
+	if copyErr != nil || syncErr != nil || closeSourceErr != nil || closeBackupErr != nil {
+		var failures []error
+		if copyErr != nil {
+			failures = append(failures, fmt.Errorf("copy live GeoIP database for rollback: %w", copyErr))
+		}
+		if syncErr != nil {
+			failures = append(failures, fmt.Errorf("sync GeoIP rollback copy: %w", syncErr))
+		}
+		if closeSourceErr != nil {
+			failures = append(failures, fmt.Errorf("close live GeoIP database: %w", closeSourceErr))
+		}
+		if closeBackupErr != nil {
+			failures = append(failures, fmt.Errorf("close GeoIP rollback copy: %w", closeBackupErr))
+		}
+		if removeErr := os.Remove(backupPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			failures = append(failures, fmt.Errorf("remove failed GeoIP rollback copy: %w", removeErr))
+		}
+		return "", errors.Join(failures...)
+	}
+	return backupPath, nil
 }
 
 // isPrivateIP reports whether ip is a private, loopback, link-local, or

@@ -650,7 +650,7 @@ pipeline {
                 sh '''
                     mkdir -p "${PROJECT_TMP_DIR}/runs"
                     COVDIR=$(mktemp -d "${PROJECT_TMP_DIR}/runs/${INTERNAL_NAME}-XXXXXX")
-                    trap 'rm -rf "$COVDIR"' EXIT
+                    trap 'rm -r -- "$COVDIR"' EXIT
                     docker run --rm --user 0:0 \
                         --name "${PROJECT_NAME}-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \\n')" \
                         -v ${WORKSPACE}:/app \

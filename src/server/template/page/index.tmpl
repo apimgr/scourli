@@ -27,6 +27,7 @@
 
   {{range .Homepage.Sections}}
   {{$section := .}}
+  {{if or (ne .Component "Homepage widget shell") (and $.WidgetsEnabled (gt (len $.EnabledWidgets) 0))}}
   <section class="stack{{if eq .Component "Search history"}} search-history{{end}}" id="homepage-section-{{.ID}}"{{if .Title}} aria-labelledby="homepage-section-title-{{.ID}}"{{end}}{{if eq .Component "Search history"}} hidden data-js-search-history-section{{end}}>
     {{if .Title}}
     <h2 class="text-center" id="homepage-section-title-{{.ID}}">{{.Title}}</h2>
@@ -37,6 +38,7 @@
       <button type="button" class="btn btn-secondary" id="clear-search-history">{{t "preferences.clear_history"}}</button>
     </div>
     <ul class="search-history-list" id="search-history-list"></ul>
+    <template id="search-history-item-template"><li><a class="search-history-link"></a></li></template>
     {{end}}
     {{if eq .Component "Homepage widget shell"}}{{template "widgets" $root}}{{end}}
     {{if .Items}}
@@ -52,6 +54,7 @@
     </ul>
     {{end}}
   </section>
+  {{end}}
   {{end}}
 </div>
 {{end}}

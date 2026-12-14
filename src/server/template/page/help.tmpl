@@ -2,7 +2,7 @@
 <div class="container container-lg">
   <header class="page-header">
     <h1 class="page-title">{{t "help.title"}}</h1>
-    <p class="page-lead">{{tf "help.subtitle" "app_name" (default (t "home.brand_fallback") .Config.Server.Branding.Title)}}</p>
+    <p class="page-lead">{{tf "help.subtitle" "app_name" (default (t "home.brand_fallback") .Config.Branding.Title)}}</p>
   </header>
 
   {{if index .Data "customHelpContent"}}
@@ -32,7 +32,7 @@
   {{/* Getting Started */}}
   <section id="getting-started" class="section-card" aria-labelledby="getting-started-heading">
     <h2 class="section-card-title" id="getting-started-heading">{{t "help.getting_started.heading"}}</h2>
-    <p>{{tf "help.getting_started.intro_prefix" "app_name" (default (t "home.brand_fallback") .Config.Server.Branding.Title)}} <kbd>Enter</kbd> {{t "help.getting_started.intro_suffix"}}</p>
+    <p>{{tf "help.getting_started.intro_prefix" "app_name" (default (t "home.brand_fallback") .Config.Branding.Title)}} <kbd>Enter</kbd> {{t "help.getting_started.intro_suffix"}}</p>
     <p>{{t "help.getting_started.no_tracking"}}</p>
   </section>
 
@@ -321,7 +321,6 @@
           <tr><td><kbd>/</kbd></td><td>{{t "help.shortcuts.focus_search"}}</td></tr>
           <tr><td><kbd>s</kbd></td><td>{{t "nav.settings"}}</td></tr>
           <tr><td><kbd>Escape</kbd></td><td>{{t "help.shortcuts.clear_close"}}</td></tr>
-          <tr><td><kbd>t</kbd></td><td>{{t "help.shortcuts.cycle_theme"}}</td></tr>
           <tr><td><kbd>?</kbd></td><td>{{t "help.shortcuts.show_help"}}</td></tr>
           <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>{{t "help.shortcuts.navigate_results"}}</td></tr>
           <tr><td><kbd>Enter</kbd></td><td>{{t "help.shortcuts.open_selected"}}</td></tr>
@@ -481,7 +480,7 @@ curl -q -LSsf "{{.ServerURL}}{{.APIBasePath}}/direct/rules/34"</code></pre>
       </details>
       <details>
         <summary>{{t "help.faq.q_self_host"}}</summary>
-        <p>{{t "help.faq.a_self_host_prefix"}}{{if .Config.Server.Branding.SourceCodeURL}} <a href="{{.Config.Server.Branding.SourceCodeURL}}" target="_blank" rel="noopener">{{t "help.faq.a_self_host_repo"}}</a>{{end}}</p>
+        <p>{{t "help.faq.a_self_host_prefix"}}{{if .Config.Branding.SourceCodeURL}} <a href="{{.Config.Branding.SourceCodeURL}}" target="_blank" rel="noopener">{{t "help.faq.a_self_host_repo"}}</a>{{end}}</p>
       </details>
       <details>
         <summary>{{t "help.faq.q_engines"}}</summary>

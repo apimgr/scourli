@@ -1,7 +1,7 @@
 {{define "public/nav"}}
 <nav class="nav-links" id="navigation" aria-label="{{t "accessibility.keyboard_navigation_heading"}}">
   {{range .NavigationLinks}}
-  <a href="{{.URL}}" class="nav-link{{if .Current}} active{{end}}"{{if .Current}} aria-current="page"{{end}}>{{t .TranslationKey}}</a>
+  <a href="{{.URL}}" class="nav-link"{{if .Current}} aria-current="page"{{end}}>{{t .TranslationKey}}</a>
   {{end}}
 </nav>
 {{end}}

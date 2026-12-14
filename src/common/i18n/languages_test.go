@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"encoding/json"
 	"io/fs"
 	"strings"
 	"testing"
@@ -263,6 +264,42 @@ func TestLanguageRegistryMatchesEmbeddedLocalesAndDefaults(t *testing.T) {
 	for code, language := range Languages {
 		if language.Required && !containsCode(defaults, code) {
 			t.Errorf("runtime defaults omit required minimum language %q", code)
+		}
+	}
+}
+
+func TestPrivacyCookieTranslationsExistForEveryLocale(t *testing.T) {
+	entries, err := fs.ReadDir(LocalesFS(), "locales")
+	if err != nil {
+		t.Fatalf("read embedded locales: %v", err)
+	}
+	keys := []string{"essential", "preferences", "analytics", "analytics_suffix_sold", "analytics_suffix_not_sold"}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		contents, err := fs.ReadFile(LocalesFS(), "locales/"+entry.Name())
+		if err != nil {
+			t.Fatalf("read locale %s: %v", entry.Name(), err)
+		}
+		var locale struct {
+			Privacy struct {
+				Cookies map[string]string `json:"cookies"`
+				Consent map[string]string `json:"consent"`
+			} `json:"privacy"`
+		}
+		if err := json.Unmarshal(contents, &locale); err != nil {
+			t.Fatalf("decode locale %s: %v", entry.Name(), err)
+		}
+		for _, key := range keys {
+			if value := strings.TrimSpace(locale.Privacy.Cookies[key]); value == "" {
+				t.Errorf("locale %s lacks privacy.cookies.%s", entry.Name(), key)
+			}
+		}
+		for _, key := range []string{"message", "policy_label", "accept", "decline", "preferences"} {
+			if value := strings.TrimSpace(locale.Privacy.Consent[key]); value == "" {
+				t.Errorf("locale %s lacks privacy.consent.%s", entry.Name(), key)
+			}
 		}
 	}
 }

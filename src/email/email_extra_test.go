@@ -16,7 +16,7 @@ package email
 //   - TestConnection: plain success, auth success, auto no-STARTTLS, TLS dial error, refused
 //   - tryDetectSMTP: success with AUTH, success with STARTTLS, no server, TLS mode dial fails
 //   - SendToAdmins / SendAlert / SendSecurityAlert happy paths via fake server
-//   - getDefaultGateway: interfaces error, loopback-only
+//   - getDefaultGateway: route lookup errors and unusable routes
 //   - DetectAndConfigure: no-server path returns DefaultEmailConfig
 
 import (
@@ -24,7 +24,9 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -36,6 +38,8 @@ type fakeServer struct {
 	supportsSTARTTLS bool
 	supportsAUTH     bool
 	lastUnknownCmd   string
+	dataMu           sync.Mutex
+	data             []string
 }
 
 func (fs *fakeServer) serve(conn net.Conn) {
@@ -111,6 +115,7 @@ func (fs *fakeServer) serve(conn net.Conn) {
 			send("250 OK")
 		case strings.HasPrefix(upper, "DATA"):
 			send("354 Start input")
+			var message []string
 			for {
 				l, rerr := readline()
 				if rerr != nil {
@@ -119,7 +124,11 @@ func (fs *fakeServer) serve(conn net.Conn) {
 				if l == "." {
 					break
 				}
+				message = append(message, l)
 			}
+			fs.dataMu.Lock()
+			fs.data = append(fs.data, strings.Join(message, "\n"))
+			fs.dataMu.Unlock()
 			send("250 OK queued")
 		case strings.HasPrefix(upper, "QUIT"):
 			send("221 Bye")
@@ -131,6 +140,12 @@ func (fs *fakeServer) serve(conn net.Conn) {
 			send("502 not implemented")
 		}
 	}
+}
+
+func (fs *fakeServer) capturedMessages() []string {
+	fs.dataMu.Lock()
+	defer fs.dataMu.Unlock()
+	return append([]string(nil), fs.data...)
 }
 
 // startFakeServer binds a random port and handles connections in goroutines.
@@ -496,40 +511,88 @@ func TestSendSecurityAlertSuccess(t *testing.T) {
 
 // ---- getDefaultGateway extra paths ----
 
-// TestGetDefaultGatewayInterfacesError covers the error return from netInterfaces.
-func TestGetDefaultGatewayInterfacesError(t *testing.T) {
-	orig := netInterfaces
-	defer func() { netInterfaces = orig }()
-
-	netInterfaces = func() ([]net.Interface, error) {
-		return nil, fmt.Errorf("netlink error")
+func TestGetDefaultGatewayLookupError(t *testing.T) {
+	original := defaultGatewayLookup
+	defaultGatewayLookup = func() (netip.Addr, error) {
+		return netip.Addr{}, fmt.Errorf("route lookup error")
 	}
+	defer func() { defaultGatewayLookup = original }()
 
-	result := getDefaultGateway()
-	if result != "" {
-		t.Errorf("getDefaultGateway() = %q, want empty string on interfaces error", result)
+	if result := getDefaultGateway(); result != "" {
+		t.Errorf("getDefaultGateway() = %q, want empty on route lookup error", result)
 	}
 }
 
-// TestGetDefaultGatewayLoopbackOnly covers the path where all interfaces are
-// loopback or down — no usable IPv4 address found.
-func TestGetDefaultGatewayLoopbackOnly(t *testing.T) {
-	orig := netInterfaces
-	defer func() { netInterfaces = orig }()
-
-	netInterfaces = func() ([]net.Interface, error) {
-		return []net.Interface{
-			{
-				Index: 1,
-				Name:  "lo",
-				Flags: net.FlagUp | net.FlagLoopback,
-			},
-		}, nil
+func TestGetDefaultGatewayRejectsUnusableAddresses(t *testing.T) {
+	original := defaultGatewayLookup
+	defer func() { defaultGatewayLookup = original }()
+	for _, address := range []netip.Addr{netip.IPv4Unspecified(), netip.MustParseAddr("127.0.0.1")} {
+		defaultGatewayLookup = func() (netip.Addr, error) { return address, nil }
+		if result := getDefaultGateway(); result != "" {
+			t.Errorf("getDefaultGateway() = %q for %s, want empty", result, address)
+		}
 	}
+}
 
-	result := getDefaultGateway()
-	if result != "" {
-		t.Errorf("getDefaultGateway() = %q, want empty string for loopback-only", result)
+func TestSSLNotificationsKeepApplicationFQDNSeparateFromCertificateDomain(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		send func(*Mailer) error
+	}{
+		{name: "expiring", send: func(m *Mailer) error { return m.SendSSLExpiring("cert.example.org", "7 days", "2027-01-01") }},
+		{name: "renewed", send: func(m *Mailer) error { return m.SendSSLRenewed("cert.example.org", "2027-01-01") }},
+		{name: "renewal failed", send: func(m *Mailer) error {
+			return m.SendSSLRenewalFailed("cert.example.org", "renewal error", 7, "2026-12-20")
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fs := &fakeServer{}
+			host, port, stop := startFakeServer(fs)
+			defer stop()
+			m := newTestMailer(host, port, "none", "", "")
+			m.config.AdminEmails = []string{"admin@example.org"}
+			m.config.Events.SSLExpiring = true
+			m.config.Events.SSLRenewed = true
+			m.config.Events.SSLRenewalFailed = true
+			if err := test.send(m); err != nil {
+				t.Fatalf("notification send failed: %v", err)
+			}
+			messages := fs.capturedMessages()
+			if len(messages) != 1 {
+				t.Fatalf("captured %d messages, want 1", len(messages))
+			}
+			if !strings.Contains(messages[0], "search.example.net") {
+				t.Errorf("message missing application FQDN: %s", messages[0])
+			}
+			if !strings.Contains(messages[0], "cert.example.org") {
+				t.Errorf("message missing certificate domain: %s", messages[0])
+			}
+		})
+	}
+}
+
+func TestDatabaseRecoveredNotificationIncludesSinceAndReplayed(t *testing.T) {
+	fs := &fakeServer{}
+	host, port, stop := startFakeServer(fs)
+	defer stop()
+	m := newTestMailer(host, port, "none", "", "")
+	m.config.AdminEmails = []string{"admin@example.org"}
+	m.config.Events.DatabaseError = true
+	since := time.Date(2026, 12, 1, 2, 3, 4, 0, time.UTC)
+	if err := m.SendDatabaseRecovered(since, 3*time.Minute, 12, 2); err != nil {
+		t.Fatalf("SendDatabaseRecovered() error = %v", err)
+	}
+	messages := fs.capturedMessages()
+	if len(messages) != 1 {
+		t.Fatalf("captured %d messages, want 1", len(messages))
+	}
+	for _, want := range []string{"Problem began:", "Outage duration: 3m0s", "Replayed local writes: 12", "Conflicts kept from the remote database: 2"} {
+		if !strings.Contains(messages[0], want) {
+			t.Errorf("recovery message missing %q: %s", want, messages[0])
+		}
+	}
+	if strings.Contains(messages[0], "{since}") || strings.Contains(messages[0], "{replayed}") || strings.Contains(messages[0], "replayed_writes") {
+		t.Errorf("recovery message contains unresolved or obsolete variables: %s", messages[0])
 	}
 }
 

@@ -250,12 +250,13 @@ func TestGetAllDomains(t *testing.T) {
 func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	// Per AI.md PART 5: Only documented env vars are tested
 	// Runtime Variables: DOMAIN, MODE, SMTP_*
-	// Init-Only Variables: DB_TYPE, DB_HOST, DB_TOKEN, DATABASE_DRIVER, DATABASE_URL, CACHE_URL, CACHE_TYPE, CACHE_HOST, CACHE_PORT, CACHE_DB, CACHE_USER, CACHE_PASSWORD, CONFIG_DIR, DATA_DIR, LOG_DIR, DATABASE_DIR, BACKUP_DIR, PORT, LISTEN, APPLICATION_NAME, APPLICATION_TAGLINE
+	// Init-only variables are defined by AI.md PART 5.
 	envVars := []string{
 		"DOMAIN",
 		"MODE",
 		"DB_TYPE",
 		"DB_HOST",
+		"DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD",
 		"DB_TOKEN",
 		"DATABASE_DRIVER",
 		"DATABASE_URL",
@@ -288,6 +289,10 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	os.Setenv("DATABASE_DRIVER", "sqlite")
 	os.Setenv("DB_TYPE", "sqlite")
 	os.Setenv("DB_HOST", "/test/data/db/server.db")
+	os.Setenv("DB_PORT", "55432")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DB_USER", "test-user")
+	os.Setenv("DB_PASSWORD", "test-password")
 	os.Setenv("DB_TOKEN", "db-token-test-value")
 	os.Setenv("DATABASE_URL", "file:test.db")
 	os.Setenv("CACHE_URL", "valkey://cache.example.com:6379")
@@ -328,6 +333,9 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	}
 	if cfg.DatabaseType != "sqlite" || cfg.DatabaseHost != "/test/data/db/server.db" || cfg.DatabaseToken != "db-token-test-value" {
 		t.Error("DB_TYPE, DB_HOST, and DB_TOKEN were not loaded from the environment")
+	}
+	if cfg.DatabasePort != "55432" || cfg.DatabaseName != "testdb" || cfg.DatabaseUser != "test-user" || cfg.DatabasePassword != "test-password" {
+		t.Error("DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD were not loaded from the environment")
 	}
 	if cfg.DatabaseURL != "file:test.db" {
 		t.Errorf("DatabaseURL = %q, want %q", cfg.DatabaseURL, "file:test.db")

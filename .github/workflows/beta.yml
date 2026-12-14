@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.set.outputs.version }}
+      tag: ${{ steps.set.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -57,6 +58,7 @@ jobs:
             fi
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Beta build (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -271,13 +273,30 @@ jobs:
         with:
           subject-path: binaries/${{ env.PROJECTNAME }}-*
 
+      - name: Generate breaking-changes callout
+        run: |
+          # GitHub generates the change set; add the explicit breaking-changes section.
+          git fetch --quiet --tags --unshallow 2>/dev/null || git fetch --quiet --tags
+          PREV="$(git describe --tags --abbrev=0 --match '*-beta' "${{ needs.version.outputs.tag }}^" 2>/dev/null || true)"
+          RANGE="${PREV:+$PREV..}${{ needs.version.outputs.tag }}"
+          BREAKING="$(git log --no-merges --format='- %s (%h)' --grep='BREAKING CHANGE' "$RANGE")"
+          { echo "## Breaking changes"; echo "${BREAKING:-None.}"; echo; } > release-notes.md
+
+      - name: Guard generated text
+        run: |
+          if grep -nE '\$\{|\{\{|\{(project_name|project_org|version)\}' release-notes.md; then
+            echo "::error::release-notes.md still contains an unexpanded variable or placeholder. Build it with shell-expanded values."
+            exit 1
+          fi
+
       - name: Create Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
         with:
-          tag_name: ${{ needs.version.outputs.version }}
+          tag_name: ${{ needs.version.outputs.tag }}
           name: ${{ needs.version.outputs.version }}
           files: binaries/*
           prerelease: true
+          body_path: release-notes.md
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

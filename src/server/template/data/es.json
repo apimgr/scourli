@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "modo",
+    "banner_running_as_label": "ejecutándose como",
+    "banner_listening_label": "escuchando en",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "token",
+    "banner_shown_once": "se muestra una vez",
+    "banner_started_label": "iniciado el",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "app.name": "Búsqueda",
   "app.tagline": "Motor de búsqueda que respeta la privacidad",
   "app.description": "Busca en la web de forma privada sin ser rastreado",

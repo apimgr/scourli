@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "mode",
+    "banner_running_as_label": "exécuté en tant que",
+    "banner_listening_label": "à l’écoute sur",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "jeton",
+    "banner_shown_once": "affiché une seule fois",
+    "banner_started_label": "démarré le",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "app.name": "Recherche",
   "app.tagline": "Moteur de recherche respectueux de la vie privée",
   "app.description": "Recherchez sur le web en toute confidentialité",

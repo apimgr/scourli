@@ -119,6 +119,7 @@ func (m *Manager) dispatch(ctx context.Context, event Event, fallback bool) erro
 		return errors.New("notification configuration is unavailable")
 	}
 	serverConfig := configSnapshot.GetServerSettingsSnapshot()
+	brandingConfig := configSnapshot.GetBrandingSnapshot()
 	if event.ProjectName == "" {
 		event.ProjectName = "search"
 	}
@@ -126,7 +127,7 @@ func (m *Manager) dispatch(ctx context.Context, event Event, fallback bool) erro
 		event.ProjectVersion = version.Version
 	}
 	if event.AppName == "" {
-		event.AppName = serverConfig.Branding.Title
+		event.AppName = brandingConfig.Title
 	}
 	if event.AppURL == "" {
 		event.AppURL, _ = httputil.BuildStartupURL("")

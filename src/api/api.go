@@ -35,7 +35,7 @@ import (
 	"github.com/apimgr/search/src/cache"
 	"github.com/apimgr/search/src/common/closeutil"
 	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/hubpages"
+	"github.com/apimgr/search/src/common/hubpage"
 	"github.com/apimgr/search/src/common/i18n"
 	"github.com/apimgr/search/src/common/output"
 	"github.com/apimgr/search/src/common/prefsync"
@@ -193,6 +193,7 @@ type Handler struct {
 	contactSubmitter      ContactSubmitter
 	contactCaptcha        ContactCaptchaProvider
 	securityContact       SecurityContactSubmitter
+	privacyExtension      func(*http.Request) string
 	securityPages         SecurityPagesProvider
 	autocompleteProvider  func(context.Context, string) []string
 	relatedSearchProvider func(context.Context, string, int) ([]string, error)
@@ -351,6 +352,11 @@ func NewHandler(cfg *config.ServerConfig, registry *engine.Registry, aggregator 
 // SetWidgetManager sets the widget manager for the API handler
 func (h *Handler) SetWidgetManager(wm *widget.Manager) {
 	h.widgetManager = wm
+}
+
+// SetPrivacyExtensionProvider supplies the sanitized operator-authored privacy-page extension.
+func (h *Handler) SetPrivacyExtensionProvider(provider func(*http.Request) string) {
+	h.privacyExtension = provider
 }
 
 // SetBangManager provides the shared bang catalog used by the WebUI and API.
@@ -949,9 +955,9 @@ func (h *Handler) buildHealthResponse() HealthResponse {
 	health := HealthResponse{
 		// 1. Project identification from cfg.Branding per spec
 		Project: ProjectInfo{
-			Name:        h.config.Server.Branding.Title,
-			Tagline:     h.config.Server.Branding.Tagline,
-			Description: h.config.Server.Branding.Description,
+			Name:        h.config.Branding.Title,
+			Tagline:     h.config.Branding.Tagline,
+			Description: h.config.Branding.Description,
 		},
 		// 2. Status
 		Status: status,
@@ -1466,7 +1472,7 @@ func (h *Handler) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 
 	// Offer local search features before forwarding a query to the suggestion provider.
 	suggestions := h.localAutocompleteSuggestions(query)
-	if len(suggestions) < maximumAutocompleteSuggestions {
+	if !strings.HasPrefix(strings.TrimSpace(query), "#") && len(suggestions) < maximumAutocompleteSuggestions {
 		h.managerMu.RLock()
 		provider := h.autocompleteProvider
 		h.managerMu.RUnlock()
@@ -1495,6 +1501,12 @@ func (h *Handler) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) localAutocompleteSuggestions(query string) []string {
 	query = strings.ToLower(strings.TrimSpace(query))
+	if strings.HasPrefix(query, "#") {
+		if h == nil || h.instantManager == nil {
+			return []string{}
+		}
+		return h.instantManager.CompletionSuggestions(query)
+	}
 	if query == "" || strings.HasPrefix(query, "!") {
 		return nil
 	}
@@ -2552,22 +2564,29 @@ func (h *Handler) expandBrandingPageVariables(body string) string {
 	return body
 }
 
-func (h *Handler) brandingPageContent(name, builtIn string, r *http.Request) (string, string) {
-	entry, ok := h.config.Server.Branding.Content[name]
-	if !ok {
-		return builtIn, "markdown"
+func (h *Handler) operatorSource(name string, r *http.Request) (body, format string, ok bool) {
+	if name != "about" && name != "terms" {
+		return "", "", false
 	}
-	body := h.expandBrandingPageVariables(resolveBrandingPageContent(entry, i18n.RequestLanguage(r)))
-	format := strings.ToLower(strings.TrimSpace(entry.Format))
-	switch format {
+	entry, exists := h.config.Branding.Content[name]
+	if !exists {
+		return "", "", false
+	}
+	body = h.expandBrandingPageVariables(resolveBrandingPageContent(entry, i18n.RequestLanguage(r)))
+	if len(body) > 256<<10 || strings.TrimSpace(body) == "" {
+		slog.Warn("operator content ignored", "key", "branding.content."+name, "reason", "body is empty or exceeds 256 KiB")
+		return "", "", false
+	}
+	switch strings.ToLower(strings.TrimSpace(entry.Format)) {
+	case "", "md":
+		return body, "markdown", true
 	case "html":
-		return body, "html"
-	case "txt", "text":
-		return body, "text"
-	case "", "md", "markdown":
-		return body, "markdown"
+		return body, "html", true
+	case "txt":
+		return body, "text", true
 	default:
-		return builtIn, "markdown"
+		slog.Warn("operator content ignored", "key", "branding.content."+name, "reason", "unsupported format")
+		return "", "", false
 	}
 }
 
@@ -2577,7 +2596,7 @@ type HelpPageLink struct {
 }
 
 func helpPageLinks(r *http.Request) []HelpPageLink {
-	pages := hubpages.Help(true)
+	pages := hubpage.Help(true)
 	links := make([]HelpPageLink, 0, len(pages))
 	for _, page := range pages {
 		links = append(links, HelpPageLink{Title: i18n.RequestString(r, page.TitleKey), Path: page.Path})
@@ -2629,24 +2648,27 @@ func (h *Handler) handleServerAbout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	appName := strings.TrimSpace(h.config.Server.Branding.Title)
+	appName := strings.TrimSpace(h.config.Branding.Title)
 	if appName == "" {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
 	if appName == "" {
 		appName = "Search"
 	}
-	tagline := strings.TrimSpace(h.config.Server.Branding.Tagline)
+	tagline := strings.TrimSpace(h.config.Branding.Tagline)
 	if tagline == "" {
 		tagline = "Privacy-respecting metasearch"
 	}
-	description := strings.TrimSpace(h.config.Server.Branding.Description)
+	description := strings.TrimSpace(h.config.Branding.Description)
 	if description == "" {
 		description = "Search aggregates results directly from primary and specialized search engines without tracking users."
 	}
 	builtIn := fmt.Sprintf("# %s\n\n%s\n\n## About\n\n%s\n\n## Features\n\n- Private metasearch across primary and specialized sources.\n- Search categories, bangs, instant answers and direct answers.\n- Server-rendered pages that work without JavaScript.\n- Optional accountless alerts and private RSS feeds.\n\n## Links\n\n- [Project site](https://scour.li)\n- [Source code](https://github.com/apimgr/search)\n- [Documentation](https://search.readthedocs.io)\n", appName, tagline, description)
 	builtIn += "\n## Third-party attribution\n\n[IP Geolocation by DB-IP](https://db-ip.com/)\n"
-	content, format := h.brandingPageContent("about", builtIn, r)
+	content, format, ok := h.operatorSource("about", r)
+	if !ok {
+		content, format = builtIn, "markdown"
+	}
 	metadata := map[string]string{
 		"version":    config.Version,
 		"build_date": config.BuildDate,
@@ -2675,9 +2697,10 @@ func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	privacy := h.config.Server.Privacy
-	analyticsDescription := privacy.AnalyticsDescription()
-	retentionPeriod := privacy.Retention.PeriodForLanguage(i18n.RequestLanguage(r))
+	privacy := h.config.Privacy
+	language := i18n.RequestLanguage(r)
+	analyticsDescription := privacy.AnalyticsDescription(language)
+	retentionPeriod := privacy.Retention.PeriodForLanguage(language)
 	if strings.TrimSpace(retentionPeriod) == "" {
 		retentionPeriod = i18n.RequestString(r, "privacy.retention.period")
 	}
@@ -2730,9 +2753,9 @@ func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 			"user_control":          true,
 		}, "data_stored_on_server", "data_sold", "user_control"),
 		"cookies": output.AllowFields(map[string]any{
-			"essential":   output.AllowFields(map[string]any{"enabled": privacy.Cookies.Essential.Enabled, "description": privacy.Cookies.Essential.Description}, "enabled", "description"),
-			"preferences": output.AllowFields(map[string]any{"enabled": privacy.Cookies.Preferences.Enabled, "description": privacy.Cookies.Preferences.Description}, "enabled", "description"),
-			"analytics":   output.AllowFields(map[string]any{"enabled": privacy.Cookies.Analytics.Enabled, "description": analyticsDescription}, "enabled", "description"),
+			"essential":   output.AllowFields(map[string]any{"enabled": true, "description": i18n.T(language, "privacy.cookies.essential")}, "enabled", "description"),
+			"preferences": output.AllowFields(map[string]any{"enabled": privacy.Cookies.PreferencesEnabled, "description": i18n.T(language, "privacy.cookies.preferences")}, "enabled", "description"),
+			"analytics":   output.AllowFields(map[string]any{"enabled": privacy.Cookies.AnalyticsEnabled, "description": analyticsDescription}, "enabled", "description"),
 		}, "essential", "preferences", "analytics"),
 		"data": output.AllowFields(map[string]any{
 			"sold": privacy.Data.Sold, "stored_on_server": privacy.Data.StoredOnServer, "sharing": sharing,
@@ -2752,12 +2775,20 @@ func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 		"content": output.AllowFields(map[string]any{
 			"consent_message": privacy.ConsentMessage(), "data_usage": privacy.DataUsageContent(),
 		}, "consent_message", "data_usage"),
-	}, "summary", "cookies", "data", "tracking", "retention", "third_party", "ccpa", "content")
+		"extension": h.privacyExtensionContent(r),
+	}, "summary", "cookies", "data", "tracking", "retention", "third_party", "ccpa", "content", "extension")
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[any]{
 		OK:   true,
 		Data: data,
 		Meta: &APIMeta{Version: APIVersion},
 	})
+}
+
+func (h *Handler) privacyExtensionContent(r *http.Request) string {
+	if h.privacyExtension == nil {
+		return ""
+	}
+	return h.privacyExtension(r)
 }
 
 // handleServerHelp handles GET /api/v1/server/help
@@ -2768,7 +2799,7 @@ func (h *Handler) handleServerHelp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	appName := strings.TrimSpace(h.config.Server.Branding.Title)
+	appName := strings.TrimSpace(h.config.Branding.Title)
 	if appName == "" {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
@@ -2859,7 +2890,7 @@ func (h *Handler) handleServerTerms(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	appName := strings.TrimSpace(h.config.Server.Branding.Title)
+	appName := strings.TrimSpace(h.config.Branding.Title)
 	if appName == "" {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
@@ -2867,7 +2898,10 @@ func (h *Handler) handleServerTerms(w http.ResponseWriter, r *http.Request) {
 		appName = "Search"
 	}
 	builtIn := fmt.Sprintf("## Acceptance\n\nUsing %s means accepting these terms. Stop using it if you do not agree.\n\n## Acceptable use\n\nDo not use the service unlawfully, abuse other people, bypass rate limits or access controls, or test beyond the security policy at [/server/security/policy](/server/security/policy).\n\n## Liability\n\nThe service is provided as is, without warranty of any kind. To the extent the law allows, the operator is not liable for loss arising from its use.\n\n## Changes\n\nThese terms may change. The current text on this page applies from the moment it is published.\n\n## Governing law\n\nThe laws of the United States apply, without regard to conflict-of-law rules.\n", appName)
-	content, format := h.brandingPageContent("terms", builtIn, r)
+	content, format, ok := h.operatorSource("terms", r)
+	if !ok {
+		content, format = builtIn, "markdown"
+	}
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[ServerPageResponse]{
 		OK: true,
 		Data: ServerPageResponse{
@@ -3718,7 +3752,9 @@ func (h *Handler) handleServerPreferencesImport(w http.ResponseWriter, r *http.R
 	clone.URL = &urlCopy
 	manager := h.syncI18nManager()
 	result := prefsync.Import(clone, "search", manager.DetectLanguage(clone), manager.SupportedLanguageCodes())
-	prefsync.Apply(w, r, "search", result)
+	if !isHEADOnlyRequest(r) {
+		prefsync.Apply(w, r, "search", result)
+	}
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored}, Meta: &APIMeta{Version: APIVersion}})
 }
 

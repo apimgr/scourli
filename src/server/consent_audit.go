@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"net/netip"
 	"strings"
 
 	"github.com/apimgr/search/src/logging"
@@ -28,7 +27,7 @@ func (s *Server) logConsentUpdated(r *http.Request, newValue map[string]bool) {
 	}
 
 	actor.IP = s.consentAuditIP(r)
-	policyVersion := strings.TrimSpace(s.config.Server.Privacy.Consent.Policy.Version)
+	policyVersion := strings.TrimSpace(s.config.Privacy.Consent.PolicyVersion)
 	if policyVersion == "" {
 		policyVersion = "1"
 	}
@@ -53,22 +52,5 @@ func (s *Server) consentAuditIP(r *http.Request) string {
 	if torIdentity := s.torIdentity(r); torIdentity != "" {
 		return torIdentity
 	}
-	return anonymizeConsentIP(getClientIP(r, s.config.Server.TrustedProxies.Additional))
-}
-
-func anonymizeConsentIP(value string) string {
-	address, err := netip.ParseAddr(value)
-	if err != nil {
-		return ""
-	}
-	address = address.Unmap()
-	maskBits := 48
-	if address.Is4() {
-		maskBits = 24
-	}
-	prefix, err := address.Prefix(maskBits)
-	if err != nil {
-		return ""
-	}
-	return prefix.Masked().Addr().String()
+	return getClientIP(r, s.config.Server.TrustedProxies.Additional)
 }

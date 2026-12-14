@@ -75,7 +75,7 @@ const (
 )
 
 // TaskType determines how a task acquires a run lock.
-// Per AI.md line 2055: single-instance only; TaskType is used for DB-level deduplication.
+// The single-instance deployment model uses TaskType for database-level deduplication.
 type TaskType string
 
 const (
@@ -103,9 +103,11 @@ const shutdownGracePeriod = 30 * time.Second
 // older rows are pruned so the table cannot grow without bound.
 const historyRetainPerTask = 100
 
-// slowTaskRetryDelay is the retry delay for tasks whose AI.md PART 18 config
-// block sets retry_on_fail with retry_delay: 1h (blocklist_update, cve_update).
-const slowTaskRetryDelay = time.Hour
+// blocklistRetryDelay is the AI.md PART 18 retry delay for blocklist updates.
+const blocklistRetryDelay = time.Hour
+
+// cveRetryDelay is the AI.md PART 18 retry delay for CVE database updates.
+const cveRetryDelay = 5 * time.Minute
 
 // lockRetryCooldown bounds how soon a TaskTypeGlobal task becomes eligible
 // again after a failed lock acquisition (another node holds it, or the lock
@@ -158,7 +160,7 @@ type Task struct {
 	// Scheduled retry time after a failed attempt.
 	NextRetry time.Time
 
-	// DB-level deduplication lock (per AI.md line 2055: single instance)
+	// The database-level deduplication lock follows AI.md's single-instance deployment model.
 	LockedBy string
 	LockedAt time.Time
 }
@@ -333,7 +335,7 @@ func newScheduler(db database.Reader, writer *database.DB, legacyDB *sql.DB, nod
 	tz, err := time.LoadLocation(defaultTimezone)
 	if err != nil {
 		tz = time.UTC
-		slog.Warn("scheduler timezone default could not be loaded; using UTC", "config_key", "server.scheduler.timezone", "default", defaultTimezone, "error", err)
+		slog.Warn("scheduler timezone default could not be loaded; using UTC", "config_key", "scheduler.timezone", "default", defaultTimezone, "error", err)
 	}
 
 	s := &Scheduler{
@@ -438,7 +440,7 @@ func (s *Scheduler) SetTaskMetricsFuncs(start TaskMetricsStartFunc, end TaskMetr
 
 // SetTaskSchedule overrides a task's schedule from configuration.
 // Per AI.md PART 18 "Task Configuration": every built-in task's schedule is
-// configurable through server.scheduler.tasks.<task>.schedule.
+// configurable through scheduler.<task>.schedule.
 func (s *Scheduler) SetTaskSchedule(id TaskID, schedule string) error {
 	if schedule == "" {
 		return fmt.Errorf("task schedule is required")
@@ -594,7 +596,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 			Skippable:   true,
 			Enabled:     true,
 			// Per AI.md PART 18 task config: retry_on_fail with retry_delay 1h
-			RetryDelay: slowTaskRetryDelay,
+			RetryDelay: blocklistRetryDelay,
 		}); err != nil {
 			slog.Error("failed to register blocklist update task", "error", err)
 		}
@@ -611,8 +613,8 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 			Run:         handlers.CVEUpdate,
 			Skippable:   true,
 			Enabled:     true,
-			// Per AI.md PART 18 task config: retry_on_fail with retry_delay 1h
-			RetryDelay: slowTaskRetryDelay,
+			// Per AI.md PART 18 task config: retry_on_fail with retry_delay 5m
+			RetryDelay: cveRetryDelay,
 		}); err != nil {
 			slog.Error("failed to register CVE update task", "error", err)
 		}
@@ -848,17 +850,16 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		})
 	}
 
-	// Public IP Refresh - Startup + every 12 hours, hardcoded per AI.md
-	// PART 8 step 16. NOT skippable; FQDN detection depends on it.
+	// Public IP Refresh runs at startup and follows the configured interval.
 	if handlers.PublicIPRefresh != nil {
 		s.registerBuiltinTask(&Task{
 			ID:          TaskPublicIPRefresh,
 			Name:        "Public IP Refresh",
-			Description: "Detect and cache the server's public IPv4 address (every 12h, hardcoded)",
+			Description: "Detect and cache the server's public addresses",
 			Schedule:    "@every 12h",
 			TaskType:    TaskTypeLocal,
 			Run:         handlers.PublicIPRefresh,
-			Skippable:   false,
+			Skippable:   true,
 			RunOnStart:  true,
 			Enabled:     true,
 		})
@@ -1380,6 +1381,16 @@ func calculateNextRunAfter(schedule string, loc *time.Location, base time.Time) 
 	// Walk forward minute by minute from now+1 (max ~1 year = 525600 minutes).
 	candidateTime := now.Truncate(time.Minute).Add(time.Minute)
 	for range 525600 {
+		if candidateTime.Second() == 0 && candidateTime.Nanosecond() == 0 {
+			previousTime := candidateTime.Add(-time.Minute)
+			if hasMatchingCronMinuteBetween(previousTime, candidateTime, loc, minuteBits, hourBits, dayOfMonthBits, monthBits, dayOfWeekBits) {
+				return candidateTime
+			}
+			if isSecondOccurrence(candidateTime, loc) {
+				candidateTime = candidateTime.Add(time.Minute)
+				continue
+			}
+		}
 		// Month is 1 through 12.
 		month := int(candidateTime.Month())
 		// Day is 1 through 31.
@@ -1408,6 +1419,39 @@ func calculateNextRunAfter(schedule string, loc *time.Location, base time.Time) 
 
 	slog.Warn("Could not determine next run within 1 year", "schedule", schedule)
 	return now.Add(time.Hour)
+}
+
+// hasMatchingCronMinuteBetween reports whether a forward timezone transition
+// skipped a local wall-clock minute matching the cron expression.
+func hasMatchingCronMinuteBetween(previous, current time.Time, loc *time.Location, minuteBits, hourBits, dayOfMonthBits, monthBits, dayOfWeekBits []bool) bool {
+	previousWall := time.Date(previous.In(loc).Year(), previous.In(loc).Month(), previous.In(loc).Day(), previous.In(loc).Hour(), previous.In(loc).Minute(), 0, 0, time.UTC)
+	currentLocal := current.In(loc)
+	currentWall := time.Date(currentLocal.Year(), currentLocal.Month(), currentLocal.Day(), currentLocal.Hour(), currentLocal.Minute(), 0, 0, time.UTC)
+	if !currentWall.After(previousWall.Add(time.Minute)) {
+		return false
+	}
+	for wall := previousWall.Add(time.Minute); wall.Before(currentWall); wall = wall.Add(time.Minute) {
+		if monthBits[int(wall.Month())-1] && dayOfMonthBits[wall.Day()-1] && dayOfWeekBits[int(wall.Weekday())] && hourBits[wall.Hour()] && minuteBits[wall.Minute()] {
+			return true
+		}
+	}
+	return false
+}
+
+// isSecondOccurrence identifies minutes in the repeated interval after a
+// backward timezone transition; their matching first occurrence already ran.
+func isSecondOccurrence(candidate time.Time, loc *time.Location) bool {
+	transitionStart, _ := candidate.ZoneBounds()
+	if transitionStart.IsZero() {
+		return false
+	}
+	_, previousOffset := transitionStart.Add(-time.Nanosecond).In(loc).Zone()
+	_, currentOffset := candidate.In(loc).Zone()
+	if previousOffset <= currentOffset {
+		return false
+	}
+	fold := time.Duration(previousOffset-currentOffset) * time.Second
+	return !candidate.Before(transitionStart) && candidate.Before(transitionStart.Add(fold))
 }
 
 // catchUpMissedTasks runs tasks that were missed during downtime

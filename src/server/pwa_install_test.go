@@ -50,6 +50,9 @@ func TestPWAInstallActionIsHelpOnlyAndStatic(t *testing.T) {
 		if hasHTMLAttribute(section, "hidden", "") {
 			t.Fatal("install section must show static instructions without JavaScript")
 		}
+		if !strings.Contains(" "+htmlNodeAttributeValue(section, "class")+" ", " install-card ") {
+			t.Fatal("install section is missing the install-card class")
+		}
 
 		buttonCount := 0
 		var inspect func(*xhtml.Node)

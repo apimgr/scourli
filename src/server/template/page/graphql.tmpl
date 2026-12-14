@@ -1,3 +1,7 @@
+{{define "extra_head"}}
+<script defer src="{{asset "/static/vendor/graphiql/graphiql.js"}}"></script>
+<script type="module" src="{{asset "/static/js/docs-graphql.js"}}"></script>
+{{end}}
 {{define "content"}}
 <div class="container container-lg">
   <header class="page-header">

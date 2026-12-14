@@ -1111,11 +1111,11 @@ func printComplianceReport(cfg *config.ServerConfig) error {
 	fmt.Println(serverCLITf("server_cli.maintenance.report_audit_retention", "period", effectiveAuditKeep))
 	fmt.Println()
 	fmt.Println(serverCLIText("server_cli.maintenance.report_privacy_heading"))
-	fmt.Println(serverCLITf("server_cli.maintenance.report_data_sold", "state", yesNo(cfg.Server.Privacy.Data.Sold)))
-	fmt.Println(serverCLITf("server_cli.maintenance.report_data_stored", "state", yesNo(cfg.Server.Privacy.Data.StoredOnServer)))
-	fmt.Println(serverCLITf("server_cli.maintenance.report_export_right", "state", yesNo(cfg.Server.Privacy.Retention.ExportAvailable)))
-	fmt.Println(serverCLITf("server_cli.maintenance.report_deletion_right", "state", yesNo(cfg.Server.Privacy.Retention.DeletionAvailable)))
-	if period := cfg.Server.Privacy.Retention.PeriodForLanguage("en"); period != "" {
+	fmt.Println(serverCLITf("server_cli.maintenance.report_data_sold", "state", yesNo(cfg.Privacy.Data.Sold)))
+	fmt.Println(serverCLITf("server_cli.maintenance.report_data_stored", "state", yesNo(cfg.Privacy.Data.StoredOnServer)))
+	fmt.Println(serverCLITf("server_cli.maintenance.report_export_right", "state", yesNo(cfg.Privacy.Retention.ExportAvailable)))
+	fmt.Println(serverCLITf("server_cli.maintenance.report_deletion_right", "state", yesNo(cfg.Privacy.Retention.DeletionAvailable)))
+	if period := cfg.Privacy.Retention.PeriodForLanguage("en"); period != "" {
 		fmt.Println(serverCLITf("server_cli.maintenance.report_privacy_retention", "period", period))
 	}
 	fmt.Println()

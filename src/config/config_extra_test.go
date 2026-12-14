@@ -386,8 +386,8 @@ func TestConfigSaveIncludesAddConfigComments(t *testing.T) {
 	}
 
 	content := string(data)
-	// The saved YAML should contain server configuration
-	if !strings.Contains(content, "server:") {
-		t.Error("Saved config should contain 'server:' section")
+	// The changed display name belongs to the canonical root branding section.
+	if !strings.Contains(content, "branding:") || !strings.Contains(content, "title: CommentTest") {
+		t.Error("Saved config should contain the changed root branding title")
 	}
 }

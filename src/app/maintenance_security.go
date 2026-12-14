@@ -390,7 +390,8 @@ func sendSecurityStatusNotice(cfg *config.ServerConfig, db *database.DB, table, 
 		return
 	}
 	var encrypted []byte
-	if err := db.QueryRow(context.Background(), fmt.Sprintf("SELECT contact_enc FROM %s WHERE tracking_id = ?", table), id).Scan(&encrypted); err != nil || len(encrypted) == 0 {
+	var language string
+	if err := db.QueryRow(context.Background(), fmt.Sprintf("SELECT contact_enc, researcher_language FROM %s WHERE tracking_id = ?", table), id).Scan(&encrypted, &language); err != nil || len(encrypted) == 0 {
 		return
 	}
 	plain, err := security.DecryptAESGCM(cfg.Server.Security.EncryptionKey, string(encrypted))
@@ -407,7 +408,7 @@ func sendSecurityStatusNotice(cfg *config.ServerConfig, db *database.DB, table, 
 	if !ok {
 		return
 	}
-	if err := mailer.SendSecurityReportStatus(contact.Email, id, newStatus); err != nil {
+	if err := mailer.SendSecurityReportStatusLocalized(contact.Email, id, newStatus, language); err != nil {
 		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.security.status_notice_failed", "error", err))
 	}
 }

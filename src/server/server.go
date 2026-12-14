@@ -266,6 +266,21 @@ func NewServerWithPublicIPProviders(cfg *config.ServerConfig, providers []string
 	return newServer(cfg, append([]string{}, providers...), true)
 }
 
+func requiresTLSListener(cfg *config.ServerConfig) bool {
+	return cfg != nil && (cfg.Server.SSL.Enabled || cfg.Server.IsDualPortMode() || cfg.Server.Port == 443)
+}
+
+func validateTLSListenerCertificate(manager *ssl.Manager, required bool) error {
+	if !required || manager != nil && manager.IsEnabled() {
+		return nil
+	}
+	checkedPaths := []string(nil)
+	if manager != nil {
+		checkedPaths = manager.CertificateSearchPaths()
+	}
+	return fmt.Errorf("configured HTTPS listener requires a valid TLS certificate; checked paths: %s", strings.Join(checkedPaths, ", "))
+}
+
 func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool) *Server {
 	httputil.ConfigureStartupURLResolver(cfg)
 	// Per AI.md PART 21: resolve and cache the backup dir once at startup —
@@ -317,8 +332,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 	// matching registered engine's config so they take effect at runtime.
 	applyEngineConfiguration(registry, cfg.Engines)
 	applyOutboundProxyChains(cfg.Server.ProxyChains)
-	cfg.Server.Privacy.ThirdParty.Services = collectPrivacyThirdPartyServices(
-		cfg.Server.Privacy.ThirdParty.Services,
+	cfg.Privacy.ThirdParty.Services = collectPrivacyThirdPartyServices(
+		cfg.Privacy.ThirdParty.Services,
 		registry.GetEnabled(),
 		cfg.Server.Pages.Contact.Captcha,
 	)
@@ -552,11 +567,11 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		bangMgr.SetCustomBangs(customBangs)
 	}
 
-	// Create TLS manager if SSL is enabled
+	// Create a TLS manager whenever configuration selects an HTTPS listener.
 	var tlsMgr *ssl.Manager
-	if cfg.Server.SSL.Enabled {
+	if requiresTLSListener(cfg) {
 		dataDir := config.GetDataDir()
-		tlsMgr = ssl.NewManagerWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN)
+		tlsMgr = ssl.NewManagerForHTTPSListenerWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN)
 	}
 
 	// Create the always-active GeoIP lookup using MMDBs from ip-location-db.
@@ -643,9 +658,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		return directResults, nil
 	})
 
-	// Create email mailer
-	// SMTP is detected or checked once at startup before the mail queue is
-	// created. Unavailable SMTP disables notifications without failing startup.
+	// Create email mailer after detecting and checking SMTP. Unavailable SMTP
+	// disables notifications without failing startup.
 	var mailer *email.Mailer
 	if strings.TrimSpace(cfg.Server.FQDN) == "" {
 		slog.Warn("Email disabled because server FQDN is empty", "email.configured", false)
@@ -666,20 +680,16 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 			if cfg.Server.Contact.Admin.Email == "" {
 				slog.Warn("server.contact.admin.email is not configured — admin email notifications will not be delivered")
 			}
-			if err := m.StartQueue(context.Background(), email.QueueConfig{}); err != nil {
-				slog.Warn("SMTP queue unavailable; email notifications disabled", "email.configured", false, "err", err)
-			} else {
-				email.SetDefaultMailer(m)
-				mailer = m
-				slog.Info("Email mailer configured", "email.configured", true, "smtp_host", cfg.Server.Notifications.Email.SMTP.Host, "smtp_port", cfg.Server.Notifications.Email.SMTP.Port)
-			}
+			email.SetDefaultMailer(m)
+			mailer = m
+			slog.Info("Email mailer configured", "email.configured", true, "smtp_host", cfg.Server.Notifications.Email.SMTP.Host, "smtp_port", cfg.Server.Notifications.Email.SMTP.Port)
 		}
 	}
 	if mailer == nil {
 		email.SetDefaultMailer(nil)
 	}
 
-	// Scheduler is initialized after Server struct creation per AI.md PART 19
+	// Scheduler is initialized after Server struct creation per AI.md PART 18
 	// The scheduler is ALWAYS RUNNING - no enable/disable option
 
 	// Create database manager for server persistence
@@ -692,7 +702,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 	var schemaMigrationErr error
 	var databaseInitializationErr error
 
-	dbConfig := config.DatabaseRuntimeConfig(cfg.Server.Database, config.GetDatabaseDir())
+	dbConfig := config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir())
 	dbMgr, err = database.NewRecoverableDatabaseManager(dbConfig)
 	if err != nil {
 		databaseInitializationErr = err
@@ -1055,7 +1065,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		rateLimiter:            rl,
 		csrf:                   csrf,
 		renderer:               renderer,
-		brandingAssets:         newBrandingAssetStore(config.GetConfigDir(), config.GetCacheDir()),
+		brandingAssets:         newBrandingAssetStore(config.GetDataDir(), config.GetConfigDir(), config.GetCacheDir()),
 		apiHandler:             apiHandler,
 		torService:             torSvc,
 		bangManager:            bangMgr,
@@ -1085,6 +1095,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 			severity := logging.AuditSeverityInfo
 			outcome := "success"
 			var outageDuration time.Duration
+			var outageSince time.Time
 			switch event {
 			case "database.degraded":
 				severity = logging.AuditSeverityError
@@ -1096,6 +1107,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 			case "database.recovered":
 				s.databaseFailureMu.Lock()
 				if !s.databaseMirrorSince.IsZero() {
+					outageSince = s.databaseMirrorSince
 					outageDuration = time.Since(s.databaseMirrorSince)
 				}
 				s.databaseMirrorSince = time.Time{}
@@ -1114,7 +1126,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 						slog.Error("database outage notification failed", "err", sendErr)
 					}
 				case "database.recovered":
-					if sendErr := mailer.SendDatabaseRecovered(outageDuration, replayedWrites, conflicts); sendErr != nil {
+					if sendErr := mailer.SendDatabaseRecovered(outageSince, outageDuration, replayedWrites, conflicts); sendErr != nil {
 						slog.Error("database recovery notification failed", "err", sendErr)
 					}
 				}
@@ -1226,19 +1238,12 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 					slog.Warn("detected SMTP settings could not be persisted", "err", bootstrapErr)
 				}
 				candidate.SetI2PAddress(s.I2PAddress())
-				if queueErr := candidate.StartQueue(context.Background(), email.QueueConfig{}); queueErr != nil {
-					slog.Warn("SMTP queue unavailable after configuration reload; email notifications disabled", "email.configured", false, "err", queueErr)
-				} else {
-					next = candidate
-					slog.Info("Email mailer configured after configuration reload", "email.configured", true, "smtp_host", reloaded.Server.Notifications.Email.SMTP.Host, "smtp_port", reloaded.Server.Notifications.Email.SMTP.Port)
-				}
+				next = candidate
+				slog.Info("Email mailer configured after configuration reload", "email.configured", true, "smtp_host", reloaded.Server.Notifications.Email.SMTP.Host, "smtp_port", reloaded.Server.Notifications.Email.SMTP.Port)
 			}
 		}
-		previous := s.replaceMailer(next)
+		s.replaceMailer(next)
 		email.SetDefaultMailer(next)
-		if previous != nil && previous != next {
-			previous.StopQueue()
-		}
 	})
 	s.rebuildHealthRegistry()
 	cfg.OnReload(func(*config.ServerConfig) {
@@ -1252,6 +1257,9 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 	s.apiHandler.SetContactCaptchaProvider(s)
 	s.apiHandler.SetSecurityContactSubmitter(s)
 	s.apiHandler.SetSecurityPagesProvider(s)
+	s.apiHandler.SetPrivacyExtensionProvider(func(r *http.Request) string {
+		return string(s.operatorHTML(r, "privacy"))
+	})
 	s.metrics.SetOwnerManager(ownerMgr)
 	if s.config.Server.ImageProxy.Enabled {
 		s.apiHandler.SetThumbnailRewriter(s.proxyImageURL)
@@ -1273,7 +1281,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 	s.apiHandler.SetGeoIPLookup(s.geoipLookup)
 	s.apiHandler.SetBangManager(s.bangManager)
 
-	// Initialize scheduler - ALWAYS RUNNING per AI.md PART 19
+	// Initialize scheduler - ALWAYS RUNNING per AI.md PART 18
 	// Use server.db for persistent task state if available
 	var schedulerDB *database.DB
 	if dbMgr != nil {
@@ -1551,7 +1559,7 @@ func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
 		go s.logI2PAddressWhenAvailable()
 	}
 
-	// Scheduler is already started by initScheduler() per AI.md PART 19
+	// Scheduler is already started by initScheduler() per AI.md PART 18
 	// The scheduler is ALWAYS RUNNING - no enable/disable check needed
 
 	// Setup routes
@@ -1568,8 +1576,8 @@ func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
 	// HTTPS configurations must never silently fall back to plaintext HTTP
 	// when their certificate is unavailable.
 	tlsEnabled := s.tlsManager != nil && s.tlsManager.IsEnabled()
-	if (s.config.Server.IsDualPortMode() || s.config.Server.Port == 443) && !tlsEnabled {
-		return fmt.Errorf("configured HTTPS port requires a valid TLS certificate")
+	if err := validateTLSListenerCertificate(s.tlsManager, requiresTLSListener(s.config)); err != nil {
+		return err
 	}
 	// Check for dual port mode
 	if s.config.Server.IsDualPortMode() && tlsEnabled {
@@ -1894,13 +1902,13 @@ func (s *Server) safeDatabaseRecoveryError(err error) string {
 	if s.config == nil {
 		return message
 	}
-	for _, secret := range []string{s.config.Server.Database.Token} {
+	for _, secret := range []string{s.config.Database.Token} {
 		if secret != "" {
 			message = strings.ReplaceAll(message, secret, "xxxxx")
 			message = strings.ReplaceAll(message, url.QueryEscape(secret), "xxxxx")
 		}
 	}
-	for _, value := range []string{s.config.Server.Database.URL} {
+	for _, value := range []string{s.config.Database.URL} {
 		if parsed, parseErr := url.Parse(value); parseErr == nil && parsed != nil {
 			if password, ok := parsed.User.Password(); ok && password != "" {
 				message = strings.ReplaceAll(message, password, "xxxxx")
@@ -2116,12 +2124,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.metrics != nil {
 		s.metrics.StopMetricsCollection()
-	}
-
-	// Drain and stop the email delivery queue. StopQueue drains messages
-	// already accepted before workers exit (AI.md PART 17: queue shutdown).
-	if mailer := s.currentMailer(); mailer != nil {
-		mailer.StopQueue()
 	}
 
 	// Stop Tor service
@@ -2379,13 +2381,16 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 		cfg = config.DefaultServerConfig()
 	}
 	data := NewPageData(cfg, title, page)
+	if s.instantManager != nil {
+		data.InstantAnswerCompletions = s.instantManager.CompletionSuggestions("#")
+	}
 	data.BasePath = httputil.GetBaseURLFromRequest(r)
 	data.APIBasePath = prefixPagePath(data.BasePath, api.APIBasePath())
 	data.BrandingLogo = prefixPagePath(data.BasePath, data.BrandingLogo)
 	data.BrandingLogoMobile = prefixPagePath(data.BasePath, data.BrandingLogoMobile)
 	if s.brandingAssets != nil {
 		var logoVariants map[string]string
-		data.BrandingLogo, logoVariants = s.brandingAssets.resolveVariants(r.Context(), "server.branding.logo", cfg.Server.Branding.Logo, assetURL("/static/images/logo.svg"), "logo")
+		data.BrandingLogo, logoVariants = s.brandingAssets.resolveVariants(r.Context(), "branding.logo", cfg.Branding.Logo, assetURL("/static/images/logo.svg"), "logo")
 		data.BrandingLogo = prefixPagePath(data.BasePath, data.BrandingLogo)
 		data.BrandingLogoMobile = logoVariants["50"]
 		if data.BrandingLogoMobile == "" {
@@ -2394,7 +2399,7 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 			data.BrandingLogoMobile = prefixPagePath(data.BasePath, data.BrandingLogoMobile)
 		}
 		var faviconVariants map[string]string
-		data.BrandingFavicon, faviconVariants = s.brandingAssets.resolveVariants(r.Context(), "server.branding.favicon", cfg.Server.Branding.Favicon, "", "favicon")
+		data.BrandingFavicon, faviconVariants = s.brandingAssets.resolveVariants(r.Context(), "branding.favicon", cfg.Branding.Favicon, "", "favicon")
 		faviconSizes := []string{"16", "32", "48", "180", "192", "512"}
 		for _, size := range faviconSizes {
 			if iconURL := faviconVariants[size]; iconURL != "" {
@@ -2403,7 +2408,7 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 			}
 		}
 		var ogVariants map[string]string
-		ogImage, ogVariants := s.brandingAssets.resolveVariants(r.Context(), "server.seo.og_image", cfg.Server.SEO.OGImage, assetURL("/static/icons/icon-512.svg"), "og")
+		ogImage, ogVariants := s.brandingAssets.resolveVariants(r.Context(), "seo.og_image", cfg.SEO.OGImage, assetURL("/static/icons/icon-512.svg"), "og")
 		data.SEO.OpenGraphImage = prefixPagePath(data.BasePath, ogVariants["1200x630"])
 		if data.SEO.OpenGraphImage == "" {
 			data.SEO.OpenGraphImage = prefixPagePath(data.BasePath, ogImage)
@@ -2467,7 +2472,7 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 	// never a bare /path — set once here so every page template can build full URLs.
 	data.ServerURL = httputil.BuildURL(r, "")
 	data.SEO = buildSEOPageData(cfg, r, data)
-	if cfg.Server.SEO.NoIndex {
+	if cfg.SEO.NoIndex {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	}
 	if prefs.DefaultCategory != "" {
@@ -2531,20 +2536,20 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 }
 
 func buildSEOPageData(cfg *config.ServerConfig, r *http.Request, page *PageData) SEOPageData {
-	seo := cfg.Server.SEO
+	seo := cfg.SEO
 	title := strings.TrimSpace(page.Title)
 	if title == "" {
-		title = strings.TrimSpace(cfg.Server.Branding.Title)
+		title = strings.TrimSpace(cfg.Branding.Title)
 	}
 	if title == "" {
 		title = strings.TrimSpace(cfg.Server.Title)
 	}
 	description := strings.TrimSpace(page.Description)
-	if page.Page == "about" && strings.TrimSpace(cfg.Server.Branding.Description) != "" {
-		description = strings.TrimSpace(cfg.Server.Branding.Description)
+	if page.Page == "about" && strings.TrimSpace(cfg.Branding.Description) != "" {
+		description = strings.TrimSpace(cfg.Branding.Description)
 	}
 	if description == "" {
-		description = strings.TrimSpace(cfg.Server.Branding.Description)
+		description = strings.TrimSpace(cfg.Branding.Description)
 	}
 	if description == "" {
 		description = strings.TrimSpace(cfg.Server.Description)
@@ -2554,7 +2559,7 @@ func buildSEOPageData(cfg *config.ServerConfig, r *http.Request, page *PageData)
 		separator = " - "
 	}
 	fullTitle := title
-	if tagline := strings.TrimSpace(cfg.Server.Branding.Tagline); tagline != "" {
+	if tagline := strings.TrimSpace(cfg.Branding.Tagline); tagline != "" {
 		fullTitle += separator + tagline
 	}
 	robots := "index,follow"
@@ -2563,7 +2568,7 @@ func buildSEOPageData(cfg *config.ServerConfig, r *http.Request, page *PageData)
 	}
 	siteName := strings.TrimSpace(seo.OpenGraph.SiteName)
 	if siteName == "" {
-		siteName = strings.TrimSpace(cfg.Server.Branding.Title)
+		siteName = strings.TrimSpace(cfg.Branding.Title)
 	}
 	if siteName == "" {
 		siteName = strings.TrimSpace(cfg.Server.Title)
@@ -2818,10 +2823,8 @@ func (s *Server) setupRoutes() http.Handler {
 	r.HandleFunc("/server/preferences", s.csrfProtect(s.handlePreferences))
 	r.Get("/server/preferences/tools", s.handlePreferencesTools)
 	r.Get("/server/preferences/tokens", s.handleOwnerTokensPage)
-	// Preferences-page widget selection is submitted through the same
-	// general-settings form (form="general-settings" checkboxes) - one Save
-	// action, one route. /preferences/widgets remains for the homepage
-	// widget grid's drag-and-drop reorder, which has no form of its own.
+	// Preferences-page widget selection and homepage widget ordering both use
+	// native forms protected by the same CSRF middleware.
 	r.Post("/server/preferences/widgets", s.csrfProtect(s.handleWidgetOrderSave))
 	r.Post("/server/preferences/token/reveal", s.strictRateLimit(s.csrfProtect(s.handleOwnerPrimaryReveal)))
 	r.Post("/server/preferences/token/create", s.strictRateLimit(s.csrfProtect(s.handleOwnerPrimaryCreate)))
@@ -3116,7 +3119,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	prefs := parseSearchPreferences(r.URL.Query().Get("prefs"))
 
 	// Sanitize and validate input
-	queryStr := sanitizeInput(strings.TrimSpace(r.URL.Query().Get("q")))
+	queryStr := instant.NormalizeCompletionPrefix(sanitizeInput(strings.TrimSpace(r.URL.Query().Get("q"))))
 	if queryStr == "" {
 		queryStr = buildAdvancedSearchQuery(r.URL.Query())
 	}
@@ -3218,10 +3221,14 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// operator-configured server default.
 	ctx = instant.WithUnits(ctx, s.resolveUnits(r))
 	ctx = instant.WithWeatherUnits(ctx, s.resolveWeatherUnits(r))
+	if r.URL.Query().Has("password_length") || r.URL.Query().Has("password_charset") {
+		length, _ := strconv.Atoi(r.URL.Query().Get("password_length"))
+		ctx = instant.WithPasswordOptions(ctx, length, r.URL.Query()["password_charset"])
+	}
 
-	// Check for instant answers first (only for general category)
+	// Check for instant answers before searching in every requested category.
 	var instantAnswer *instant.Answer
-	if category == "general" && s.instantManager != nil {
+	if s.instantManager != nil {
 		answer, err := s.instantManager.GenerateInstantAnswer(ctx, queryStr)
 		if err == nil && answer != nil {
 			instantAnswer = answer
@@ -3897,6 +3904,12 @@ func (s *Server) buildSearchPageData(w http.ResponseWriter, r *http.Request, que
 			}
 		}
 	}
+	filterFields := make([]SearchFilterField, 0, len(filters))
+	for _, name := range []string{"lang", "region", "time_range", "time_from", "time_to", "engines", "exclude_engines"} {
+		for _, value := range filters[name] {
+			filterFields = append(filterFields, SearchFilterField{Name: name, Value: value})
+		}
+	}
 
 	baseData := s.newPageData(w, r, query, "search")
 	baseData.Description = fmt.Sprintf("Search results for: %s", query)
@@ -3933,6 +3946,7 @@ func (s *Server) buildSearchPageData(w http.ResponseWriter, r *http.Request, que
 		TimeFrom:      strings.TrimSpace(r.URL.Query().Get("time_from")),
 		TimeTo:        strings.TrimSpace(r.URL.Query().Get("time_to")),
 		FilterQuery:   filters.Encode(),
+		FilterFields:  filterFields,
 		InstantAnswer: instantAnswer,
 	}
 

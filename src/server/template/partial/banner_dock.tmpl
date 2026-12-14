@@ -1,5 +1,8 @@
 {{define "banner_dock"}}
 <div class="banner-dock">
   {{template "cookie_consent" .}}
+  <template id="update-banner-template"><div class="update-banner" role="status" aria-live="polite"><span class="update-banner-text">{{t "pwa.update_available"}}</span><button type="button" class="btn update-banner-update" data-update-now>{{t "pwa.update_now"}}</button><button type="button" class="btn update-banner-later" data-update-later>{{t "common.dismiss"}}</button></div></template>
+  <template id="offline-indicator-template"><div class="update-banner" role="status" aria-live="polite">{{t "pwa.offline_message"}}</div></template>
+  <template id="reconnecting-banner-template" data-translation-key="pwa.reconnecting"><div class="update-banner" role="status" aria-live="polite">{{t "pwa.reconnecting"}}</div></template>
 </div>
 {{end}}

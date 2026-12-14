@@ -18,7 +18,7 @@ func IsGUIAvailable() bool { return false }
 func Screens() []surface.Command { return surface.Commands() }
 
 // Launch reports that this build has no native GUI implementation.
-func Launch(*api.Client) error { return errUnavailable }
+func Launch(*api.Client, ...string) error { return errUnavailable }
 
 // Configure reports that this build has no native GUI setup wizard.
 func Configure() error { return errUnavailable }

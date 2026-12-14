@@ -1,6 +1,6 @@
 {{define "base"}}
 <!DOCTYPE html>
-<html lang="{{default "en" .Lang}}" dir="{{default "ltr" .Dir}}" class="theme-{{default "dark" .Theme}} font-size-{{default "medium" .Prefs.FontSize}} results-density-{{default "comfortable" .Prefs.ResultsDensity}}" data-theme-mode="{{default "dark" .ThemeMode}}" data-api-base="{{.APIBasePath}}" data-base-path="{{.BasePath}}" data-build="{{buildStamp}}">
+<html lang="{{default "en" .Lang}}" dir="{{default "ltr" .Dir}}" class="theme-{{default "dark" .Theme}} font-size-{{default "medium" .Prefs.FontSize}} results-density-{{default "comfortable" .Prefs.ResultsDensity}}" data-theme-mode="{{default "dark" .ThemeMode}}" data-keyboard-shortcuts="{{.Prefs.KeyboardShortcuts}}" data-save-history="{{.Prefs.SaveHistory}}" data-api-base="{{.APIBasePath}}" data-base-path="{{.BasePath}}" data-build="{{buildStamp}}">
   <head>
     {{template "head" .}}
     {{block "extra_head" .}}{{end}}
@@ -16,6 +16,16 @@
     {{block "body" .}}{{end}}
     {{template "toast" .}}
     {{template "confirm_dialog" .}}
+    <dialog id="keyboard-help-modal" class="advanced-search-modal" aria-labelledby="keyboard-help-title">
+      <div class="dialog-header">
+        <h2 class="advanced-search-title" id="keyboard-help-title">{{t "help.shortcuts.heading"}}</h2>
+        <form method="dialog"><button class="close-btn" type="submit" aria-label="{{t "common.close"}}">&times;</button></form>
+      </div>
+      <div class="dialog-body">
+        <p>{{t "help.shortcuts.intro"}}</p>
+        <a href="{{path "/server/help"}}#keyboard-shortcuts">{{t "help.shortcuts.heading"}}</a>
+      </div>
+    </dialog>
     {{block "dialogs" .}}{{end}}
     {{if .TrackingNoscriptHTML}}{{.TrackingNoscriptHTML}}{{end}}
     {{template "scripts" .}}

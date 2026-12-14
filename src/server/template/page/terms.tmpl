@@ -12,7 +12,7 @@
   {{else}}
   <section class="section-card terms-section" aria-labelledby="terms-acceptance-heading">
     <h2 class="section-card-title" id="terms-acceptance-heading">{{t "terms.acceptance_heading"}}</h2>
-    <p>{{tf "terms.acceptance_description" "app_name" (default (t "home.brand_fallback") .Config.Server.Branding.Title)}}</p>
+    <p>{{tf "terms.acceptance_description" "app_name" (default (t "home.brand_fallback") .Config.Branding.Title)}}</p>
   </section>
 
   <section class="section-card terms-section" aria-labelledby="terms-acceptable-use-heading">

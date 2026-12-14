@@ -30,7 +30,14 @@ func (s *Server) strictRateLimit(next http.HandlerFunc) http.HandlerFunc {
 			identity := "ip:" + getClientIPSimple(r)
 			if cookie, err := r.Cookie(ownerTokenCookie); err == nil {
 				if manager := s.currentOwnerManager(); manager != nil {
-					if resolved, resolveErr := manager.Resolve(r.Context(), cookie.Value); resolveErr == nil {
+					var resolved owner.Identity
+					var resolveErr error
+					if isHEADOnlyRequest(r) {
+						resolved, resolveErr = manager.ResolveReadOnly(r.Context(), cookie.Value)
+					} else {
+						resolved, resolveErr = manager.Resolve(r.Context(), cookie.Value)
+					}
+					if resolveErr == nil {
 						identity = "owner:" + resolved.OwnerID
 					}
 				}
@@ -67,19 +74,30 @@ func (s *Server) ownerWebIdentity(w http.ResponseWriter, r *http.Request, requir
 	if err != nil {
 		return owner.Identity{}, false
 	}
-	identity, err := s.currentOwnerManager().Resolve(r.Context(), cookie.Value)
+	var identity owner.Identity
+	if isHEADOnlyRequest(r) {
+		identity, err = s.currentOwnerManager().ResolveReadOnly(r.Context(), cookie.Value)
+	} else {
+		identity, err = s.currentOwnerManager().Resolve(r.Context(), cookie.Value)
+	}
 	if err != nil {
 		if s.rateLimiter != nil {
 			s.rateLimiter.RecordAuthFailure("ip:" + s.middleware.clientIdentity(r))
 		}
-		s.clearOwnerCookie(w, r)
+		if !isHEADOnlyRequest(r) {
+			s.clearOwnerCookie(w, r)
+		}
 		return owner.Identity{}, false
 	}
 	if requirePrimary && !owner.ScopeAllows(identity.Scope, owner.ScopeGlobal) {
-		s.clearOwnerCookie(w, r)
+		if !isHEADOnlyRequest(r) {
+			s.clearOwnerCookie(w, r)
+		}
 		return owner.Identity{}, false
 	}
-	s.setOwnerCookie(w, r, cookie.Value)
+	if !isHEADOnlyRequest(r) {
+		s.setOwnerCookie(w, r, cookie.Value)
+	}
 	return identity, true
 }
 
@@ -133,7 +151,9 @@ func (s *Server) takeOwnerTokenViewCookie(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		return ""
 	}
-	s.clearOwnerTokenViewCookie(w, r, r.URL.Path)
+	if !isHEADOnlyRequest(r) {
+		s.clearOwnerTokenViewCookie(w, r, r.URL.Path)
+	}
 	return s.verifyOwnerTokenView(r, strings.TrimSpace(cookie.Value), r.URL.Path)
 }
 
@@ -204,6 +224,15 @@ func (s *Server) verifyOwnerTokenView(r *http.Request, value, pagePath string) s
 		mac := hmac.New(sha256.New, key)
 		_, _ = mac.Write([]byte(payload))
 		if hmac.Equal(signature, mac.Sum(nil)) {
+			// A HEAD request may verify this view but must leave its one-use nonce for GET.
+			if isHEADOnlyRequest(r) {
+				var consumed bool
+				query := `SELECT EXISTS(SELECT 1 FROM ` + database.ServerTableName(s.dbManager.ServerDB(), "token_view_nonces") + ` WHERE nonce = ? AND expires_at > ?)`
+				if err := s.dbManager.ServerDB().QueryRow(r.Context(), query, parts[1], now).Scan(&consumed); err != nil || consumed {
+					return ""
+				}
+				return parts[0]
+			}
 			consumed, consumeErr := s.dbManager.ServerDB().ConsumeTokenViewNonce(r.Context(), parts[1], expires)
 			if consumeErr == nil && consumed {
 				return parts[0]
@@ -226,7 +255,9 @@ func (s *Server) takeOwnerTokenNoticeCookie(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		return ""
 	}
-	s.clearOwnerTokenNoticeCookie(w, r)
+	if !isHEADOnlyRequest(r) {
+		s.clearOwnerTokenNoticeCookie(w, r)
+	}
 	if _, ok := ownerTokenNotices[cookie.Value]; !ok {
 		return ""
 	}
@@ -268,6 +299,9 @@ func (s *Server) renderOwnerTokensPage(w http.ResponseWriter, r *http.Request) {
 	data := map[string]interface{}{}
 	page.Data = data
 	viewCard := s.takeOwnerTokenViewCookie(w, r)
+	if isHEADOnlyRequest(r) && viewCard != "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	if message := s.takeOwnerTokenNoticeCookie(w, r); message != "" {
 		page.Flash = &FlashMessage{Type: "success", Message: i18n.RequestString(r, message)}
 	}
@@ -282,7 +316,7 @@ func (s *Server) renderOwnerTokensPage(w http.ResponseWriter, r *http.Request) {
 		data["ownerPrimaryMasked"], _ = s.currentOwnerManager().Mask(r.Context(), identity, identity.TokenID)
 		data["PrimaryRevealed"] = false
 		data["PrimaryRevealedValue"] = ""
-		if viewCard == "primary" {
+		if viewCard == "primary" && !isHEADOnlyRequest(r) {
 			if token, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, identity.TokenID); revealErr == nil {
 				data["PrimaryRevealed"] = true
 				data["PrimaryRevealedValue"] = token
@@ -310,7 +344,7 @@ func (s *Server) renderOwnerTokensPage(w http.ResponseWriter, r *http.Request) {
 			}
 			revealed := false
 			revealedValue := ""
-			if viewCard == token.ID {
+			if viewCard == token.ID && !isHEADOnlyRequest(r) {
 				if tokenValue, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, token.ID); revealErr == nil {
 					revealed = true
 					revealedValue = tokenValue

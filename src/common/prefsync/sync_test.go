@@ -116,26 +116,28 @@ func TestExportOmitsURLWhenRequestOriginIsUnresolved(t *testing.T) {
 	}
 }
 
-func TestEnginePreferenceCookiesCanBeExportedAndImported(t *testing.T) {
+func TestEnginePreferenceCookieCanBeExportedAndImported(t *testing.T) {
 	value := "AQIDBA"
 	request := httptest.NewRequest(http.MethodGet, "/server/preferences/sync", nil)
 	request.AddCookie(&http.Cookie{Name: "search_pref_engines", Value: value})
-	request.AddCookie(&http.Cookie{Name: "search_pref_engine_order", Value: value})
 	state, fullURL, code := Export(request, "search", "en", []string{"en"})
-	if state.Prefs["engines"] != value || state.Prefs["engine_order"] != value || fullURL == "" || code == "" {
+	if state.Prefs["engines"] != value || fullURL == "" || code == "" {
 		t.Fatalf("exported engine preference state=%#v url=%q code=%q", state.Prefs, fullURL, code)
 	}
 	parsed, err := url.Parse(fullURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Query().Get("search_pref_engines") != value || parsed.Query().Get("search_pref_engine_order") != value {
+	if parsed.Query().Get("search_pref_engines") != value {
 		t.Fatalf("engine preferences missing from sync URL: %s", parsed.RawQuery)
 	}
 	importRequest := httptest.NewRequest(http.MethodGet, "/server/preferences/sync/import?search_pref_engines=AQIDBA&search_pref_engine_order=AQIDBA", nil)
 	result := Import(importRequest, "search", "en", []string{"en"})
-	if result.PreferenceSyncState.Prefs["engines"] != value || result.PreferenceSyncState.Prefs["engine_order"] != value {
+	if result.PreferenceSyncState.Prefs["engines"] != value {
 		t.Fatalf("engine preference cookies did not round-trip through sync: %#v", result.PreferenceSyncState.Prefs)
+	}
+	if _, ok := result.PreferenceSyncState.Prefs["engine_order"]; ok {
+		t.Fatal("sync import accepted the unsupported engine order preference")
 	}
 }
 

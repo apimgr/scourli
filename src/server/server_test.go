@@ -195,13 +195,13 @@ func TestHandlerInitializesOnceForConcurrentRequests(t *testing.T) {
 	config.SetDataDirOverride(newProjectTempDir(t))
 	t.Cleanup(func() { config.SetDataDirOverride("") })
 	cfg := config.DefaultServerConfig()
-	cfg.Server.Scheduler.CatchUpWindow = "1ns"
-	cfg.Server.Scheduler.Tasks.GeoIPUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.BlocklistUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.CVEUpdate.Enabled = false
-	cfg.Server.Scheduler.Tasks.UpdateCheck.Enabled = false
-	cfg.Server.Scheduler.Tasks.DatabaseCheck.Enabled = false
-	cfg.Server.Scheduler.Tasks.DiskCheck.Enabled = false
+	cfg.Scheduler.CatchUpWindow = "1ns"
+	cfg.Scheduler.GeoIPUpdate.Enabled = false
+	cfg.Scheduler.BlocklistUpdate.Enabled = false
+	cfg.Scheduler.CVEUpdate.Enabled = false
+	cfg.Scheduler.UpdateCheck.Enabled = false
+	cfg.Scheduler.DatabaseCheck.Enabled = false
+	cfg.Scheduler.DiskCheck.Enabled = false
 	cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 	server := NewMaintenanceServer(cfg)
 	t.Cleanup(func() {
@@ -774,10 +774,10 @@ func TestReportDatabaseStatusRequiresConsecutiveFailuresAndResets(t *testing.T) 
 
 func TestNotificationChecksUseSchedulerTaskSchedules(t *testing.T) {
 	cfg := config.DefaultServerConfig()
-	if got, want := cfg.Server.Scheduler.Tasks.DatabaseCheck.Schedule, "@every 1m"; got != want {
+	if got, want := cfg.Scheduler.DatabaseCheck.Schedule, "@every 1m"; got != want {
 		t.Errorf("database_check schedule = %q, want %q", got, want)
 	}
-	if got, want := cfg.Server.Scheduler.Tasks.DiskCheck.Schedule, "@every 5m"; got != want {
+	if got, want := cfg.Scheduler.DiskCheck.Schedule, "@every 5m"; got != want {
 		t.Errorf("disk_check schedule = %q, want %q", got, want)
 	}
 }
@@ -1111,20 +1111,17 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 	for _, marker := range []string{
 		"const STRINGS_CACHE = 'search-offline-strings'",
 		"const OFFLINE_VARIANT_KEY = '/__offline/current-variant'",
-		"const CLIENT_CONNECTIVITY_TTL_MS = 30000",
-		"const clientConnectivity = new Map()",
 		"lang: 'en', dir: 'ltr'",
 		"offline-strings.json",
 		"Object.assign({}, DEFAULT_STRINGS",
-		"async function offlineFallbackResponse(request)",
+		"async function offlineFallbackResponse(request, clientId)",
 		"async function fetchNavigation(request)",
 		"return await fetchWithTimeout(request, NAV_TIMEOUT_MS)",
 		"return fetchWithTimeout(request, remaining)",
 		"timeoutError.name = 'TimeoutError'",
 		"const remaining = deadline - Date.now()",
-		"const offline = self.navigator.onLine === false || clientOffline",
-		"clientConnectivity.set(clientId, { online: data.online, receivedAt })",
-		"Array.from(clientConnectivity.values()).some((state) =>",
+		"let offline = self.navigator.onLine === false",
+		"return offlineFallbackResponse(request, event.clientId)",
 		"<meta name=\"color-scheme\" content=\"dark light\">",
 		"<meta http-equiv=\"refresh\" content=\"10\">",
 		"unavailable_message: 'The site did not respond.",
@@ -1136,23 +1133,9 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 		"async function deleteOfflineCopies(cache, url)",
 		"data.type === 'OFFLINE_VARIANT'",
 		"cache.put(OFFLINE_VARIANT_KEY, new Response(data.variant))",
-		"data.type === 'CLIENT_CONNECTIVITY' && typeof data.online === 'boolean'",
-		"event.ports[0].postMessage({ type: 'CLIENT_CONNECTIVITY_ACK', online: data.online })",
 	} {
 		if !strings.Contains(workerText, marker) {
 			t.Errorf("service worker offline fallback missing shared-shell marker %q", marker)
-		}
-	}
-	app, err := GetStaticFile("js/app.js")
-	if err != nil {
-		t.Fatalf("GetStaticFile(js/app.js): %v", err)
-	}
-	for _, marker := range []string{
-		"function postClientConnectivity(registration)",
-		"worker.postMessage({ type: 'CLIENT_CONNECTIVITY', online: navigator.onLine })",
-	} {
-		if !strings.Contains(string(app), marker) {
-			t.Errorf("app connectivity reporting missing marker %q", marker)
 		}
 	}
 	if strings.Contains(workerText, "cookieStore") || strings.Contains(workerText, "__offline_pages__") {
@@ -1659,7 +1642,7 @@ func TestHandleHomeAcceptJSON(t *testing.T) {
 		t.Fatalf("JSON response missing success envelope: %s", recorder.Body.String())
 	}
 	homepage, ok := payload["data"].(map[string]interface{})
-	if !ok || len(homepage) != 7 || homepage["title"] != "search" || homepage["description"] != "Search the web privately with search." {
+	if !ok || len(homepage) != 7 || homepage["title"] != "Search" || homepage["description"] != "Search the web privately with search." {
 		t.Fatalf("homepage data = %#v, want canonical defaults", payload["data"])
 	}
 	if homepage["badge"] != nil || homepage["lead_component"] != "Search form and suggestions" {
@@ -1718,7 +1701,7 @@ func TestHomepageHTMLUsesLocalizedHomepageModel(t *testing.T) {
 
 func TestCustomFooterExtendsDefaultFooter(t *testing.T) {
 	server := newTestServer(t)
-	server.config.Server.Branding.Content = map[string]config.BrandingPageContent{
+	server.config.Branding.Content = map[string]config.BrandingPageContent{
 		"footer": {Format: "html", Body: "<p>Project footer note</p>"},
 	}
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -1745,7 +1728,7 @@ func TestCustomFooterExtendsDefaultFooter(t *testing.T) {
 
 func TestEmptyCustomFooterIsOmitted(t *testing.T) {
 	server := newTestServer(t)
-	server.config.Server.Branding.Content = map[string]config.BrandingPageContent{
+	server.config.Branding.Content = map[string]config.BrandingPageContent{
 		"footer": {Format: "html", Body: " \n\t "},
 	}
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -1778,7 +1761,7 @@ func TestPublicHomeHasSkipLinksForMainAndNavigation(t *testing.T) {
 		t.Fatalf("home status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body := response.Body.String()
-	if !strings.Contains(body, `<h1 class="page-title">search</h1>`) {
+	if !strings.Contains(body, `<h1 class="page-title">Search</h1>`) {
 		t.Fatal("HTML homepage does not render the canonical homepage title")
 	}
 	mainSkip := strings.Index(body, `href="#main-content" class="skip-link"`)
@@ -5560,9 +5543,9 @@ func TestHandlePreferencesSave(t *testing.T) {
 
 func TestPreferencesExposeCookieAndCCPAControls(t *testing.T) {
 	server := newTestServer(t)
-	originalSold := server.config.Server.Privacy.Data.Sold
-	server.config.Server.Privacy.Data.Sold = true
-	defer func() { server.config.Server.Privacy.Data.Sold = originalSold }()
+	originalSold := server.config.Privacy.Data.Sold
+	server.config.Privacy.Data.Sold = true
+	defer func() { server.config.Privacy.Data.Sold = originalSold }()
 
 	request := httptest.NewRequest(http.MethodGet, "/server/preferences", nil)
 	response := httptest.NewRecorder()

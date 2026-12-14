@@ -42,7 +42,7 @@ func TestHomepageRouteReturnsCanonicalDefaults(t *testing.T) {
 	if err := json.Unmarshal(payload.Data, &homepage); err != nil {
 		t.Fatalf("decode homepage: %v", err)
 	}
-	if homepage.Title != "search" || homepage.Description != "Search the web privately with search." || homepage.Badge != nil || homepage.LeadComponent == nil || *homepage.LeadComponent != "Search form and suggestions" || homepage.Actions == nil || len(homepage.Actions) != 0 || homepage.Stats == nil || len(homepage.Stats) != 0 || len(homepage.Sections) != 2 {
+	if homepage.Title != "Search" || homepage.Description != "Search the web privately with search." || homepage.Badge != nil || homepage.LeadComponent == nil || *homepage.LeadComponent != "Search form and suggestions" || homepage.Actions == nil || len(homepage.Actions) != 0 || len(homepage.Stats) != 0 || len(homepage.Sections) != 2 {
 		t.Fatalf("homepage defaults = %#v, want localized copy, search lead, empty optional arrays, and declared sections", homepage)
 	}
 	if homepage.Sections[0].ID != "history" || homepage.Sections[0].Component != "Search history" || homepage.Sections[0].Items != nil {
@@ -64,7 +64,7 @@ func TestHomepageRouteUsesRequestLocale(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode localized homepage: %v", err)
 	}
-	if payload.Data.Title != "search" || payload.Data.Description != "Recherchez le Web en privé avec search." {
+	if payload.Data.Title != "Rechercher" || payload.Data.Description != "Recherchez le Web en privé avec search." {
 		t.Fatalf("localized homepage = %#v", payload.Data)
 	}
 }
@@ -76,8 +76,9 @@ func TestLocalizedHomepageHasCompleteTranslations(t *testing.T) {
 	}
 	for _, language := range manager.SupportedLanguageCodes() {
 		homepage := LocalizedHomepage(manager, language, "search")
-		if homepage.Title != "search" {
-			t.Errorf("%s homepage title = %q, want interpolated project name", language, homepage.Title)
+		wantTitle := manager.T(language, "homepage.sections.search.title")
+		if homepage.Title != wantTitle {
+			t.Errorf("%s homepage title = %q, want localized search title %q", language, homepage.Title, wantTitle)
 		}
 		if strings.Contains(homepage.Description, "{") || strings.Contains(homepage.Description, "}") {
 			t.Errorf("%s homepage description has an unresolved placeholder: %q", language, homepage.Description)
@@ -113,7 +114,7 @@ func TestValidateHomepageSectionIDsAndURLs(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			homepage := HomepageResponse{Title: "search", Actions: []HomepageAction{}, Sections: test.sections}
+			homepage := HomepageResponse{Title: "Search", Actions: []HomepageAction{}, Sections: test.sections}
 			homepage.Stats = []HomepageStat{}
 			err := ValidateHomepage(homepage)
 			if (err != nil) != test.wantErr {
@@ -137,7 +138,7 @@ func TestValidateHomepageActions(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := ValidateHomepage(HomepageResponse{Title: "search", Actions: test.actions, Stats: []HomepageStat{}, Sections: []HomepageSection{}})
+			err := ValidateHomepage(HomepageResponse{Title: "Search", Actions: test.actions, Stats: []HomepageStat{}, Sections: []HomepageSection{}})
 			if (err != nil) != test.wantErr {
 				t.Fatalf("ValidateHomepage() error = %v, wantErr %v", err, test.wantErr)
 			}

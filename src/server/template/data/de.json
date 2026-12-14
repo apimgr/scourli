@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "Modus",
+    "banner_running_as_label": "läuft als",
+    "banner_listening_label": "lauscht auf",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "Token",
+    "banner_shown_once": "einmal angezeigt",
+    "banner_started_label": "gestartet am",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "app.name": "Suche",
   "app.tagline": "Datenschutzfreundliche Metasuchmaschine",
   "app.description": "Suchen Sie privat im Web ohne verfolgt zu werden",

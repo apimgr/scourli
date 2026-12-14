@@ -20,7 +20,7 @@ var (
 	cssSelectorClass    = regexp.MustCompile(`\.([a-zA-Z_][a-zA-Z0-9_-]*)`)
 	cssSelectorID       = regexp.MustCompile(`#([a-zA-Z_][a-zA-Z0-9_-]*)`)
 	cssTypeSelector     = regexp.MustCompile(`(?:^|[\s>+~])([a-zA-Z][a-zA-Z0-9-]*)`)
-	cssPhysicalProperty = regexp.MustCompile(`^(?:(?:scroll-)?(?:margin|padding)|border)-(?:top|right|bottom|left)(?:-|$)|^(?:top|right|bottom|left|inset|width|height|min-width|max-width|min-height|max-height)$`)
+	cssPhysicalProperty = regexp.MustCompile(`^(?:(?:scroll-)?(?:margin|padding)|border)-(?:top|right|bottom|left)(?:-|$)|^(?:top|right|bottom|left|inset)$`)
 )
 
 // TestAuthoredStylesheetsFollowCSSArchitecture parses every hand-written
@@ -423,8 +423,8 @@ func TestIllustrationsUseResponsiveSizes(t *testing.T) {
 	}
 	for _, rule := range []string{
 		".illustration {",
-		"max-inline-size: 100%;",
-		"block-size: auto;",
+		"width: min(100%, var(--measure));",
+		"height: auto;",
 		"object-fit: contain;",
 	} {
 		if !strings.Contains(string(css), rule) {
@@ -605,8 +605,8 @@ func TestSVGsWithoutDimensionsUseTheIconScale(t *testing.T) {
 		"--icon-md: 1.25rem;",
 		"@layer base",
 		"svg:not([width]):not([height]) {",
-		"inline-size: var(--icon-md);",
-		"block-size: var(--icon-md);",
+		"width: var(--icon-md);",
+		"height: var(--icon-md);",
 	} {
 		if !strings.Contains(text, rule) {
 			t.Errorf("common.css is missing SVG default sizing rule %q", rule)

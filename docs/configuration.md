@@ -881,10 +881,11 @@ lifetime, and a 1 minute maximum idle time.
 
 SQLite opens separate read and write handles for each database file. The write
 handle is limited to one connection; the read handle is query-only, and
-`db.pool.max_open` sets its open-connection limit. Remote libSQL
-uses one pool for its connection. The database layer maps server table and
-index names to `srv_`-prefixed names for libSQL; configuration and application
-queries use the same logical names as SQLite.
+`db.pool.max_open` sets its open-connection limit. Remote database drivers use
+a shared connection pool and a local SQLite mirror. Server table and index
+names use the `srv_` prefix on remote backends; SQL Server places them in the
+`dbo` schema. Configuration and application queries use the same logical
+names as SQLite.
 
 PostgreSQL, MySQL/MariaDB, and MSSQL TLS behavior follows `db.sslmode` and the
 connection-string options documented above. `db.ssl_ca`, `db.ssl_cert`, and
@@ -1105,7 +1106,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `cache.timeout` | duration | `5s` | No | Operation timeout |
 | `cache.prefix` | string | `"{project_name}:"` | No | Key prefix to avoid collisions (use unique prefix per app) |
 | `cache.ttl` | duration | `1h` | No | Default TTL |
-| `db.driver` | string | `sqlite` | Yes | `sqlite` or `libsql`; empty keeps the SQLite default (this template specifies no other driver; a project that adds one defines its schema, dialect and pool rules in IDEA.md `## Business logic`, and MongoDB is never `db.driver`) |
+| `db.driver` | string | `sqlite` | Yes | `sqlite`, `libsql`/`turso`, `postgres`/`pgsql`/`postgresql`, `mysql`/`mariadb`, or `mssql`; empty keeps the SQLite default |
 | `db.url` | string | `""` | Yes | Full connection URL; empty uses SQLite at `{db_dir}/server.db`; when set it wins over host, port, name, username and password; `${DATABASE_URL}` ties it to the environment |
 | `db.token` | string | `""` | Yes | libSQL auth token (secret, kept in `secrets.yml`; "Secrets File") |
 | `db.cache.path` | string | `{data_dir}/db/cache.db` | Yes | Local SQLite mirror file kept beside a remote primary database |

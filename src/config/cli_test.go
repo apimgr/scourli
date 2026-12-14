@@ -52,6 +52,12 @@ func TestLoadLocalizesAndWrapsArgumentParseErrors(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsUnlistedI2PFlag(t *testing.T) {
+	if _, err := Load([]string{"--i2p"}); err == nil {
+		t.Fatal("Load() accepted the unsupported --i2p flag")
+	}
+}
+
 func TestLoadRejectsUnsafeEnvironmentDirectoryOverrides(t *testing.T) {
 	for _, name := range []string{"CONFIG_DIR", "DATA_DIR", "LOG_DIR", "DATABASE_DIR", "BACKUP_DIR", "CACHE_DIR", "PID_FILE"} {
 		t.Run(name, func(t *testing.T) {

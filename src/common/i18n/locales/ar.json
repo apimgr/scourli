@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "الوضع",
+    "banner_running_as_label": "يعمل باسم",
+    "banner_listening_label": "يستمع على",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "رمز",
+    "banner_shown_once": "يُعرض مرة واحدة",
+    "banner_started_label": "بدأ في",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "ar",
     "name": "Arabic",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "أضف",
     "save": "حفظ",
     "cancel": "إلغاء",
     "delete": "حذف",
@@ -109,6 +121,8 @@
     "recovery_code": "رمز الاسترداد"
   },
   "search": {
+    "more_results_error": "تعذر تحميل المزيد من النتائج. استخدم روابط الصفحات للمتابعة.",
+    "related_title": "عمليات بحث ذات صلة",
     "placeholder": "ابحث في الويب...",
     "button": "بحث",
     "results": "النتائج",
@@ -233,6 +247,9 @@
     "prev_page": "السابق"
   },
   "preferences": {
+    "custom_bang_storage_failed": "تعذر على هذا المتصفح حفظ الاختصار المخصص. تحقق من إعدادات تخزين الموقع وحاول مرة أخرى.",
+    "custom_bang_updated": "تم تحديث الاختصار المخصص.",
+    "custom_bang_invalid": "أدخل قالب URL صالحًا يحتوي على {query} ويستخدم HTTP أو HTTPS.",
     "title": "التفضيلات",
     "general": "عام",
     "interface": "الواجهة",
@@ -337,7 +354,6 @@
     "custom_css_label": "ورقة الأنماط",
     "custom_css_limit": "حتى 64 حرفًا. يُضمّن CSS المخصص في ملفات تصدير التفضيلات.",
     "engines_help": "اختر محركات البحث لكل فئة. لا يمكن اختيار المصادر غير المتاحة على هذا الخادم.",
-    "engines_order_help": "اسحب المحركات لتغيير ترتيب الأولوية.",
     "owner_tokens": {
       "heading": "رموز المالك",
       "never": "أبدًا",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "محاولات الاستعادة",
     "last_attempt": "آخر محاولة",
     "next_attempt": "المحاولة التالية",
-    "degraded_reasons": "أسباب التدهور",
+    "degraded_reasons_title": "أسباب التدهور",
     "degraded_reason_label": "السبب",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "رمز مشغل الخادم غير صالح.",
-      "secrets_unreadable": "تعذرت قراءة ملف الأسرار."
+      "secrets_unreadable": "تعذرت قراءة ملف الأسرار.",
+      "config_conflict": "تم الإبقاء على مفاتيح الإعدادات القديمة المتعارضة."
     }
   },
   "widgets_ui": {
+    "unavailable": "هذه الأداة غير متاحة حاليًا.",
+    "quicklinks_url": "عنوان موقع الويب",
+    "quicklinks_storage_error": "تعذر على هذا المتصفح حفظ الرابط. تحقق من إعدادات تخزين الموقع وحاول مرة أخرى.",
+    "quicklinks_invalid": "أدخل عنوان URL صالحًا باستخدام HTTP أو HTTPS.",
+    "order_saved": "تم حفظ ترتيب الأدوات.",
+    "order_error": "تعذر حفظ ترتيب الأدوات. لم يتغير الترتيب الحالي.",
+    "no_data": "لا تتوفر بيانات لهذه الأداة.",
+    "move_up": "نقل الأداة إلى الأسفل",
+    "move_down": "نقل الأداة إلى الأعلى",
+    "javascript_required": "تحتاج الأدوات إلى JavaScript؛ يظل نموذج البحث متاحًا بدونه.",
+    "calculator_invalid": "أدخل تعبيرًا حسابيًا صالحًا.",
+    "calculate": "احسب",
     "wikipedia_search_placeholder": "ابحث في ويكيبيديا...",
     "wikipedia_enter_topic": "ادخل موضوعا للبحث",
     "wikipedia_read_more": "اقرا المزيد",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "بموجب قانون خصوصية المستهلك في كاليفورنيا (CCPA)، يمكنك رفض بيع معلوماتك الشخصية. يتم تذكّر اختيارك على هذا الجهاز.",
     "ccpa_opt_out_status_active": "لقد رفضت بيع معلوماتك الشخصية على هذا الجهاز.",
     "ccpa_opt_out_button": "لا تبع معلوماتي الشخصية",
-    "ccpa_opt_in_button": "السماح ببيع معلوماتي الشخصية"
+    "ccpa_opt_in_button": "السماح ببيع معلوماتي الشخصية",
+    "cookies": {
+      "essential": "ضرورية لعمل الموقع، بما في ذلك ملف تعريف ارتباط المالك ورموز الأمان واختيار الموافقة.",
+      "preferences": "تتذكر الإعدادات مثل السمة واللغة والوحدات وحجم الخط وتفضيلات الواجهة.",
+      "analytics": "تساعدنا على فهم كيفية استخدام الزوار للموقع.",
+      "analytics_suffix_not_sold": "بيانات التحليلات مجهولة المصدر، وتُستخدم فقط لفهم الخدمة وتحسينها، ولا تُباع أبدًا.",
+      "analytics_suffix_sold": "قد تُشارَك بيانات التحليلات مع شركاء خارجيين أو تُباع لهم كما هو موضح في هذه السياسة."
+    },
+    "consent": {
+      "message": "ملفات تعريف الارتباط الضرورية نشطة دائمًا. تكون ملفات التفضيلات والتحليلات الاختيارية متوقفة ما لم توافق عليها.",
+      "policy_label": "سياسة الخصوصية",
+      "accept": "قبول",
+      "decline": "رفض",
+      "preferences": "التفضيلات"
+    }
   },
   "terms": {
     "last_updated": "آخر تحديث: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "تقديم طلب خصوصية"
   },
   "pwa": {
+    "offline_message": "أنت غير متصل بالإنترنت. لم يستجب الموقع.",
     "update_available": "يتوفر إصدار جديد",
     "update_now": "التحديث الآن",
     "update_later": "لاحقًا",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "تم استعادة قاعدة البيانات - {app_name}",
-        "body": "عاد الاتصال بقاعدة البيانات البعيدة وتمت مزامنة النسخة المحلية.\n\nمدة الانقطاع: {duration}\nالكتابات المعادة: {replayed_writes}\nالتعارضات التي حُفظت من البعيد: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "عاد الاتصال بقاعدة البيانات البعيدة وتمت مزامنة النسخة المحلية.\n\nبدأت المشكلة: {since}\nمدة الانقطاع: {duration}\nالكتابات المعادة: {replayed}\nالتعارضات التي حُفظت من البعيد: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "تمت استعادة الخادم - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "انتهاء صلاحية شهادة SSL - {app_name}",
-        "body": "انتهاء صلاحية شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nستنتهي صلاحية شهادة SSL الخاصة بك لـ {domain} قريبًا.\n\nالمجال: {domain}\nتنتهي صلاحيته في: {expires_in}\nتاريخ انتهاء الصلاحية: {expiry_date}\n\nيرجى تجديد شهادتك قبل انتهاء صلاحيتها لضمان اتصالات آمنة دون انقطاع.\n\n--\n{app_name}\n{app_url}"
+        "body": "انتهاء صلاحية شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nستنتهي صلاحية شهادة SSL الخاصة بك لـ {certificate_domain} قريبًا.\n\nالمجال: {certificate_domain}\nتنتهي صلاحيته في: {expires_in}\nتاريخ انتهاء الصلاحية: {expiry_date}\n\nيرجى تجديد شهادتك قبل انتهاء صلاحيتها لضمان اتصالات آمنة دون انقطاع.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "فشل تجديد طبقة المقابس الآمنة - {app_name}",
-        "body": "فشل تجديد شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nلقد فشلت محاولة تجديد شهادة SSL الخاصة بك.\n\nالمجال: {domain}\nخطأ: {error}\nالأيام حتى انتهاء الصلاحية: {days_left}\nإعادة المحاولة التالية: {next_retry}\n\nيرجى التحقق من تكوين تحدي DNS-01 وبيانات اعتماد موفر الشهادة.\n\n--\n{app_name}\n{app_url}"
+        "body": "فشل تجديد شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nلقد فشلت محاولة تجديد شهادة SSL الخاصة بك.\n\nالمجال: {certificate_domain}\nخطأ: {error}\nالأيام حتى انتهاء الصلاحية: {days_left}\nإعادة المحاولة التالية: {next_retry}\n\nيرجى التحقق من تكوين تحدي DNS-01 وبيانات اعتماد موفر الشهادة.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "تجديد شهادة SSL - {app_name}",
-        "body": "تم تجديد شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nتم تجديد شهادة SSL الخاصة بك لـ {domain} بنجاح.\n\nالمجال: {domain}\nصالح حتى: {valid_until}\n\nسوف تستمر اتصالاتك الآمنة دون انقطاع.\n\n--\n{app_name}\n{app_url}"
+        "body": "تم تجديد شهادة SSL\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nتم تجديد شهادة SSL الخاصة بك لـ {certificate_domain} بنجاح.\n\nالمجال: {certificate_domain}\nصالح حتى: {valid_until}\n\nسوف تستمر اتصالاتك الآمنة دون انقطاع.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "بدأ الخادم - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "هذا CLI قديم جدًا؛ يتطلب الخادم {version} — شغّل '{binary} --update yes' للترقية.",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} محدّث إلى آخر إصدار ({version}).",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "تم إنشاء {binary} {version} ({commit}) في {date}",
       "failed_to_initialize_client_92c1a0f91f24": "تعذر تهيئة العميل",
       "total_total_results_page_page_of_pages_c5da60692f79": "الإجمالي: {total} نتيجة (الصفحة {page} من {pages})",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "حسنًا",
       "backup_check_pgp_keypair_ok": "  زوج مفاتيح PGP: سليم",
       "backup_check_pgp_keypair_missing": "  زوج مفاتيح PGP: غير مُعد في هذه النسخة الاحتياطية",
-      "help_full": "أوامر الصيانة:\n\nbackup [file] [--include-ssl] [--include-data] - إنشاء نسخة احتياطية\n                                        اختياري: تضمين ملفات SSL للإعدادات وملفات البيانات\n                                        الافتراضي: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - التحقق من نسخة احتياطية دون المساس بالبيانات الحالية\n                                        الافتراضي: أحدث نسخة احتياطية كاملة في {backup_dir}؛ يُطلب إدخال كلمة مرور النسخة المشفرة\n\nrestore [backup-file]                 - استعادة نسخة احتياطية بعد تأكيد كتابي\n                                        يجب إيقاف الخدمة؛ بعد الاستعادة، سيطبع CLI أمر بدء التشغيل المكتشف.\n                                        أعد تشغيل الخادم لتطبيق الإعدادات المستعادة\n\nupdate [cmd]                          - إدارة التحديثات\n  check                               - التحقق من وجود تحديثات\n  yes                                 - تنزيل التحديث وتثبيته\n  branch <name>                       - تبديل فرع التحديث (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - تعيين وضع التطبيق\n  production                          - التشغيل العادي (الافتراضي)\n  development                         - تسجيل مفصل (تتطلب نقاط debug علامة debug)\n\nsetup                                 - إعادة ضبط إعدادات الخادم (لأول تشغيل أو root فقط)\n\npgp <action>                          - إدارة زوج مفاتيح PGP (شغّل 'pgp help' للتفاصيل)\n\nsecurity list|show|export|update       - إدارة تقارير الإفصاح المنسق\n\nsecret rotate <name>                  - تدوير installation_secret أو encryption_key\n\ntoken list|revoke <prefix>            - إدراج رموز API أو إبطالها\ndata export --owner <prefix> [--output FILE] - تصدير بيانات مالك واحد\ndata delete --owner <prefix> [--yes]   - حذف مالك واحد وموارده\n\ncompliance report                     - طباعة ملخص الامتثال\nemail test [--to ADDRESS] [--dry-run]  - إرسال قوالب البريد أو معاينتها\nscheduler list|show|run|enable|disable|history - إدارة المهام المجدولة\ntor <action>                           - إدارة خدمة Tor المخفية\n\nأمثلة:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "أوامر الصيانة:\n\nbackup [file] [--include-ssl] [--include-data] - إنشاء نسخة احتياطية\n                                        اختياري: تضمين ملفات SSL للإعدادات وملفات البيانات\n                                        الافتراضي: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - التحقق من نسخة احتياطية دون المساس بالبيانات الحالية\n                                        الافتراضي: أحدث نسخة احتياطية كاملة في {backup_dir}؛ يُطلب إدخال كلمة مرور النسخة المشفرة\n\nrestore [backup-file]                 - استعادة نسخة احتياطية بعد تأكيد كتابي\n                                        يجب إيقاف الخدمة؛ بعد الاستعادة، سيطبع CLI أمر بدء التشغيل المكتشف.\n                                        أعد تشغيل الخادم لتطبيق الإعدادات المستعادة\n\nupdate [cmd]                          - إدارة التحديثات\n  check                               - التحقق من وجود تحديثات\n  yes                                 - تنزيل التحديث وتثبيته\n  branch <name>                       - تبديل فرع التحديث (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - تعيين وضع التطبيق\n  production                          - التشغيل العادي (الافتراضي)\n  development                         - تسجيل مفصل (تتطلب نقاط debug علامة debug)\n\nsetup                                 - إعادة ضبط إعدادات الخادم (لأول تشغيل أو root فقط)\n\npgp <action>                          - إدارة زوج مفاتيح PGP (شغّل 'pgp help' للتفاصيل)\n\nsecurity list|show|export|update       - إدارة تقارير الإفصاح المنسق\n\nsecret rotate <name>                  - تدوير installation_secret أو encryption_key\n\ntoken list|revoke <prefix>            - إدراج رموز API أو إبطالها\ndata export --owner <prefix> [--output FILE] - تصدير بيانات مالك واحد\ndata delete --owner <prefix> [--yes]   - حذف مالك واحد وموارده\n\ncompliance report                     - طباعة ملخص الامتثال\nemail test [--to ADDRESS] [--dry-run]  - إرسال قوالب البريد أو معاينتها\nscheduler list|show|run|enable|disable|history - إدارة المهام المجدولة\ntor <action>                           - إدارة خدمة Tor المخفية\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nأمثلة:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "بادئة رمز المالك مطلوبة",
       "owner_prefix_ambiguous": "بادئة رمز المالك ملتبسة",
       "owner_prefix_not_found": "لا يوجد رمز مالك يطابق البادئة المقدمة",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "فشل إنشاء حساب خدمة النظام"
     },
     "help": {
-      "full": "{binary} - محرك بحث ميتا يحترم الخصوصية\n\nالاستخدام:\n  {binary} [خيارات] ابدأ تشغيل الخادم بإشارات اختيارية\n  {binary} [command] تنفيذ أمر\n\nأعلام وقت التشغيل:\n  --mode <mode> تعيين وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  --data <dir> تعيين دليل البيانات\n  --config <dir> قم بتعيين دليل التكوين\n  --cache <dir> قم بتعيين دليل ذاكرة التخزين المؤقت\n  --log <dir> تعيين دليل السجل\n  --backup <dir> قم بتعيين دليل النسخ الاحتياطي\n  --pid <file> تعيين مسار الملف PID\n  --address <addr> تعيين عنوان الاستماع\n  --port <port[,https]> تعيين منفذ (منافذ) الاستماع\n  --i2p تمكين موقع eepsite I2P (يتم تشغيله افتراضيًا في حاويات التطبيقات)\n  --baseurl <path> تعيين بادئة مسار URL للوكيل العكسي (الافتراضي: /)\n  --color <mode> تعيين وضع إخراج الألوان (auto|on|off)\n  --lang <code> تعيين لغة الإخراج (الافتراضي: تلقائي، من LANG env)\n  --daemon Daemonize (منفصل عن الوحدة الطرفية، Unix فقط)\n  --debug تمكين وضع التصحيح (التسجيل المطول، نقاط نهاية التصحيح)\n\nالمعلومات:\n  --help, -h عرض رسالة المساعدة هذه\n  --version, -v عرض معلومات الإصدار\n  --status إظهار حالة الخادم وصحته\n\nالتكامل شل:\n  عمليات إكمال --shell [SHELL] طباعة البرنامج النصي لإكمالات shell\n  --shell init [SHELL] طباعة أمر init shell للتقييم\n  --shell --help عرض مساعدة الصدفة\n\nإدارة الخدمة:\n  --service <action> إدارة الخدمة (تتطلب امتيازات):\n    --install تثبيت خدمة النظام وتمكينها وبدء تشغيلها\n    --uninstall إيقاف خدمة النظام وتعطيلها وإزالتها\n    ابدأ ابدأ الخدمة\n    إيقاف إيقاف الخدمة\n    إعادة تشغيل إعادة تشغيل الخدمة\n    إعادة تحميل إعادة تحميل التكوين (SIGHUP)\n    --disable إيقاف وتعطيل التشغيل التلقائي للخدمة\n    --help إظهار أوامر الخدمة والحالة الحالية\n\nالصيانة:أوامر الصيانة --maintenance <action>:\n    النسخ الاحتياطي [ملف] إنشاء أرشيف النسخ الاحتياطي\n    اختبار النسخ الاحتياطي [ملف] التحقق من النسخة الاحتياطية دون استعادتها\n                           قم بتكوين server.backup.encryption_password في secrets.yml للتشفير\n    استعادة <file> استعادة من النسخة الاحتياطية\n                           أدخل كلمة المرور عندما يُطلب منك ذلك إذا كانت مشفرة\n    تحديث الاسم المستعار لـ --update نعم\n    الوضع تبديل وضع الصيانة\n    الإعداد إعادة ضبط التكوين إلى الإعدادات الافتراضية\n    pgp <action> PGP إدارة زوج المفاتيح (إنشاء/تصدير/استيراد)\n    تدوير سري <name> تدوير سر التثبيت أو التشفير\n    قائمة الرموز المميزة|إلغاء <prefix> إدارة الرموز المميزة API\n    تصدير البيانات --owner <prefix> [--output FILE]\n                             تصدير بيانات مالك واحد (قد يكون FILE - من أجل stdout)\n    حذف البيانات --owner <prefix> [--yes]\n                             حذف مالك واحد وموارده\n    تقرير الامتثال طباعة ملخص الامتثال\n    اختبار البريد الإلكتروني [--to ADDRESS] [--dry-run]\n                           إرسال أو معاينة قوالب البريد الإلكتروني\n    قائمة المجدول|إظهار|تشغيل|تمكين|تعطيل|التاريخ\n                           فحص ومراقبة المهام المجدولة\n    --help إظهار أوامر الصيانة\n\nالتحديثات:\n  --update [أمر فرعي] إدارة التحديث:\n    تحقق من وجود تحديثات متاحة\n    نعم تنزيل التحديث وتثبيته (افتراضي)\n    فرع <name> تعيين فرع التحديث (مستقر | بيتا | مطور؛ الأسماء المستعارة: يومي، متجدد، مطور، تطوير)\n\nخدمة تور المخفية:\n  --maintenance to <subcommand> إدارة الخدمة المخفية لـ Tor (تتحدث إلى نظام تشغيل\n                           الخادم عبر نقطة نهاية التحكم في الاسترجاع الخاصة به):\n    الحالة عرض حالة خدمة Tor المخفية\n    التحقق من صحة تكوين Tor\n    أعد تشغيل عملية Tor\n    إعادة إنشاء إعادة إنشاء عنوان .onion\n    بداية الغرور <prefix> ابدأ البحث عن العناوين المميزة\n    تطبيق الغرور قم بتطبيق عنوان الغرور الذي تم العثور عليهimport-keys <path> قم باستيراد ملف مفتاح Tor الموجود\n\nمتغيرات البيئة:\n  DOMAIN تجاوز اسم المضيف العام\n  MODE وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  DATABASE_DRIVER برنامج تشغيل قاعدة البيانات\n  DATABASE_URL سلسلة اتصال قاعدة البيانات\n  اتصال الخادم SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           مصادقة SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           SMTP هوية المرسل والنقل\n  I2P_ENABLED تمكين أو تعطيل موقع eepsite I2P\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           التكوين والبيانات وأدلة السجل\n  DATABASE_DIR، BACKUP_DIR قاعدة البيانات وأدلة النسخ الاحتياطي\n  PORT، LISTEN منفذ الخادم وعنوان الاستماع، يُفحصان عند كل بدء\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           العنوان والوصف الذي يتم تشغيله لأول مرة\n  DEBUG تمكين ميزات تصحيح الأخطاء\n  NO_COLOR، TERM السلوك الطرفي القياسي\n\nأمثلة:\n  {binary} بدء تشغيل الخادم بالإعدادات الافتراضية\n  {binary} --port 8080 ابدأ على المنفذ 8080\n  تطوير {binary} --mode البدء في وضع التطوير\n  {binary} --config /etc/search --data /var/lib/search الدلائل المخصصة\n  {binary} --service --install التثبيت كخدمة نظام\n  {binary} --service إعادة تحميل إعادة تحميل التكوين\n  {binary} --update التحقق من وجود تحديثات\n\nلمزيد من المعلومات: https://github.com/apimgr/search"
+      "full": "{binary} - محرك بحث ميتا يحترم الخصوصية\n\nالاستخدام:\n  {binary} [خيارات] ابدأ تشغيل الخادم بإشارات اختيارية\n  {binary} [command] تنفيذ أمر\n\nأعلام وقت التشغيل:\n  --mode <mode> تعيين وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  --data <dir> تعيين دليل البيانات\n  --config <dir> قم بتعيين دليل التكوين\n  --cache <dir> قم بتعيين دليل ذاكرة التخزين المؤقت\n  --log <dir> تعيين دليل السجل\n  --backup <dir> قم بتعيين دليل النسخ الاحتياطي\n  --pid <file> تعيين مسار الملف PID\n  --address <addr> تعيين عنوان الاستماع\n  --port <port[,https]> تعيين منفذ (منافذ) الاستماع\n  --baseurl <path> تعيين بادئة مسار URL للوكيل العكسي (الافتراضي: /)\n  --color <mode> تعيين وضع إخراج الألوان (auto|on|off)\n  --lang <code> تعيين لغة الإخراج (الافتراضي: تلقائي، من LANG env)\n  --daemon Daemonize (منفصل عن الوحدة الطرفية، Unix فقط)\n  --debug تمكين وضع التصحيح (التسجيل المطول، نقاط نهاية التصحيح)\n\nالمعلومات:\n  --help, -h عرض رسالة المساعدة هذه\n  --version, -v عرض معلومات الإصدار\n  --status إظهار حالة الخادم وصحته\n\nالتكامل شل:\n  عمليات إكمال --shell [SHELL] طباعة البرنامج النصي لإكمالات shell\n  --shell init [SHELL] طباعة أمر init shell للتقييم\n  --shell --help عرض مساعدة الصدفة\n\nإدارة الخدمة:\n  --service <action> إدارة الخدمة (تتطلب امتيازات):\n    --install تثبيت خدمة النظام وتمكينها وبدء تشغيلها\n    --uninstall إيقاف خدمة النظام وتعطيلها وإزالتها\n    ابدأ ابدأ الخدمة\n    إيقاف إيقاف الخدمة\n    إعادة تشغيل إعادة تشغيل الخدمة\n    إعادة تحميل إعادة تحميل التكوين (SIGHUP)\n    --disable إيقاف وتعطيل التشغيل التلقائي للخدمة\n    --help إظهار أوامر الخدمة والحالة الحالية\n\nالصيانة:أوامر الصيانة --maintenance <action>:\n    النسخ الاحتياطي [ملف] إنشاء أرشيف النسخ الاحتياطي\n    اختبار النسخ الاحتياطي [ملف] التحقق من النسخة الاحتياطية دون استعادتها\n                           قم بتكوين server.backup.encryption_password في secrets.yml للتشفير\n    استعادة <file> استعادة من النسخة الاحتياطية\n                           أدخل كلمة المرور عندما يُطلب منك ذلك إذا كانت مشفرة\n    تحديث الاسم المستعار لـ --update نعم\n    الوضع تبديل وضع الصيانة\n    الإعداد إعادة ضبط التكوين إلى الإعدادات الافتراضية\n    pgp <action> PGP إدارة زوج المفاتيح (إنشاء/تصدير/استيراد)\n    تدوير سري <name> تدوير سر التثبيت أو التشفير\n    قائمة الرموز المميزة|إلغاء <prefix> إدارة الرموز المميزة API\n    تصدير البيانات --owner <prefix> [--output FILE]\n                             تصدير بيانات مالك واحد (قد يكون FILE - من أجل stdout)\n    حذف البيانات --owner <prefix> [--yes]\n                             حذف مالك واحد وموارده\n    تقرير الامتثال طباعة ملخص الامتثال\n    اختبار البريد الإلكتروني [--to ADDRESS] [--dry-run]\n                           إرسال أو معاينة قوالب البريد الإلكتروني\n    قائمة المجدول|إظهار|تشغيل|تمكين|تعطيل|التاريخ\n                           فحص ومراقبة المهام المجدولة\n    --help إظهار أوامر الصيانة\n\nالتحديثات:\n  --update [أمر فرعي] إدارة التحديث:\n    تحقق من وجود تحديثات متاحة\n    نعم تنزيل التحديث وتثبيته (افتراضي)\n    فرع <name> تعيين فرع التحديث (مستقر | بيتا | مطور؛ الأسماء المستعارة: يومي، متجدد، مطور، تطوير)\n\nخدمة تور المخفية:\n  --maintenance to <subcommand> إدارة الخدمة المخفية لـ Tor (تتحدث إلى نظام تشغيل\n                           الخادم عبر نقطة نهاية التحكم في الاسترجاع الخاصة به):\n    الحالة عرض حالة خدمة Tor المخفية\n    التحقق من صحة تكوين Tor\n    أعد تشغيل عملية Tor\n    إعادة إنشاء إعادة إنشاء عنوان .onion\n    بداية الغرور <prefix> ابدأ البحث عن العناوين المميزة\n    تطبيق الغرور قم بتطبيق عنوان الغرور الذي تم العثور عليهimport-keys <path> قم باستيراد ملف مفتاح Tor الموجود\n\nمتغيرات البيئة:\n  DOMAIN تجاوز اسم المضيف العام\n  MODE وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  DATABASE_DRIVER برنامج تشغيل قاعدة البيانات\n  DATABASE_URL سلسلة اتصال قاعدة البيانات\n  اتصال الخادم SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           مصادقة SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           SMTP هوية المرسل والنقل\n  I2P_ENABLED تمكين أو تعطيل موقع eepsite I2P\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           التكوين والبيانات وأدلة السجل\n  DATABASE_DIR، BACKUP_DIR قاعدة البيانات وأدلة النسخ الاحتياطي\n  PORT، LISTEN منفذ الخادم وعنوان الاستماع، يُفحصان عند كل بدء\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           العنوان والوصف الذي يتم تشغيله لأول مرة\n  DEBUG تمكين ميزات تصحيح الأخطاء\n  NO_COLOR، TERM السلوك الطرفي القياسي\n\nأمثلة:\n  {binary} بدء تشغيل الخادم بالإعدادات الافتراضية\n  {binary} --port 8080 ابدأ على المنفذ 8080\n  تطوير {binary} --mode البدء في وضع التطوير\n  {binary} --config /etc/search --data /var/lib/search الدلائل المخصصة\n  {binary} --service --install التثبيت كخدمة نظام\n  {binary} --service إعادة تحميل إعادة تحميل التكوين\n  {binary} --update التحقق من وجود تحديثات\n\nلمزيد من المعلومات: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

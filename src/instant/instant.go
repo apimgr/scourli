@@ -3,7 +3,6 @@ package instant
 import (
 	"context"
 	"regexp"
-	"strings"
 
 	"github.com/apimgr/search/src/geoip"
 	"github.com/apimgr/search/src/widget"
@@ -304,7 +303,7 @@ func (m *Manager) Register(h Handler) {
 // matching handler is tried — this lets specific handlers (e.g. IPHandler) take
 // priority over broad ones (e.g. DefinitionHandler's "what is …" pattern).
 func (m *Manager) GenerateInstantAnswer(ctx context.Context, query string) (*Answer, error) {
-	query = strings.TrimSpace(query)
+	query = NormalizeCompletionPrefix(query)
 
 	for _, handler := range m.handlers {
 		if handler.CanHandle(query) {

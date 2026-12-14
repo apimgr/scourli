@@ -3,15 +3,15 @@ package server
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/hubpages"
+	"github.com/apimgr/search/src/common/hubpage"
 )
 
-type HubPage = hubpages.Page
+type HubPage = hubpage.Page
 
 func (s *Server) preferencesPages() []HubPage {
-	return hubpages.Preferences(s.currentOwnerManager() != nil)
+	return hubpage.Preferences(s.currentOwnerManager() != nil)
 }
 
 func (s *Server) helpPages(r *http.Request) []HubPage {
-	return hubpages.Help(s.apiHandler != nil)
+	return hubpage.Help(s.apiHandler != nil)
 }

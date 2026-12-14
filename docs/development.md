@@ -145,7 +145,8 @@ integration checks.
 
 `make test` runs the Go package suite in the maintained Go toolchain container,
 enforces the project coverage threshold, and runs `tests/run_tests.sh`. This
-includes unit and route tests, locale consistency checks, and the configured
+includes unit and route tests, locale consistency checks, live integration
+checks against libSQL, PostgreSQL, MySQL, and SQL Server, and the configured
 binary integration suite. The separate Incus system integration and browser
 E2E scripts remain manual checks.
 
@@ -156,7 +157,8 @@ make test
 Environment-specific runners are available in `tests/`:
 
 ```bash
-tests/run_tests.sh   # Docker integration suite
+tests/run_tests.sh   # Remote database matrix and Docker integration suite
+tests/database.sh    # Remote database matrix
 tests/docker.sh      # Docker
 tests/incus.sh [systemd|openrc|all]  # Incus service integration suite; default: all
 tests/e2e.sh         # browser end-to-end, on demand

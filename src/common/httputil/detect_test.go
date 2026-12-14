@@ -248,6 +248,8 @@ func TestDetectClientType(t *testing.T) {
 		{"JSON Accept overrides CLI", "search-cli/1.0.0", "application/json", ClientTypeAPI},
 		{"HTML Accept overrides HTTP tool", "curl/7.68.0", "text/html", ClientTypeBrowser},
 		{"plain Accept", "Mozilla/5.0", "text/plain", ClientTypePlainText},
+		{"JSON sequence is not JSON", "curl/7.68.0", "application/json-seq", ClientTypeHttpTool},
+		{"zero-quality JSON is absent", "curl/7.68.0", "application/json;q=0", ClientTypeHttpTool},
 	}
 
 	for _, tt := range tests {
@@ -283,7 +285,17 @@ func TestGetPreferredFormat(t *testing.T) {
 		{"http tool", version.APIPrefix + "/status", "curl/7.68.0", "", "text/plain"},
 		{"browser", "/page", "Mozilla/5.0 Chrome", "", "text/html"},
 		{"api path without User-Agent", version.APIPrefix + "/status", "", "", "application/json"},
+		{"API wildcard falls back to HTTP tool", version.APIPrefix + "/status", "curl/8.0", "*/*", "text/plain"},
+		{"API HTML Accept falls back to HTTP tool", version.APIPrefix + "/status", "curl/8.0", "text/html", "text/plain"},
+		{"API HTML Accept gives text browser plain text", version.APIPrefix + "/status", "lynx/2.9", "text/html", "text/plain"},
+		{"API text browser without Accept gets plain text", version.APIPrefix + "/status", "w3m/0.5", "", "text/plain"},
+		{"API JSONP is not JSON", version.APIPrefix + "/status", "curl/8.0", "application/jsonp", "text/plain"},
+		{"API zero-quality JSON falls back to HTTP tool", version.APIPrefix + "/status", "curl/8.0", "application/json;q=0", "text/plain"},
+		{"API unsupported Accept defaults to JSON for browser", version.APIPrefix + "/status", "Mozilla/5.0 Chrome", "application/json-seq", "application/json"},
+		{"API zero-quality text defaults to JSON for browser", version.APIPrefix + "/status", "Mozilla/5.0 Chrome", "text/plain;q=0", "application/json"},
 		{"frontend without User-Agent", "/page", "", "", "text/html"},
+		{"frontend JSONP is not JSON", "/page", "Mozilla/5.0 Chrome", "application/jsonp", "text/html"},
+		{"frontend zero-quality HTML is absent", "/page", "Mozilla/5.0 Chrome", "text/html;q=0", "text/html"},
 	}
 
 	for _, tt := range tests {

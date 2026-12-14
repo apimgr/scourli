@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "mode",
+    "banner_running_as_label": "exécuté en tant que",
+    "banner_listening_label": "à l’écoute sur",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "jeton",
+    "banner_shown_once": "affiché une seule fois",
+    "banner_started_label": "démarré le",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "fr",
     "name": "French",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "Ajouter",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",
@@ -109,6 +121,8 @@
     "recovery_code": "Code de récupération"
   },
   "search": {
+    "more_results_error": "Impossible de charger plus de résultats. Utilisez les liens de page pour continuer.",
+    "related_title": "Recherches associées",
     "placeholder": "Rechercher sur le web...",
     "button": "Rechercher",
     "results": "Résultats",
@@ -233,6 +247,9 @@
     "prev_page": "Précédent"
   },
   "preferences": {
+    "custom_bang_storage_failed": "Ce navigateur n’a pas pu enregistrer le raccourci personnalisé. Vérifiez les paramètres de stockage du site et réessayez.",
+    "custom_bang_updated": "Raccourci personnalisé mis à jour.",
+    "custom_bang_invalid": "Saisissez un modèle d’URL HTTP ou HTTPS valide contenant {query}.",
     "title": "Préférences",
     "general": "Général",
     "interface": "Interface",
@@ -337,7 +354,6 @@
     "custom_css_label": "Feuille de style",
     "custom_css_limit": "Jusqu’à 64 caractères. Le CSS personnalisé est inclus dans les exports des préférences.",
     "engines_help": "Choisissez les moteurs de recherche pour chaque catégorie. Les fournisseurs indisponibles sur ce serveur ne peuvent pas être sélectionnés.",
-    "engines_order_help": "Faites glisser les moteurs pour modifier leur ordre de priorité.",
     "owner_tokens": {
       "heading": "Jetons du propriétaire",
       "never": "Jamais",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "Tentatives de récupération",
     "last_attempt": "Dernière tentative",
     "next_attempt": "Prochaine tentative",
-    "degraded_reasons": "Motifs de dégradation",
+    "degraded_reasons_title": "Motifs de dégradation",
     "degraded_reason_label": "Motif",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "Le jeton opérateur du serveur est invalide.",
-      "secrets_unreadable": "Le fichier des secrets n’a pas pu être lu."
+      "secrets_unreadable": "Le fichier des secrets n’a pas pu être lu.",
+      "config_conflict": "Les anciennes clés de configuration contradictoires ont été conservées."
     }
   },
   "widgets_ui": {
+    "unavailable": "Ce widget est actuellement indisponible.",
+    "quicklinks_url": "URL du site web",
+    "quicklinks_storage_error": "Ce navigateur n’a pas pu enregistrer le lien. Vérifiez les paramètres de stockage du site et réessayez.",
+    "quicklinks_invalid": "Saisissez une URL HTTP ou HTTPS valide.",
+    "order_saved": "Ordre des widgets enregistré.",
+    "order_error": "Impossible d’enregistrer l’ordre des widgets. L’ordre actuel n’a pas changé.",
+    "no_data": "Aucune donnée n’est disponible pour ce widget.",
+    "move_up": "Descendre le widget",
+    "move_down": "Monter le widget",
+    "javascript_required": "Les widgets nécessitent JavaScript ; le formulaire de recherche reste disponible sans celui-ci.",
+    "calculator_invalid": "Saisissez une expression arithmétique valide.",
+    "calculate": "Calculer",
     "wikipedia_search_placeholder": "Rechercher sur Wikipedia...",
     "wikipedia_enter_topic": "Saisissez un sujet a rechercher",
     "wikipedia_read_more": "Lire la suite",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "En vertu du California Consumer Privacy Act (CCPA), vous pouvez refuser la vente de vos informations personnelles. Votre choix est mémorisé sur cet appareil.",
     "ccpa_opt_out_status_active": "Vous avez refusé la vente de vos informations personnelles sur cet appareil.",
     "ccpa_opt_out_button": "Ne pas vendre mes informations personnelles",
-    "ccpa_opt_in_button": "Autoriser la vente de mes informations personnelles"
+    "ccpa_opt_in_button": "Autoriser la vente de mes informations personnelles",
+    "cookies": {
+      "essential": "Elles sont indispensables au fonctionnement du site, notamment le cookie propriétaire, les jetons de sécurité et votre choix de consentement.",
+      "preferences": "Elles mémorisent des réglages comme le thème, la langue, les unités, la taille du texte et les préférences d’interface.",
+      "analytics": "Elles nous aident à comprendre comment les visiteurs utilisent le site.",
+      "analytics_suffix_not_sold": "Les données analytiques sont anonymisées, utilisées uniquement pour comprendre et améliorer le service, et ne sont jamais vendues.",
+      "analytics_suffix_sold": "Les données analytiques peuvent être partagées ou vendues à des partenaires tiers comme décrit dans cette politique."
+    },
+    "consent": {
+      "message": "Les cookies essentiels sont toujours actifs. Les cookies facultatifs de préférences et d’analyse restent désactivés jusqu’à ce que vous les acceptiez.",
+      "policy_label": "Politique de confidentialité",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "preferences": "Préférences"
+    }
   },
   "terms": {
     "last_updated": "Dernière mise à jour : {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "Soumettre une demande de confidentialité"
   },
   "pwa": {
+    "offline_message": "Vous êtes hors ligne. Le site n’a pas répondu.",
     "update_available": "Une nouvelle version est disponible",
     "update_now": "Mettre à jour maintenant",
     "update_later": "Plus tard",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "Base de données rétablie - {app_name}",
-        "body": "La base de données distante est de nouveau accessible et le miroir local est synchronisé.\n\nDurée de la panne : {duration}\nÉcritures locales rejouées : {replayed_writes}\nConflits conservés depuis la base distante : {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "La base de données distante est de nouveau accessible et le miroir local est synchronisé.\n\nProblème commencé : {since}\nDurée de la panne : {duration}\nÉcritures locales rejouées : {replayed}\nConflits conservés depuis la base distante : {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "Serveur rétabli - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "Expiration du certificat SSL - {app_name}",
-        "body": "CERTIFICAT SSL EXPIRANT\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nVotre certificat SSL pour {domain} expire bientôt.\n\nDomaine : {domain}\nExpire dans : {expires_in}\nDate d'expiration : {expiry_date}\n\nVeuillez renouveler votre certificat avant son expiration pour garantir des connexions sécurisées ininterrompues.\n\n--\n{app_name}\n{app_url}"
+        "body": "CERTIFICAT SSL EXPIRANT\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nVotre certificat SSL pour {certificate_domain} expire bientôt.\n\nDomaine : {certificate_domain}\nExpire dans : {expires_in}\nDate d'expiration : {expiry_date}\n\nVeuillez renouveler votre certificat avant son expiration pour garantir des connexions sécurisées ininterrompues.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "Échec du renouvellement SSL - {app_name}",
-        "body": "ÉCHEC DU RENOUVELLEMENT DU CERTIFICAT SSL\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nUne tentative de renouvellement de votre certificat SSL a échoué.\n\nDomaine : {domain}\nErreur : {error}\nJours jusqu'à l'expiration : {days_left}\nNouvelle tentative : {next_retry}\n\nVeuillez vérifier la configuration de votre défi DNS-01 et les informations d'identification de votre fournisseur de certificat.\n\n--\n{app_name}\n{app_url}"
+        "body": "ÉCHEC DU RENOUVELLEMENT DU CERTIFICAT SSL\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nUne tentative de renouvellement de votre certificat SSL a échoué.\n\nDomaine : {certificate_domain}\nErreur : {error}\nJours jusqu'à l'expiration : {days_left}\nNouvelle tentative : {next_retry}\n\nVeuillez vérifier la configuration de votre défi DNS-01 et les informations d'identification de votre fournisseur de certificat.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "Certificat SSL renouvelé - {app_name}",
-        "body": "CERTIFICAT SSL RENOUVELÉ\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nVotre certificat SSL pour {domain} a été renouvelé avec succès.\n\nDomaine : {domain}\nValable jusqu'au : {valid_until}\n\nVos connexions sécurisées se poursuivront sans interruption.\n\n--\n{app_name}\n{app_url}"
+        "body": "CERTIFICAT SSL RENOUVELÉ\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nVotre certificat SSL pour {certificate_domain} a été renouvelé avec succès.\n\nDomaine : {certificate_domain}\nValable jusqu'au : {valid_until}\n\nVos connexions sécurisées se poursuivront sans interruption.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "Serveur démarré - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "Cette CLI est trop ancienne ; le serveur exige {version} — exécutez '{binary} --update yes' pour mettre à niveau.",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} est à jour ({version}).",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}), compilé le {date}",
       "failed_to_initialize_client_92c1a0f91f24": "échec de l’initialisation du client",
       "total_total_results_page_page_of_pages_c5da60692f79": "Total : {total} résultats (page {page} sur {pages})",
@@ -3541,7 +3586,7 @@
       "report_last_backup": "Dernière sauvegarde : {date}",
       "report_open_security_reports": "Rapports de sécurité ouverts : {count}",
       "report_owners": "Propriétaires : {count}",
-      "report_privacy_heading": "Politique de confidentialité (server.privacy) :",
+      "report_privacy_heading": "Politique de confidentialité (privacy) :",
       "report_privacy_retention": "Période de conservation : {period}",
       "report_resources": "Ressources : {count}",
       "report_standard_retention": "{standard} : {period}",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "OK",
       "backup_check_pgp_keypair_ok": "  Paire de clés PGP : OK",
       "backup_check_pgp_keypair_missing": "  Paire de clés PGP : non configurée dans cette sauvegarde",
-      "help_full": "Commandes de maintenance :\n\nbackup [file] [--include-ssl] [--include-data] - Créer une sauvegarde\n                                        Facultatif : inclure les fichiers SSL de configuration et les fichiers de données\n                                        Par défaut : {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - Vérifier une sauvegarde sans modifier les données actives\n                                        Par défaut : la sauvegarde complète la plus récente dans {backup_dir} ; le mot de passe est demandé si elle est chiffrée\n\nrestore [backup-file]                 - Restaurer une sauvegarde après confirmation saisie\n                                        Le service doit être arrêté ; après la restauration, la CLI affiche la commande de démarrage détectée.\n                                        Redémarrez le serveur pour appliquer la configuration restaurée\n\nupdate [cmd]                          - Gérer les mises à jour\n  check                               - Rechercher les mises à jour disponibles\n  yes                                 - Télécharger et installer la mise à jour\n  branch <name>                       - Changer de branche de mise à jour (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Définir le mode de l’application\n  production                          - Fonctionnement normal (par défaut)\n  development                         - Journalisation détaillée (les points de terminaison de débogage exigent l’option debug)\n\nsetup                                 - Réinitialiser la configuration du serveur (premier démarrage ou root uniquement)\n\npgp <action>                          - Gérer la paire de clés PGP (lancez 'pgp help' pour les détails)\n\nsecurity list|show|export|update       - Gérer les rapports de divulgation coordonnée\n\nsecret rotate <name>                  - Renouveler installation_secret ou encryption_key\n\ntoken list|revoke <prefix>            - Lister ou révoquer des jetons API\ndata export --owner <prefix> [--output FILE] - Exporter les données d’un propriétaire\ndata delete --owner <prefix> [--yes]   - Supprimer un propriétaire et ses ressources\n\ncompliance report                     - Afficher un résumé de conformité\nemail test [--to ADDRESS] [--dry-run]  - Envoyer ou prévisualiser les modèles d’e-mail\nscheduler list|show|run|enable|disable|history - Gérer les tâches planifiées\ntor <action>                           - Gérer le service caché Tor\n\nExemples :\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "Commandes de maintenance :\n\nbackup [file] [--include-ssl] [--include-data] - Créer une sauvegarde\n                                        Facultatif : inclure les fichiers SSL de configuration et les fichiers de données\n                                        Par défaut : {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - Vérifier une sauvegarde sans modifier les données actives\n                                        Par défaut : la sauvegarde complète la plus récente dans {backup_dir} ; le mot de passe est demandé si elle est chiffrée\n\nrestore [backup-file]                 - Restaurer une sauvegarde après confirmation saisie\n                                        Le service doit être arrêté ; après la restauration, la CLI affiche la commande de démarrage détectée.\n                                        Redémarrez le serveur pour appliquer la configuration restaurée\n\nupdate [cmd]                          - Gérer les mises à jour\n  check                               - Rechercher les mises à jour disponibles\n  yes                                 - Télécharger et installer la mise à jour\n  branch <name>                       - Changer de branche de mise à jour (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Définir le mode de l’application\n  production                          - Fonctionnement normal (par défaut)\n  development                         - Journalisation détaillée (les points de terminaison de débogage exigent l’option debug)\n\nsetup                                 - Réinitialiser la configuration du serveur (premier démarrage ou root uniquement)\n\npgp <action>                          - Gérer la paire de clés PGP (lancez 'pgp help' pour les détails)\n\nsecurity list|show|export|update       - Gérer les rapports de divulgation coordonnée\n\nsecret rotate <name>                  - Renouveler installation_secret ou encryption_key\n\ntoken list|revoke <prefix>            - Lister ou révoquer des jetons API\ndata export --owner <prefix> [--output FILE] - Exporter les données d’un propriétaire\ndata delete --owner <prefix> [--yes]   - Supprimer un propriétaire et ses ressources\n\ncompliance report                     - Afficher un résumé de conformité\nemail test [--to ADDRESS] [--dry-run]  - Envoyer ou prévisualiser les modèles d’e-mail\nscheduler list|show|run|enable|disable|history - Gérer les tâches planifiées\ntor <action>                           - Gérer le service caché Tor\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nExemples :\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "le préfixe du jeton propriétaire est requis",
       "owner_prefix_ambiguous": "le préfixe du jeton propriétaire est ambigu",
       "owner_prefix_not_found": "aucun jeton propriétaire ne correspond au préfixe fourni",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "Échec de la création du compte de service système"
     },
     "help": {
-      "full": "{binary} - Moteur de métarecherche respectueux de la confidentialité\n\nUtilisation :\n  {binary} [options] Démarrez le serveur avec des indicateurs facultatifs\n  {binary} [commande] Exécuter une commande\n\nIndicateurs d'exécution :\n  --mode <mode> Définir le mode d'application (production|développement|débogage)\n  --data <dir> Définir le répertoire de données\n  --config <dir> Définir le répertoire de configuration\n  --cache <dir> Définir le répertoire de cache\n  --log <dir> Définir le répertoire des journaux\n  --backup <dir> Définir le répertoire de sauvegarde\n  --pid <file> Définir le chemin du fichier PID\n  --address <addr> Définir l'adresse d'écoute\n  --port <port[,https]> Définir le(s) port(s) d'écoute\n  --i2p Activer le site eep I2P (activé par défaut dans les conteneurs d'applications)\n  --baseurl <path> Définir le préfixe de chemin URL pour le proxy inverse (par défaut : /)\n  --color <mode> Définir le mode de sortie couleur (auto|on|off)\n  --lang <code> Définir la langue de sortie (par défaut : auto, à partir de LANG env)\n  --daemon Démoniser (détacher du terminal, Unix uniquement)\n  --debug Activer le mode débogage (journalisation détaillée, points de terminaison de débogage)\n\nInformations :\n  --help, -h Afficher ce message d'aide\n  --version, -v Afficher les informations sur la version\n  --status Afficher l'état et la santé du serveur\n\nIntégration du shell :\n  Complétions --shell [SHELL] Script de complétion du shell d'impression\n  --shell init [SHELL] Imprimer la commande d'initialisation du shell pour l'évaluation\n  --shell --help Afficher l'aide du shell\n\nGestion des services :\n  --service <action> Gestion des services (nécessite des privilèges) :\n    --install Installer, activer et démarrer le service système\n    --uninstall Arrêter, désactiver et supprimer le service système\n    démarrer Démarrer le service\n    stop Arrêter le service\n    redémarrer Redémarrer le service\n    reload Recharger la configuration (SIGHUP)\n    --disable Arrêter et désactiver le démarrage automatique du service\n    --help Afficher les commandes de service et l'état actuel\n\nEntretien :--maintenance <action> Commandes de maintenance :\n    sauvegarde [fichier] Créer une archive de sauvegarde\n    test de sauvegarde [fichier] Vérifier une sauvegarde sans la restaurer\n                           Configurez server.backup.encryption_password dans secrets.yml pour le chiffrement\n    restaurer <file> Restaurer à partir d'une sauvegarde\n                           Entrez le mot de passe lorsque vous y êtes invité s'il est crypté\n    mettre à jour l'alias pour --update oui\n    mode Basculer en mode maintenance\n    configuration Réinitialiser la configuration aux valeurs par défaut\n    pgp <action> PGP gestion des paires de clés (générer/exporter/importer)\n    rotation du secret <name> Rotation d'un secret d'installation ou de chiffrement\n    liste de jetons|révoquer <prefix> Gérer les jetons API\n    exportation de données --owner <prefix> [--output FILE]\n                             Exporter les données d'un propriétaire (FILE peut être - pour la sortie standard)\n    suppression de données --owner <prefix> [--yes]\n                             Supprimer un propriétaire et ses ressources\n    rapport de conformité Imprimer un résumé de conformité\n    test de courrier électronique [--to ADDRESS] [--dry-run]\n                           Envoyer ou prévisualiser des modèles d'e-mails\n    liste des planificateurs | afficher | exécuter | activer | désactiver | historique\n                           Inspecter et contrôler les tâches planifiées\n    --help Afficher les commandes de maintenance\n\nMises à jour :\n  --update [sous-commande] Gestion des mises à jour :\n    check Rechercher les mises à jour disponibles\n    oui Téléchargez et installez la mise à jour (par défaut)\n    branch <name> Définir la branche de mise à jour (stable|bêta|devel ; alias : quotidien, continu, dev, développement)\n\nService caché Tor :\n  --maintenance to <subcommand> Tor gestion des services cachés (parle à un\n                           serveur sur son point de terminaison de contrôle de bouclage) :\n    état Afficher l'état du service caché Tor\n    valider Valider la configuration de Tor\n    restart Redémarrer le processus Tor\n    regenerate Régénérer l'adresse .onion\n    démarrage personnalisé <prefix> Démarrer la recherche d'adresse personnalisée\n    vanity apply Appliquer l'adresse personnalisée trouvéeimport-keys <path> Importer un fichier de clé Tor existant\n\nVariables d'environnement :\n  DOMAIN Remplacement du nom d'hôte public\n  MODE Mode application (production|développement|débogage)\n  Pilote de base de données DATABASE_DRIVER\n  DATABASE_URL Chaîne de connexion à la base de données\n  Connexion au serveur SMTP_HOST, SMTP_PORT SMTP\n  SMTP_USERNAME, SMTP_PASSWORD\n                           Authentification SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identité et transport de l'expéditeur\n  I2P_ENABLED Activer ou désactiver le site eep I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Répertoires de configuration, de données et de journaux\n  DATABASE_DIR, BACKUP_DIR Répertoires de base de données et de sauvegarde\n  PORT, LISTEN Port du serveur et adresse d'écoute, vérifiés à chaque démarrage\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titre et description de la première diffusion\n  DEBUG Activer les fonctionnalités de débogage\n  NO_COLOR, TERM Comportement des terminaux standard\n\nExemples :\n  {binary} Démarrer le serveur avec les valeurs par défaut\n  {binary} --port 8080 Démarrage sur le port 8080\n  Développement {binary} --mode Démarrage en mode développement\n  {binary} --config /etc/search --data /var/lib/search Répertoires personnalisés\n  {binary} --service --install Installer en tant que service système\n  {binary} --service recharger Recharger la configuration\n  {binary} --update vérifier Rechercher les mises à jour\n\nPour plus d'informations : https://github.com/apimgr/search"
+      "full": "{binary} - Moteur de métarecherche respectueux de la confidentialité\n\nUtilisation :\n  {binary} [options] Démarrez le serveur avec des indicateurs facultatifs\n  {binary} [commande] Exécuter une commande\n\nIndicateurs d'exécution :\n  --mode <mode> Définir le mode d'application (production|développement|débogage)\n  --data <dir> Définir le répertoire de données\n  --config <dir> Définir le répertoire de configuration\n  --cache <dir> Définir le répertoire de cache\n  --log <dir> Définir le répertoire des journaux\n  --backup <dir> Définir le répertoire de sauvegarde\n  --pid <file> Définir le chemin du fichier PID\n  --address <addr> Définir l'adresse d'écoute\n  --port <port[,https]> Définir le(s) port(s) d'écoute\n  --baseurl <path> Définir le préfixe de chemin URL pour le proxy inverse (par défaut : /)\n  --color <mode> Définir le mode de sortie couleur (auto|on|off)\n  --lang <code> Définir la langue de sortie (par défaut : auto, à partir de LANG env)\n  --daemon Démoniser (détacher du terminal, Unix uniquement)\n  --debug Activer le mode débogage (journalisation détaillée, points de terminaison de débogage)\n\nInformations :\n  --help, -h Afficher ce message d'aide\n  --version, -v Afficher les informations sur la version\n  --status Afficher l'état et la santé du serveur\n\nIntégration du shell :\n  Complétions --shell [SHELL] Script de complétion du shell d'impression\n  --shell init [SHELL] Imprimer la commande d'initialisation du shell pour l'évaluation\n  --shell --help Afficher l'aide du shell\n\nGestion des services :\n  --service <action> Gestion des services (nécessite des privilèges) :\n    --install Installer, activer et démarrer le service système\n    --uninstall Arrêter, désactiver et supprimer le service système\n    démarrer Démarrer le service\n    stop Arrêter le service\n    redémarrer Redémarrer le service\n    reload Recharger la configuration (SIGHUP)\n    --disable Arrêter et désactiver le démarrage automatique du service\n    --help Afficher les commandes de service et l'état actuel\n\nEntretien :--maintenance <action> Commandes de maintenance :\n    sauvegarde [fichier] Créer une archive de sauvegarde\n    test de sauvegarde [fichier] Vérifier une sauvegarde sans la restaurer\n                           Configurez server.backup.encryption_password dans secrets.yml pour le chiffrement\n    restaurer <file> Restaurer à partir d'une sauvegarde\n                           Entrez le mot de passe lorsque vous y êtes invité s'il est crypté\n    mettre à jour l'alias pour --update oui\n    mode Basculer en mode maintenance\n    configuration Réinitialiser la configuration aux valeurs par défaut\n    pgp <action> PGP gestion des paires de clés (générer/exporter/importer)\n    rotation du secret <name> Rotation d'un secret d'installation ou de chiffrement\n    liste de jetons|révoquer <prefix> Gérer les jetons API\n    exportation de données --owner <prefix> [--output FILE]\n                             Exporter les données d'un propriétaire (FILE peut être - pour la sortie standard)\n    suppression de données --owner <prefix> [--yes]\n                             Supprimer un propriétaire et ses ressources\n    rapport de conformité Imprimer un résumé de conformité\n    test de courrier électronique [--to ADDRESS] [--dry-run]\n                           Envoyer ou prévisualiser des modèles d'e-mails\n    liste des planificateurs | afficher | exécuter | activer | désactiver | historique\n                           Inspecter et contrôler les tâches planifiées\n    --help Afficher les commandes de maintenance\n\nMises à jour :\n  --update [sous-commande] Gestion des mises à jour :\n    check Rechercher les mises à jour disponibles\n    oui Téléchargez et installez la mise à jour (par défaut)\n    branch <name> Définir la branche de mise à jour (stable|bêta|devel ; alias : quotidien, continu, dev, développement)\n\nService caché Tor :\n  --maintenance to <subcommand> Tor gestion des services cachés (parle à un\n                           serveur sur son point de terminaison de contrôle de bouclage) :\n    état Afficher l'état du service caché Tor\n    valider Valider la configuration de Tor\n    restart Redémarrer le processus Tor\n    regenerate Régénérer l'adresse .onion\n    démarrage personnalisé <prefix> Démarrer la recherche d'adresse personnalisée\n    vanity apply Appliquer l'adresse personnalisée trouvéeimport-keys <path> Importer un fichier de clé Tor existant\n\nVariables d'environnement :\n  DOMAIN Remplacement du nom d'hôte public\n  MODE Mode application (production|développement|débogage)\n  Pilote de base de données DATABASE_DRIVER\n  DATABASE_URL Chaîne de connexion à la base de données\n  Connexion au serveur SMTP_HOST, SMTP_PORT SMTP\n  SMTP_USERNAME, SMTP_PASSWORD\n                           Authentification SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identité et transport de l'expéditeur\n  I2P_ENABLED Activer ou désactiver le site eep I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Répertoires de configuration, de données et de journaux\n  DATABASE_DIR, BACKUP_DIR Répertoires de base de données et de sauvegarde\n  PORT, LISTEN Port du serveur et adresse d'écoute, vérifiés à chaque démarrage\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titre et description de la première diffusion\n  DEBUG Activer les fonctionnalités de débogage\n  NO_COLOR, TERM Comportement des terminaux standard\n\nExemples :\n  {binary} Démarrer le serveur avec les valeurs par défaut\n  {binary} --port 8080 Démarrage sur le port 8080\n  Développement {binary} --mode Démarrage en mode développement\n  {binary} --config /etc/search --data /var/lib/search Répertoires personnalisés\n  {binary} --service --install Installer en tant que service système\n  {binary} --service recharger Recharger la configuration\n  {binary} --update vérifier Rechercher les mises à jour\n\nPour plus d'informations : https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

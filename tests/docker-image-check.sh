@@ -47,7 +47,7 @@ cleanup() {
         --cpus="${DOCKER_CPUS:-2}" --cpu-shares="${DOCKER_CPU_SHARES:-256}" --network none \
         --volume "$runtime_dir:/cleanup" --entrypoint chown "$IMAGE" \
         -R "$(id -u):$(id -g)" /cleanup; then
-        rm -rf -- "$runtime_dir" || status=1
+        rm -r -- "$runtime_dir" || status=1
       else
         echo "FAILED: could not restore ownership of image-check directory: $runtime_dir" >&2
         status=1

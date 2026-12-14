@@ -59,12 +59,12 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 // handleFavicon serves the embedded default favicon from the conventional
 // origin-root path required by browsers and AI.md PART 16.
 func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
-	if s.config != nil && s.brandingAssets != nil && s.config.Server.Branding.Favicon != "" {
+	if s.config != nil && s.brandingAssets != nil && s.config.Branding.Favicon != "" {
 		w.Header().Set("Cache-Control", "no-cache")
 		favicon, variants := s.brandingAssets.resolveVariants(
 			r.Context(),
-			"server.branding.favicon",
-			s.config.Server.Branding.Favicon,
+			"branding.favicon",
+			s.config.Branding.Favicon,
 			"/static/images/favicon.ico",
 			"favicon",
 		)

@@ -38,7 +38,7 @@ func TestServerCLILanguagePrecedence(t *testing.T) {
 	if got := serverCLILanguage(); got != "fr" {
 		t.Fatalf("environment language = %q, want fr", got)
 	}
-	if err := os.WriteFile(filepath.Join(configDir, "server.yml"), []byte("server:\n  i18n:\n    default_language: it\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(configDir, "server.yml"), []byte("i18n:\n  default_language: it\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := serverCLILanguage(); got != "it" {

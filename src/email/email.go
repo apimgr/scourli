@@ -41,8 +41,6 @@ var (
 	}
 	// smtpNewClient allows tests to mock smtp.NewClient
 	smtpNewClient = smtp.NewClient
-	// netInterfaces allows tests to mock net.Interfaces
-	netInterfaces = net.Interfaces
 	// tlsDialWithDialer allows tests to mock tls.DialWithDialer
 	tlsDialWithDialer  = tls.DialWithDialer
 	credentialPattern  = regexp.MustCompile(`(?i)(password|passwd|token|secret|api[_-]?key)=([^&\s]+)`)
@@ -128,9 +126,6 @@ func DefaultEmailConfig() *EmailConfig {
 type Mailer struct {
 	config    *EmailConfig
 	overlayMu sync.RWMutex
-	// queueMu guards queue, which is nil until StartQueue is called.
-	queueMu sync.RWMutex
-	queue   *Queue
 }
 
 // NewMailer creates a new mailer
@@ -198,7 +193,7 @@ func NewMailerFromConfig(cfg *config.ServerConfig) (*Mailer, bool) {
 	}
 	fromName := cfg.Server.Notifications.Email.From.Name
 	if fromName == "" {
-		fromName = cfg.Server.Branding.Title
+		fromName = cfg.Branding.Title
 		if fromName == "" {
 			fromName = "Search"
 		}
@@ -271,11 +266,8 @@ func (m *Message) SetHTML(html string) {
 	m.ContentType = "text/html"
 }
 
-// Send delivers an email message. When a delivery queue is running (see
-// StartQueue) the message is handed to the queue, which retries with
-// exponential backoff and logs every success and failure per the AI.md
-// PART 17 compliance checklist. Without a running queue the message is
-// delivered synchronously in a single attempt.
+// Send delivers an email message synchronously in a single attempt. Delivery
+// failures are returned to the caller and are never queued or retried.
 func (ml *Mailer) Send(msg *Message) error {
 	if !ml.config.Enabled {
 		return fmt.Errorf("email is not enabled")
@@ -291,17 +283,11 @@ func (ml *Mailer) Send(msg *Message) error {
 		return fmt.Errorf("server FQDN is required to send email")
 	}
 
-	if q := ml.activeQueue(); q != nil {
-		return q.enqueue(msg)
-	}
-
 	return ml.SendNow(msg)
 }
 
 // SendNow delivers an email message synchronously in a single attempt,
-// bypassing the delivery queue. Used by the queue workers themselves and by
-// operator-facing actions (the test email) that must report the SMTP result
-// immediately.
+// returning any validation or SMTP delivery error directly to its caller.
 func (ml *Mailer) SendNow(msg *Message) error {
 	if !ml.config.Enabled {
 		return fmt.Errorf("email is not enabled")
@@ -559,7 +545,15 @@ func newMessageID(fqdn string) (string, error) {
 
 // sendMail sends the raw email
 // Per AI.md PART 17: TLS mode handling (auto, starttls, tls, none)
-func (ml *Mailer) sendMail(recipients []string, message []byte) error {
+func (ml *Mailer) sendMail(recipients []string, message []byte) (deliveryErr error) {
+	defer func() {
+		if deliveryErr != nil {
+			slog.Error("Email delivery failed", "recipient_count", len(recipients))
+			return
+		}
+		slog.Info("Email sent", "recipient_count", len(recipients))
+	}()
+
 	addr := net.JoinHostPort(ml.config.SMTP.Host, fmt.Sprintf("%d", ml.config.SMTP.Port))
 
 	var conn net.Conn
@@ -964,13 +958,14 @@ func (ml *Mailer) SendDatabaseError(problem error, since time.Time) error {
 }
 
 // SendDatabaseRecovered reports successful mirror replay and conflict counts.
-func (ml *Mailer) SendDatabaseRecovered(duration time.Duration, replayedWrites, conflicts int) error {
+func (ml *Mailer) SendDatabaseRecovered(since time.Time, duration time.Duration, replayedWrites, conflicts int) error {
 	if !ml.CanSend() || !ml.config.Events.DatabaseError {
 		return nil
 	}
 	vars := ml.baseVars()
+	vars["since"] = localizedformat.FormatTimeInZone(since, ml.lang(), localizedformat.ServerLocation())
 	vars["duration"] = duration.Round(time.Second).String()
-	vars["replayed_writes"] = fmt.Sprintf("%d", replayedWrites)
+	vars["replayed"] = fmt.Sprintf("%d", replayedWrites)
 	vars["conflicts"] = fmt.Sprintf("%d", conflicts)
 	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateDatabaseRecovered, ml.lang(), vars)
 	if err != nil {
@@ -984,10 +979,19 @@ func (ml *Mailer) SendDatabaseRecovered(duration time.Duration, replayedWrites, 
 // available to the template; report content and researcher contact data are
 // never exposed to template rendering.
 func (ml *Mailer) SendSecurityReportStatus(recipient, trackingID, status string) error {
+	if !ml.CanSend() {
+		return nil
+	}
+	return ml.SendSecurityReportStatusLocalized(recipient, trackingID, status, ml.lang())
+}
+
+// SendSecurityReportStatusLocalized sends a status notice in the canonical
+// locale stored with the security report, regardless of operator language.
+func (ml *Mailer) SendSecurityReportStatusLocalized(recipient, trackingID, status, lang string) error {
 	if !ml.CanSend() || recipient == "" || trackingID == "" || status == "" {
 		return nil
 	}
-	message, err := ml.securityReportStatusMessage(recipient, trackingID, status)
+	message, err := ml.securityReportStatusMessageLocalized(recipient, trackingID, status, lang)
 	if err != nil {
 		return err
 	}
@@ -995,7 +999,10 @@ func (ml *Mailer) SendSecurityReportStatus(recipient, trackingID, status string)
 }
 
 func (ml *Mailer) securityReportStatusMessage(recipient, trackingID, status string) (*Message, error) {
-	lang := ml.lang()
+	return ml.securityReportStatusMessageLocalized(recipient, trackingID, status, ml.lang())
+}
+
+func (ml *Mailer) securityReportStatusMessageLocalized(recipient, trackingID, status, lang string) (*Message, error) {
 	vars := map[string]string{
 		"tracking_id": trackingID,
 		"status":      i18n.T(lang, "security.report_status_state_"+status),
@@ -1075,10 +1082,9 @@ func (ml *Mailer) SendSSLExpiring(domain, expiresIn, expiryDate string) error {
 		return nil
 	}
 	vars := ml.baseVars()
-	// Per AI.md PART 17 "ssl_expiring / ssl_renewed" variables, {fqdn} in an
-	// SSL template is the domain name on the certificate.
-	vars["fqdn"] = domain
-	vars["domain"] = domain
+	// The shared FQDN remains the public application host; the certificate
+	// name has its own template variable.
+	vars["certificate_domain"] = domain
 	vars["expires_in"] = expiresIn
 	vars["expiry_date"] = localizeEmailDate(expiryDate, ml.lang())
 	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateSSLExpiring, ml.lang(), vars)
@@ -1096,10 +1102,9 @@ func (ml *Mailer) SendSSLRenewed(domain, validUntil string) error {
 		return nil
 	}
 	vars := ml.baseVars()
-	// Per AI.md PART 17 "ssl_expiring / ssl_renewed" variables, {fqdn} in an
-	// SSL template is the domain name on the certificate.
-	vars["fqdn"] = domain
-	vars["domain"] = domain
+	// The shared FQDN remains the public application host; the certificate
+	// name has its own template variable.
+	vars["certificate_domain"] = domain
 	vars["valid_until"] = localizeEmailDate(validUntil, ml.lang())
 	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateSSLRenewed, ml.lang(), vars)
 	if err != nil {
@@ -1120,11 +1125,9 @@ func (ml *Mailer) SendSSLRenewalFailed(domain, errMsg string, daysLeft int, next
 		return nil
 	}
 	vars := ml.baseVars()
-	// Per AI.md PART 17 "ssl_renewal_failed" variables: {fqdn} is the domain
-	// whose cert failed to renew, {expires_in} the days until the current cert
-	// expires and {expiry_date} its absolute expiry date.
-	vars["fqdn"] = domain
-	vars["domain"] = domain
+	// The shared FQDN remains the public application host; the certificate
+	// domain and expiry details are separate template variables.
+	vars["certificate_domain"] = domain
 	vars["error"] = errMsg
 	vars["days_left"] = fmt.Sprintf("%d", daysLeft)
 	vars["expires_in"] = fmt.Sprintf("%d days", daysLeft)
@@ -1171,8 +1174,7 @@ func (ml *Mailer) SendTest(to string) error {
 	if err != nil {
 		return err
 	}
-	// Delivered synchronously: the operator is waiting on the result, so the
-	// SMTP outcome must be reported instead of being retried in the queue.
+	// Send the test message once so the operator receives its actual SMTP result.
 	if err := ml.SendNow(NewMessage([]string{to}, subject, body)); err != nil {
 		slog.Error("Test email failed", "to", to, "template", string(TemplateTest), "err", err)
 		return err
@@ -1403,41 +1405,6 @@ func smtpProbePorts() []struct {
 	}
 }
 
-// getDefaultGateway attempts to get the default gateway IP
-func getDefaultGateway() string {
-	// Get default route interface
-	interfaces, err := netInterfaces()
-	if err != nil {
-		return ""
-	}
-
-	for _, iface := range interfaces {
-		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-
-		addrs, err := iface.Addrs()
-		if err != nil {
-			continue
-		}
-
-		for _, addr := range addrs {
-			ipNet, ok := addr.(*net.IPNet)
-			if !ok || ipNet.IP.IsLoopback() {
-				continue
-			}
-			if ipNet.IP.To4() != nil {
-				// Return first non-loopback IPv4's likely gateway
-				// Common gateway patterns: x.x.x.1 or x.x.x.254
-				ip := ipNet.IP.To4()
-				gateway := net.IPv4(ip[0], ip[1], ip[2], 1)
-				return gateway.String()
-			}
-		}
-	}
-	return ""
-}
-
 // tryDetectSMTP attempts to connect to an SMTP server
 func tryDetectSMTP(host string, port int, useTLS bool) *DetectedSMTP {
 	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
@@ -1543,9 +1510,8 @@ func DefaultMailer() *Mailer {
 // SMTP is available. It implements the AI.md PART 17 "Log vs Email Decision
 // Matrix" for security events: the event is ALWAYS logged, and email is added
 // only when SMTP is configured and `events.security_alert` is enabled. It is
-// safe to call from any request path — it never blocks on SMTP (delivery goes
-// through the queue when one is running) and never returns an error, so a
-// failing mail server can never break the guarded request.
+// makes one direct SMTP send attempt. Delivery errors are logged without
+// changing the guarded request's response.
 //
 // Call sites are the abuse-detection points named in the PART 17 Operator
 // Notifications matrix: rate limit exceeded, authentication failure and IP

@@ -37,6 +37,18 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+func (s *Server) homepageWidgetOrder(r *http.Request) []string {
+	if enabled := parseWidgetCookie(r); enabled != nil {
+		return append([]string{}, enabled...)
+	}
+	if s.widgetManager != nil {
+		if defaults := s.widgetManager.GetDefaultWidgets(); len(defaults) > 0 {
+			return append([]string{}, defaults...)
+		}
+	}
+	return []string{"clock", "calculator", "quicklinks", "notes"}
+}
+
 // handleHome renders the home page
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
@@ -70,19 +82,8 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Read enabled widgets from the server-side cookie. nil means the cookie
-	// was never set, so fall back to defaults; a non-nil empty slice means
-	// the user explicitly disabled all widgets and must be respected as-is.
-	enabled := parseWidgetCookie(r)
-	if enabled == nil {
-		enabled = []string{"clock", "calculator", "quicklinks", "notes"}
-		if s.widgetManager != nil {
-			if d := s.widgetManager.GetDefaultWidgets(); len(d) > 0 {
-				enabled = d
-			}
-		}
-	}
-	data.WidgetsEnabled = true
+	enabled := s.homepageWidgetOrder(r)
+	data.WidgetsEnabled = len(enabled) > 0
 	data.EnabledWidgets = enabled
 
 	if err := s.renderer.RenderContext(r.Context(), w, "index", data); err != nil {
@@ -94,7 +95,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 	data := s.newPageData(w, r, "", "about")
 	data.Title = s.getI18nManager().T(data.Lang, "nav.about")
-	if description := strings.TrimSpace(data.Config.Server.Branding.Description); description != "" {
+	if description := strings.TrimSpace(data.Config.Branding.Description); description != "" {
 		data.Description = description
 	}
 
@@ -171,7 +172,17 @@ func (s *Server) handleContact(w http.ResponseWriter, r *http.Request) {
 	}
 
 	securityID := strings.TrimSpace(r.URL.Query().Get("security_id"))
-	securityMode := s.validateSecurityIDOrLog(r, securityID)
+	securityMode := false
+	if isHEADOnlyRequest(r) {
+		securityMode = security.ValidateSecurityID(s.config.Server.Security.InstallationSecret, securityID, time.Now().Unix())
+		if !securityMode {
+			if previous := s.previousInstallationSecret(); previous != "" {
+				securityMode = security.ValidateSecurityID(previous, securityID, time.Now().Unix())
+			}
+		}
+	} else {
+		securityMode = s.validateSecurityIDOrLog(r, securityID)
+	}
 
 	s.renderContactForm(w, r, securityID, securityMode, "")
 }
@@ -268,7 +279,12 @@ func (s *Server) renderContactFormValues(w http.ResponseWriter, r *http.Request,
 		}
 	}
 	captchaRequired := true
-	captchaID, captchaQuestion := s.NewContactChallenge(r)
+	captchaID, captchaQuestion := "", ""
+	if isHEADOnlyRequest(r) {
+		captchaID, captchaQuestion = s.PreviewContactChallenge(r)
+	} else {
+		captchaID, captchaQuestion = s.NewContactChallenge(r)
+	}
 	if captchaID == "" || captchaQuestion == "" {
 		s.handleError(w, r, http.StatusServiceUnavailable,
 			i18n.RequestString(r, "errors.server_error_title"),
@@ -296,10 +312,13 @@ func (s *Server) renderContactFormValues(w http.ResponseWriter, r *http.Request,
 		CaptchaLocal:    captchaRequired && (mode == "simple" || onionRequest),
 		CaptchaProvider: mode,
 		CaptchaSiteKey:  siteKey,
-		FormToken:       s.ContactFormToken(),
+		FormToken:       "",
 		SecurityMode:    securityMode,
 		SecurityID:      securityID,
 		ReviewFields:    make(map[string]string),
+	}
+	if !isHEADOnlyRequest(r) {
+		data.FormToken = s.ContactFormToken()
 	}
 	data.ContactType = values.Get("type")
 	if data.ContactType != "abuse" && data.ContactType != "dmca" && data.ContactType != "privacy" {
@@ -765,7 +784,7 @@ func (s *Server) SubmitContact(ctx context.Context, message api.ContactMessage) 
 		return fmt.Errorf("contact delivery is not configured")
 	}
 	if mailEnabled {
-		appName := strings.TrimSpace(s.config.Server.Branding.Title)
+		appName := strings.TrimSpace(s.config.Branding.Title)
 		if appName == "" {
 			appName = "Search"
 		}
@@ -983,22 +1002,24 @@ func (s *Server) handleSecurityReportSubmit(w http.ResponseWriter, r *http.Reque
 	if creditPreference == "handle" {
 		creditName = creditHandle
 	}
+	researcherLanguage := s.securityResearcherLanguage(r)
 	disclosureDate := time.Now().UTC().AddDate(0, 0, disclosureDays)
 
 	report := security.Report{
-		TrackingID:     trackingID,
-		IDWindow:       idWindow,
-		Severity:       severity,
-		Component:      affectedComponent,
-		BodyEnc:        encryptedBody,
-		BodyAlg:        encryptionMethod,
-		ContactEnc:     []byte(contactEncrypted),
-		CreditPref:     creditPref,
-		CreditName:     creditName,
-		DisclosureDate: &disclosureDate,
-		CVERequested:   cveRequested,
-		TokenHash:      tokenHash,
-		Summary:        summary,
+		TrackingID:         trackingID,
+		IDWindow:           idWindow,
+		Severity:           severity,
+		Component:          affectedComponent,
+		BodyEnc:            encryptedBody,
+		BodyAlg:            encryptionMethod,
+		ContactEnc:         []byte(contactEncrypted),
+		ResearcherLanguage: researcherLanguage,
+		CreditPref:         creditPref,
+		CreditName:         creditName,
+		DisclosureDate:     &disclosureDate,
+		CVERequested:       cveRequested,
+		TokenHash:          tokenHash,
+		Summary:            summary,
 	}
 
 	if s.dbManager != nil {
@@ -1014,7 +1035,7 @@ func (s *Server) handleSecurityReportSubmit(w http.ResponseWriter, r *http.Reque
 
 	// Step 5: researcher acknowledgment, only if the researcher gave contact info.
 	if researcherEmail != "" {
-		s.sendSecurityResearcherAck(r, researcherEmail, researcherGPG, trackingID, rawToken)
+		s.sendSecurityResearcherAck(r, researcherEmail, researcherGPG, trackingID, rawToken, report.ResearcherLanguage)
 	}
 
 	// Step 7: log acceptance — tracking id + safe metadata only, never PII/content.
@@ -1148,7 +1169,9 @@ func (s *Server) sendSecurityMaintainerNotification(report security.Report, plai
 			body = "WARNING: This report is encrypted with the server's AES-256-GCM key because no PGP key is configured. Configure and securely share the key before attempting to decrypt it.\n\n" + body
 		}
 		msg := email.NewMessage([]string{recipient}, subject, body)
-		_ = mailer.Send(msg)
+		if err := mailer.Send(msg); err != nil {
+			slog.Warn("failed to send security maintainer notification", "tracking_id", report.TrackingID)
+		}
 	}
 	if pgpBody != "" {
 		s.dispatchExactNotification(notify.Event{Role: "security", Name: "security.report_received", Subject: "Security report received", Body: pgpBody, Severity: report.Severity, TrackingID: report.TrackingID, SourceIP: sourceIP})
@@ -1159,7 +1182,37 @@ func (s *Server) sendSecurityMaintainerNotification(report security.Report, plai
 // sendSecurityResearcherAck sends the researcher acknowledgment email per
 // AI.md PART 11 step 5, containing the tracking id and one-shot status link.
 // Best-effort: a delivery failure does not fail the submission.
-func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, researcherGPGArmor, trackingID, rawToken string) {
+func (s *Server) securityResearcherLanguage(r *http.Request) string {
+	manager := s.getI18nManager()
+	if cookie, err := r.Cookie("lang"); err == nil {
+		language := strings.ToLower(strings.TrimSpace(cookie.Value))
+		if separator := strings.IndexAny(language, "-_"); separator >= 0 {
+			language = language[:separator]
+		}
+		if manager.IsSupported(language) {
+			return language
+		}
+	}
+	request := r.Clone(r.Context())
+	requestURL := *r.URL
+	query := requestURL.Query()
+	query.Del("lang")
+	requestURL.RawQuery = query.Encode()
+	request.URL = &requestURL
+	language := manager.DetectLanguage(request)
+	if manager.IsSupported(language) {
+		return language
+	}
+	if s.config != nil {
+		configured := strings.ToLower(strings.TrimSpace(s.config.Server.I18n.DefaultLanguage))
+		if manager.IsSupported(configured) {
+			return configured
+		}
+	}
+	return "en"
+}
+
+func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, researcherGPGArmor, trackingID, rawToken, language string) {
 	mailer := s.currentMailer()
 	if mailer == nil || !mailer.IsEnabled() {
 		return
@@ -1171,8 +1224,8 @@ func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, res
 		return
 	}
 	statusURL += "?" + url.Values{"token": []string{rawToken}}.Encode()
-	lang := s.getI18nManager().DetectLanguage(r)
-	appName := strings.TrimSpace(s.config.Server.Branding.Title)
+	lang := s.getI18nManager().ResolveSupportedLanguage(language)
+	appName := strings.TrimSpace(s.config.Branding.Title)
 	if appName == "" {
 		appName = strings.TrimSpace(s.config.Server.Title)
 	}
@@ -1196,7 +1249,9 @@ func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, res
 	}
 
 	msg := email.NewMessage([]string{researcherEmail}, subject, body)
-	_ = mailer.SendNow(msg)
+	if err := mailer.SendNow(msg); err != nil {
+		slog.Warn("failed to send security report acknowledgment", "tracking_id", trackingID)
+	}
 }
 
 // handleHelp renders the help page
@@ -1408,9 +1463,9 @@ func (s *Server) buildHealthInfoSnapshot() *HealthResponse {
 	health := &HealthResponse{
 		// 1. Project identification from cfg.Branding per AI.md PART 13
 		Project: ProjectInfo{
-			Name:        s.config.Server.Branding.Title,
-			Tagline:     s.config.Server.Branding.Tagline,
-			Description: s.config.Server.Branding.Description,
+			Name:        s.config.Branding.Title,
+			Tagline:     s.config.Branding.Tagline,
+			Description: s.config.Branding.Description,
 		},
 		// 2. Overall status
 		Status:          status,
@@ -1845,7 +1900,7 @@ func (s *Server) respondHealthTextRequest(w http.ResponseWriter, request *http.R
 		}
 	}
 	for _, reason := range health.DegradedReasons {
-		fmt.Fprintf(&b, "%s: %s\n", translate("health.degraded_reason_label"), translate("health.degraded_reason."+reason))
+		fmt.Fprintf(&b, "%s: %s\n", translate("health.degraded_reason_label"), translate("health.degraded_reasons."+reason))
 	}
 	if health.Maintenance != nil {
 		fmt.Fprintf(&b, "\n%s\n  %s: %s\n  %s: %s\n  %s: %s\n  %s: %t\n  %s: %t\n  %s: %d\n  %s: %s\n  %s: %s\n",
@@ -2188,17 +2243,16 @@ func (s *Server) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 
 // setClearSiteData emits the Clear-Site-Data response header per AI.md PART 11
 // Privacy Signal Headers. Default directive set is "cache", "cookies", "storage";
-// "executionContexts" is added only when web.headers.clear_site_data.execution_contexts
+// "executionContexts" is added only when web.headers.clear_site_data_execution_contexts
 // is true. Callers that set an essential cookie in the SAME response pass
 // includeCookies=false so the header does not clobber the cookie just written.
 func (s *Server) setClearSiteData(w http.ResponseWriter, includeCookies bool) {
-	csd := s.config.Server.Security.Headers.ClearSiteData
 	parts := []string{`"cache"`}
 	if includeCookies {
 		parts = append(parts, `"cookies"`)
 	}
 	parts = append(parts, `"storage"`)
-	if csd.ExecutionContexts {
+	if s.config.Web.Headers.ClearSiteDataExecutionContexts {
 		parts = append(parts, `"executionContexts"`)
 	}
 	w.Header().Set("Clear-Site-Data", strings.Join(parts, ", "))
@@ -2359,7 +2413,7 @@ func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 	if !prefEnabled {
 		s.clearPreferenceCookies(w, r)
 	}
-	if withdrawal && s.config.Server.Security.Headers.ClearSiteData.OnConsentWithdrawal {
+	if withdrawal && s.config.Web.Headers.ClearSiteDataOnConsentWithdrawal {
 		s.setClearSiteData(w, false)
 	}
 
@@ -2381,7 +2435,7 @@ func (s *Server) clearPreferenceCookies(w http.ResponseWriter, r *http.Request) 
 		"search_pref_keyboard_shortcuts", "search_pref_save_history", "search_pref_video_previews",
 		"search_pref_font_size", "search_pref_results_density", "search_pref_accent_color",
 		"search_pref_custom_css",
-		enginePreferenceCookie, engineOrderPreferenceCookie,
+		enginePreferenceCookie, "search_pref_engine_order",
 	} {
 		http.SetCookie(w, &http.Cookie{
 			Name: name, Value: "", Path: "/", MaxAge: -1,
@@ -2477,7 +2531,7 @@ func (s *Server) handleConsentCCPA(w http.ResponseWriter, r *http.Request) {
 		// CCPA opt-out is a consent withdrawal (opt-out of sale/sharing) per AI.md
 		// PART 11. Clear cached and stored non-essential data; exclude "cookies" so
 		// the ccpa_opt_out cookie set above survives.
-		if s.config.Server.Security.Headers.ClearSiteData.OnConsentWithdrawal {
+		if s.config.Web.Headers.ClearSiteDataOnConsentWithdrawal {
 			s.setClearSiteData(w, false)
 		}
 	} else {

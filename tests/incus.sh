@@ -86,7 +86,7 @@ cleanup() {
   local c
   for c in "${CONTAINERS[@]}"; do incus delete "$c" --force 2>/dev/null || true; done
   case "$INCUS_TMP" in
-    "$RUNS_DIR/$INTERNAL_NAME-"*) rm -rf -- "$INCUS_TMP" ;;
+    "$RUNS_DIR/$INTERNAL_NAME-"*) rm -r -- "$INCUS_TMP" ;;
     *)
       printf 'Refusing to remove unexpected temp directory: %s\n' "$INCUS_TMP" >&2
       return 1
@@ -177,7 +177,7 @@ TEST_TMP=$(mktemp -d "$RUNS_DIR/${INTERNAL_NAME}-XXXXXX")
 chmod 0700 "$TEST_TMP"
 cleanup_test_tmp() {
     case "$TEST_TMP" in
-        "$RUNS_DIR/$INTERNAL_NAME-"*) rm -rf -- "$TEST_TMP" ;;
+        "$RUNS_DIR/$INTERNAL_NAME-"*) rm -r -- "$TEST_TMP" ;;
         *) echo "Refusing to remove unexpected test directory: $TEST_TMP" >&2; return 1 ;;
     esac
 }
@@ -355,17 +355,13 @@ check "operator token was loaded from secrets.yml" test -n "$OPERATOR_TOKEN"
 http_status "missing operator token rejected" 401 "$OPERATOR_ROUTE" >/dev/null
 http_status "wrong operator token rejected" 401 "$OPERATOR_ROUTE" "adm_invalid_test_token" >/dev/null
 http_status "operator token accepted" 200 "$OPERATOR_ROUTE" "$OPERATOR_TOKEN" >/dev/null
-PRIMARY_RESULT=$(curl -q -LSsf --max-time 15 -H 'Content-Type: application/json' -d '{"query":"incus operator auth test","email":"incus-test@example.invalid","frequency":"daily","deliver_rss":"true"}' -w '\n%{http_code}' "$(api_base)/alerts" 2>/dev/null || true)
-PRIMARY_STATUS=${PRIMARY_RESULT##*$'\n'}
-PRIMARY_BODY=${PRIMARY_RESULT%$'\n'*}
-OWNER_TOKEN=$(printf '%s' "$PRIMARY_BODY" | jq -r '.data.owner_token // empty' 2>/dev/null || true)
+PRIMARY_STATUS=$(curl -q -LSsf --max-time 15 -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"query":"incus operator auth test","email":"incus-test@example.invalid","frequency":"daily","deliver_rss":"true"}' -o "$TEST_TMP/primary-alert.json" -w '%{http_code}' "$(api_base)/alerts" 2>/dev/null || true)
+OWNER_TOKEN=$(jq -r '.data.owner_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
 if [ "$PRIMARY_STATUS" = "201" ] && [ -n "$OWNER_TOKEN" ]; then
     pass "owner token issued by the test alert for authorization coverage (201)"
     http_status "valid owner token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$OWNER_TOKEN" >/dev/null
-    LINKED_RESULT=$(curl -q -LSsf --max-time 15 -X POST -H "Authorization: Bearer $OWNER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"incus-test","expires":"never"}' -w '\n%{http_code}' "$(api_base)/server/preferences/tokens" 2>/dev/null || true)
-    LINKED_STATUS=${LINKED_RESULT##*$'\n'}
-    LINKED_BODY=${LINKED_RESULT%$'\n'*}
-    LINKED_TOKEN=$(printf '%s' "$LINKED_BODY" | jq -r '.data.linked_token // empty' 2>/dev/null || true)
+    LINKED_STATUS=$(curl -q -LSsf --max-time 15 -X POST -H 'Accept: application/json' -H "Authorization: Bearer $OWNER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"incus-test","expires":"never"}' -o "$TEST_TMP/linked-token.json" -w '%{http_code}' "$(api_base)/server/preferences/tokens" 2>/dev/null || true)
+    LINKED_TOKEN=$(jq -r '.data.linked_token // empty' "$TEST_TMP/linked-token.json" 2>/dev/null || true)
     if [ "$LINKED_STATUS" = "201" ] && [ -n "$LINKED_TOKEN" ]; then
         pass "linked token issued for authorization coverage (201)"
         http_status "valid linked token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$LINKED_TOKEN" >/dev/null
@@ -373,12 +369,16 @@ if [ "$PRIMARY_STATUS" = "201" ] && [ -n "$OWNER_TOKEN" ]; then
         fail "linked token creation returned HTTP $LINKED_STATUS"
     fi
 else
-    fail "primary owner token creation returned HTTP $PRIMARY_STATUS"
+    PRIMARY_BODY_BYTES=$(wc -c <"$TEST_TMP/primary-alert.json" 2>/dev/null || printf '0')
+    PRIMARY_BODY_PREFIX=$(od -An -tx1 -N16 "$TEST_TMP/primary-alert.json" 2>/dev/null | tr -d '\n' | tr -s ' ')
+    PRIMARY_JSON_ERROR=$(jq -c '{ok, error, message, data_type: (.data | type), data_keys: ((.data // {}) | if type == "object" then keys else [] end)}' "$TEST_TMP/primary-alert.json" 2>&1 >/dev/null | head -c 160 || true)
+    fail "primary owner token creation returned HTTP $PRIMARY_STATUS (body_bytes=$PRIMARY_BODY_BYTES, prefix_hex=$PRIMARY_BODY_PREFIX, json_error=$PRIMARY_JSON_ERROR)"
 fi
-ALERT_MANAGE_TOKEN=$(printf '%s' "$PRIMARY_BODY" | jq -r '.data.manage_token // empty' 2>/dev/null || true)
-ALERT_RSS_TOKEN=$(printf '%s' "$PRIMARY_BODY" | jq -r '.data.rss_token // empty' 2>/dev/null || true)
+ALERT_MANAGE_TOKEN=$(jq -r '.data.manage_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
+ALERT_RSS_TOKEN=$(jq -r '.data.rss_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
 if [ -z "$ALERT_MANAGE_TOKEN" ] || [ -z "$ALERT_RSS_TOKEN" ]; then
-    fail "alert creation did not return management and RSS tokens"
+    ALERT_DIAGNOSTIC=$(jq -c '{ok, error, message, data_type: (.data | type), data_keys: ((.data // {}) | if type == "object" then keys else [] end)}' "$TEST_TMP/primary-alert.json" 2>/dev/null || printf 'invalid-or-empty-json')
+    fail "alert creation did not return management and RSS tokens ($ALERT_DIAGNOSTIC)"
 else
     curl -q -LSsf --max-time 20 "http://localhost:$(__port)/alerts/manage/$ALERT_MANAGE_TOKEN" -o /dev/null \
         && pass "Alert management page renders" \

@@ -73,6 +73,49 @@ func TestLocalMirrorFullSyncCopiesTablesAndMetadata(t *testing.T) {
 	}
 }
 
+func TestLocalMirrorReplaceExistingTableWithoutRemoteCreateSQL(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	remote, err := sql.Open("sqlite", filepath.Join(root, "remote.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	if _, err := remote.ExecContext(ctx, `CREATE TABLE srv_owners (id TEXT PRIMARY KEY, label TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.ExecContext(ctx, `INSERT INTO srv_owners (id, label) VALUES ('owner-1', 'remote')`); err != nil {
+		t.Fatal(err)
+	}
+
+	mirror, err := openLocalMirror(filepath.Join(root, "cache", "cache.db"), 1, 30*time.Second, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mirror.close()
+	if _, err := mirror.db.ExecContext(ctx, `CREATE TABLE srv_owners (id TEXT PRIMARY KEY, label TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := mirror.replaceTable(ctx, remote, mirroredTable{
+		name:    "srv_owners",
+		columns: []string{"id", "label"},
+		primary: []string{"id"},
+	}); err != nil {
+		t.Fatalf("replaceTable(): %v", err)
+	}
+	var label string
+	if err := mirror.db.QueryRowContext(ctx, `SELECT label FROM srv_owners WHERE id = 'owner-1'`).Scan(&label); err != nil || label != "remote" {
+		t.Fatalf("mirrored label = %q, %v; want remote", label, err)
+	}
+}
+
+func TestNormalizeMirrorSQLRemovesSQLServerSchema(t *testing.T) {
+	query := `SELECT id FROM dbo.srv_owners WHERE id = ?`
+	if got := normalizeMirrorSQL(query); got != `SELECT id FROM srv_owners WHERE id = ?` {
+		t.Errorf("normalizeMirrorSQL() = %q, want schema-free mirror query", got)
+	}
+}
+
 func TestOpenLocalMirrorRejectsSymlinkPath(t *testing.T) {
 	root := t.TempDir()
 	actual := filepath.Join(root, "actual.db")

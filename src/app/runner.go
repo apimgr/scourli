@@ -51,7 +51,6 @@ var (
 	flagStatus      bool
 	flagDaemon      bool
 	flagDebug       bool
-	flagI2P         bool
 	flagService     string
 	flagMaintenance string
 	flagUpdate      string
@@ -89,11 +88,10 @@ func init() {
 	flag.BoolVar(&flagStatus, "status", false, "Show server status")
 	flag.BoolVar(&flagDaemon, "daemon", false, "Daemonize (detach from terminal)")
 	flag.BoolVar(&flagDebug, "debug", false, "Enable debug mode (verbose logging, debug endpoints)")
-	flag.BoolVar(&flagI2P, "i2p", false, "Enable the I2P eepsite (default on in application containers)")
 
 	// Commands with optional arguments
 	flag.StringVar(&flagService, "service", "", "Service management: start|stop|restart|reload|--install|--uninstall|--disable|--help")
-	flag.StringVar(&flagMaintenance, "maintenance", "", "Maintenance: backup|restore|update|mode|setup|pgp|security|secret|token|data|compliance|scheduler|email|tor|--help")
+	flag.StringVar(&flagMaintenance, "maintenance", "", "Maintenance: backup|restore|update|mode|setup|pgp|security|secret|token|data|compliance|scheduler|config|email|tor|--help")
 	flag.BoolVar(&flagBackupIncludeSSL, "include-ssl", false, "Include optional SSL files in a maintenance backup")
 	flag.BoolVar(&flagBackupIncludeData, "include-data", false, "Include optional data files in a maintenance backup")
 	flag.StringVar(&flagUpdate, "update", "", "Update management: check|yes|branch")
@@ -145,7 +143,7 @@ func Run(ctx context.Context, serverConfig *config.ServerConfig) error {
 		}
 	}
 	flagVersion, flagHelp, flagStatus = options.Version, options.Help, options.Status
-	flagDaemon, flagDebug, flagI2P = options.Daemon, options.Debug, options.I2P
+	flagDaemon, flagDebug = options.Daemon, options.Debug
 	flagService, flagMaintenance = options.Service, options.Maintenance
 	flagUpdate, flagShell = options.Update, options.Shell
 	flagMode, flagData, flagConfig = options.Mode, options.Data, options.ConfigPath
@@ -446,15 +444,6 @@ func applyCliOverrides() {
 			slog.Warn("failed to set PORT", "error", err)
 		}
 	}
-	i2pFlagSet := false
-	flag.Visit(func(parsed *flag.Flag) {
-		if parsed.Name == "i2p" {
-			i2pFlagSet = true
-		}
-	})
-	if err := applyI2PFlagOverride(i2pFlagSet, flagI2P); err != nil {
-		slog.Warn("failed to set I2P_ENABLED", "error", err)
-	}
 	if flagAddress != "" {
 		if err := os.Setenv("LISTEN", flagAddress); err != nil {
 			slog.Warn("failed to set LISTEN", "error", err)
@@ -525,11 +514,6 @@ func validateCLIPathOverrides() error {
 			return fmt.Errorf("normalize %s path: %w", envPath.name, err)
 		}
 	}
-	return nil
-}
-
-func applyI2PFlagOverride(explicit, enabled bool) error {
-	config.SetI2PFlagOverride(explicit, enabled)
 	return nil
 }
 
@@ -1089,7 +1073,7 @@ func runServerServiceBody() {
 		OnDumpStatus: srv.DumpStatus,
 	})
 
-	// Step 20: Print responsive startup banner per AI.md PART 7 and PART 8.
+	// Finish startup initialization before the one final startup banner write.
 	// The server is already listening; wait up to five seconds for overlay identity files.
 	srv.WaitForOverlayAddresses(5 * time.Second)
 	bannerInfo := server.BuildBannerInfo(cfg, srv.TorAddress())
@@ -1100,9 +1084,7 @@ func runServerServiceBody() {
 		slog.Warn("public hostname is unresolved; set DOMAIN to configure the startup URL")
 	}
 	bannerInfo.SetupToken = setupToken
-	server.PrintBanner(bannerInfo)
-
-	// Step 21: Emit the required startup log lines only after the banner.
+	// Emit startup diagnostics before the banner, which is the final startup output.
 	for _, port := range []int{cfg.Server.Port, cfg.Server.HTTPSPort} {
 		if port <= 0 {
 			continue
@@ -1135,12 +1117,13 @@ func runServerServiceBody() {
 		_ = os.Unsetenv("_SEARCH_UPDATE_FAILED_VERSION")
 		srv.NotifyUpdateFailed(failedVersion, updateFailure)
 	}
-	if cfg.Server.Scheduler.Tasks.BlocklistUpdate.Enabled {
+	if cfg.Scheduler.BlocklistUpdate.Enabled {
 		srv.StartBlocklistUpdateIfMissing()
 	}
-	if cfg.Server.Scheduler.Tasks.CVEUpdate.Enabled {
+	if cfg.Scheduler.CVEUpdate.Enabled {
 		srv.StartCVEUpdateIfMissing()
 	}
+	server.PrintBanner(bannerInfo)
 
 	// Step 21: Wait for an OS signal or the caller's cancellation context.
 	// Per AI.md PART 7: os.Exit() belongs only in main().
@@ -1382,7 +1365,7 @@ func showStatus() {
 	}
 	fmt.Println()
 
-	// Instance mode (single-instance per AI.md line 2055)
+	// Instance mode follows the single-instance deployment model in AI.md.
 	fmt.Println(serverCLIText("server_cli.status.mode_standalone"))
 	fmt.Println()
 
@@ -1499,7 +1482,7 @@ func updateStatusLines(state *database.UpdateCheckState, now time.Time) []string
 func printPersistedUpdateStatus() {
 	var state *database.UpdateCheckState
 	if cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath()); err == nil {
-		manager, managerErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Server.Database, config.GetDatabaseDir()))
+		manager, managerErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir()))
 		if managerErr == nil {
 			loaded, loadErr := manager.ServerDB().LoadUpdateCheckState(context.Background())
 			if loadErr == nil {
@@ -1952,13 +1935,13 @@ func printServiceHelp() {
 	fmt.Println(serverCLITf("server_cli.main.service_help_status", "installed", installed, "state", state, "autostart", autostart, "pid", pid))
 }
 
-// authorizeRestore implements the AI.md PART 21 restore authorization tiers:
-// first-run (empty database) and root are always allowed; the service user
+// authorizeRestore implements the AI.md PART 8 restore authorization tiers:
+// an empty database and root are always allowed; the service user
 // must present a valid operator token; every other caller is denied. It is a
 // pure function so the tiering can be unit tested without real root/user state.
-func authorizeRestore(isFirstRun, isRoot, isServiceUser bool, expectedToken, presentedToken string) error {
+func authorizeRestore(isEmptyDatabase, isRoot, isServiceUser bool, expectedToken, presentedToken string) error {
 	switch {
-	case isFirstRun:
+	case isEmptyDatabase:
 		return nil
 	case isRoot:
 		return nil
@@ -2083,7 +2066,7 @@ func runMaintenance(action string) {
 			exitFunc(78)
 			return
 		}
-		dbMgr, dbErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Server.Database, config.GetDatabaseDir()))
+		dbMgr, dbErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir()))
 		if dbErr != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.backup_database_open_failed", "error", dbErr))
 			exitFunc(1)
@@ -2185,8 +2168,8 @@ func runMaintenance(action string) {
 			}
 		}
 
-		// Per AI.md PART 21 Restore Authorization: restore is destructive and requires
-		// authorization — database empty (first-run) or root is allowed; the service
+		// Per AI.md PART 8 Restore Authorization: restore is destructive and requires
+		// authorization — an empty database or root is allowed; the service
 		// user needs the operator token (server.token); any other user is denied.
 		authCfg, err := config.InitializeServerConfig()
 		if err != nil {
@@ -2201,7 +2184,21 @@ func runMaintenance(action string) {
 			return
 		}
 		bm.SetRestoreLimits(restoreLimits)
-		isFirstRun := authCfg.IsFirstRun()
+		dbMgr, dbErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(authCfg.Database, config.GetDatabaseDir()))
+		if dbErr != nil {
+			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.restore_database_open_failed", "error", dbErr))
+			exitFunc(1)
+			return
+		}
+		hasRestoreResources, emptyErr := database.HasRestoreResources(context.Background(), dbMgr.ServerDB())
+		closeErr := dbMgr.Close()
+		if emptyErr != nil || closeErr != nil {
+			failure := errors.Join(emptyErr, closeErr)
+			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.restore_database_open_failed", "error", failure))
+			exitFunc(1)
+			return
+		}
+		isEmptyDatabase := !hasRestoreResources
 		isRoot := config.IsPrivileged()
 		isServiceUser := false
 		if currentUser, userErr := user.Current(); userErr == nil {
@@ -2211,11 +2208,11 @@ func runMaintenance(action string) {
 		// Only the service-user tier requires an interactive prompt; the other
 		// tiers are decided without any further input.
 		var presentedToken string
-		if isServiceUser && !isFirstRun && !isRoot {
+		if isServiceUser && !isEmptyDatabase && !isRoot {
 			presentedToken = readBackupPassword(serverCLIText("server_cli.maintenance.restore_operator_token_prompt"))
 		}
 
-		if authErr := authorizeRestore(isFirstRun, isRoot, isServiceUser, authCfg.Server.Token, presentedToken); authErr != nil {
+		if authErr := authorizeRestore(isEmptyDatabase, isRoot, isServiceUser, authCfg.Server.Token, presentedToken); authErr != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.restore_denied", "error", authErr))
 			exitFunc(1)
 			return
@@ -2279,7 +2276,7 @@ func runMaintenance(action string) {
 			fmt.Println(serverCLIText("server_cli.maintenance.restore_cancelled"))
 			return
 		}
-		restoreDB, dbErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(authCfg.Server.Database, config.GetDatabaseDir()))
+		restoreDB, dbErr := database.NewDatabaseManager(config.DatabaseRuntimeConfig(authCfg.Database, config.GetDatabaseDir()))
 		if dbErr != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.restore_database_open_failed", "error", dbErr))
 			exitFunc(1)
@@ -2327,7 +2324,7 @@ func runMaintenance(action string) {
 			if err != nil {
 				return fmt.Errorf("load restored database configuration: %w", err)
 			}
-			restoredDB, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(restoredConfig.Server.Database, config.GetDatabaseDir()))
+			restoredDB, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(restoredConfig.Database, config.GetDatabaseDir()))
 			if err != nil {
 				return fmt.Errorf("open restored database for secrets: %w", err)
 			}
@@ -2455,6 +2452,8 @@ func runMaintenance(action string) {
 
 	case "scheduler":
 		runMaintenanceScheduler(maintenanceArg(3), maintenanceArg(4))
+	case "config":
+		runMaintenanceConfig(maintenanceArg(3))
 	case "tor":
 		runTor(maintenanceArgs(3))
 
@@ -2904,7 +2903,7 @@ func persistSuccessfulUpdateCheck(info *update.UpdateInfo, branch string) error 
 	if err != nil {
 		return fmt.Errorf("load database configuration: %w", err)
 	}
-	manager, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Server.Database, config.GetDatabaseDir()))
+	manager, err := database.NewDatabaseManager(config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir()))
 	if err != nil {
 		return fmt.Errorf("open server database: %w", err)
 	}
@@ -3124,7 +3123,7 @@ _%s_completions() {
         esac
     fi
 
-    opts="--help --version --status --daemon --debug --i2p"
+    opts="--help --version --status --daemon --debug"
     opts="$opts --mode --config --data --cache --log --backup --pid --address --port"
     opts="$opts --service --maintenance --update --shell"
 
@@ -3138,7 +3137,7 @@ _%s_completions() {
             return 0
             ;;
         --maintenance)
-			COMPREPLY=( $(compgen -W "backup restore update mode setup pgp security secret token data compliance scheduler email tor help" -- ${cur}) )
+			COMPREPLY=( $(compgen -W "backup restore update mode setup pgp security secret token data compliance scheduler config email tor help" -- ${cur}) )
             return 0
             ;;
         --update)
@@ -3194,9 +3193,8 @@ _%s() {
         '--pid[PID file]:file:_files'
         '--address[Listen address]:address:'
         '--port[Listen port(s), HTTP or HTTP,HTTPS]:port:'
-        '--i2p[Enable the I2P eepsite (default on in application containers)]'
         '--service[Service management]:action:(start stop restart reload --install --uninstall --disable --help)'
-        '--maintenance[Maintenance]:action:(backup restore update mode setup pgp security secret token data compliance scheduler email tor help)'
+        '--maintenance[Maintenance]:action:(backup restore update mode setup pgp security secret token data compliance scheduler config email tor help)'
         '--update[Update management]:action:(check yes branch)'
         '--shell[Shell integration]:subcommand:(completions init --help)'
     )
@@ -3250,9 +3248,8 @@ complete -c %s -l backup -d 'Backup directory' -xa '(__fish_complete_directories
 complete -c %s -l pid -d 'PID file'
 complete -c %s -l address -d 'Listen address'
 complete -c %s -l port -d 'Listen port(s), HTTP or HTTP,HTTPS'
-complete -c %s -l i2p -d 'Enable the I2P eepsite (default on in application containers)'
 complete -c %s -l service -d 'Service management' -xa 'start stop restart reload --install --uninstall --disable --help'
-complete -c %s -l maintenance -d 'Maintenance' -xa 'backup restore update mode setup pgp security secret token data compliance scheduler email tor help'
+complete -c %s -l maintenance -d 'Maintenance' -xa 'backup restore update mode setup pgp security secret token data compliance scheduler config email tor help'
 complete -c %s -n '__fish_seen_subcommand_from backup' -l include-ssl -d 'Include optional config SSL files'
 complete -c %s -n '__fish_seen_subcommand_from backup' -l include-data -d 'Include optional data files'
 complete -c %s -l update -d 'Update management' -xa 'check yes branch'
@@ -3295,7 +3292,6 @@ Register-ArgumentCompleter -CommandName %s -ScriptBlock {
         @{Name='--pid'; Description='PID file'}
         @{Name='--address'; Description='Listen address'}
         @{Name='--port'; Description='Listen port(s), HTTP or HTTP,HTTPS'}
-        @{Name='--i2p'; Description='Enable the I2P eepsite (default on in application containers)'}
         @{Name='--service'; Description='Service management'}
         @{Name='--maintenance'; Description='Maintenance'}
         @{Name='--update'; Description='Update management'}

@@ -196,6 +196,21 @@ func TestIPBlockCleanupIsRequiredEveryMinute(t *testing.T) {
 	s.Close()
 }
 
+func TestCVEUpdateRetryDelayMatchesSpecification(t *testing.T) {
+	s := NewScheduler(nil, "test")
+	t.Cleanup(s.Close)
+	s.RegisterBuiltinTasks(&TaskHandlers{CVEUpdate: func(context.Context) error { return nil }})
+	s.mu.RLock()
+	task := s.tasks[TaskCVEUpdate]
+	s.mu.RUnlock()
+	if task == nil {
+		t.Fatal("CVE update task was not registered")
+	}
+	if task.RetryDelay != 5*time.Minute {
+		t.Fatalf("CVE update retry delay = %s, want 5m", task.RetryDelay)
+	}
+}
+
 func TestBackupHourlyDisabledStatePersistsAcrossSchedulerRestart(t *testing.T) {
 	db, err := openSchedulerTestDB(t)
 	if err != nil {
@@ -1157,6 +1172,36 @@ func TestCalculateNextRunCronInvalid(t *testing.T) {
 	if delta < 59*time.Minute || delta > 61*time.Minute {
 		t.Errorf("Invalid cron should default to 1h, got delta %v", delta)
 	}
+}
+
+func TestCalculateNextRunCronDSTTransitions(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("spring gap runs at first valid instant", func(t *testing.T) {
+		base := time.Date(2026, time.March, 8, 1, 59, 0, 0, loc)
+		next := calculateNextRunAfter("30 2 * * *", loc, base)
+		want := time.Date(2026, time.March, 8, 3, 0, 0, 0, loc)
+		if !next.Equal(want) {
+			t.Fatalf("next run = %s, want %s", next, want)
+		}
+	})
+
+	t.Run("fall overlap runs only at first occurrence", func(t *testing.T) {
+		base := time.Date(2026, time.November, 1, 0, 45, 0, 0, loc)
+		first := calculateNextRunAfter("30 1 * * *", loc, base)
+		wantFirst := time.Date(2026, time.November, 1, 1, 30, 0, 0, loc)
+		if !first.Equal(wantFirst) {
+			t.Fatalf("first run = %s, want %s", first, wantFirst)
+		}
+		second := calculateNextRunAfter("30 1 * * *", loc, first)
+		wantSecond := time.Date(2026, time.November, 2, 1, 30, 0, 0, loc)
+		if !second.Equal(wantSecond) {
+			t.Fatalf("next run after overlap = %s, want %s", second, wantSecond)
+		}
+	})
 }
 
 // The hand-rolled pure-Go cron parser (parseCronField + calculateNextRunWithLoc)

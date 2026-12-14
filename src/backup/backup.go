@@ -1048,7 +1048,7 @@ func (m *Manager) addReferencedSSLFiles(tw *tar.Writer, cfg *config.ServerConfig
 		return nil
 	}
 	if certPath == "" || keyPath == "" {
-		return fmt.Errorf("server.ssl.cert and server.ssl.key must be configured together")
+		return fmt.Errorf("ssl.cert and ssl.key must be configured together")
 	}
 	resolveServerSSL := func(path string) string {
 		if filepath.IsAbs(path) {
@@ -2239,7 +2239,10 @@ func (m *Manager) restoreExternalSSLFiles(configStage string) error {
 		if root.Kind == yaml.DocumentNode && len(root.Content) == 1 {
 			root = root.Content[0]
 		}
-		sslNode := mappingValue(mappingValue(root, "server"), "ssl")
+		sslNode := mappingValue(root, "ssl")
+		if sslNode == nil {
+			sslNode = mappingValue(mappingValue(root, "server"), "ssl")
+		}
 		if sslNode == nil {
 			return nil
 		}
@@ -2272,7 +2275,7 @@ func (m *Manager) restoreExternalSSLFiles(configStage string) error {
 		return fmt.Errorf("rewrite restored server TLS paths: %w", err)
 	}
 	if !certUpdated || !keyUpdated {
-		return fmt.Errorf("restored configuration does not contain server.ssl.cert and server.ssl.key mappings")
+		return fmt.Errorf("restored configuration does not contain ssl.cert and ssl.key mappings")
 	}
 	if err := os.RemoveAll(externalDir); err != nil {
 		return fmt.Errorf("remove temporary external TLS restore files: %w", err)

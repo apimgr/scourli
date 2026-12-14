@@ -58,7 +58,6 @@ func TestEnvFields(t *testing.T) {
 	_ = env.IsMosh
 	_ = env.IsScreen
 	_ = env.IsTmux
-	_ = env.HasColor
 }
 
 // Tests for DisplayMode.String()
@@ -407,7 +406,6 @@ func TestEnvStruct(t *testing.T) {
 		IsScreen:    false,
 		IsTmux:      false,
 		OS:          "linux",
-		HasColor:    true,
 	}
 
 	if !env.HasDisplay {
@@ -424,105 +422,6 @@ func TestEnvStruct(t *testing.T) {
 	}
 	if env.Rows != 24 {
 		t.Errorf("Rows = %d, want 24", env.Rows)
-	}
-}
-
-// Tests for detectColorSupport()
-
-func TestDetectColorSupport(t *testing.T) {
-	// Save original environment
-	origNoColor := os.Getenv("NO_COLOR")
-	origTerm := os.Getenv("TERM")
-	origColorTerm := os.Getenv("COLORTERM")
-	origForceColor := os.Getenv("FORCE_COLOR")
-
-	// Cleanup after tests
-	defer func() {
-		restoreEnv("NO_COLOR", origNoColor)
-		restoreEnv("TERM", origTerm)
-		restoreEnv("COLORTERM", origColorTerm)
-		restoreEnv("FORCE_COLOR", origForceColor)
-	}()
-
-	tests := []struct {
-		name       string
-		noColor    string
-		term       string
-		colorTerm  string
-		forceColor string
-		want       bool
-	}{
-		{
-			name:    "NO_COLOR set disables color",
-			noColor: "1",
-			term:    "xterm-256color",
-			want:    false,
-		},
-		{
-			name: "empty TERM disables color",
-			term: "",
-			want: false,
-		},
-		{
-			name: "dumb TERM disables color",
-			term: "dumb",
-			want: false,
-		},
-		{
-			name:      "COLORTERM enables color",
-			term:      "xterm",
-			colorTerm: "truecolor",
-			want:      true,
-		},
-		{
-			name:       "FORCE_COLOR enables color",
-			term:       "xterm",
-			forceColor: "1",
-			want:       true,
-		},
-		{
-			name: "default with normal TERM enables color",
-			term: "xterm-256color",
-			want: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Clear all color-related env vars
-			for _, key := range []string{"NO_COLOR", "TERM", "COLORTERM", "FORCE_COLOR"} {
-				if err := os.Unsetenv(key); err != nil {
-					t.Fatalf("Unsetenv(%s): %v", key, err)
-				}
-			}
-
-			// Set specific env vars for this test
-			if tt.noColor != "" {
-				if err := os.Setenv("NO_COLOR", tt.noColor); err != nil {
-					t.Fatalf("Setenv(NO_COLOR): %v", err)
-				}
-			}
-			if tt.term != "" {
-				if err := os.Setenv("TERM", tt.term); err != nil {
-					t.Fatalf("Setenv(TERM): %v", err)
-				}
-			}
-			if tt.colorTerm != "" {
-				if err := os.Setenv("COLORTERM", tt.colorTerm); err != nil {
-					t.Fatalf("Setenv(COLORTERM): %v", err)
-				}
-			}
-			if tt.forceColor != "" {
-				if err := os.Setenv("FORCE_COLOR", tt.forceColor); err != nil {
-					t.Fatalf("Setenv(FORCE_COLOR): %v", err)
-				}
-			}
-
-			got := detectColorSupport()
-			if got != tt.want {
-				t.Errorf("detectColorSupport() = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 

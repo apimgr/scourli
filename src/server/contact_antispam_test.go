@@ -280,7 +280,7 @@ func TestContactDeliveryUsesConfiguredFromAndOneEmail(t *testing.T) {
 	s := newTestServer(t)
 	s.notifyManager = nil
 	s.config.Server.Contact.General.Email = "contact@example.test"
-	s.config.Server.Branding.Title = "Search"
+	s.config.Branding.Title = "Search"
 	s.config.Server.FQDN = "search.example.test"
 	s.mailer = email.NewMailer(&email.EmailConfig{
 		Enabled: true,

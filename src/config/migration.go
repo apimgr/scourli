@@ -22,6 +22,8 @@ import (
 
 const serverConfigHeader = "Base configuration. Files in server.d/ override it, credentials are in secrets.yml; see docs/configuration.md."
 
+var errLegacyDNSProviderConflict = errors.New("conflicting legacy DNS provider aliases")
+
 func migrateLegacyConfiguration(path string) (bool, error) {
 	document, err := yamlNodeFromConfig(path)
 	if err != nil {
@@ -211,6 +213,13 @@ func configScalarValue(document *yaml.Node, path string) string {
 }
 
 func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string, dnsContext *legacyDNSMigrationContext, higherPaths map[string]struct{}) (bool, error) {
+	if canonical := configPathValue(document, "server.ssl.letsencrypt.dns_provider"); canonical == nil && !hasHigherPrecedenceConfigPath(higherPaths, "server.ssl.letsencrypt.dns_provider") {
+		first := configScalarValue(document, "server.ssl.dns01.provider")
+		second := configScalarValue(document, "server.ssl.letsencrypt.provider")
+		if first != "" && second != "" && first != second {
+			return false, fmt.Errorf("%w: server.ssl.dns01.provider and server.ssl.letsencrypt.provider", errLegacyDNSProviderConflict)
+		}
+	}
 	changed := false
 	preservedSourcePaths := legacySourcePathsToPreserve(document, higherPaths)
 	var legacyDNSChanged bool
@@ -222,9 +231,25 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 		return false, err
 	}
 	changed = legacyDNSChanged || changed
-	move := func(oldPath, newPath string) {
-		if hasHigherPrecedenceConfigPath(higherPaths, newPath) {
-			if removeConfigPath(document, oldPath) {
+	var move func(string, string)
+	move = func(oldPath, newPath string) {
+		value := configPathValue(document, oldPath)
+		if value == nil {
+			return
+		}
+		if value.Kind == yaml.MappingNode {
+			children := make([]string, 0, len(value.Content)/2)
+			for index := 0; index+1 < len(value.Content); index += 2 {
+				children = append(children, value.Content[index].Value)
+			}
+			for _, child := range children {
+				move(oldPath+"."+child, newPath+"."+child)
+				value = configPathValue(document, oldPath)
+				if value == nil {
+					return
+				}
+			}
+			if len(value.Content) == 0 && removeConfigPath(document, oldPath) {
 				changed = true
 			}
 			return
@@ -275,11 +300,11 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 				if !knownTasks[taskName] {
 					slog.Warn("unknown legacy scheduler task; preserving original in server.yml.bak", "task", taskName)
 				} else if task.Kind == yaml.ScalarNode && task.Tag == "!!str" {
-					if !moveNode("server.scheduler.tasks."+taskName+".schedule", task) {
+					if !moveNode("scheduler."+taskName+".schedule", task) {
 						changed = true
 					}
 				} else if task.Kind == yaml.MappingNode {
-					if !moveNode("server.scheduler.tasks."+taskName, task) {
+					if !moveNode("scheduler."+taskName, task) {
 						changed = true
 					}
 				} else {
@@ -295,19 +320,20 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 	}
 	if database := configPathValue(document, "database"); database != nil && database.Kind == yaml.MappingNode {
 		if driver := mappingValue(database, "type"); driver != nil {
-			moveNode("server.database.driver", driver)
+			moveNode("db.driver", driver)
 			removeMappingKey(database, "type")
 			changed = true
 		}
 		if primary := mappingValue(database, "primary"); primary != nil && primary.Kind == yaml.MappingNode {
-			moveNode("server.database", primary)
+			moveNode("db", primary)
 			removeMappingKey(database, "primary")
 			changed = true
 		}
-		move("database", "server.database")
+		move("database", "db")
 	}
+	move("server.database", "db")
 	move("server.web.cookie_consent.message", "server.privacy.consent.message")
-	move("server.web.cookie_consent.policy_url", "server.privacy.consent.policy.url")
+	move("server.web.cookie_consent.policy_url", "server.privacy.consent.policy_url")
 	remove("server.web.cookie_consent.enabled")
 	remove("server.web.cookie_consent")
 	move("server.web", "web")
@@ -316,46 +342,69 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 	remove("server.security_headers")
 	move("server.security.hsts", "web.hsts")
 	move("server.security.nel", "web.headers.nel")
-	move("server.security.headers.clear_site_data", "web.headers.clear_site_data")
+	if legacy := configPathValue(document, "server.security.headers.clear_site_data"); legacy != nil {
+		canonicalFields := map[string]string{
+			"on_token_revocation":   "web.headers.clear_site_data_on_token_revocation",
+			"on_consent_withdrawal": "web.headers.clear_site_data_on_consent_withdrawal",
+			"execution_contexts":    "web.headers.clear_site_data_execution_contexts",
+		}
+		if legacy.Kind == yaml.MappingNode {
+			for index := 0; index+1 < len(legacy.Content); index += 2 {
+				if path, supported := canonicalFields[legacy.Content[index].Value]; supported {
+					moveNode(path, legacy.Content[index+1])
+				}
+			}
+		}
+		removeConfigPath(document, "server.security.headers.clear_site_data")
+		changed = true
+	}
 	remove("server.security.headers")
-	move("server.security.csrf", "server.csrf")
-	move("web.csrf", "server.csrf")
-	move("server.title", "server.branding.title")
-	move("server.description", "server.branding.description")
-	move("server.seo.default_title", "server.branding.title")
-	move("server.seo.default_description", "server.branding.description")
+	move("server.security.csrf", "web.csrf")
+	move("server.csrf", "web.csrf")
+	move("server.cors", "web.cors")
+	move("server.title", "branding.title")
+	move("server.description", "branding.description")
+	move("server.privacy", "privacy")
+	move("privacy.consent.policy.text", "privacy.consent.policy_text")
+	move("privacy.consent.policy.url", "privacy.consent.policy_url")
+	move("privacy.consent.policy.version", "privacy.consent.policy_version")
+	move("privacy.consent.buttons.decline", "privacy.consent.buttons_decline")
+	move("privacy.consent.buttons.accept", "privacy.consent.buttons_accept")
+	move("server.seo.default_title", "branding.title")
+	move("server.seo.default_description", "branding.description")
 	move("server.seo.opengraph.image", "server.seo.og_image")
 	remove("server.seo.opengraph.description")
 	move("server.seo.twitter.site", "server.seo.twitter_handle")
 	remove("server.seo.enabled")
 	remove("server.seo.sitemap.enabled")
 	remove("server.seo.feed.enabled")
-	move("server.branding.logo_url", "server.branding.logo")
-	move("server.branding.favicon_url", "server.branding.favicon")
+	move("server.seo", "seo")
+	move("server.branding.logo_url", "branding.logo")
+	move("server.branding.favicon_url", "branding.favicon")
 	move("server.branding.primary_color", "web.ui.accent")
 	if footer := configPathValue(document, "server.branding.footer_text"); footer != nil {
 		if migrated := legacyFooter(footer); migrated != nil {
-			moveNode("server.branding.content.footer", migrated)
+			moveNode("branding.content.footer", migrated)
 		}
 		remove("server.branding.footer_text")
 	}
 	remove("server.branding.theme_color")
 	remove("server.branding.source_code_url")
-	move("web.favicon_url", "server.branding.favicon")
-	move("web.ui.favicon", "server.branding.favicon")
-	move("web.ui.logo", "server.branding.logo")
+	move("web.favicon_url", "branding.favicon")
+	move("web.ui.favicon", "branding.favicon")
+	move("web.ui.logo", "branding.logo")
 	if footer := configPathValue(document, "web.footer.custom_html"); footer != nil {
 		body := cloneYAMLNode(footer)
-		if moveNode("server.branding.content.footer", &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}) {
-			moveNode("server.branding.content.footer.format", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "html"})
-			moveNode("server.branding.content.footer.body", body)
+		if moveNode("branding.content.footer", &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}) {
+			moveNode("branding.content.footer.format", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "html"})
+			moveNode("branding.content.footer.body", body)
 		}
 		remove("web.footer.custom_html")
 	}
 	for _, page := range []string{"about", "privacy", "terms"} {
 		oldPath := "server.pages." + page + ".content"
 		if body := configPathValue(document, oldPath); body != nil {
-			target := "server.branding.content." + page
+			target := "branding.content." + page
 			if moveNode(target, &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}) {
 				moveNode(target+".format", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "md"})
 				moveNode(target+".body", body)
@@ -388,7 +437,119 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 	} {
 		remove(prefix)
 	}
+	move("server.pidfile", "server.pid")
+	for _, legacySection := range []string{"notifications", "contact", "trusted_proxies", "backup"} {
+		section := configPathValue(document, "server."+legacySection)
+		if section == nil {
+			continue
+		}
+		switch legacySection {
+		case "notifications":
+			runtimeNotifyToCanonical(section)
+		case "contact":
+			runtimeContactToCanonical(section)
+		case "trusted_proxies":
+			moveYAMLChild(section, "additional", "trusted")
+			moveYAMLChild(section, "client_ip_header", "ip_header")
+		case "backup":
+			moveYAMLChild(section, "encryption_password", "encryption.password")
+		}
+	}
+	for legacySection, canonicalSection := range map[string]string{
+		"config": "config", "data": "data", "search": "search", "engines": "engines",
+		"database": "db", "db": "db", "scheduler": "scheduler", "web": "web",
+		"output": "output", "cli": "cli", "branding": "branding", "seo": "seo",
+		"privacy": "privacy", "import": "import", "third_party": "third_party",
+		"user": "user", "users": "user", "org": "org", "orgs": "org",
+		"proxy_chains": "proxy.chains",
+		"cache": "cache", "ssl": "ssl", "compression": "compression",
+		"security": "security", "compliance": "compliance", "restore": "restore", "backup": "backup",
+		"maintenance": "maintenance", "update": "update", "debug": "debug",
+		"healthz": "healthz", "geoip": "geoip", "contact": "contact",
+		"tracking": "tracking", "tor": "tor", "i2p": "i2p",
+		"notifications": "notify", "pages": "page", "tokens": "token",
+		"trusted_proxies": "proxy", "url_detection": "url_detection", "i18n": "i18n",
+	} {
+		move("server."+legacySection, canonicalSection)
+	}
+	for _, legacySection := range []string{"rate_limit", "limits"} {
+		move("server."+legacySection, "limit")
+	}
+	if legacyLogs := configPathValue(document, "server.logs"); legacyLogs != nil {
+		canonicalizeLegacyLogFields(legacyLogs)
+		changed = canonicalizeLegacyLokiFromLogs(document) || changed
+		move("server.logs", "log")
+	}
+	if legacyMetrics := configPathValue(document, "server.metrics"); legacyMetrics != nil {
+		canonicalizeLegacyMetrics(legacyMetrics)
+		move("server.metrics", "metrics")
+	}
 	return changed, nil
+}
+
+func canonicalizeLegacyLogFields(node *yaml.Node) {
+	for _, kind := range []string{"access", "server", "error", "audit", "security", "debug"} {
+		for _, rename := range []struct{ old, new string }{{"format", "type"}, {"filename", "file"}} {
+			moveYAMLChild(node, kind+"."+rename.old, kind+"."+rename.new)
+		}
+	}
+}
+
+func canonicalizeLegacyLokiFromLogs(document *yaml.Node) bool {
+	changed := false
+	for _, prefix := range []string{"server.logs.remote.loki", "server.logs.loki"} {
+		for _, rename := range []struct{ old, new string }{
+			{"push_url", "url"}, {"tenant_id", "tenant"},
+			{"auth.bearer_token", "token.push"}, {"auth.username", "username"},
+			{"auth.password", "password"}, {"labels.environment", "environment"},
+		} {
+			oldPath := prefix + "." + rename.old
+			if configPathValue(document, oldPath) != nil {
+				moveYAMLChild(document, oldPath, "metrics.loki."+rename.new)
+				changed = true
+			}
+		}
+		for _, key := range []string{"enabled", "debug", "url", "tenant", "username", "password", "environment", "token.push"} {
+			oldPath := prefix + "." + key
+			if configPathValue(document, oldPath) != nil {
+				moveYAMLChild(document, oldPath, "metrics.loki."+key)
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+func canonicalizeLegacyMetrics(node *yaml.Node) {
+	for _, service := range []string{"prometheus", "grafana", "loki"} {
+		oldPath := "auth.tokens." + service
+		newPath := ""
+		if service == "loki" {
+			newPath = "loki.token.pull"
+		} else {
+			newPath = service + ".token"
+		}
+		moveYAMLChild(node, oldPath, newPath)
+	}
+	for _, rename := range []struct{ old, new string }{
+		{"loki.push_url", "loki.url"}, {"loki.tenant_id", "loki.tenant"},
+		{"loki.auth.bearer_token", "loki.token.push"}, {"loki.auth.username", "loki.username"},
+		{"loki.auth.password", "loki.password"}, {"loki.labels.environment", "loki.environment"},
+		{"auth.allow_unauthenticated", "allow_unauthenticated"},
+	} {
+		moveYAMLChild(node, rename.old, rename.new)
+	}
+}
+
+func moveYAMLChild(node *yaml.Node, oldPath, newPath string) {
+	value := configPathValue(node, oldPath)
+	if value == nil {
+		return
+	}
+	if configPathValue(node, newPath) == nil {
+		setConfigPath(node, newPath, cloneYAMLNode(value))
+	}
+	removeConfigPath(node, oldPath)
 }
 
 func higherPrecedenceConfigPaths(paths []string) (map[string]struct{}, error) {
@@ -424,12 +585,15 @@ func collectConfigPaths(node *yaml.Node, prefix string, paths map[string]struct{
 			path = prefix + "." + path
 		}
 		paths[path] = struct{}{}
+		paths[canonicalConfigPath(path)] = struct{}{}
 		collectConfigPaths(value, path, paths)
 	}
 }
 
 func hasHigherPrecedenceConfigPath(paths map[string]struct{}, target string) bool {
+	target = canonicalConfigPath(target)
 	for path := range paths {
+		path = canonicalConfigPath(path)
 		if path == target || strings.HasPrefix(path, target+".") {
 			return true
 		}
@@ -549,20 +713,21 @@ func migrateLegacyEncryptedDNSCredentials(document *yaml.Node, encryptionKey str
 }
 
 func migrateSchedulerTaskKeys(document *yaml.Node) bool {
-	tasks := configPathValue(document, "server.scheduler.tasks")
+	changed := migrateLegacySchedulerSection(document)
+	tasks := configPathValue(document, "scheduler")
 	if tasks == nil || tasks.Kind != yaml.MappingNode {
-		return false
+		return changed
 	}
 	defaultDocument := &yaml.Node{}
 	if err := defaultDocument.Encode(DefaultServerConfig()); err != nil {
-		return false
+		return changed
 	}
-	defaultTasks := configPathValue(defaultDocument, "server.scheduler.tasks")
-	changed := false
+	defaultTasks := configPathValue(defaultDocument, "scheduler")
+	knownTasks := schedulerTaskNameSet()
 	for taskIndex := 0; taskIndex+1 < len(tasks.Content); taskIndex += 2 {
 		taskName := tasks.Content[taskIndex].Value
 		task := tasks.Content[taskIndex+1]
-		if task.Kind != yaml.MappingNode {
+		if !knownTasks[taskName] || task.Kind != yaml.MappingNode {
 			continue
 		}
 		allowed := map[string]bool{"enabled": true, "schedule": true, "retry_on_fail": true, "retry_delay": true, "timeout": true}
@@ -574,7 +739,7 @@ func migrateSchedulerTaskKeys(document *yaml.Node) bool {
 			}
 			keyIndex += 2
 		}
-		if defaultTask := mappingValue(defaultTasks, taskName); defaultTask != nil && yamlNodesEqual(task, defaultTask) {
+		if defaultTask := mappingValue(defaultTasks, taskName); defaultTask != nil && schedulerTaskMatchesDefaults(task, defaultTask) {
 			tasks.Content = append(tasks.Content[:taskIndex], tasks.Content[taskIndex+2:]...)
 			taskIndex -= 2
 			changed = true
@@ -589,8 +754,82 @@ func migrateSchedulerTaskKeys(document *yaml.Node) bool {
 	return changed
 }
 
+func migrateLegacySchedulerSection(document *yaml.Node) bool {
+	changed := false
+	legacy := configPathValue(document, "server.scheduler")
+	if legacy != nil && legacy.Kind == yaml.MappingNode {
+		for _, key := range []string{"timezone", "catch_up_window"} {
+			if value := mappingValue(legacy, key); value != nil {
+				moveConfigNode(document, "scheduler."+key, value)
+				removeMappingKey(legacy, key)
+				changed = true
+			}
+		}
+		if oldTasks := mappingValue(legacy, "tasks"); oldTasks != nil && oldTasks.Kind == yaml.MappingNode {
+			known := schedulerTaskNameSet()
+			for index := 0; index+1 < len(oldTasks.Content); {
+				name, value := oldTasks.Content[index].Value, oldTasks.Content[index+1]
+				if known[name] {
+					moveConfigNode(document, "scheduler."+name, value)
+					oldTasks.Content = append(oldTasks.Content[:index], oldTasks.Content[index+2:]...)
+					changed = true
+					continue
+				}
+				index += 2
+			}
+			if len(oldTasks.Content) == 0 {
+				removeMappingKey(legacy, "tasks")
+			}
+		}
+		if len(legacy.Content) > 0 {
+			slog.Warn("unknown legacy scheduler settings preserved in migration backup", "config_key", "server.scheduler")
+		}
+		removeConfigPath(document, "server.scheduler")
+	}
+	canonical := configPathValue(document, "scheduler")
+	if canonical == nil || canonical.Kind != yaml.MappingNode {
+		return changed
+	}
+	if wrapped := mappingValue(canonical, "tasks"); wrapped != nil && wrapped.Kind == yaml.MappingNode {
+		known := schedulerTaskNameSet()
+		for index := 0; index+1 < len(wrapped.Content); {
+			name, value := wrapped.Content[index].Value, wrapped.Content[index+1]
+			if known[name] {
+				moveConfigNode(document, "scheduler."+name, value)
+				wrapped.Content = append(wrapped.Content[:index], wrapped.Content[index+2:]...)
+				changed = true
+				continue
+			}
+			slog.Warn("unknown legacy scheduler task preserved in migration backup", "task", name)
+			wrapped.Content = append(wrapped.Content[:index], wrapped.Content[index+2:]...)
+			changed = true
+		}
+		if len(wrapped.Content) == 0 {
+			removeMappingKey(canonical, "tasks")
+			changed = true
+		}
+	}
+	return changed
+}
+
+func schedulerTaskMatchesDefaults(task, defaults *yaml.Node) bool {
+	if task == nil || defaults == nil {
+		return false
+	}
+	if task.Kind != yaml.MappingNode || defaults.Kind != yaml.MappingNode {
+		return yamlNodesEqual(task, defaults)
+	}
+	for index := 0; index+1 < len(task.Content); index += 2 {
+		defaultValue := mappingValue(defaults, task.Content[index].Value)
+		if defaultValue == nil || !schedulerTaskMatchesDefaults(task.Content[index+1], defaultValue) {
+			return false
+		}
+	}
+	return true
+}
+
 func schedulerTaskNameSet() map[string]bool {
-	encoded, err := yaml.Marshal(DefaultServerConfig().Server.Scheduler.Tasks)
+	encoded, err := yaml.Marshal(DefaultServerConfig().Scheduler)
 	if err != nil {
 		return nil
 	}
@@ -604,7 +843,10 @@ func schedulerTaskNameSet() map[string]bool {
 		return known
 	}
 	for index := 0; index+1 < len(root.Content); index += 2 {
-		known[root.Content[index].Value] = true
+		name := root.Content[index].Value
+		if name != "timezone" && name != "catch_up_window" {
+			known[name] = true
+		}
 	}
 	return known
 }
@@ -811,7 +1053,8 @@ func (c *ServerConfig) ImportLegacyAppSecrets(ctx context.Context, db *database.
 		"encryption_key_previous_expires",
 	}
 	for _, name := range secretNames {
-		path := "server.security." + name
+		path := "security." + name
+		legacyPath := "server.security." + name
 		databaseName := name
 		if name == "encryption_key_previous_expires" || name == "installation_secret_previous_expires" {
 			databaseName = database.SecretEncryptionKeyPreviousUntil
@@ -821,7 +1064,11 @@ func (c *ServerConfig) ImportLegacyAppSecrets(ctx context.Context, db *database.
 		}
 		secret, err := database.GetSecret(ctx, db, databaseName)
 		if errors.Is(err, sql.ErrNoRows) {
-			if value := strings.TrimSpace(c.legacyAppSecretValues[path]); value != "" {
+			value := strings.TrimSpace(c.legacyAppSecretValues[path])
+			if value == "" {
+				value = strings.TrimSpace(c.legacyAppSecretValues[legacyPath])
+			}
+			if value != "" {
 				if err := database.SetAppSecretValue(ctx, db, databaseName, value); err != nil {
 					return err
 				}
@@ -873,6 +1120,7 @@ func (c *ServerConfig) ImportLegacyAppSecrets(ctx context.Context, db *database.
 		changed := false
 		for _, name := range secretNames {
 			changed = removeConfigPath(document, "server.security."+name) || changed
+			changed = removeConfigPath(document, "security."+name) || changed
 		}
 		if changed {
 			if err := writeYAMLAtomic(sourcePath, document, ".legacy-secret-*"); err != nil {

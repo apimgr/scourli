@@ -240,13 +240,32 @@ jobs:
         with:
           subject-path: binaries/${{ env.PROJECTNAME }}-*
 
+      - name: Generate release notes
+        run: |
+          git fetch --quiet --tags --unshallow 2>/dev/null || git fetch --quiet --tags
+          PREV="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${{ env.RELEASE_TAG }}^" 2>/dev/null || true)"
+          RANGE="${PREV:+$PREV..}${{ env.RELEASE_TAG }}"
+          {
+            echo "## Changes"
+            git log --no-merges --format='- %s (%h)' "$RANGE"
+            BREAKING="$(git log --no-merges --format='- %s (%h)' --grep='BREAKING CHANGE' "$RANGE")"
+            echo; echo "## Breaking changes"; echo "${BREAKING:-None.}"
+          } > release-notes.md
+
+      - name: Guard generated text
+        run: |
+          if grep -nE '\$\{|\{\{|\{(project_name|project_org|version)\}' release-notes.md; then
+            echo "::error::release-notes.md still contains an unexpanded variable or placeholder. Build it with shell-expanded values."
+            exit 1
+          fi
+
       - name: Create Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: v${{ env.VERSION }}
           files: binaries/*
-          generate_release_notes: true
+          body_path: release-notes.md
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITEA_TOKEN }}

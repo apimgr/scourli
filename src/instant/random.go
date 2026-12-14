@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -60,7 +61,7 @@ func (h *RandomHandler) HandleInstantQuery(ctx context.Context, query string) (*
 			Type:    AnswerTypeRandom,
 			Query:   query,
 			Title:   "Coin Flip",
-			Content: fmt.Sprintf(`<div class="random-result" data-random-kind="coin"><strong class="random-value">%s</strong> <button type="button" data-action="roll-again">Roll again</button></div>`, result),
+			Content: fmt.Sprintf(`<div class="random-result" data-random-kind="coin"><strong class="random-value">%s</strong> <a href="?q=%s" data-action="roll-again">Roll again</a></div>`, result, url.QueryEscape(query)),
 			Data:    map[string]interface{}{"result": result},
 		}, nil
 	}
@@ -108,7 +109,7 @@ func (h *RandomHandler) HandleInstantQuery(ctx context.Context, query string) (*
 			Type:    AnswerTypeRandom,
 			Query:   query,
 			Title:   fmt.Sprintf("Roll %dd%d", diceCount, sides),
-			Content: fmt.Sprintf(`<div class="random-result" data-random-kind="dice" data-count="%d" data-min="1" data-max="%d"><strong class="random-value">%s</strong> <button type="button" data-action="roll-again">Roll again</button></div>`, diceCount, sides, resultText),
+			Content: fmt.Sprintf(`<div class="random-result" data-random-kind="dice" data-count="%d" data-min="1" data-max="%d"><strong class="random-value">%s</strong> <a href="?q=%s" data-action="roll-again">Roll again</a></div>`, diceCount, sides, resultText, url.QueryEscape(query)),
 			Data:    map[string]interface{}{"result": total, "rolls": rolls, "sides": sides},
 		}, nil
 	}
@@ -146,7 +147,7 @@ func (h *RandomHandler) HandleInstantQuery(ctx context.Context, query string) (*
 		Type:    AnswerTypeRandom,
 		Query:   query,
 		Title:   fmt.Sprintf("Random Number (%d-%d)", min, max),
-		Content: fmt.Sprintf(`<div class="random-result" data-random-kind="number" data-min="%d" data-max="%d"><strong class="random-value">%d</strong> <button type="button" data-action="roll-again">Roll again</button></div>`, min, max, result),
+		Content: fmt.Sprintf(`<div class="random-result" data-random-kind="number" data-min="%d" data-max="%d"><strong class="random-value">%d</strong> <a href="?q=%s" data-action="roll-again">Roll again</a></div>`, min, max, result, url.QueryEscape(query)),
 		Data:    map[string]interface{}{"result": result, "min": min, "max": max},
 	}, nil
 }

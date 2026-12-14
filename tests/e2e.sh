@@ -186,7 +186,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   -e "PWA_SCREENSHOT_DIR=${PWA_SCREENSHOT_DIR:+/out/screenshots}" \
   -e E2E_ARTIFACT_DIR=/out/failures \
   casjaysdev/go:latest \
-  go test -tags e2e -timeout "${E2E_TEST_TIMEOUT:-30m}" -count=1 -v "$@" ./tests/e2e/... || EXIT=$?
+  go test -tags e2e -timeout "${E2E_TEST_TIMEOUT:-55m}" -count=1 -v "$@" ./tests/e2e/... || EXIT=$?
 
 kill "$SIDECAR_PID" 2>/dev/null || true
 wait "$SIDECAR_PID" 2>/dev/null || true

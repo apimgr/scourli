@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "موڈ",
+    "banner_running_as_label": "اس اکاؤنٹ کے تحت چل رہا ہے",
+    "banner_listening_label": "سن رہا ہے",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "ٹوکن",
+    "banner_shown_once": "صرف ایک بار دکھایا گیا",
+    "banner_started_label": "شروع ہونے کا وقت",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "ur",
     "name": "Urdu",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "شامل کریں",
     "save": "محفوظ کریں",
     "cancel": "منسوخ",
     "delete": "حذف کریں",
@@ -109,6 +121,8 @@
     "recovery_code": "بازیابی کوڈ"
   },
   "search": {
+    "more_results_error": "مزید نتائج لوڈ نہیں ہو سکے۔ جاری رکھنے کے لیے صفحہ روابط استعمال کریں۔",
+    "related_title": "متعلقہ تلاشیں",
     "placeholder": "ویب پر تلاش کریں...",
     "button": "تلاش",
     "results": "نتائج",
@@ -233,6 +247,9 @@
     "prev_page": "پچھلا"
   },
   "preferences": {
+    "custom_bang_storage_failed": "یہ براؤزر حسبِ ضرورت شارٹ کٹ محفوظ نہیں کر سکا۔ سائٹ کی اسٹوریج ترتیبات دیکھ کر دوبارہ کوشش کریں۔",
+    "custom_bang_updated": "حسبِ ضرورت شارٹ کٹ اپ ڈیٹ ہو گیا۔",
+    "custom_bang_invalid": "{query} پر مشتمل درست HTTP یا HTTPS URL سانچہ درج کریں۔",
     "title": "ترجیحات",
     "general": "عمومی",
     "interface": "انٹرفیس",
@@ -337,7 +354,6 @@
     "custom_css_label": "اسٹائل شیٹ",
     "custom_css_limit": "زیادہ سے زیادہ 64 حروف۔ حسب ضرورت CSS ترجیحات کی برآمد میں شامل ہے۔",
     "engines_help": "ہر زمرے کے لیے تلاش کے انجن منتخب کریں۔ اس سرور پر دستیاب نہ ہونے والے فراہم کنندگان منتخب نہیں کیے جا سکتے۔",
-    "engines_order_help": "ترجیحی ترتیب بدلنے کے لیے انجن کھینچیں۔",
     "owner_tokens": {
       "heading": "مالک کے ٹوکن",
       "never": "کبھی نہیں",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "بحالی کی کوششیں",
     "last_attempt": "آخری کوشش",
     "next_attempt": "اگلی کوشش",
-    "degraded_reasons": "خرابی کی وجوہات",
+    "degraded_reasons_title": "خرابی کی وجوہات",
     "degraded_reason_label": "وجہ",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "سرور آپریٹر ٹوکن درست نہیں ہے۔",
-      "secrets_unreadable": "سیکرٹس فائل پڑھی نہیں جا سکی۔"
+      "secrets_unreadable": "سیکرٹس فائل پڑھی نہیں جا سکی۔",
+      "config_conflict": "متضاد پرانی ترتیب کی کنجیوں کو محفوظ رکھا گیا۔"
     }
   },
   "widgets_ui": {
+    "unavailable": "یہ ویجٹ فی الحال دستیاب نہیں۔",
+    "quicklinks_url": "ویب سائٹ کا URL",
+    "quicklinks_storage_error": "یہ براؤزر لنک محفوظ نہیں کر سکا۔ سائٹ کی اسٹوریج ترتیبات دیکھ کر دوبارہ کوشش کریں۔",
+    "quicklinks_invalid": "درست HTTP یا HTTPS URL درج کریں۔",
+    "order_saved": "ویجٹس کی ترتیب محفوظ ہو گئی۔",
+    "order_error": "ویجٹس کی ترتیب محفوظ نہیں ہو سکی۔ موجودہ ترتیب تبدیل نہیں ہوئی۔",
+    "no_data": "اس ویجٹ کے لیے کوئی ڈیٹا دستیاب نہیں۔",
+    "move_up": "ویجٹ نیچے منتقل کریں",
+    "move_down": "ویجٹ اوپر منتقل کریں",
+    "javascript_required": "ویجٹس کو JavaScript درکار ہے؛ تلاش کا فارم اس کے بغیر بھی دستیاب ہے۔",
+    "calculator_invalid": "درست حسابی اظہار درج کریں۔",
+    "calculate": "حساب کریں",
     "wikipedia_search_placeholder": "Wikipedia میں تلاش کریں...",
     "wikipedia_enter_topic": "تلاش کے لیے موضوع درج کریں",
     "wikipedia_read_more": "مزید پڑھیں",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "کیلیفورنیا کنزیومر پرائیویسی ایکٹ (CCPA) کے تحت، آپ اپنی ذاتی معلومات کی فروخت سے انکار کر سکتے ہیں۔ آپ کا انتخاب اس ڈیوائس پر یاد رکھا جاتا ہے۔",
     "ccpa_opt_out_status_active": "آپ نے اس ڈیوائس پر اپنی ذاتی معلومات کی فروخت سے انکار کر دیا ہے۔",
     "ccpa_opt_out_button": "میری ذاتی معلومات فروخت نہ کریں",
-    "ccpa_opt_in_button": "میری ذاتی معلومات کی فروخت کی اجازت دیں"
+    "ccpa_opt_in_button": "میری ذاتی معلومات کی فروخت کی اجازت دیں",
+    "cookies": {
+      "essential": "سائٹ کے کام کے لیے ضروری ہیں، جن میں مالک کی کوکی، سیکیورٹی ٹوکن اور آپ کی رضامندی کا انتخاب شامل ہے۔",
+      "preferences": "یہ تھیم، زبان، اکائیوں، فونٹ کے سائز اور انٹرفیس کی ترجیحات جیسی ترتیبات یاد رکھتے ہیں۔",
+      "analytics": "یہ ہمیں سمجھنے میں مدد دیتے ہیں کہ زائرین سائٹ کیسے استعمال کرتے ہیں۔",
+      "analytics_suffix_not_sold": "تجزیاتی ڈیٹا کو گمنام بنایا جاتا ہے، صرف سروس کو سمجھنے اور بہتر بنانے کے لیے استعمال ہوتا ہے، اور کبھی فروخت نہیں کیا جاتا۔",
+      "analytics_suffix_sold": "تجزیاتی ڈیٹا اس پالیسی میں بیان کردہ تیسرے فریق کے شراکت داروں کے ساتھ شیئر یا فروخت کیا جا سکتا ہے۔"
+    },
+    "consent": {
+      "message": "ضروری کوکیز ہمیشہ فعال رہتی ہیں۔ ترجیحات اور تجزیات کی اختیاری کوکیز آپ کی منظوری تک بند رہتی ہیں۔",
+      "policy_label": "رازداری کی پالیسی",
+      "accept": "قبول",
+      "decline": "مسترد",
+      "preferences": "ترجیحات"
+    }
   },
   "terms": {
     "last_updated": "آخری بار اپ ڈیٹ کیا گیا: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "رازداری کی درخواست جمع کریں"
   },
   "pwa": {
+    "offline_message": "آپ آف لائن ہیں۔ سائٹ نے جواب نہیں دیا۔",
     "update_available": "نیا ورژن دستیاب ہے",
     "update_now": "ابھی اپ ڈیٹ کریں",
     "update_later": "بعد میں",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "ڈیٹا بیس بحال ہو گیا - {app_name}",
-        "body": "ریموٹ ڈیٹا بیس دوبارہ دستیاب ہے اور مقامی آئینہ ہم وقت ہو گیا ہے۔\n\nتعطل کا دورانیہ: {duration}\nدوبارہ چلائی گئی مقامی تحریریں: {replayed_writes}\nریموٹ ڈیٹا بیس سے برقرار تنازعات: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "ریموٹ ڈیٹا بیس دوبارہ دستیاب ہے اور مقامی آئینہ ہم وقت ہو گیا ہے۔\n\nمسئلہ شروع ہوا: {since}\nتعطل کا دورانیہ: {duration}\nدوبارہ چلائی گئی مقامی تحریریں: {replayed}\nریموٹ ڈیٹا بیس سے برقرار تنازعات: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "سرور بحال ہو گیا - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "SSL سرٹیفکیٹ کی میعاد ختم ہو رہی ہے - {app_name}",
-        "body": "SSL سرٹیفکیٹ کی میعاد ختم ہو رہی ہے۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\n{domain} کے لیے آپ کا SSL سرٹیفکیٹ جلد ہی ختم ہو رہا ہے۔\n\nڈومین: {domain}\nاس میں میعاد ختم ہو جائے گی: {expires_in}\nمیعاد ختم ہونے کی تاریخ: {expiry_date}\n\nبلا تعطل محفوظ کنکشنز کو یقینی بنانے کے لیے براہ کرم اپنے سرٹیفکیٹ کی میعاد ختم ہونے سے پہلے اس کی تجدید کریں۔\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL سرٹیفکیٹ کی میعاد ختم ہو رہی ہے۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\n{certificate_domain} کے لیے آپ کا SSL سرٹیفکیٹ جلد ہی ختم ہو رہا ہے۔\n\nڈومین: {certificate_domain}\nاس میں میعاد ختم ہو جائے گی: {expires_in}\nمیعاد ختم ہونے کی تاریخ: {expiry_date}\n\nبلا تعطل محفوظ کنکشنز کو یقینی بنانے کے لیے براہ کرم اپنے سرٹیفکیٹ کی میعاد ختم ہونے سے پہلے اس کی تجدید کریں۔\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "SSL کی تجدید ناکام ہو گئی - {app_name}",
-        "body": "SSL سرٹیفکیٹ کی تجدید ناکام ہو گئی۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\nآپ کے SSL سرٹیفکیٹ کی تجدید کی کوشش ناکام ہو گئی ہے۔\n\nڈومین: {domain}\nخرابی: {error}\nمیعاد ختم ہونے تک دن: {days_left}\nاگلی دوبارہ کوشش کریں: {next_retry}\n\nبراہ کرم اپنی DNS-01 چیلنج کنفیگریشن اور سرٹیفکیٹ فراہم کنندہ کی اسناد چیک کریں۔\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL سرٹیفکیٹ کی تجدید ناکام ہو گئی۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\nآپ کے SSL سرٹیفکیٹ کی تجدید کی کوشش ناکام ہو گئی ہے۔\n\nڈومین: {certificate_domain}\nخرابی: {error}\nمیعاد ختم ہونے تک دن: {days_left}\nاگلی دوبارہ کوشش کریں: {next_retry}\n\nبراہ کرم اپنی DNS-01 چیلنج کنفیگریشن اور سرٹیفکیٹ فراہم کنندہ کی اسناد چیک کریں۔\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "SSL سرٹیفکیٹ کی تجدید - {app_name}",
-        "body": "SSL سرٹیفکیٹ کی تجدید کی گئی۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\n{domain} کے لیے آپ کے SSL سرٹیفکیٹ کی کامیابی کے ساتھ تجدید کر دی گئی ہے۔\n\nڈومین: {domain}\nاس وقت تک درست ہے: {valid_until}\n\nآپ کے محفوظ کنکشن بغیر کسی رکاوٹ کے جاری رہیں گے۔\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL سرٹیفکیٹ کی تجدید کی گئی۔\n\nمنجانب: {app_name} ({fqdn})\nوقت: {timestamp}\n\n{certificate_domain} کے لیے آپ کے SSL سرٹیفکیٹ کی کامیابی کے ساتھ تجدید کر دی گئی ہے۔\n\nڈومین: {certificate_domain}\nاس وقت تک درست ہے: {valid_until}\n\nآپ کے محفوظ کنکشن بغیر کسی رکاوٹ کے جاری رہیں گے۔\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "سرور شروع ہوا - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "یہ CLI بہت پرانا ہے؛ سرور کو {version} درکار ہے — اپ گریڈ کے لیے '{binary} --update yes' چلائیں۔",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} تازہ ترین ہے ({version})۔",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit})، {date} کو بنایا گیا",
       "failed_to_initialize_client_92c1a0f91f24": "کلائنٹ شروع کرنے میں ناکامی",
       "total_total_results_page_page_of_pages_c5da60692f79": "کل: {total} نتائج (صفحہ {page} از {pages})",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "ٹھیک ہے",
       "backup_check_pgp_keypair_ok": "  PGP کلیدی جوڑا: ٹھیک ہے",
       "backup_check_pgp_keypair_missing": "  PGP کلیدی جوڑا: اس بیک اپ میں ترتیب نہیں دیا گیا",
-      "help_full": "مینٹیننس کمانڈز:\n\nbackup [file] [--include-ssl] [--include-data] - بیک اپ بنائیں\n                                        اختیاری: کنفیگریشن SSL فائلیں اور ڈیٹا فائلیں شامل کریں\n                                        طے شدہ: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - لائیو ڈیٹا کو بدلے بغیر بیک اپ کی تصدیق کریں\n                                        طے شدہ: {backup_dir} میں تازہ ترین مکمل بیک اپ؛ خفیہ کردہ بیک اپ کے لیے پاس ورڈ پوچھا جائے گا\n\nrestore [backup-file]                 - ٹائپ شدہ تصدیق کے بعد بیک اپ بحال کریں\n                                        سروس بند ہونی چاہیے؛ بحالی کے بعد CLI دریافت کردہ آغاز کی کمانڈ دکھائے گا۔\n                                        بحال شدہ کنفیگریشن لاگو کرنے کے لیے سرور دوبارہ شروع کریں\n\nupdate [cmd]                          - اپ ڈیٹس کا انتظام\n  check                               - دستیاب اپ ڈیٹس چیک کریں\n  yes                                 - اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں\n  branch <name>                       - اپ ڈیٹ برانچ تبدیل کریں (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - ایپلیکیشن موڈ متعین کریں\n  production                          - معمول کا عمل (طے شدہ)\n  development                         - تفصیلی لاگنگ (ڈیبگ اینڈپوائنٹس کے لیے debug پرچم ضروری ہے)\n\nsetup                                 - سرور کنفیگریشن ری سیٹ کریں (صرف پہلی بار یا root کے لیے)\n\npgp <action>                          - PGP کلیدی جوڑے کا انتظام (تفصیلات کے لیے 'pgp help' چلائیں)\n\nsecurity list|show|export|update       - مربوط انکشاف رپورٹس کا انتظام\n\nsecret rotate <name>                  - installation_secret یا encryption_key تبدیل کریں\n\ntoken list|revoke <prefix>            - API ٹوکن فہرست یا منسوخ کریں\ndata export --owner <prefix> [--output FILE] - ایک مالک کا ڈیٹا برآمد کریں\ndata delete --owner <prefix> [--yes]   - مالک اور اس کے وسائل حذف کریں\n\ncompliance report                     - تعمیل کا خلاصہ دکھائیں\nemail test [--to ADDRESS] [--dry-run]  - ای میل ٹیمپلیٹس بھیجیں یا پیش منظر دیکھیں\nscheduler list|show|run|enable|disable|history - طے شدہ کاموں کا انتظام\ntor <action>                           - Tor مخفی سروس کا انتظام\n\nمثالیں:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "مینٹیننس کمانڈز:\n\nbackup [file] [--include-ssl] [--include-data] - بیک اپ بنائیں\n                                        اختیاری: کنفیگریشن SSL فائلیں اور ڈیٹا فائلیں شامل کریں\n                                        طے شدہ: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - لائیو ڈیٹا کو بدلے بغیر بیک اپ کی تصدیق کریں\n                                        طے شدہ: {backup_dir} میں تازہ ترین مکمل بیک اپ؛ خفیہ کردہ بیک اپ کے لیے پاس ورڈ پوچھا جائے گا\n\nrestore [backup-file]                 - ٹائپ شدہ تصدیق کے بعد بیک اپ بحال کریں\n                                        سروس بند ہونی چاہیے؛ بحالی کے بعد CLI دریافت کردہ آغاز کی کمانڈ دکھائے گا۔\n                                        بحال شدہ کنفیگریشن لاگو کرنے کے لیے سرور دوبارہ شروع کریں\n\nupdate [cmd]                          - اپ ڈیٹس کا انتظام\n  check                               - دستیاب اپ ڈیٹس چیک کریں\n  yes                                 - اپ ڈیٹ ڈاؤن لوڈ اور انسٹال کریں\n  branch <name>                       - اپ ڈیٹ برانچ تبدیل کریں (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - ایپلیکیشن موڈ متعین کریں\n  production                          - معمول کا عمل (طے شدہ)\n  development                         - تفصیلی لاگنگ (ڈیبگ اینڈپوائنٹس کے لیے debug پرچم ضروری ہے)\n\nsetup                                 - سرور کنفیگریشن ری سیٹ کریں (صرف پہلی بار یا root کے لیے)\n\npgp <action>                          - PGP کلیدی جوڑے کا انتظام (تفصیلات کے لیے 'pgp help' چلائیں)\n\nsecurity list|show|export|update       - مربوط انکشاف رپورٹس کا انتظام\n\nsecret rotate <name>                  - installation_secret یا encryption_key تبدیل کریں\n\ntoken list|revoke <prefix>            - API ٹوکن فہرست یا منسوخ کریں\ndata export --owner <prefix> [--output FILE] - ایک مالک کا ڈیٹا برآمد کریں\ndata delete --owner <prefix> [--yes]   - مالک اور اس کے وسائل حذف کریں\n\ncompliance report                     - تعمیل کا خلاصہ دکھائیں\nemail test [--to ADDRESS] [--dry-run]  - ای میل ٹیمپلیٹس بھیجیں یا پیش منظر دیکھیں\nscheduler list|show|run|enable|disable|history - طے شدہ کاموں کا انتظام\ntor <action>                           - Tor مخفی سروس کا انتظام\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nمثالیں:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "مالک ٹوکن کا سابقہ درکار ہے",
       "owner_prefix_ambiguous": "مالک ٹوکن کا سابقہ مبہم ہے",
       "owner_prefix_not_found": "فراہم کردہ سابقے سے مطابقت رکھنے والا مالک ٹوکن نہیں ملا",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "سسٹم سروس اکاؤنٹ بنانے میں ناکامی"
     },
     "help": {
-      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --i2p                  Enable the I2P eepsite (default on in application containers)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without restoring it\n                           Configure server.backup.encryption_password in secrets.yml for encryption\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Toggle maintenance mode\n    setup                  Reset configuration to defaults\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/search --data /var/lib/search  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/search"
+      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without restoring it\n                           Configure server.backup.encryption_password in secrets.yml for encryption\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Toggle maintenance mode\n    setup                  Reset configuration to defaults\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/search --data /var/lib/search  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

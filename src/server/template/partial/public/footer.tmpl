@@ -7,7 +7,7 @@
   {{/* Onion address row - per AI.md PART 16 "Default Application Footer": only rendered when Tor is enabled, running, and an address is published */}}
   {{if and .TorEnabled .OnionAddress}}
   <p class="footer-onion">
-    <a class="footer-link" href="{{ path "/server/help" }}#tor-access" aria-label="{{t "about.tor_support_title"}}">🧅</a>
+    <a href="{{ path "/server/help" }}#tor-access" aria-label="{{t "about.tor_support_title"}}">🧅</a>
     <code class="onion-address">{{.OnionAddress}}</code>
     <button type="button" class="copy-btn" data-js-copy data-copy="{{.OnionAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}">📋</button>
   </p>
@@ -15,27 +15,27 @@
 
   {{/* Standard page links - per AI.md PART 16 "Default Application Footer" */}}
   <p class="footer-row">
-    <a class="footer-link" href="{{ path "/server/about" }}">{{t "nav.about"}}</a>
+    <a href="{{ path "/server/about" }}">{{t "nav.about"}}</a>
     <span class="footer-separator">•</span>
-    <a class="footer-link" href="{{ path "/server/privacy" }}">{{t "nav.privacy"}}</a>
+    <a href="{{ path "/server/privacy" }}">{{t "nav.privacy"}}</a>
     <span class="footer-separator">•</span>
-    <a class="footer-link" href="{{ path "/server/help" }}">{{t "nav.help"}}</a>
+    <a href="{{ path "/server/help" }}">{{t "nav.help"}}</a>
     <span class="footer-separator">•</span>
-    <a class="footer-link" href="{{ path "/server/preferences" }}">{{t "preferences.title"}}</a>
+    <a href="{{ path "/server/preferences" }}">{{t "preferences.title"}}</a>
     <span class="footer-separator">•</span>
-    <a class="footer-link" href="{{ path "/server/preferences" }}#language" lang="{{.Lang}}">{{.LangName}}</a>
+    <a href="{{ path "/server/preferences" }}#language" lang="{{.Lang}}">{{.LangName}}</a>
   </p>
 
   {{/* Application branding - per AI.md PART 16 "Default Application Footer" */}}
   <p>
-    {{if .Config.Server.Branding.SourceCodeURL}}<a class="footer-link" href="{{.Config.Server.Branding.SourceCodeURL}}" target="_blank" rel="noopener">{{t "footer.made_with"}}</a>{{else}}{{t "footer.made_with"}}{{end}} ❤️
+    {{if .Config.Branding.SourceCodeURL}}<a href="{{.Config.Branding.SourceCodeURL}}" target="_blank" rel="noopener">{{t "footer.made_with"}}</a>{{else}}{{t "footer.made_with"}}{{end}} ❤️
     <span class="footer-separator">•</span>
     <span>{{version}}</span>
   </p>
 
   {{/* Build stamp - per AI.md PART 16 "Default Application Footer" */}}
   <p class="footer-row">
-    <a class="footer-link" href="{{ path "/server/healthz" }}">{{t "footer.last_update"}} {{.BuildDate}}</a>
+    <a href="{{ path "/server/healthz" }}">{{t "footer.last_update"}} {{.BuildDate}}</a>
   </p>
 </footer>
 {{end}}

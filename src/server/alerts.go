@@ -105,7 +105,9 @@ func (s *Server) takeAlertCreateResultCookie(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		return nil, nil
 	}
-	s.clearAlertCreateResultCookie(w, r)
+	if !isHEADOnlyRequest(r) {
+		s.clearAlertCreateResultCookie(w, r)
+	}
 	parts := strings.Split(cookie.Value, ".")
 	if len(parts) != 3 || parts[0] != "v1" || s.dbManager == nil || s.dbManager.ServerDB() == nil {
 		return nil, errors.New("invalid alert result cookie")
@@ -251,7 +253,7 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 	}
 	viewCard := s.takeOwnerTokenViewCookie(w, r)
 	if identity, ok := s.ownerWebIdentity(w, r, true); ok {
-		if viewCard == "primary" {
+		if viewCard == "primary" && !isHEADOnlyRequest(r) {
 			if token, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, identity.TokenID); revealErr == nil {
 				data.OwnerToken = token
 				w.Header().Set("Cache-Control", "no-store")
@@ -556,7 +558,7 @@ func (s *Server) handleAlertDelete(w http.ResponseWriter, r *http.Request, token
 	// Deleting an alert revokes its accountless access token. Per AI.md PART 11
 	// emit Clear-Site-Data on token revocation so any cached alert data and stored
 	// state for this origin is wiped from the browser.
-	if s.config.Server.Security.Headers.ClearSiteData.OnTokenRevocation {
+	if s.config.Web.Headers.ClearSiteDataOnTokenRevocation {
 		s.setClearSiteData(w, true)
 	}
 	alertRedirectWithMessage(w, r, "/alerts/new", "success", "alerts.deleted_success")

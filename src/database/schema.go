@@ -115,7 +115,7 @@ func applyServerTableNames(statement string, db *DB) string {
 }
 
 // initServerSchema creates all tables for server.db.
-// Per AI.md PART 10: Server tables use srv_ prefix when using libSQL/Turso remote database.
+// Server tables use the canonical remote prefix for every remote driver.
 func initServerSchema(ctx context.Context, db *DB) error {
 	var indexes []string
 
@@ -347,6 +347,7 @@ func initServerSchema(ctx context.Context, db *DB) error {
 			body_enc BLOB NOT NULL,
 			body_alg VARCHAR(16) NOT NULL,
 			contact_enc BLOB,
+			researcher_language VARCHAR(255) NOT NULL DEFAULT 'en',
 			credit_pref VARCHAR(8) NOT NULL DEFAULT 'no',
 			credit_name TEXT,
 			researcher_comment TEXT NOT NULL DEFAULT '',
@@ -502,6 +503,9 @@ func initServerSchema(ctx context.Context, db *DB) error {
 	)
 	for _, stmt := range indexes {
 		if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, stmt); err != nil {
+			if isIndexExistsError(err) {
+				continue
+			}
 			return fmt.Errorf("schema index failed: %w\nSQL: %s", err, stmt)
 		}
 	}
@@ -614,7 +618,7 @@ func migrateOwnerTokenIdentifiers(ctx context.Context, db *DB, table string) err
 	if !hasID {
 		return fmt.Errorf("%s has no id column", table)
 	}
-	if strings.EqualFold(idType, "INTEGER") {
+	if strings.Contains(strings.ToUpper(idType), "INT") {
 		if _, hasLegacyID := columns["legacy_id"]; !hasLegacyID {
 			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `ALTER TABLE `+table+` RENAME COLUMN id TO legacy_id`); err != nil {
 				return fmt.Errorf("preserve legacy integer token IDs: %w", err)
@@ -704,6 +708,7 @@ func ensureSecurityReportColumns(ctx context.Context, db *DB) error {
 		{"body_enc", "BLOB"},
 		{"body_alg", "VARCHAR(16) NOT NULL DEFAULT 'aes-256-gcm'"},
 		{"contact_enc", "BLOB"},
+		{"researcher_language", "VARCHAR(255) NOT NULL DEFAULT 'en'"},
 		{"credit_pref", "VARCHAR(8) NOT NULL DEFAULT 'no'"},
 		{"credit_name", "VARCHAR(120)"},
 		{"researcher_comment", "TEXT NOT NULL DEFAULT ''"},
@@ -716,8 +721,18 @@ func ensureSecurityReportColumns(ctx context.Context, db *DB) error {
 		{"closed_at", "TIMESTAMP"},
 	}
 	for _, column := range columns {
-		if err := ensureColumn(ctx, db, table, column.name, column.definition); err != nil {
+		definition := column.definition
+		needsTimestampBackfill := normalizeDriver(db.driver) == "sqlite" && strings.Contains(definition, "DEFAULT CURRENT_TIMESTAMP")
+		if needsTimestampBackfill {
+			definition = strings.TrimSuffix(strings.TrimSuffix(definition, " NOT NULL DEFAULT CURRENT_TIMESTAMP"), " DEFAULT CURRENT_TIMESTAMP")
+		}
+		if err := ensureColumn(ctx, db, table, column.name, definition); err != nil {
 			return fmt.Errorf("add security report %s column: %w", column.name, err)
+		}
+		if needsTimestampBackfill {
+			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, "UPDATE "+table+" SET "+column.name+" = CURRENT_TIMESTAMP WHERE "+column.name+" IS NULL"); err != nil {
+				return fmt.Errorf("backfill security report %s column: %w", column.name, err)
+			}
 		}
 	}
 	legacy := map[string]bool{}
@@ -925,10 +940,22 @@ func initUsersSchema(ctx context.Context, db *DB) error {
 // ServerTableName returns the prefixed table name for server database queries.
 // Use this helper when building queries to ensure correct prefix is applied.
 func ServerTableName(db *DB, table string) string {
-	if db != nil && db.driver == "libsql" {
+	if db != nil && db.driver != "" && db.driver != "sqlite" {
+		if db.driver == "sqlserver" && isServerTable(table) {
+			return "dbo.srv_" + table
+		}
 		return "srv_" + table
 	}
 	return table
+}
+
+func isServerTable(table string) bool {
+	switch table {
+	case "owners", "scheduler_tasks", "scheduler_history", "update_check_state", "audit_log", "rate_limits", "captcha_challenges", "backups", "api_tokens", "search_stats", "engine_stats", "ip_blocks", "custom_bangs", "search_alerts", "search_alert_results", "qr_shortlinks", "security_reports", "security_thanks", "pgp_keypair", "app_secrets", "token_view_nonces", "server_request_stats_hourly", "server_state":
+		return true
+	default:
+		return false
+	}
 }
 
 // RequestStatsTable returns the prefix-aware server request statistics table.

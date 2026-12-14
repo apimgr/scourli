@@ -232,7 +232,7 @@ html.theme-light,
     --color-success: var(--palette-success);
     --color-success-bg: color-mix(in srgb, var(--palette-success) 12%, transparent);
     --color-error: var(--palette-error);
-    --color-error-bg: color-mix(in srgb, var(--palette-error) 12%, transparent);
+    --color-error-bg: color-mix(in srgb, var(--palette-error) 8%, transparent);
     --color-error-hover: color-mix(in srgb, var(--palette-error) 85%, var(--palette-background));
     --color-warning: var(--palette-warning);
     --color-warning-bg: color-mix(in srgb, var(--palette-warning) 12%, transparent);
@@ -301,19 +301,19 @@ html.theme-light,
         --color-success: var(--palette-success);
         --color-success-bg: color-mix(in srgb, var(--palette-success) 12%, transparent);
         --color-error: var(--palette-error);
-        --color-error-bg: color-mix(in srgb, var(--palette-error) 12%, transparent);
+        --color-error-bg: color-mix(in srgb, var(--palette-error) 8%, transparent);
         --color-error-hover: color-mix(in srgb, var(--palette-error) 85%, var(--palette-background));
         --color-warning: var(--palette-warning);
         --color-warning-bg: color-mix(in srgb, var(--palette-warning) 12%, transparent);
         --color-warning-text: var(--palette-warning);
-        --color-success-text: var(--palette-success);
+        --color-success-text: #116329;
         --color-error-text: var(--palette-error);
         --color-primary: var(--palette-primary);
         --color-primary-bg: color-mix(in srgb, var(--palette-primary) 12%, transparent);
         --color-secondary: var(--palette-secondary);
         --color-info: var(--palette-info);
         --color-info-bg: color-mix(in srgb, var(--palette-info) 12%, transparent);
-        --color-info-text: var(--palette-info);
+        --color-info-text: #0550ae;
         --color-accent: var(--palette-accent);
         --color-on-error: #ffffff;
         --color-shadow: rgba(0, 0, 0, 0.1);
@@ -356,9 +356,15 @@ html {
         --border-width: 1px;
         --tap-target: 2.75rem;
         --opacity-disabled: 0.5;
+        --container-xs: 28rem;
         --container-sm: 40rem;
         --container-md: 56rem;
         --container-lg: 72rem;
+        --container-xl: 87.5rem;
+        --container-aside: 20rem;
+        --container-aside-xl: 24rem;
+        --size-field-short: 10rem;
+        --size-dock-reserve: 12rem;
         --search-swagger-min-block-size: 60vh;
         --size-sm: 2rem;
         --size-md: 2.75rem;
@@ -370,17 +376,22 @@ html {
         --icon-xl: 2rem;
         --icon-hero: 4rem;
     }
+
+    /* md */
+    @media (min-width: 768px) {
+        :root { --size-dock-reserve: 6rem; }
+    }
 }
 
 @layer base {
     svg {
         flex-shrink: 0;
-        max-inline-size: 100%;
+        max-width: 100%;
     }
 
     svg:not([width]):not([height]) {
-        inline-size: var(--icon-md);
-        block-size: var(--icon-md);
+        width: var(--icon-md);
+        height: var(--icon-md);
     }
 }
 
@@ -409,14 +420,14 @@ body {
 }
 
 summary {
-    min-block-size: var(--tap-target);
+    min-height: var(--tap-target);
     cursor: pointer;
 }
 
 a {
     display: inline-block;
-    min-inline-size: var(--tap-target);
-    min-block-size: var(--tap-target);
+    min-width: var(--tap-target);
+    min-height: var(--tap-target);
     vertical-align: middle;
     color: var(--color-info);
     text-decoration: underline;
@@ -425,7 +436,7 @@ a {
 
 /* md */
 @media (min-width: 768px) {
-    a { min-block-size: var(--size-sm); }
+    a { min-height: var(--size-sm); }
 }
 
 a:hover {
@@ -513,7 +524,7 @@ a:hover {
 
     /* Ensure images don't overflow */
     img {
-        max-inline-size: 100% !important;
+        max-width: 100% !important;
     }
 }
 }

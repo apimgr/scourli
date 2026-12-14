@@ -7,7 +7,7 @@
   </header>
   <section class="section-card preferences-section" data-preference-tab="interface" aria-labelledby="search-bangs-heading">
     <h2 class="section-card-title" id="search-bangs-heading">{{t "preferences.search_bangs_heading"}}</h2>
-    <p class="help-text">
+    <p class="form-group-help">
       {{t "preferences.search_bangs_help_prefix"}}
       <code>!g</code> {{t "preferences.search_bangs_help_google"}},
       <code>!w</code> {{t "preferences.search_bangs_help_wikipedia"}}, <code>!yt</code> {{t "preferences.search_bangs_help_youtube"}}.
@@ -38,8 +38,8 @@
 
   <section class="section-card preferences-section" data-preference-tab="interface" aria-labelledby="custom-bangs-heading">
     <h2 class="section-card-title" id="custom-bangs-heading">{{t "preferences.custom_bangs_heading"}}</h2>
-    <p class="help-text">{{t "preferences.custom_bangs_help"}}</p>
-    <noscript><p class="form-help" role="status">{{t "preferences.custom_bangs_js_required"}}</p></noscript>
+    <p class="form-group-help">{{t "preferences.custom_bangs_help"}}</p>
+    <noscript><p class="form-group-help" role="status">{{t "preferences.custom_bangs_js_required"}}</p></noscript>
 
     <div id="custom-bangs-list" class="custom-bangs-list" hidden>
       <div id="custom-bangs-empty-state" class="empty-state">
@@ -48,37 +48,40 @@
         <p class="empty-state-message">{{t "preferences.custom_bangs_help"}}</p>
         <a class="btn btn-primary" href="#add-custom-bang">{{t "preferences.add_custom_bang"}}</a>
       </div>
+      <a class="btn btn-secondary" id="add-custom-bang-link" href="#add-custom-bang">{{t "preferences.add_custom_bang"}}</a>
       <div id="custom-bangs-items"></div>
     </div>
+    <p id="custom-bang-status" class="form-group-help" role="status" aria-live="polite" hidden data-added-label="{{t "preferences.custom_bang_added"}}" data-updated-label="{{t "preferences.custom_bang_updated"}}" data-deleted-label="{{t "preferences.custom_bang_deleted"}}" data-duplicate-label="{{t "preferences.bang_shortcut_exists"}}" data-invalid-label="{{t "preferences.custom_bang_invalid"}}" data-storage-error="{{t "preferences.custom_bang_storage_failed"}}"></p>
+    <template id="custom-bang-item-template"><div class="custom-bang-item"><div class="bang-info"><strong data-bang-name></strong> <code data-bang-shortcut></code><span data-bang-category></span></div><div class="cluster"><button type="button" class="btn btn-secondary" data-bang-edit>{{t "common.edit"}}</button><button type="button" class="btn btn-danger" data-bang-delete>{{t "common.delete"}}</button></div></div></template>
 
     <form id="add-custom-bang" class="add-bang-form" hidden>
-      <h3>{{t "preferences.add_custom_bang"}}</h3>
-      <div class="form-row">
+      <h3 data-bang-form-title>{{t "preferences.add_custom_bang"}}</h3>
+      <div class="form-grid">
         <div class="form-group">
-          <label for="bang-shortcut" class="form-label">{{t "preferences.shortcut_label"}}</label>
-          <input class="form-input" type="text" id="bang-shortcut" name="shortcut" placeholder="{{t "preferences.shortcut_placeholder"}}" required pattern="[-a-zA-Z0-9_]+">
+          <label for="bang-shortcut" class="form-group-label">{{t "preferences.shortcut_label"}}</label>
+          <input class="input" type="text" id="bang-shortcut" name="shortcut" placeholder="{{t "preferences.shortcut_placeholder"}}" required pattern="[a-zA-Z0-9_\x2d]+">
         </div>
         <div class="form-group">
-          <label for="bang-name" class="form-label">{{t "preferences.name_label"}}</label>
-          <input class="form-input" type="text" id="bang-name" name="name" placeholder="{{t "preferences.name_placeholder"}}" required>
+          <label for="bang-name" class="form-group-label">{{t "preferences.name_label"}}</label>
+          <input class="input" type="text" id="bang-name" name="name" placeholder="{{t "preferences.name_placeholder"}}" required>
         </div>
       </div>
       <div class="form-group">
-        <label for="bang-url" class="form-label">{{t "preferences.url_template_label"}}</label>
-        <input class="form-input" type="text" id="bang-url" name="url" inputmode="url" autocomplete="url" placeholder="{{t "preferences.url_template_placeholder"}}" required>
-        <small class="form-help">{{t "preferences.url_template_help_prefix"}} <code>{query}</code> {{t "preferences.url_template_help_suffix"}}</small>
+        <label for="bang-url" class="form-group-label">{{t "preferences.url_template_label"}}</label>
+        <input class="input" type="text" id="bang-url" name="url" inputmode="url" autocomplete="url" placeholder="{{t "preferences.url_template_placeholder"}}" required>
+        <small class="form-group-help">{{t "preferences.url_template_help_prefix"}} <code>{query}</code> {{t "preferences.url_template_help_suffix"}}</small>
       </div>
       <div class="form-group">
-        <label for="bang-category" class="form-label">{{t "search.category"}}</label>
-        <input class="form-input" type="text" id="bang-category" name="category" placeholder="{{t "preferences.category_placeholder"}}" value="custom">
+        <label for="bang-category" class="form-group-label">{{t "search.category"}}</label>
+        <input class="input" type="text" id="bang-category" name="category" placeholder="{{t "preferences.category_placeholder"}}" value="custom">
       </div>
-      <button type="button" class="btn btn-primary">{{t "preferences.add_bang"}}</button>
+      <div class="cluster"><button type="submit" class="btn btn-primary" data-add-label="{{t "preferences.add_bang"}}" data-update-label="{{t "common.save"}}">{{t "preferences.add_bang"}}</button><button type="button" class="btn btn-secondary" data-bang-cancel>{{t "common.cancel"}}</button></div>
     </form>
   </section>
 
   <section class="section-card preferences-section" data-preference-tab="interface" aria-labelledby="add-to-browser-heading">
     <h2 class="section-card-title" id="add-to-browser-heading">{{t "preferences.add_to_browser_heading"}}</h2>
-    <p class="help-text">{{t "preferences.add_to_browser_help"}}</p>
+    <p class="form-group-help">{{t "preferences.add_to_browser_help"}}</p>
 
     <div class="browser-add">
       <p>
@@ -87,12 +90,12 @@
       {{if .ServerURL}}
       <p>
         <strong>{{t "preferences.opensearch_url_label"}}:</strong>
-        <code id="opensearch-url" class="copy-value" tabindex="0">{{.ServerURL}}/opensearch.xml</code>
+        <code id="opensearch-url" class="copy-value" tabindex="0" data-base-url="{{.ServerURL}}/opensearch.xml">{{.ServerURL}}/opensearch.xml</code>
       </p>
       <div class="form-group">
-        <label for="custom-engine-name" class="form-label">{{t "preferences.custom_engine_name_optional"}}</label>
-        <input class="form-input" type="text" id="custom-engine-name" placeholder="{{.Config.Server.Title}}">
-        <button type="button" id="copy-opensearch" class="btn btn-secondary">{{t "preferences.copy_opensearch_url"}}</button>
+        <label for="custom-engine-name" class="form-group-label">{{t "preferences.custom_engine_name_optional"}}</label>
+        <input class="input" type="text" id="custom-engine-name" placeholder="{{.Config.Server.Title}}">
+        <button type="button" id="copy-opensearch" class="btn btn-secondary" data-js-copy data-copy-target="opensearch-url">{{t "preferences.copy_opensearch_url"}}</button>
       </div>
       {{end}}
     </div>

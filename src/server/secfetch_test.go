@@ -231,7 +231,7 @@ func TestSetClearSiteData(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := config.DefaultServerConfig()
-			cfg.Server.Security.Headers.ClearSiteData.ExecutionContexts = tt.execContexts
+			cfg.Web.Headers.ClearSiteDataExecutionContexts = tt.execContexts
 			s := &Server{config: cfg}
 
 			rec := httptest.NewRecorder()

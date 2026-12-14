@@ -86,6 +86,24 @@ func TestContentNegotiationMiddlewareExplicitJSONBeatsHTTPTool(t *testing.T) {
 	}
 }
 
+func TestContentNegotiationTextBrowserGetsPlainAPIRepresentation(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"data":"hello"}`))
+	})
+	request := httptest.NewRequest(http.MethodGet, APIPrefix+"/example", nil)
+	request.Header.Set("User-Agent", "lynx/2.9")
+	request.Header.Set("Accept", "text/html")
+	response := httptest.NewRecorder()
+	(&Handler{}).ContentNegotiationMiddleware(next).ServeHTTP(response, request)
+	if got := response.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/plain") {
+		t.Fatalf("Content-Type = %q, want plain text for API text browser", got)
+	}
+	if got, want := response.Body.String(), "hello\n"; got != want {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+}
+
 func TestContentNegotiationPreservesHandlerTextMedia(t *testing.T) {
 	registry := swagger.NewRouteRegistry()
 	if err := registry.Add(swagger.Route{

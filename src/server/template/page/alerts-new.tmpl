@@ -9,18 +9,18 @@
     <div class="alert alert-success" role="status"><span>{{.Success}}</span></div>
     {{end}}
     {{if .Error}}
-    <div class="alert alert-danger" role="alert"><p>{{.Error}}</p></div>
+    <div class="alert alert-error" role="alert"><p>{{.Error}}</p></div>
     {{end}}
     <form method="POST" action="{{ path "/alerts" }}">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-group">
-        <label for="query" class="form-label">{{t "alerts.search_query_label"}}</label>
-        <input class="form-input" id="query" name="query" type="text" value="{{.Query}}" required>
+        <label for="query" class="form-group-label">{{t "alerts.search_query_label"}}</label>
+        <input class="input" id="query" name="query" type="text" value="{{.Query}}" required>
       </div>
-      <div class="form-row">
+      <div class="form-grid">
         <div class="form-group">
-          <label for="category" class="form-label">{{t "search.category"}}</label>
-          <select class="form-input" id="category" name="category">
+          <label for="category" class="form-group-label">{{t "search.category"}}</label>
+          <select class="input" id="category" name="category">
             <option value="general" {{if eq .Category "general"}}selected{{end}}>{{t "preferences.default_category_general"}}</option>
             <option value="images" {{if eq .Category "images"}}selected{{end}}>{{t "search.categories.images"}}</option>
             <option value="videos" {{if eq .Category "videos"}}selected{{end}}>{{t "search.categories.videos"}}</option>
@@ -34,24 +34,24 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="language" class="form-label">{{t "search.language"}}</label>
-          <input class="form-input" id="language" name="language" type="text" value="{{.Language}}" placeholder="en" autocapitalize="off" spellcheck="false">
+          <label for="language" class="form-group-label">{{t "search.language"}}</label>
+          <input class="input" id="language" name="language" type="text" value="{{.Language}}" placeholder="en" autocapitalize="off" spellcheck="false">
         </div>
         <div class="form-group">
-          <label for="region" class="form-label">{{t "search.region"}}</label>
-          <input class="form-input" id="region" name="region" type="text" value="{{.Region}}" placeholder="us" autocapitalize="off" spellcheck="false">
+          <label for="region" class="form-group-label">{{t "search.region"}}</label>
+          <input class="input" id="region" name="region" type="text" value="{{.Region}}" placeholder="us" autocapitalize="off" spellcheck="false">
         </div>
         <div class="form-group">
-          <label for="safe_search" class="form-label">{{t "search.safe_search"}}</label>
-          <select class="form-input" id="safe_search" name="safe_search">
+          <label for="safe_search" class="form-group-label">{{t "search.safe_search"}}</label>
+          <select class="input" id="safe_search" name="safe_search">
             <option value="0" {{if eq .SafeSearch 0}}selected{{end}}>{{t "search.safe_search_off"}}</option>
             <option value="1" {{if eq .SafeSearch 1}}selected{{end}}>{{t "search.safe_search_moderate"}}</option>
             <option value="2" {{if eq .SafeSearch 2}}selected{{end}}>{{t "search.safe_search_strict"}}</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="frequency" class="form-label">{{t "alerts.frequency_label"}}</label>
-          <select class="form-input" id="frequency" name="frequency">
+          <label for="frequency" class="form-group-label">{{t "alerts.frequency_label"}}</label>
+          <select class="input" id="frequency" name="frequency">
             <option value="immediate" {{if eq .Frequency "immediate"}}selected{{end}}>{{t "admin.settings_page.frequency_immediate"}}</option>
             <option value="daily" {{if eq .Frequency "daily"}}selected{{end}}>{{t "admin.settings_page.frequency_daily"}}</option>
             <option value="weekly" {{if eq .Frequency "weekly"}}selected{{end}}>{{t "admin.settings_page.frequency_weekly"}}</option>
@@ -60,7 +60,7 @@
       </div>
       <fieldset>
         <legend>{{t "alerts.engine_filters_legend"}}</legend>
-        <p class="form-help">{{t "alerts.engine_filters_help"}}</p>
+        <p class="form-group-help">{{t "alerts.engine_filters_help"}}</p>
         <div>
           {{range .AvailableEngines}}
           <label class="check"><input class="check-box" type="checkbox" name="engines" value="{{.Name}}" {{if .Selected}}checked{{end}}><span class="check-indicator" aria-hidden="true"></span><span class="check-label">{{.DisplayName}}</span></label>
@@ -68,10 +68,10 @@
         </div>
       </fieldset>
       <div class="form-group">
-        <label for="email" class="form-label">{{t "alerts.contact_email_label"}}</label>
-        <input class="form-input" id="email" name="email" type="email" required>
+        <label for="email" class="form-group-label">{{t "alerts.contact_email_label"}}</label>
+        <input class="input" id="email" name="email" type="email" required>
         {{if not .EmailEnabled}}
-        <p class="form-help">{{t "alerts.email_unavailable_help"}}</p>
+        <p class="form-group-help">{{t "alerts.email_unavailable_help"}}</p>
         {{end}}
       </div>
       <fieldset>
@@ -83,8 +83,8 @@
         <label class="check"><input class="check-box" type="checkbox" name="deliver_webhook" {{if .DefaultWebhook}}checked{{end}}><span class="check-indicator" aria-hidden="true"></span><span class="check-label">{{t "alerts.delivery_webhook"}}</span></label>
       </fieldset>
       <div class="form-group">
-        <label for="webhook_url" class="form-label">{{t "alerts.webhook_url_label"}}</label>
-        <input class="form-input" id="webhook_url" name="webhook_url" type="url" placeholder="https://example.com/webhooks/search-alerts">
+        <label for="webhook_url" class="form-group-label">{{t "alerts.webhook_url_label"}}</label>
+        <input class="input" id="webhook_url" name="webhook_url" type="url" placeholder="https://example.com/webhooks/search-alerts">
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{{t "alerts.create_title"}}</button>

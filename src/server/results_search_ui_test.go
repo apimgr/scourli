@@ -1,0 +1,138 @@
+package server
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/apimgr/search/src/api"
+	"github.com/apimgr/search/src/model"
+	xhtml "golang.org/x/net/html"
+)
+
+func TestSearchResultsExposeEditableSearchToolbar(t *testing.T) {
+	server := newTestServer(t)
+	results := model.NewSearchResults("cats & dogs", model.CategoryGeneral)
+	results.PerPage = 10
+	request := newHTMLPageRequest(http.MethodGet, "/search?q=cats+%26+dogs&page=3&lang=en&engines=alpha&engines=beta", nil)
+	response := httptest.NewRecorder()
+	server.renderSearchResultsWithInstant(response, request, "cats & dogs", results, "general", nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("render search results: status = %d", response.Code)
+	}
+
+	body := response.Body.String()
+	document, err := xhtml.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse search results: %v", err)
+	}
+	toolbar := findHTMLClassNode(document, "search-results-toolbar")
+	if toolbar == nil {
+		t.Fatal("search results are missing the query-editing toolbar")
+	}
+	form := findHTMLNode(toolbar, "form", "action", "/search")
+	if form == nil {
+		t.Fatal("search results toolbar is missing a same-origin search form")
+	}
+	if method := htmlNodeAttributeValue(form, "method"); method != "GET" {
+		t.Errorf("results search form method = %q, want GET", method)
+	}
+	if role := htmlNodeAttributeValue(form, "role"); role != "search" {
+		t.Errorf("results search form role = %q, want search", role)
+	}
+	query := findHTMLNode(form, "input", "name", "q")
+	if query == nil {
+		t.Fatal("results search form is missing its query input")
+	}
+	if htmlNodeAttributeValue(query, "type") != "search" {
+		t.Errorf("query input type = %q, want search", htmlNodeAttributeValue(query, "type"))
+	}
+	if value := htmlNodeAttributeValue(query, "value"); value != "cats & dogs" {
+		t.Errorf("query input value = %q, want prior query", value)
+	}
+	if findHTMLClassNode(toolbar, "create-alert-link") == nil {
+		t.Error("search results toolbar is missing the create-alert action")
+	}
+	for _, filter := range []string{`name="lang" value="en"`, `name="engines" value="alpha"`, `name="engines" value="beta"`} {
+		if !strings.Contains(body, filter) {
+			t.Errorf("results search form did not preserve active filter %q", filter)
+		}
+	}
+	if strings.Contains(response.Body.String(), `name="page" value="3"`) {
+		t.Error("new query form retained the previous page number")
+	}
+}
+
+func TestHomepageAdvancedSearchIsOutsidePrimarySearchRow(t *testing.T) {
+	server := newTestServer(t)
+	response := httptest.NewRecorder()
+	server.setupRoutes().ServeHTTP(response, newHTMLPageRequest(http.MethodGet, "/", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("render homepage: status = %d", response.Code)
+	}
+
+	document, err := xhtml.Parse(response.Body)
+	if err != nil {
+		t.Fatalf("parse homepage: %v", err)
+	}
+	form := findHTMLClassNode(document, "home-search")
+	if form == nil {
+		t.Fatal("homepage is missing its search form")
+	}
+	searchBox := findHTMLClassNode(form, "search-box")
+	if searchBox == nil {
+		t.Fatal("homepage search form is missing its search box")
+	}
+	primaryRow := findHTMLClassNode(searchBox, "search-form-row")
+	if primaryRow == nil {
+		t.Fatal("homepage search box is missing its primary search row")
+	}
+	advanced := findHTMLClassNode(searchBox, "advanced-search-trigger")
+	if advanced == nil {
+		t.Fatal("homepage search box is missing the advanced-search control")
+	}
+	if advanced.Parent == primaryRow {
+		t.Error("advanced-search control is squeezed into the query and submit row")
+	}
+	submit := findHTMLNode(primaryRow, "button", "type", "submit")
+	if submit == nil {
+		t.Error("primary search row is missing its submit button")
+	}
+}
+
+func TestNoJSSearchFormsRenderInstantAnswerCompletions(t *testing.T) {
+	server := newTestServer(t)
+	server.Handler()
+	csrfToken := setNoJSTestCSRFSecret(t, server)
+	completions := []string{"#calculator", "#weather"}
+
+	homeResponse := httptest.NewRecorder()
+	server.renderNoJSHome(homeResponse, httptest.NewRequest(http.MethodGet, "/", nil), &PageData{
+		Lang:                     "en",
+		CSRFToken:                csrfToken,
+		InstantAnswerCompletions: completions,
+		Homepage:                api.HomepageResponse{Title: "Search", Description: "Search"},
+	})
+	searchResponse := httptest.NewRecorder()
+	server.renderNoJSSearch(searchResponse, httptest.NewRequest(http.MethodGet, "/search?q=fixture", nil), &SearchPageData{
+		PageData: PageData{Lang: "en", CSRFToken: csrfToken, InstantAnswerCompletions: completions},
+		Query:    "fixture",
+		Category: "general",
+		Results:  []model.SearchResult{},
+	})
+
+	for name, body := range map[string]string{
+		"homepage":       homeResponse.Body.String(),
+		"search results": searchResponse.Body.String(),
+	} {
+		if !strings.Contains(body, `list="nojs-search-suggestions"`) {
+			t.Errorf("%s form is missing its server-rendered suggestions list", name)
+		}
+		for _, completion := range completions {
+			if !strings.Contains(body, `value="`+completion+`"`) {
+				t.Errorf("%s form is missing instant-answer completion %q", name, completion)
+			}
+		}
+	}
+}

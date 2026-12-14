@@ -3,7 +3,7 @@
   <header class="page-header">
     <h1 class="page-title">{{t "preferences.title"}}</h1>
     <p class="page-lead">{{t "preferences.subtitle"}}</p>
-    {{if eq .PrivacySignal "gpc"}}<p class="notice notice-info" role="status">{{t "privacy.gpc_signal_notice"}}</p>{{else if eq .PrivacySignal "dnt"}}<p class="notice notice-info" role="status">{{t "privacy.dnt_signal_notice"}}</p>{{end}}
+    {{if eq .PrivacySignal "gpc"}}<p class="alert alert-info" role="status">{{t "privacy.gpc_signal_notice"}}</p>{{else if eq .PrivacySignal "dnt"}}<p class="alert alert-info" role="status">{{t "privacy.dnt_signal_notice"}}</p>{{end}}
   </header>
 
   <form action="{{ path "/server/preferences" }}" method="POST" id="general-settings" class="preferences-form">
@@ -53,8 +53,8 @@
     <section class="section-card preferences-section" id="preferences-settings-section" aria-labelledby="appearance-heading">
       <h2 class="section-card-title" id="appearance-heading">{{t "preferences.appearance_heading"}}</h2>
       <div class="form-group">
-        <label for="theme" class="form-label">{{t "preferences.theme"}}</label>
-        <select class="form-input" id="theme" name="theme">
+        <label for="theme" class="form-group-label">{{t "preferences.theme"}}</label>
+        <select class="input" id="theme" name="theme">
           <option value="dark" {{if eq .Prefs.Theme "dark"}}selected{{end}}>{{t "preferences.theme_dark"}}</option>
           <option value="light" {{if eq .Prefs.Theme "light"}}selected{{end}}>{{t "preferences.theme_light"}}</option>
           <option value="auto" {{if eq .Prefs.Theme "auto"}}selected{{end}}>{{t "preferences.theme_auto"}}</option>
@@ -62,8 +62,8 @@
       </div>
 
       <div id="language" class="form-group">
-        <label for="lang" class="form-label">{{t "preferences.language"}}</label>
-        <select class="form-input" id="lang" name="lang">
+        <label for="lang" class="form-group-label">{{t "preferences.language"}}</label>
+        <select class="input" id="lang" name="lang">
           <option value="" {{if not .LangPinned}}selected{{end}}>{{tf "preferences.language_automatic" "language" .LangName}}</option>
           {{range .AvailableLanguages}}<option value="{{.Code}}" lang="{{.Code}}" {{if and $.LangPinned (eq $.Lang .Code)}}selected{{end}}>{{.NativeName}}</option>{{end}}
         </select>
@@ -74,8 +74,8 @@
       <h2 class="section-card-title" id="application-preferences-heading">{{t "preferences.application_heading"}}</h2>
 
       <div class="form-group">
-        <label for="font-size" class="form-label">{{t "preferences.font_size"}}</label>
-        <select class="form-input" id="font-size" name="search_pref_font_size">
+        <label for="font-size" class="form-group-label">{{t "preferences.font_size"}}</label>
+        <select class="input" id="font-size" name="search_pref_font_size">
           <option value="small" {{if eq .Prefs.FontSize "small"}}selected{{end}}>{{t "preferences.font_size_small"}}</option>
           <option value="medium" {{if eq .Prefs.FontSize "medium"}}selected{{end}}>{{t "preferences.font_size_medium"}}</option>
           <option value="large" {{if eq .Prefs.FontSize "large"}}selected{{end}}>{{t "preferences.font_size_large"}}</option>
@@ -83,8 +83,8 @@
       </div>
 
       <div class="form-group">
-        <label for="results-density" class="form-label">{{t "preferences.results_density"}}</label>
-        <select class="form-input" id="results-density" name="search_pref_results_density">
+        <label for="results-density" class="form-group-label">{{t "preferences.results_density"}}</label>
+        <select class="input" id="results-density" name="search_pref_results_density">
           <option value="compact" {{if eq .Prefs.ResultsDensity "compact"}}selected{{end}}>{{t "preferences.density_compact"}}</option>
           <option value="comfortable" {{if eq .Prefs.ResultsDensity "comfortable"}}selected{{end}}>{{t "preferences.density_comfortable"}}</option>
           <option value="spacious" {{if eq .Prefs.ResultsDensity "spacious"}}selected{{end}}>{{t "preferences.density_spacious"}}</option>
@@ -97,8 +97,8 @@
       </div>
 
       <div class="form-group">
-        <label for="default-category" class="form-label">{{t "preferences.default_category_label"}}</label>
-        <select class="form-input" id="default-category" name="search_pref_category">
+        <label for="default-category" class="form-group-label">{{t "preferences.default_category_label"}}</label>
+        <select class="input" id="default-category" name="search_pref_category">
           <option value="general" {{if eq .Prefs.DefaultCategory "general"}}selected{{end}}>{{t "preferences.default_category_general"}}</option>
           <option value="images" {{if eq .Prefs.DefaultCategory "images"}}selected{{end}}>{{t "help.categories.images.label"}}</option>
           <option value="videos" {{if eq .Prefs.DefaultCategory "videos"}}selected{{end}}>{{t "help.categories.videos.label"}}</option>
@@ -113,8 +113,8 @@
       </div>
 
       <div class="form-group">
-        <label for="safe-search" class="form-label">{{t "search.safe_search"}}</label>
-        <select class="form-input" id="safe-search" name="search_pref_safe_search">
+        <label for="safe-search" class="form-group-label">{{t "search.safe_search"}}</label>
+        <select class="input" id="safe-search" name="search_pref_safe_search">
           <option value="0" {{if eq .Prefs.SafeSearch "0"}}selected{{end}}>{{t "search.safe_search_off"}}</option>
           <option value="1" {{if eq .Prefs.SafeSearch "1"}}selected{{end}}>{{t "search.safe_search_moderate"}}</option>
           <option value="2" {{if eq .Prefs.SafeSearch "2"}}selected{{end}}>{{t "search.safe_search_strict"}}</option>
@@ -122,16 +122,16 @@
       </div>
 
       <div class="form-group">
-        <label for="units" class="form-label">{{t "preferences.units_label"}}</label>
-        <select class="form-input" id="units" name="search_pref_units">
+        <label for="units" class="form-group-label">{{t "preferences.units_label"}}</label>
+        <select class="input" id="units" name="search_pref_units">
           <option value="metric" {{if eq .Prefs.Units "metric"}}selected{{end}}>{{t "preferences.units_metric"}}</option>
           <option value="imperial" {{if eq .Prefs.Units "imperial"}}selected{{end}}>{{t "preferences.units_imperial"}}</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label for="weather-units" class="form-label">{{t "preferences.weather_units"}}</label>
-        <select class="form-input" id="weather-units" name="search_pref_weather_units">
+        <label for="weather-units" class="form-group-label">{{t "preferences.weather_units"}}</label>
+        <select class="input" id="weather-units" name="search_pref_weather_units">
           <option value="auto" {{if eq .Prefs.WeatherUnits "auto"}}selected{{end}}>{{t "preferences.weather_units_global"}}</option>
           <option value="metric" {{if eq .Prefs.WeatherUnits "metric"}}selected{{end}}>{{t "preferences.units_metric"}}</option>
           <option value="imperial" {{if eq .Prefs.WeatherUnits "imperial"}}selected{{end}}>{{t "preferences.units_imperial"}}</option>
@@ -139,8 +139,8 @@
       </div>
 
       <div class="form-group">
-        <label for="results-per-page" class="form-label">{{t "preferences.results_per_page"}}</label>
-        <select class="form-input" id="results-per-page" name="search_pref_results_per_page">
+        <label for="results-per-page" class="form-group-label">{{t "preferences.results_per_page"}}</label>
+        <select class="input" id="results-per-page" name="search_pref_results_per_page">
           <option value="10" {{if eq .Prefs.ResultsPerPage "10"}}selected{{end}}>10</option>
           <option value="20" {{if eq .Prefs.ResultsPerPage "20"}}selected{{end}}>20</option>
           <option value="30" {{if eq .Prefs.ResultsPerPage "30"}}selected{{end}}>30</option>
@@ -203,27 +203,24 @@
 
     <section class="section-card" aria-labelledby="custom-css-heading">
       <h2 class="section-card-title" id="custom-css-heading">{{t "preferences.custom_css_heading"}}</h2>
-      <p class="help-text">{{t "preferences.custom_css_help"}}</p>
+      <p class="form-group-help">{{t "preferences.custom_css_help"}}</p>
       <div class="form-group">
-        <label for="custom-css" class="form-label">{{t "preferences.custom_css_label"}}</label>
-        <textarea class="form-input" id="custom-css" name="search_pref_custom_css" rows="4" maxlength="64" spellcheck="false" autocomplete="off" aria-describedby="custom-css-help">{{.Prefs.CustomCSS}}</textarea>
-        <p class="form-help" id="custom-css-help">{{t "preferences.custom_css_limit"}}</p>
+        <label for="custom-css" class="form-group-label">{{t "preferences.custom_css_label"}}</label>
+        <textarea class="input" id="custom-css" name="search_pref_custom_css" rows="4" maxlength="64" spellcheck="false" autocomplete="off" aria-describedby="custom-css-help">{{.Prefs.CustomCSS}}</textarea>
+        <p class="form-group-help" id="custom-css-help">{{t "preferences.custom_css_limit"}}</p>
       </div>
     </section>
 
     <section class="section-card preferences-section" data-preference-tab="engines" aria-labelledby="engine-preferences-heading">
       <h2 class="section-card-title" id="engine-preferences-heading">{{t "preferences.engines_tab"}}</h2>
-      <p class="help-text">{{t "preferences.engines_help"}}</p>
+      <p class="form-group-help">{{t "preferences.engines_help"}}</p>
       <input type="hidden" name="search_pref_engines_present" value="1" form="general-settings">
-      <input type="hidden" name="search_pref_engine_order_present" value="1" form="general-settings">
-      <input type="hidden" name="search_pref_engine_order" id="search-pref-engine-order" value="{{.Data.engineOrder}}" form="general-settings">
-      <p class="help-text">{{t "preferences.engines_order_help"}}</p>
       <div id="engine-preference-list">
         {{range .Data.preferenceEngines}}
         {{$engineID := .ID}}{{$engineEnabled := .Enabled}}
-        <fieldset class="setting-group" data-engine-id="{{.ID}}" draggable="{{if .Enabled}}true{{else}}false{{end}}">
-          <legend>{{.Name}}{{if not .Enabled}} ({{t "preferences.engine_unavailable"}}){{end}}</legend>
-          <div class="form-row">
+        <fieldset class="setting-group" data-engine-id="{{.ID}}">
+          <legend class="setting-group-legend">{{.Name}}{{if not .Enabled}} ({{t "preferences.engine_unavailable"}}){{end}}</legend>
+          <div class="form-grid">
             {{range .Categories}}
             <label class="check">
               <input class="check-box" type="checkbox" name="search_pref_engine" value="{{$engineID}}:{{.ID}}" form="general-settings" {{if .Checked}}checked{{end}} {{if not $engineEnabled}}disabled{{end}}>
@@ -239,7 +236,7 @@
 
     <section class="section-card preferences-section" data-preference-tab="interface" aria-labelledby="homepage-widgets-heading">
       <h2 class="section-card-title" id="homepage-widgets-heading">{{t "preferences.homepage_widgets_heading"}}</h2>
-      <p class="help-text">{{t "preferences.homepage_widgets_help"}}</p>
+      <p class="form-group-help">{{t "preferences.homepage_widgets_help"}}</p>
 
       {{/* Widget toggles are associated with the general-settings form via
       the form="general-settings" attribute on each checkbox below,
@@ -249,88 +246,49 @@
         because the browser includes form-associated controls in the
         referenced form's POST regardless of DOM position. */}}
       <div class="stack stack-6" id="widget-toggles">
-        <section class="form-row">
-          <h3>{{t "preferences.widget_category_tools"}}</h3>
-          <div class="form-row">
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="clock" form="general-settings" {{if inSlice .EnabledWidgets "clock"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets.clock"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="calculator" form="general-settings" {{if inSlice .EnabledWidgets "calculator"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets.calculator"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="calendar" form="general-settings" {{if inSlice .EnabledWidgets "calendar"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets.calendar"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="converter" form="general-settings" {{if inSlice .EnabledWidgets "converter"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets.unit_converter"}}</span>
-            </label>
+        <section class="stack" aria-labelledby="widget-category-tools">
+          <h3 id="widget-category-tools">{{t "preferences.widget_category_tools"}}</h3>
+          <div class="stack">
+            <div class="toggle"><input id="widget-clock" type="checkbox" name="widget" value="clock" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "clock"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-clock">{{widgetName "clock"}}</label></span></div>
+            <div class="toggle"><input id="widget-calculator" type="checkbox" name="widget" value="calculator" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "calculator"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-calculator">{{widgetName "calculator"}}</label></span></div>
+            <div class="toggle"><input id="widget-calendar" type="checkbox" name="widget" value="calendar" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "calendar"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-calendar">{{widgetName "calendar"}}</label></span></div>
+            <div class="toggle"><input id="widget-converter" type="checkbox" name="widget" value="converter" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "converter"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-converter">{{widgetName "converter"}}</label></span></div>
+            <div class="toggle"><input id="widget-colorpicker" type="checkbox" name="widget" value="colorpicker" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "colorpicker"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-colorpicker">{{widgetName "colorpicker"}}</label></span></div>
+            <div class="toggle"><input id="widget-currency" type="checkbox" name="widget" value="currency" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "currency"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-currency">{{widgetName "currency"}}</label></span></div>
+            <div class="toggle"><input id="widget-timer" type="checkbox" name="widget" value="timer" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "timer"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-timer">{{widgetName "timer"}}</label></span></div>
+            <div class="toggle"><input id="widget-dictionary" type="checkbox" name="widget" value="dictionary" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "dictionary"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-dictionary">{{widgetName "dictionary"}}</label></span></div>
+            <div class="toggle"><input id="widget-ipaddress" type="checkbox" name="widget" value="ipaddress" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "ipaddress"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-ipaddress">{{widgetName "ipaddress"}}</label></span></div>
+            <div class="toggle"><input id="widget-timezone" type="checkbox" name="widget" value="timezone" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "timezone"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-timezone">{{widgetName "timezone"}}</label></span></div>
+            <div class="toggle"><input id="widget-translate" type="checkbox" name="widget" value="translate" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "translate"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-translate">{{widgetName "translate"}}</label></span></div>
+            <div class="toggle"><input id="widget-wikipedia" type="checkbox" name="widget" value="wikipedia" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "wikipedia"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-wikipedia">{{widgetName "wikipedia"}}</label></span></div>
+            <div class="toggle"><input id="widget-qrcode" type="checkbox" name="widget" value="qrcode" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "qrcode"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-qrcode">{{widgetName "qrcode"}}</label></span></div>
+            <div class="toggle"><input id="widget-lorem" type="checkbox" name="widget" value="lorem" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "lorem"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-lorem">{{widgetName "lorem"}}</label></span></div>
           </div>
         </section>
 
-        <section class="form-row">
-          <h3>{{t "preferences.widget_category_data"}}</h3>
-          <div class="form-row">
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="weather" form="general-settings" {{if inSlice .EnabledWidgets "weather"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets.weather"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="news" form="general-settings" {{if inSlice .EnabledWidgets "news"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "help.categories.news.label"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="stocks" form="general-settings" {{if inSlice .EnabledWidgets "stocks"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_stocks"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="crypto" form="general-settings" {{if inSlice .EnabledWidgets "crypto"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_crypto"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="sports" form="general-settings" {{if inSlice .EnabledWidgets "sports"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_sports"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="rss" form="general-settings" {{if inSlice .EnabledWidgets "rss"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_rss"}}</span>
-            </label>
+        <section class="stack" aria-labelledby="widget-category-data">
+          <h3 id="widget-category-data">{{t "preferences.widget_category_data"}}</h3>
+          <div class="stack">
+            <div class="toggle"><input id="widget-weather" type="checkbox" name="widget" value="weather" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "weather"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-weather">{{widgetName "weather"}}</label></span></div>
+            <div class="toggle"><input id="widget-news" type="checkbox" name="widget" value="news" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "news"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-news">{{widgetName "news"}}</label></span></div>
+            <div class="toggle"><input id="widget-stocks" type="checkbox" name="widget" value="stocks" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "stocks"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-stocks">{{widgetName "stocks"}}</label></span></div>
+            <div class="toggle"><input id="widget-crypto" type="checkbox" name="widget" value="crypto" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "crypto"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-crypto">{{widgetName "crypto"}}</label></span></div>
+            <div class="toggle"><input id="widget-sports" type="checkbox" name="widget" value="sports" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "sports"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-sports">{{widgetName "sports"}}</label></span></div>
+            <div class="toggle"><input id="widget-rss" type="checkbox" name="widget" value="rss" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "rss"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-rss">{{widgetName "rss"}}</label></span></div>
+            <div class="toggle"><input id="widget-tracking" type="checkbox" name="widget" value="tracking" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "tracking"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-tracking">{{widgetName "tracking"}}</label></span></div>
+            <div class="toggle"><input id="widget-nutrition" type="checkbox" name="widget" value="nutrition" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "nutrition"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-nutrition">{{widgetName "nutrition"}}</label></span></div>
           </div>
         </section>
 
-        <section class="form-row">
-          <h3>{{t "preferences.widget_category_user"}}</h3>
-          <div class="form-row">
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="quicklinks" form="general-settings" {{if inSlice .EnabledWidgets "quicklinks"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_quicklinks"}}</span>
-            </label>
-            <label class="check">
-              <input class="check-box" type="checkbox" name="widget" value="notes" form="general-settings" {{if inSlice .EnabledWidgets "notes"}}checked{{end}}>
-              <span class="check-indicator" aria-hidden="true"></span>
-              <span class="check-label">{{t "widgets_ui.widget_name_notes"}}</span>
-            </label>
+        <section class="stack" aria-labelledby="widget-category-user">
+          <h3 id="widget-category-user">{{t "preferences.widget_category_user"}}</h3>
+          <div class="stack">
+            <div class="toggle"><input id="widget-quicklinks" type="checkbox" name="widget" value="quicklinks" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "quicklinks"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-quicklinks">{{widgetName "quicklinks"}}</label></span></div>
+            <div class="toggle"><input id="widget-notes" type="checkbox" name="widget" value="notes" form="general-settings" role="switch" {{if inSlice .EnabledWidgets "notes"}}checked{{end}}><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span><span class="toggle-copy"><label class="toggle-label" for="widget-notes">{{widgetName "notes"}}</label></span></div>
           </div>
         </section>
       </div>
 
-      <p class="help-text mt-1">
-        {{t "preferences.homepage_widgets_tip"}}
-      </p>
     </section>
 
     <div class="preferences-actions">

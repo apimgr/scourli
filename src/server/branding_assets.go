@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"github.com/apimgr/search/src/common/requestid"
 	"image"
-	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
 	"io"
@@ -37,13 +36,14 @@ import (
 )
 
 const (
-	brandingRemoteMaxBytes = 10 << 20
-	brandingLocalMaxBytes  = 2 << 20
+	brandingRemoteMaxBytes = 256 << 10
+	brandingLocalMaxBytes  = 256 << 10
 	brandingDataMaxBytes   = 256 << 10
+	brandingCachedMaxBytes = 10 << 20
 	brandingRefreshAfter   = 24 * time.Hour
 )
 
-var brandingAssetNamePattern = regexp.MustCompile(`^[a-f0-9]{64}(-[a-z0-9-]+)?\.(svg|png|ico|webp|jpg|gif)$`)
+var brandingAssetNamePattern = regexp.MustCompile(`^[a-f0-9]{64}(-[a-z0-9-]+)?\.(svg|png|ico|webp|jpg)$`)
 
 type brandingAsset struct {
 	path    string
@@ -52,22 +52,111 @@ type brandingAsset struct {
 }
 
 type brandingAssetStore struct {
-	assetsDir string
-	cacheDir  string
-	mu        sync.Mutex
-	locks     map[string]*sync.Mutex
-	retryAt   map[string]time.Time
-	warned    map[string]bool
+	assetsDir       string
+	legacyAssetsDir string
+	cacheDir        string
+	mu              sync.Mutex
+	locks           map[string]*sync.Mutex
+	retryAt         map[string]time.Time
+	warned          map[string]bool
 }
 
-func newBrandingAssetStore(configDir, cacheDir string) *brandingAssetStore {
-	return &brandingAssetStore{
-		assetsDir: filepath.Join(configDir, "assets"),
-		cacheDir:  filepath.Join(cacheDir, "branding"),
-		locks:     make(map[string]*sync.Mutex),
-		retryAt:   make(map[string]time.Time),
-		warned:    make(map[string]bool),
+func newBrandingAssetStore(dataDir, configDir, cacheDir string) *brandingAssetStore {
+	store := &brandingAssetStore{
+		assetsDir:       filepath.Join(dataDir, "assets"),
+		legacyAssetsDir: filepath.Join(configDir, "assets"),
+		cacheDir:        filepath.Join(cacheDir, "branding"),
+		locks:           make(map[string]*sync.Mutex),
+		retryAt:         make(map[string]time.Time),
+		warned:          make(map[string]bool),
 	}
+	if err := store.moveLegacyAssets(); err != nil {
+		slog.Warn("legacy branding assets were not fully moved", "error", err)
+	}
+	return store
+}
+
+func (s *brandingAssetStore) moveLegacyAssets() error {
+	if filepath.Clean(s.legacyAssetsDir) == filepath.Clean(s.assetsDir) {
+		return nil
+	}
+	info, err := os.Stat(s.legacyAssetsDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect legacy branding assets: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("legacy branding assets path is not a directory")
+	}
+	if err := os.MkdirAll(s.assetsDir, 0o700); err != nil {
+		return fmt.Errorf("create branding assets directory: %w", err)
+	}
+	if err := os.Chmod(s.assetsDir, 0o700); err != nil {
+		return fmt.Errorf("secure branding assets directory: %w", err)
+	}
+	entries, err := os.ReadDir(s.legacyAssetsDir)
+	if err != nil {
+		return fmt.Errorf("read legacy branding assets: %w", err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		oldPath := filepath.Join(s.legacyAssetsDir, name)
+		newPath := filepath.Join(s.assetsDir, name)
+		oldInfo, err := os.Lstat(oldPath)
+		if err != nil {
+			return fmt.Errorf("inspect legacy branding asset %q: %w", name, err)
+		}
+		if !oldInfo.Mode().IsRegular() {
+			slog.Warn("legacy branding asset kept for operator review", "file", name, "reason", "not a regular file")
+			continue
+		}
+		if _, err := os.Lstat(newPath); err == nil {
+			slog.Warn("legacy branding asset kept because the new asset already exists", "file", name)
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("inspect new branding asset %q: %w", name, err)
+		}
+		oldFile, err := os.Open(oldPath)
+		if err != nil {
+			return fmt.Errorf("open legacy branding asset %q: %w", name, err)
+		}
+		data, readErr := io.ReadAll(io.LimitReader(oldFile, brandingLocalMaxBytes+1))
+		closeErr := oldFile.Close()
+		if readErr != nil || closeErr != nil {
+			return fmt.Errorf("read legacy branding asset %q: %w", name, errors.Join(readErr, closeErr))
+		}
+		if len(data) == 0 || len(data) > brandingLocalMaxBytes {
+			slog.Warn("legacy branding asset kept for operator review", "file", name, "reason", "empty or exceeds 256 KiB")
+			continue
+		}
+		newFile, err := os.OpenFile(newPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return fmt.Errorf("create new branding asset %q: %w", name, err)
+		}
+		_, writeErr := newFile.Write(data)
+		syncErr := newFile.Sync()
+		closeErr = newFile.Close()
+		if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
+			_ = os.Remove(newPath)
+			return fmt.Errorf("write new branding asset %q: %w", name, err)
+		}
+		if err := os.Chmod(newPath, 0o600); err != nil {
+			return fmt.Errorf("secure new branding asset %q: %w", name, err)
+		}
+		verified, err := os.ReadFile(newPath)
+		if err != nil || !bytes.Equal(verified, data) {
+			return fmt.Errorf("verify new branding asset %q: %w", name, errors.Join(err, errors.New("copied content differs")))
+		}
+		if err := os.Remove(oldPath); err != nil {
+			return fmt.Errorf("remove moved legacy branding asset %q: %w", name, err)
+		}
+	}
+	if err := os.Remove(s.legacyAssetsDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove empty legacy branding assets directory: %w", err)
+	}
+	return nil
 }
 
 func (s *brandingAssetStore) resolve(ctx context.Context, configKey, source, fallback string) string {
@@ -158,7 +247,7 @@ func (s *brandingAssetStore) cacheLocal(key, name string) (brandingAsset, error)
 		return brandingAsset{}, fmt.Errorf("stat branding asset: %w", err)
 	}
 	if !info.Mode().IsRegular() || info.Size() > brandingLocalMaxBytes {
-		return brandingAsset{}, fmt.Errorf("branding asset must be a regular file no larger than 2 MiB")
+		return brandingAsset{}, fmt.Errorf("branding asset must be a regular file no larger than 256 KiB")
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
 		return brandingAsset{}, fmt.Errorf("secure branding asset: %w", err)
@@ -372,14 +461,14 @@ func (s *brandingAssetStore) scaledVariants(asset brandingAsset, sourceKey, kind
 	for name, dimensions := range sizes {
 		variantName := sourceKey + "-" + kind + "-" + name + "-" + asset.version[:16] + ".png"
 		variantPath := filepath.Join(s.cacheDir, variantName)
-		if info, statErr := os.Stat(variantPath); statErr == nil && info.Mode().IsRegular() && info.Size() <= brandingRemoteMaxBytes {
+		if info, statErr := os.Stat(variantPath); statErr == nil && info.Mode().IsRegular() && info.Size() <= brandingCachedMaxBytes {
 			file, openErr := os.Open(variantPath)
 			if openErr != nil {
 				continue
 			}
-			data, readErr := io.ReadAll(io.LimitReader(file, brandingRemoteMaxBytes+1))
+			data, readErr := io.ReadAll(io.LimitReader(file, brandingCachedMaxBytes+1))
 			closeErr := file.Close()
-			if readErr == nil && closeErr == nil && len(data) <= brandingRemoteMaxBytes {
+			if readErr == nil && closeErr == nil && len(data) <= brandingCachedMaxBytes {
 				digest := sha256.Sum256(data)
 				variants[name] = brandingAssetURL(brandingAsset{path: variantPath, name: variantName, version: hex.EncodeToString(digest[:])})
 				continue
@@ -491,8 +580,6 @@ func brandingExtension(mediaType string) (string, bool) {
 		return ".png", true
 	case "image/jpeg":
 		return ".jpg", true
-	case "image/gif":
-		return ".gif", true
 	case "image/webp":
 		return ".webp", true
 	case "image/x-icon", "image/vnd.microsoft.icon":
@@ -514,8 +601,6 @@ func validBrandingImage(ext string, data []byte) bool {
 		return len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n"
 	case ".jpg":
 		return len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff
-	case ".gif":
-		return len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a")
 	case ".webp":
 		return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
 	case ".ico":
@@ -590,7 +675,7 @@ func fetchBrandingImage(ctx context.Context, target *url.URL) ([]byte, string, e
 		return nil, "", fmt.Errorf("create branding image request: %w", err)
 	}
 	request.Header.Set("User-Agent", "Search/branding-image")
-	request.Header.Set("Accept", "image/png, image/jpeg, image/gif, image/webp, image/x-icon")
+	request.Header.Set("Accept", "image/png, image/jpeg, image/webp, image/x-icon")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, "", fmt.Errorf("fetch branding image: %w", err)
@@ -612,14 +697,14 @@ func fetchBrandingImage(ctx context.Context, target *url.URL) ([]byte, string, e
 		return nil, "", fmt.Errorf("remote branding image type is not allowed")
 	}
 	if response.ContentLength > brandingRemoteMaxBytes {
-		return nil, "", fmt.Errorf("branding image exceeds 10 MiB")
+		return nil, "", fmt.Errorf("branding image exceeds 256 KiB")
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, brandingRemoteMaxBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("read branding image: %w", err)
 	}
 	if len(data) == 0 || len(data) > brandingRemoteMaxBytes {
-		return nil, "", fmt.Errorf("branding image is empty or exceeds 10 MiB")
+		return nil, "", fmt.Errorf("branding image is empty or exceeds 256 KiB")
 	}
 	ext, _ := brandingExtension(mediaType)
 	if !validBrandingImage(ext, data) {
@@ -646,7 +731,7 @@ func (s *Server) handleBrandingAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	defer closeutil.Close(file)
 	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > brandingRemoteMaxBytes {
+	if err != nil || !info.Mode().IsRegular() || info.Size() > brandingCachedMaxBytes {
 		http.NotFound(w, r)
 		return
 	}
@@ -664,7 +749,7 @@ func (s *Server) handleBrandingAsset(w http.ResponseWriter, r *http.Request) {
 func brandingContentType(ext string) (string, bool) {
 	mediaType, ok := map[string]string{
 		".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
-		".webp": "image/webp", ".jpg": "image/jpeg", ".gif": "image/gif",
+		".webp": "image/webp", ".jpg": "image/jpeg",
 	}[ext]
 	return mediaType, ok
 }

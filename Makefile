@@ -123,8 +123,9 @@ build: clean
 # RELEASE - Production binaries, source archive and checksums (local only)
 # =============================================================================
 release:
+	@if [ "$(RELDIR)" != "$(PROJECT_TMP_DIR)/go/release" ]; then printf 'Refusing to clean unexpected release directory: %s\n' "$(RELDIR)" >&2; exit 1; fi
 	@mkdir -p $(RELDIR) $(GO_CACHE) $(GO_BUILD)
-	@find $(RELDIR) -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+	@if [ -d "$(RELDIR)" ]; then find "$(RELDIR)" -mindepth 1 -maxdepth 1 -exec rm -r -- {} +; fi
 	@$(GO_DOCKER_RUN) -e BUILD_LDFLAGS="$(LDFLAGS)" casjaysdev/go:latest sh -c ' \
 		set -e; bash scripts/check-generated.sh; \
 		for platform in $$(echo "$(PLATFORMS)" | tr "," " "); do \
@@ -214,7 +215,7 @@ test:
 		GOMEMLIMIT=4GiB govulncheck ./...; \
 		if ls tests/*.sh >/dev/null 2>&1; then shellcheck tests/*.sh; shfmt -d -i 2 -ci tests/*.sh; fi; \
 		COVDIR=$$(mktemp -d "$(PROJECT_TMP_DIR)/runs/$(INTERNAL_NAME)-XXXXXX"); \
-		__cleanup_covdir() { rm -rf -- "$$COVDIR"; }; \
+		__cleanup_covdir() { rm -r -- "$$COVDIR"; }; \
 		trap __cleanup_covdir EXIT; \
 		mkdir -p "$$COVDIR/data"; \
 		TMPDIR=$$COVDIR go test -v -cover ./... -args -test.gocoverdir=$$COVDIR/data; \
@@ -228,7 +229,10 @@ test:
 # CLEAN - Remove build artifacts
 # =============================================================================
 clean:
-	@rm -rf $(BINDIR) $(RELDIR)
+	@if [ "$(BINDIR)" != "$(PROJECT_TMP_DIR)/go/bin" ]; then printf 'Refusing to clean unexpected binary directory: %s\n' "$(BINDIR)" >&2; exit 1; fi
+	@if [ "$(RELDIR)" != "$(PROJECT_TMP_DIR)/go/release" ]; then printf 'Refusing to clean unexpected release directory: %s\n' "$(RELDIR)" >&2; exit 1; fi
+	@if [ -e "$(BINDIR)" ] || [ -L "$(BINDIR)" ]; then rm -r -- "$(BINDIR)"; fi
+	@if [ -e "$(RELDIR)" ] || [ -L "$(RELDIR)" ]; then rm -r -- "$(RELDIR)"; fi
 
 # =============================================================================
 # HELP - List the six supported targets (the default goal)

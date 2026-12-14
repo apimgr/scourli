@@ -1,4 +1,4 @@
-package hubpages
+package hubpage
 
 import "sort"
 

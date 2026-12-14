@@ -3,7 +3,7 @@
 <div class="nav-panel" id="nav-panel">
   <nav class="nav-links" aria-label="{{t "accessibility.keyboard_navigation_heading"}}">
     {{range .NavigationLinks}}
-    <a href="{{.URL}}" class="nav-link{{if .Current}} active{{end}}"{{if .Current}} aria-current="page"{{end}}>{{t .TranslationKey}}</a>
+    <a href="{{.URL}}" class="nav-link"{{if .Current}} aria-current="page"{{end}}>{{t .TranslationKey}}</a>
     {{end}}
   </nav>
   <label for="nav-toggle" class="nav-close" aria-label="{{t "accessibility.close_menu"}}">&times;</label>

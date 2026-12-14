@@ -10,13 +10,13 @@
     <h2 class="section-card-title" id="sync-export-heading">{{t "preferences.sync_export_heading"}}</h2>
     {{if index .Data "syncURL"}}
     <div class="form-group">
-      <label for="sync-url" class="form-label">{{t "preferences.sync_url_label"}}</label>
+      <label for="sync-url" class="form-group-label">{{t "preferences.sync_url_label"}}</label>
       <a id="sync-url" class="copy-value" href="{{index .Data "syncURL"}}">{{index .Data "syncURL"}}</a>
       <button type="button" class="copy-btn" data-js-copy data-copy="{{index .Data "syncURL"}}" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
     </div>
     {{end}}
     <div class="form-group">
-      <label for="sync-code" class="form-label">{{t "preferences.sync_code_label"}}</label>
+      <label for="sync-code" class="form-group-label">{{t "preferences.sync_code_label"}}</label>
       <code id="sync-code" class="copy-value" tabindex="0">{{index .Data "syncCode"}}</code>
       <button type="button" class="copy-btn" data-js-copy data-copy="{{index .Data "syncCode"}}" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
     </div>
@@ -27,9 +27,9 @@
     <form action="{{ path "/server/preferences/sync" }}" method="POST">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-group">
-        <label for="sync-code-input" class="form-label">{{t "preferences.sync_paste_label"}}</label>
-        <textarea class="form-input" id="sync-code-input" name="code" maxlength="2048" aria-describedby="sync-code-help"></textarea>
-        <p class="form-help" id="sync-code-help">{{t "preferences.sync_paste_placeholder"}}</p>
+        <label for="sync-code-input" class="form-group-label">{{t "preferences.sync_paste_label"}}</label>
+        <textarea class="input" id="sync-code-input" name="code" maxlength="2048" aria-describedby="sync-code-help"></textarea>
+        <p class="form-group-help" id="sync-code-help">{{t "preferences.sync_paste_placeholder"}}</p>
       </div>
       <button type="submit" class="btn btn-primary">{{t "preferences.sync_import_button"}}</button>
     </form>

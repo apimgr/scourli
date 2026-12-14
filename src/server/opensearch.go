@@ -249,17 +249,7 @@ func (s *Server) renderPreferences(w http.ResponseWriter, r *http.Request, extra
 	data := s.newPageData(w, r, "Preferences", "preferences")
 	data.Prefs = resolveGeneralPrefs(r)
 
-	// Populate enabled widgets from the server-side cookie.
-	enabled := parseWidgetCookie(r)
-	if len(enabled) == 0 {
-		enabled = []string{"clock", "calculator", "quicklinks", "notes"}
-		if s.widgetManager != nil {
-			if d := s.widgetManager.GetDefaultWidgets(); len(d) > 0 {
-				enabled = d
-			}
-		}
-	}
-	data.EnabledWidgets = enabled
+	data.EnabledWidgets = s.homepageWidgetOrder(r)
 
 	// Get all available bangs for display
 	data.Data = map[string]interface{}{
@@ -267,7 +257,6 @@ func (s *Server) renderPreferences(w http.ResponseWriter, r *http.Request, extra
 		"categories":        s.bangManager.GetCategories(),
 		"builtins":          s.bangManager.GetBuiltins(),
 		"preferenceEngines": s.enginePreferenceRows(r),
-		"engineOrder":       engineOrderValue(s.registry, r),
 		"cancelURL":         preferenceRedirect(r),
 		"preferencesPages":  s.preferencesPages(),
 	}
@@ -520,10 +509,6 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 			values.Del("search_pref_engine")
 			values.Del("search_pref_engines_present")
 		}
-		if values.Has("search_pref_engine_order_present") {
-			values.Set(engineOrderPreferenceCookie, encodeEngineOrder(s.registry, strings.Split(values.Get(engineOrderPreferenceCookie), ",")))
-			values.Del("search_pref_engine_order_present")
-		}
 		clone := r.Clone(r.Context())
 		urlCopy := *r.URL
 		urlCopy.RawQuery = values.Encode()
@@ -541,12 +526,8 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusSeeOther)
 }
 
-// setWidgetCookie validates a list of submitted widget type strings against
-// knownWidgetTypes and persists the deduplicated selection as the widget
-// cookie. Shared by handleGeneralPreferencesSave (preferences-page form) and
-// handleWidgetOrderSave (homepage widget-grid drag-and-drop AJAX) so the
-// validation/cookie-encoding logic exists in exactly one place - see AI.md
-// PART 16 "Reuse Before Creating".
+// setWidgetCookie validates submitted widget types and persists their order as
+// the preference cookie shared by homepage and preferences-page forms.
 func setWidgetCookie(w http.ResponseWriter, submitted []string) {
 	var valid []string
 	seen := make(map[string]bool)
@@ -577,11 +558,30 @@ func setWidgetCookie(w http.ResponseWriter, submitted []string) {
 	})
 }
 
-// handleWidgetOrderSave handles the AJAX-only POST used by the homepage
-// widget grid's drag-and-drop reorder (see app.js saveEnabledWidgets()) - it
-// has no associated <form> or page of its own, so it stays a dedicated
-// route/handler distinct from handleGeneralPreferencesSave, which owns the
-// preferences-page widget checkboxes.
+func moveWidgetOrder(widgets []string, widget, direction string) ([]string, bool) {
+	if direction != "up" && direction != "down" {
+		return nil, false
+	}
+	ordered := append([]string{}, widgets...)
+	for index, candidate := range ordered {
+		if candidate != widget {
+			continue
+		}
+		next := index - 1
+		if direction == "down" {
+			next = index + 1
+		}
+		if next < 0 || next >= len(ordered) {
+			return nil, false
+		}
+		ordered[index], ordered[next] = ordered[next], ordered[index]
+		return ordered, true
+	}
+	return nil, false
+}
+
+// handleWidgetOrderSave serves native directional forms and the optional
+// homepage reorder enhancement through the same preference cookie.
 func (s *Server) handleWidgetOrderSave(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, i18n.RequestString(r, "errors.bad_request"), http.StatusBadRequest)
@@ -589,9 +589,15 @@ func (s *Server) handleWidgetOrderSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if CanSetPreferenceCookie(r) {
-		setWidgetCookie(w, r.Form["widget"])
+		if direction := r.Form.Get("direction"); direction != "" {
+			if ordered, ok := moveWidgetOrder(s.homepageWidgetOrder(r), r.Form.Get("widget"), direction); ok {
+				setWidgetCookie(w, ordered)
+			}
+		} else if len(r.Form["widget"]) > 1 {
+			setWidgetCookie(w, r.Form["widget"])
+		}
 	}
-	w.WriteHeader(http.StatusNoContent)
+	http.Redirect(w, r, httputil.BuildURL(r, "/"), http.StatusSeeOther)
 }
 
 // getBaseURL returns the base URL for the server.

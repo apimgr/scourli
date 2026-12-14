@@ -534,7 +534,7 @@ func renderSafeManNode(output *strings.Builder, node *xhtml.Node) {
 		if node.Data == "pre" {
 			output.WriteString(`<pre class="man-code-block"><code class="man-code">`)
 			output.WriteString(highlightManCode(manNodeText(node)))
-			output.WriteString(`</code></pre><button type="button" class="man-copy-button" data-man-copy aria-live="polite">Copy</button>`)
+			fmt.Fprintf(output, `</code></pre><button type="button" class="man-copy-button" data-man-copy data-js-copy data-copy="%s" aria-live="polite">Copy</button>`, html.EscapeString(manNodeText(node)))
 			return
 		}
 		allowed := safeManElements[node.Data]

@@ -208,15 +208,18 @@ func WithSerializableRetry(ctx context.Context, db *DB, maxRetries int, fn func(
 	return errors.New("max retries exceeded")
 }
 
-// isSerializationError reports whether err is a SQLite/libsql write
-// conflict that is safe to retry.
+// isSerializationError reports whether err is a transient write conflict that
+// is safe to retry across the supported database drivers.
 func isSerializationError(err error) bool {
 	if err == nil {
 		return false
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "SQLITE_BUSY") ||
-		strings.Contains(msg, "database is locked")
+		strings.Contains(msg, "database is locked") ||
+		strings.Contains(msg, "40001") ||
+		strings.Contains(msg, "1213") ||
+		strings.Contains(msg, "1205")
 }
 
 // isColumnExistsError reports whether an additive schema update raced with an
@@ -226,5 +229,13 @@ func isColumnExistsError(err error) bool {
 		return false
 	}
 	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "duplicate column")
+	return strings.Contains(msg, "duplicate column") || strings.Contains(msg, "42701") || strings.Contains(msg, "1060") || strings.Contains(msg, "2705")
+}
+
+func isIndexExistsError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "index already exists") || strings.Contains(message, "duplicate key name") || strings.Contains(message, "1061") || strings.Contains(message, "42p07") || strings.Contains(message, "1913") || strings.Contains(message, "2714")
 }

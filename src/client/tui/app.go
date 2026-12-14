@@ -61,6 +61,7 @@ func refreshStyles() {
 
 type model struct {
 	client        *api.Client
+	bannerLines   []string
 	input         textinput.Model
 	commandInputs []textinput.Model
 	viewport      viewport.Model
@@ -109,7 +110,7 @@ type commandResultMsg struct {
 // Views returns TUI views in CLI help order.
 func Views() []surface.Command { return surface.Commands() }
 
-func initialModel(client *api.Client, debug bool) model {
+func initialModel(client *api.Client, debug bool, bannerLines ...string) model {
 	ti := textinput.New()
 	ti.Placeholder = surface.Text("client.surface.enter_value")
 	ti.Focus()
@@ -118,6 +119,7 @@ func initialModel(client *api.Client, debug bool) model {
 	mode := terminal.GetSize().Mode
 	return model{
 		client:       client,
+		bannerLines:  append([]string(nil), bannerLines...),
 		input:        ti,
 		commands:     Views(),
 		commandMode:  true,
@@ -685,8 +687,7 @@ func (m model) View() string {
 	var sb strings.Builder
 	if m.commandMode {
 		if m.layout.ShowHeader {
-			sb.WriteString(titleStyle.Render(surface.Text("client.surface.title")))
-			sb.WriteString("\n\n")
+			sb.WriteString(m.renderBannerHeader())
 		}
 		if m.commandRunning {
 			sb.WriteString(helpStyle.Render(surface.Text("client.surface.running")))
@@ -701,8 +702,7 @@ func (m model) View() string {
 	}
 
 	if m.layout.ShowHeader {
-		sb.WriteString(titleStyle.Render(surface.Text("client.surface.title")))
-		sb.WriteString("\n\n")
+		sb.WriteString(m.renderBannerHeader())
 	}
 
 	if m.layout.ShowBorders {
@@ -729,14 +729,27 @@ func (m model) View() string {
 	return sb.String()
 }
 
+func (m model) renderBannerHeader() string {
+	if len(m.bannerLines) == 0 {
+		return titleStyle.Render(surface.Text("client.surface.title")) + "\n\n"
+	}
+	var header strings.Builder
+	for _, line := range m.bannerLines {
+		header.WriteString(titleStyle.Render(line))
+		header.WriteString("\n")
+	}
+	header.WriteString("\n")
+	return header.String()
+}
+
 // RunTUIApp starts the TUI application.
 // themeName selects the active TUITheme (dark, light, or system - see SetTUITheme).
 // debug enables verbose window-resize/diagnostic logging per AI.md PART 32.
-func RunTUIApp(client *api.Client, themeName string, debug bool) error {
+func RunTUIApp(client *api.Client, themeName string, debug bool, bannerLines ...string) error {
 	SetTUITheme(themeName)
 	refreshStyles()
 
-	p := tea.NewProgram(initialModel(client, debug), tea.WithAltScreen())
+	p := tea.NewProgram(initialModel(client, debug, bannerLines...), tea.WithAltScreen())
 	_, err := p.Run()
 	return err
 }

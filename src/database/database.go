@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,26 +20,464 @@ import (
 	"time"
 
 	"github.com/apimgr/search/src/common/timing"
+	mysqlDriver "github.com/go-sql-driver/mysql"
 	"github.com/google/uuid"
 
-	// Database drivers per AI.md PART 5: only SQLite and libSQL allowed
-	// libSQL/Turso
-	_ "github.com/tursodatabase/libsql-client-go/libsql"
+	// Database drivers required by AI.md PART 10.
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/microsoft/go-mssqldb"
 	// SQLite
 	_ "modernc.org/sqlite"
 )
 
 // normalizeDriver maps user-friendly config values to actual Go driver names.
-// Per AI.md PART 5: only modernc.org/sqlite and libsql-client-go are allowed
+// Config aliases map to the registered database/sql driver names.
 func normalizeDriver(driver string) string {
 	switch strings.ToLower(strings.TrimSpace(driver)) {
 	case "sqlite", "sqlite2", "sqlite3":
 		return "sqlite"
 	case "libsql", "turso":
 		return "libsql"
+	case "postgres", "pgsql", "postgresql":
+		return "pgx"
+	case "mysql", "mariadb":
+		return "mysql"
+	case "mssql":
+		return "sqlserver"
 	default:
 		return driver
 	}
+}
+
+// normalizeRemoteDSN maps the URL aliases accepted by PART 10 to the syntax
+// understood by database/sql drivers. Native driver strings pass through.
+func normalizeRemoteDSN(driver, dsn string) (string, error) {
+	if driver == "mysql" && strings.Contains(dsn, "@tcp(") {
+		return dsn, nil
+	}
+	parsed, err := url.Parse(dsn)
+	if err != nil {
+		return "", fmt.Errorf("invalid %s connection string", driver)
+	}
+	if parsed.Scheme == "" {
+		if driver == "pgx" && !regexp.MustCompile(`(?i)(?:^|\s)sslmode\s*=`).MatchString(dsn) {
+			return dsn + " sslmode=disable", nil
+		}
+		if driver == "sqlserver" {
+			if !regexp.MustCompile(`(?i)(?:^|;)\s*encrypt\s*=`).MatchString(dsn) {
+				return dsn + ";Encrypt=False", nil
+			}
+			if regexp.MustCompile(`(?i)(?:^|;)\s*encrypt\s*=\s*true\s*(?:;|$)`).MatchString(dsn) && !regexp.MustCompile(`(?i)(?:^|;)\s*trustservercertificate\s*=`).MatchString(dsn) {
+				return dsn + ";TrustServerCertificate=True", nil
+			}
+		}
+		return dsn, nil
+	}
+	switch driver {
+	case "pgx":
+		if parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" {
+			return "", fmt.Errorf("postgres connection string must use postgres:// or postgresql://")
+		}
+		query := parsed.Query()
+		if _, configured := query["sslmode"]; !configured {
+			query.Set("sslmode", "disable")
+			parsed.RawQuery = query.Encode()
+			return parsed.String(), nil
+		}
+		return dsn, nil
+	case "sqlserver":
+		if parsed.Scheme != "mssql" && parsed.Scheme != "sqlserver" {
+			return "", fmt.Errorf("mssql connection string must use mssql:// or sqlserver://")
+		}
+		if parsed.Scheme == "mssql" {
+			parsed.Scheme = "sqlserver"
+		}
+		query := parsed.Query()
+		if _, configured := query["encrypt"]; !configured {
+			query.Set("encrypt", "disable")
+		}
+		if strings.EqualFold(query.Get("encrypt"), "true") && query.Get("trustservercertificate") == "" {
+			query.Set("trustservercertificate", "true")
+		}
+		parsed.RawQuery = query.Encode()
+		return parsed.String(), nil
+	case "mysql":
+		if parsed.Scheme != "mysql" && parsed.Scheme != "mariadb" {
+			return "", fmt.Errorf("mysql connection string must use mysql:// or mariadb://")
+		}
+		if parsed.Hostname() == "" {
+			return "", fmt.Errorf("mysql connection string requires a host")
+		}
+		user, password := "", ""
+		if parsed.User != nil {
+			user = parsed.User.Username()
+			password, _ = parsed.User.Password()
+		}
+		host := parsed.Hostname()
+		port := parsed.Port()
+		if port == "" {
+			port = "3306"
+		}
+		address := net.JoinHostPort(host, port)
+		path := strings.TrimPrefix(parsed.EscapedPath(), "/")
+		if decoded, decodeErr := url.PathUnescape(path); decodeErr == nil {
+			path = decoded
+		}
+		config := mysqlDriver.NewConfig()
+		config.User = user
+		config.Passwd = password
+		config.Net = "tcp"
+		config.Addr = address
+		config.DBName = path
+		query := parsed.Query()
+		if mode := strings.ToLower(query.Get("sslmode")); mode != "" {
+			if mode == "verify-ca" {
+				return "", fmt.Errorf("mysql does not support db.sslmode=verify-ca; use verify-full")
+			}
+			if mapped := map[string]string{"disable": "false", "prefer": "preferred", "require": "skip-verify", "verify-full": "custom"}[mode]; mapped != "" {
+				query.Set("tls", mapped)
+				query.Del("sslmode")
+			}
+		}
+		if mode := strings.ToLower(query.Get("ssl")); mode != "" {
+			if mapped := map[string]string{"disabled": "false", "optional": "preferred", "preferred": "preferred", "required": "skip-verify", "true": "skip-verify", "false": "false"}[mode]; mapped != "" {
+				query.Set("tls", mapped)
+				query.Del("ssl")
+			}
+		}
+		for key, values := range query {
+			if len(values) > 0 {
+				if strings.EqualFold(key, "tls") {
+					value := strings.ToLower(values[len(values)-1])
+					if value == "true" {
+						value = "skip-verify"
+					}
+					config.TLSConfig = value
+					continue
+				}
+				if config.Params == nil {
+					config.Params = make(map[string]string)
+				}
+				config.Params[key] = values[len(values)-1]
+			}
+		}
+		return config.FormatDSN(), nil
+	default:
+		return "", fmt.Errorf("unsupported remote database driver %q", driver)
+	}
+}
+
+// bindDialectPlaceholders converts the shared positional placeholder syntax to
+// the native form required by PostgreSQL and SQL Server.
+func bindDialectPlaceholders(driver, query string) string {
+	if driver != "pgx" && driver != "sqlserver" {
+		return query
+	}
+	var out strings.Builder
+	out.Grow(len(query) + 16)
+	quote := byte(0)
+	lineComment, blockComment := false, false
+	parameter := 0
+	for index := 0; index < len(query); index++ {
+		character := query[index]
+		if lineComment {
+			out.WriteByte(character)
+			if character == '\n' {
+				lineComment = false
+			}
+			continue
+		}
+		if blockComment {
+			out.WriteByte(character)
+			if character == '*' && index+1 < len(query) && query[index+1] == '/' {
+				out.WriteByte('/')
+				index++
+				blockComment = false
+			}
+			continue
+		}
+		if quote != 0 {
+			out.WriteByte(character)
+			if quote == '[' && character == ']' {
+				quote = 0
+			} else if quote != '[' && character == quote {
+				if index+1 < len(query) && query[index+1] == quote {
+					out.WriteByte(query[index+1])
+					index++
+				} else {
+					quote = 0
+				}
+			}
+			continue
+		}
+		if character == '-' && index+1 < len(query) && query[index+1] == '-' {
+			out.WriteString("--")
+			index++
+			lineComment = true
+			continue
+		}
+		if character == '/' && index+1 < len(query) && query[index+1] == '*' {
+			out.WriteString("/*")
+			index++
+			blockComment = true
+			continue
+		}
+		if character == '\'' || character == '"' || character == '`' || character == '[' {
+			quote = character
+			out.WriteByte(character)
+			continue
+		}
+		if character == '?' {
+			parameter++
+			if driver == "pgx" {
+				fmt.Fprintf(&out, "$%d", parameter)
+			} else {
+				fmt.Fprintf(&out, "@p%d", parameter)
+			}
+			continue
+		}
+		out.WriteByte(character)
+	}
+	return out.String()
+}
+
+func adaptDatabaseSQL(driver, query string) string {
+	if driver == "" || driver == "sqlite" || driver == "libsql" {
+		return query
+	}
+	query = bindDialectPlaceholders(driver, query)
+	query = strings.ReplaceAll(query, "CAST(ROUND((julianday(finished_at) - julianday(started_at)) * 86400000) AS INTEGER)", "(finished_at - started_at) * 1000")
+	upperQuery := strings.ToUpper(strings.TrimSpace(query))
+	if strings.Contains(upperQuery, "FROM SQLITE_MASTER") {
+		schemaFilter := "table_schema = current_schema()"
+		switch driver {
+		case "mysql":
+			schemaFilter = "table_schema = DATABASE()"
+		case "sqlserver":
+			schemaFilter = "table_schema = 'dbo'"
+		}
+		if strings.Contains(upperQuery, "NAME NOT LIKE 'SQLITE_%'") {
+			if regexp.MustCompile(`(?i)^\s*SELECT\s+name\s*,\s*sql\s+FROM\s+sqlite_master\b`).MatchString(query) {
+				return "SELECT table_name, '' FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND " + schemaFilter + " AND table_name NOT LIKE 'sqlite_%' ORDER BY table_name"
+			}
+			return "SELECT table_name AS name FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND " + schemaFilter + " AND table_name NOT LIKE 'sqlite_%' ORDER BY table_name"
+		}
+		if regexp.MustCompile(`(?i)\bname\s*=`).MatchString(query) {
+			return regexp.MustCompile(`(?i)SELECT\s+name\s+FROM\s+sqlite_master\s+WHERE\s+type\s*=\s*'table'\s+AND\s+name\s*=`).ReplaceAllString(query, "SELECT table_name FROM information_schema.tables WHERE table_type='BASE TABLE' AND "+schemaFilter+" AND table_name=")
+		}
+	}
+	if match := regexp.MustCompile(`(?is)^\s*PRAGMA\s+table_info\(\s*([^\s)]+)\s*\)\s*;?\s*$`).FindStringSubmatch(query); match != nil {
+		table := strings.Trim(match[1], "`\"[]")
+		schema := "dbo"
+		if foundSchema, name, ok := strings.Cut(table, "."); ok {
+			schema, table = foundSchema, name
+		}
+		table = strings.ReplaceAll(table, "'", "''")
+		schema = strings.ReplaceAll(schema, "'", "''")
+		switch driver {
+		case "pgx":
+			return "SELECT ordinal_position - 1, column_name, data_type, CASE WHEN is_nullable = 'NO' THEN 1 ELSE 0 END, column_default, CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = c.table_schema AND tc.table_name = c.table_name AND kcu.column_name = c.column_name) THEN 1 ELSE 0 END FROM information_schema.columns c WHERE table_schema = current_schema() AND table_name = '" + table + "' ORDER BY ordinal_position"
+		case "mysql":
+			return "SELECT ordinal_position - 1, column_name, column_type, CASE WHEN is_nullable = 'NO' THEN 1 ELSE 0 END, column_default, CASE WHEN column_key = 'PRI' THEN 1 ELSE 0 END FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '" + table + "' ORDER BY ordinal_position"
+		case "sqlserver":
+			return "SELECT c.column_id - 1, c.name, TYPE_NAME(c.user_type_id), CASE WHEN c.is_nullable = 0 THEN 1 ELSE 0 END, dc.definition, CASE WHEN pk.column_id IS NULL THEN 0 ELSE 1 END FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id LEFT JOIN (SELECT ic.object_id, ic.column_id FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id WHERE i.is_primary_key = 1) pk ON pk.object_id = c.object_id AND pk.column_id = c.column_id WHERE s.name = '" + schema + "' AND t.name = '" + table + "' ORDER BY c.column_id"
+		}
+	}
+	if driver == "mysql" {
+		query = regexp.MustCompile(`(?i)([,(]\s*)key(\s+)(TEXT|VARCHAR)\b`).ReplaceAllString(query, "${1}`key`${2}${3}")
+		query = regexp.MustCompile(`(?i)([,(]\s*)key(\s*[,)=])`).ReplaceAllString(query, "${1}`key`${2}")
+		query = regexp.MustCompile(`(?i)(\b(?:SELECT|WHERE|AND|OR|SET|BY)\s+)key(\s*[,)=])`).ReplaceAllString(query, "${1}`key`${2}")
+		query = strings.ReplaceAll(query, "INTEGER PRIMARY KEY AUTOINCREMENT", "BIGINT PRIMARY KEY AUTO_INCREMENT")
+		query = strings.ReplaceAll(query, "INTEGER", "BIGINT")
+		query = strings.ReplaceAll(query, "AUTOINCREMENT", "AUTO_INCREMENT")
+		query = regexp.MustCompile(`(?i)\b(enabled|available|verified|auto_blocked|active|safe_search|deliver_email|deliver_rss|deliver_webhook|email_verified|revoked)\s+BIGINT\b`).ReplaceAllString(query, "$1 TINYINT(1)")
+		query = regexp.MustCompile(`(?i)\bBLOB\b`).ReplaceAllString(query, "LONGBLOB")
+		query = strings.ReplaceAll(query, "TEXT PRIMARY KEY", "VARCHAR(255) PRIMARY KEY")
+		query = strings.ReplaceAll(query, "TEXT UNIQUE", "VARCHAR(255) UNIQUE")
+		query = regexp.MustCompile(`(?i)\b(id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+TEXT\b`).ReplaceAllString(query, "$1 VARCHAR(255)")
+		query = regexp.MustCompile(`(?i)(\b[A-Za-z_][A-Za-z0-9_]*\s+)TEXT(\s+(?:NOT\s+NULL\s+)?(?:DEFAULT|PRIMARY\s+KEY|UNIQUE)\b)`).ReplaceAllString(query, "${1}VARCHAR(400)${2}")
+		query = strings.ReplaceAll(query, "strftime('%s', 'now')", "UNIX_TIMESTAMP()")
+		query = strings.ReplaceAll(query, "strftime('%s','now')", "UNIX_TIMESTAMP()")
+		query = strings.ReplaceAll(query, "name || '_previous'", "CONCAT(name, '_previous')")
+		query = strings.ReplaceAll(query, "name || '_previous_until'", "CONCAT(name, '_previous_until')")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", "DATE_FORMAT(UTC_TIMESTAMP(3), '%Y-%m-%dT%H:%i:%s.%fZ')")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', rotated_at)", "DATE_FORMAT(FROM_UNIXTIME(rotated_at), '%Y-%m-%dT%H:%i:%s.%fZ')")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', created_at)", "DATE_FORMAT(FROM_UNIXTIME(created_at), '%Y-%m-%dT%H:%i:%s.%fZ')")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', previous_expires_at)", "DATE_FORMAT(FROM_UNIXTIME(previous_expires_at), '%Y-%m-%dT%H:%i:%s.%fZ')")
+		query = strings.ReplaceAll(query, "AS TEXT", "AS CHAR")
+		if match := regexp.MustCompile(`(?is)^\s*INSERT\s+INTO\s+([^\s(]+)\s*\((.*?)\)\s*VALUES\s*\((.*?)\)\s*ON\s+CONFLICT\s*\((.*?)\)\s*DO\s+UPDATE\s+SET\s+(.*)\s*;?\s*$`).FindStringSubmatch(query); match != nil {
+			updates := regexp.MustCompile(`(?i)excluded\.([A-Za-z_][A-Za-z0-9_]*)`).ReplaceAllString(match[5], "VALUES($1)")
+			query = "INSERT INTO " + match[1] + " (" + match[2] + ") VALUES (" + match[3] + ") ON DUPLICATE KEY UPDATE " + updates
+		}
+		if strings.Contains(strings.ToUpper(query), "ON CONFLICT") && strings.Contains(strings.ToUpper(query), "DO NOTHING") {
+			query = regexp.MustCompile(`(?i)^\s*INSERT\s+INTO`).ReplaceAllString(query, "INSERT IGNORE INTO")
+			query = regexp.MustCompile(`(?is)\s+ON\s+CONFLICT\s*\(.*?\)\s+DO\s+NOTHING\s*;?\s*$`).ReplaceAllString(query, "")
+		}
+		partialIndex := regexp.MustCompile(`(?is)^\s*CREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+([^\s]+)\s+ON\s+([^\s(]+)\s*\((.*?)\)\s+WHERE\s+(.+?)\s*;?\s*$`)
+		if match := partialIndex.FindStringSubmatch(query); match != nil {
+			unique, index, table := strings.TrimSpace(match[1]), match[2], match[3]
+			if strings.HasSuffix(index, "idx_api_tokens_primary_owner") {
+				return "CREATE UNIQUE INDEX " + index + " ON " + table + " ((CASE WHEN kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL THEN owner_id ELSE NULL END))"
+			}
+			if strings.HasSuffix(index, "idx_api_tokens_linked_name") {
+				return "CREATE UNIQUE INDEX " + index + " ON " + table + " ((CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN owner_id ELSE NULL END), (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN name ELSE NULL END))"
+			}
+			if unique != "" {
+				return query
+			}
+			query = "CREATE INDEX " + index + " ON " + table + " (" + match[4] + ")"
+		}
+		query = regexp.MustCompile(`(?i)CREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+`).ReplaceAllString(query, "CREATE ${1}INDEX ")
+		return regexp.MustCompile(`"([^"]+)"`).ReplaceAllString(query, "`$1`")
+	}
+	if driver == "pgx" {
+		if !regexp.MustCompile(`(?i)\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b`).MatchString(query) {
+			query = regexp.MustCompile(`(?i)(\bALTER\s+TABLE\s+[^\s]+\s+ADD\s+COLUMN)`).ReplaceAllString(query, "$1 IF NOT EXISTS")
+		}
+		query = regexp.MustCompile(`(?i)\bDATETIME\b`).ReplaceAllString(query, "TIMESTAMP")
+		query = strings.ReplaceAll(query, "INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+		query = strings.ReplaceAll(query, "INTEGER", "BIGINT")
+		query = strings.ReplaceAll(query, "BLOB", "BYTEA")
+		query = strings.ReplaceAll(query, "strftime('%s', 'now')", "EXTRACT(EPOCH FROM NOW())::BIGINT")
+		query = strings.ReplaceAll(query, "strftime('%s','now')", "EXTRACT(EPOCH FROM NOW())::BIGINT")
+		query = strings.ReplaceAll(query, "name || '_previous'", "name || '_previous'")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", `TO_CHAR(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', rotated_at)", `TO_CHAR(TO_TIMESTAMP(rotated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', created_at)", `TO_CHAR(TO_TIMESTAMP(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', previous_expires_at)", `TO_CHAR(TO_TIMESTAMP(previous_expires_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)
+		return query
+	}
+	if driver == "sqlserver" {
+		insertSelect := regexp.MustCompile(`(?is)^\s*INSERT\s+INTO\s+([^\s(]+)\s*\((.*?)\)\s*(SELECT\b.*)\s+ON\s+CONFLICT\s*\((.*?)\)\s+DO\s+NOTHING\s*;?\s*$`)
+		if match := insertSelect.FindStringSubmatch(query); match != nil {
+			table := ensureMSSQLSchema(match[1])
+			columns := splitSQLColumns(match[2])
+			keys := splitSQLColumns(match[4])
+			selected := make([]string, 0, len(columns))
+			conditions := make([]string, 0, len(keys))
+			for _, column := range columns {
+				selected = append(selected, "source."+column)
+			}
+			for _, key := range keys {
+				conditions = append(conditions, "target."+key+" = source."+key)
+			}
+			source := adaptSQLServerTypes(match[3])
+			return "INSERT INTO " + table + " (" + strings.Join(columns, ", ") + ") SELECT " + strings.Join(selected, ", ") + " FROM (" + source + ") AS source (" + strings.Join(columns, ", ") + ") WHERE NOT EXISTS (SELECT 1 FROM " + table + " AS target WHERE " + strings.Join(conditions, " AND ") + ")"
+		}
+		renameColumn := regexp.MustCompile(`(?i)^\s*ALTER\s+TABLE\s+([^\s]+)\s+RENAME\s+COLUMN\s+([^\s]+)\s+TO\s+([^\s;]+)\s*;?\s*$`)
+		if match := renameColumn.FindStringSubmatch(query); match != nil {
+			table := ensureMSSQLSchema(match[1])
+			return "EXEC sp_rename N'" + strings.ReplaceAll(table+"."+match[2], "'", "''") + "', N'" + strings.ReplaceAll(match[3], "'", "''") + "', N'COLUMN'"
+		}
+		upsert := regexp.MustCompile(`(?is)^\s*INSERT\s+INTO\s+([^\s(]+)\s*\((.*?)\)\s*VALUES\s*\((.*?)\)\s*ON\s+CONFLICT\s*\((.*?)\)\s*DO\s+(UPDATE\s+SET\s+.*|NOTHING)\s*;?\s*$`)
+		if match := upsert.FindStringSubmatch(query); match != nil {
+			table := ensureMSSQLSchema(match[1])
+			columns := strings.TrimSpace(match[2])
+			values := strings.TrimSpace(match[3])
+			keys := strings.Split(match[4], ",")
+			conditions := make([]string, 0, len(keys))
+			for _, key := range keys {
+				key = strings.TrimSpace(key)
+				conditions = append(conditions, "target."+key+" = source."+key)
+			}
+			statement := "MERGE " + table + " AS target USING (VALUES (" + values + ")) AS source (" + columns + ") ON " + strings.Join(conditions, " AND ")
+			if strings.EqualFold(strings.TrimSpace(match[5]), "NOTHING") {
+				return statement + " WHEN NOT MATCHED THEN INSERT (" + columns + ") VALUES (" + sourceColumns(columns) + ");"
+			}
+			updates := regexp.MustCompile(`(?i)excluded\.([A-Za-z_][A-Za-z0-9_]*)`).ReplaceAllString(match[5][len("UPDATE SET "):], "source.$1")
+			return statement + " WHEN MATCHED THEN UPDATE SET " + updates + " WHEN NOT MATCHED THEN INSERT (" + columns + ") VALUES (" + sourceColumns(columns) + ");"
+		}
+		createTable := regexp.MustCompile(`(?is)^\s*CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([^\s(]+)\s*\((.*)\)\s*;?\s*$`)
+		if match := createTable.FindStringSubmatch(query); match != nil {
+			table := ensureMSSQLSchema(match[1])
+			body := adaptSQLServerTypes(match[2])
+			body = adaptSQLServerTimestampColumns(body)
+			return "IF OBJECT_ID(N'" + strings.ReplaceAll(table, "'", "''") + "', N'U') IS NULL CREATE TABLE " + table + " (" + body + ")"
+		}
+		createIndex := regexp.MustCompile(`(?is)^\s*CREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+([^\s]+)\s+ON\s+([^\s(]+)(.*)$`)
+		if match := createIndex.FindStringSubmatch(query); match != nil {
+			index := strings.Trim(match[2], "`\"[]")
+			table := ensureMSSQLSchema(match[3])
+			unique := ""
+			if strings.TrimSpace(match[1]) != "" {
+				unique = "UNIQUE "
+			}
+			return "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'" + strings.ReplaceAll(index, "'", "''") + "' AND object_id = OBJECT_ID(N'" + strings.ReplaceAll(table, "'", "''") + "')) CREATE " + unique + "INDEX " + index + " ON " + table + adaptSQLServerTypes(match[4])
+		}
+		addColumn := regexp.MustCompile(`(?is)^\s*ALTER\s+TABLE\s+([^\s]+)\s+ADD\s+(?:COLUMN\s+)?([^\s]+)\s+(.+?)\s*;?\s*$`)
+		if match := addColumn.FindStringSubmatch(query); match != nil {
+			table := ensureMSSQLSchema(match[1])
+			column := strings.Trim(match[2], "`\"[]")
+			definition := strings.TrimSpace(match[3])
+			definition = regexp.MustCompile(`(?i)^TIMESTAMP(\s|$)`).ReplaceAllString(definition, "DATETIME2$1")
+			return "IF COL_LENGTH(N'" + strings.ReplaceAll(table, "'", "''") + "', N'" + strings.ReplaceAll(column, "'", "''") + "') IS NULL ALTER TABLE " + table + " ADD " + column + " " + adaptSQLServerTypes(definition)
+		}
+		query = adaptSQLServerTypes(query)
+		query = regexp.MustCompile(`(?i)\bADD\s+COLUMN\b`).ReplaceAllString(query, "ADD")
+		query = strings.ReplaceAll(query, "strftime('%s', 'now')", "DATEDIFF_BIG(SECOND, '1970-01-01', SYSUTCDATETIME())")
+		query = strings.ReplaceAll(query, "strftime('%s','now')", "DATEDIFF_BIG(SECOND, '1970-01-01', SYSUTCDATETIME())")
+		query = strings.ReplaceAll(query, "name || '_previous'", "CONCAT(name, '_previous')")
+		query = strings.ReplaceAll(query, "name || '_previous_until'", "CONCAT(name, '_previous_until')")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", "CONVERT(varchar(33), SYSUTCDATETIME(), 127)")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', rotated_at)", "CONVERT(varchar(33), DATEADD(SECOND, rotated_at, '1970-01-01'), 127)")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', created_at)", "CONVERT(varchar(33), DATEADD(SECOND, created_at, '1970-01-01'), 127)")
+		query = strings.ReplaceAll(query, "strftime('%Y-%m-%dT%H:%M:%fZ', previous_expires_at)", "CONVERT(varchar(33), DATEADD(SECOND, previous_expires_at, '1970-01-01'), 127)")
+		query = strings.ReplaceAll(query, "AS TEXT", "AS NVARCHAR(MAX)")
+		return query
+	}
+	return bindDialectPlaceholders(driver, query)
+}
+
+func splitSQLColumns(value string) []string {
+	parts := strings.Split(value, ",")
+	for index := range parts {
+		parts[index] = strings.TrimSpace(parts[index])
+	}
+	return parts
+}
+
+func ensureMSSQLSchema(table string) string {
+	if strings.Contains(table, ".") {
+		return table
+	}
+	return "dbo." + table
+}
+
+func sourceColumns(columns string) string {
+	parts := strings.Split(columns, ",")
+	for index, part := range parts {
+		column := strings.TrimSpace(part)
+		parts[index] = "source." + column
+	}
+	return strings.Join(parts, ", ")
+}
+
+func adaptSQLServerTimestampColumns(statement string) string {
+	return regexp.MustCompile(`(?i)(\b[A-Za-z_][A-Za-z0-9_]*\s+)TIMESTAMP(\s+(?:NOT\s+NULL|NULL|DEFAULT)\b|\s*[,)]|$)`).ReplaceAllString(statement, "${1}DATETIME2${2}")
+}
+
+func adaptSQLServerTypes(statement string) string {
+	statement = regexp.MustCompile(`(?i)(^|[,(])(\s*)key(\s+)(TEXT|VARCHAR|NVARCHAR)\b`).ReplaceAllString(statement, "${1}${2}[key]${3}${4}")
+	statement = regexp.MustCompile(`(?i)([,(]\s*)key(\s+)(TEXT|VARCHAR|NVARCHAR)\b`).ReplaceAllString(statement, "${1}[key]${2}${3}")
+	statement = regexp.MustCompile(`(?i)([,(]\s*)key(\s*[,)=])`).ReplaceAllString(statement, "${1}[key]${2}")
+	statement = regexp.MustCompile(`(?i)(\b(?:SELECT|WHERE|AND|OR|SET|BY)\s+)key(\s*[,)=])`).ReplaceAllString(statement, "${1}[key]${2}")
+	statement = strings.ReplaceAll(statement, "INTEGER PRIMARY KEY AUTOINCREMENT", "BIGINT IDENTITY(1,1) PRIMARY KEY")
+	statement = strings.ReplaceAll(statement, "INTEGER PRIMARY KEY", "BIGINT PRIMARY KEY")
+	statement = strings.ReplaceAll(statement, "AUTOINCREMENT", "IDENTITY(1,1)")
+	statement = strings.ReplaceAll(statement, "INTEGER", "BIGINT")
+	statement = strings.ReplaceAll(statement, "TEXT", "NVARCHAR(MAX)")
+	statement = strings.ReplaceAll(statement, "BLOB", "VARBINARY(MAX)")
+	statement = regexp.MustCompile(`(?i)\bBOOLEAN\b`).ReplaceAllString(statement, "BIT")
+	statement = regexp.MustCompile(`(?i)\bDEFAULT\s+FALSE\b`).ReplaceAllString(statement, "DEFAULT 0")
+	statement = regexp.MustCompile(`(?i)\bDEFAULT\s+TRUE\b`).ReplaceAllString(statement, "DEFAULT 1")
+	statement = regexp.MustCompile(`(?i)\b(enabled|available|verified|auto_blocked|active|safe_search|deliver_email|deliver_rss|deliver_webhook|email_verified|revoked)\s+BIGINT\b`).ReplaceAllString(statement, "$1 BIT")
+	statement = strings.ReplaceAll(statement, "strftime('%s', 'now')", "DATEDIFF_BIG(SECOND, '1970-01-01', SYSUTCDATETIME())")
+	statement = strings.ReplaceAll(statement, "strftime('%s','now')", "DATEDIFF_BIG(SECOND, '1970-01-01', SYSUTCDATETIME())")
+	statement = strings.ReplaceAll(statement, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", "CONVERT(varchar(33), SYSUTCDATETIME(), 127)")
+	statement = regexp.MustCompile(`(?i)([A-Za-z_][A-Za-z0-9_]*\s+NVARCHAR)\(MAX\)(\s+(?:NOT\s+NULL\s+)?(?:PRIMARY\s+KEY|UNIQUE))`).ReplaceAllString(statement, "$1(400)$2")
+	statement = regexp.MustCompile(`(?i)\b(id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+NVARCHAR\(MAX\)`).ReplaceAllString(statement, "$1 NVARCHAR(400)")
+	statement = regexp.MustCompile(`(?i)\[key\]\s+NVARCHAR\(MAX\)`).ReplaceAllString(statement, "[key] NVARCHAR(400)")
+	return statement
 }
 
 // DB represents a single database connection
@@ -75,6 +514,7 @@ var (
 	diagnosticSQLNumber       = regexp.MustCompile(`\b[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\b`)
 	diagnosticSQLBlockComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	diagnosticSQLLineComment  = regexp.MustCompile(`--[^\r\n]*`)
+	databaseSecretPattern     = regexp.MustCompile(`(?i)(password|passwd|pwd|token|auth[_-]?token|secret|api[_-]?key)(\s*=\s*)([^;&,\s]+)`)
 )
 
 func sanitizeDiagnosticQuery(query string) string {
@@ -100,6 +540,7 @@ type Tx interface {
 
 type observedTx struct {
 	tx       *sql.Tx
+	driver   string
 	ctx      context.Context
 	observe  func(string, time.Duration, error)
 	diagnose func(string, time.Duration, int64, error)
@@ -179,6 +620,7 @@ func (tx observedTx) Exec(query string, args ...any) (sql.Result, error) {
 }
 
 func (tx observedTx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	query = adaptDatabaseSQL(tx.driver, query)
 	started := time.Now()
 	result, err := tx.tx.ExecContext(ctx, query, args...)
 	duration := time.Since(started)
@@ -191,6 +633,7 @@ func (tx observedTx) ExecContext(ctx context.Context, query string, args ...any)
 }
 
 func (tx observedTx) QueryContext(ctx context.Context, query string, args ...any) (*TimedRows, error) {
+	query = adaptDatabaseSQL(tx.driver, query)
 	started := time.Now()
 	rows, err := tx.tx.QueryContext(ctx, query, args...)
 	duration := time.Since(started)
@@ -225,6 +668,7 @@ func (tx observedTx) QueryRow(query string, args ...any) *TimedRow {
 }
 
 func (tx observedTx) QueryRowContext(ctx context.Context, query string, args ...any) *TimedRow {
+	query = adaptDatabaseSQL(tx.driver, query)
 	started := time.Now()
 	row := tx.tx.QueryRowContext(ctx, query, args...)
 	wrapped := &TimedRow{row: row, started: started}
@@ -254,14 +698,20 @@ type readStore struct {
 
 func (store readStore) QueryContext(ctx context.Context, query string, args ...any) (*TimedRows, error) {
 	started := time.Now()
+	originalQuery := query
 	handle := store.db
 	if store.owner != nil {
 		handle = store.owner.selectReadDB(ctx, query)
+		if handle == store.owner.remoteDB {
+			query = adaptDatabaseSQL(store.owner.driver, query)
+		} else if store.owner.mirror != nil && handle == store.owner.mirror.db {
+			query = normalizeMirrorSQL(query)
+		}
 	}
 	rows, err := handle.QueryContext(ctx, query, args...)
 	if err != nil && store.owner != nil && store.owner.activateMirror(err) {
 		handle = store.owner.mirror.db
-		rows, err = handle.QueryContext(ctx, query, args...)
+		rows, err = handle.QueryContext(ctx, normalizeMirrorSQL(originalQuery), args...)
 	}
 	if store.queryObserver != nil {
 		operation, table := QueryMetricLabels(query)
@@ -292,9 +742,15 @@ func (store readStore) QueryContext(ctx context.Context, query string, args ...a
 
 func (store readStore) QueryRowContext(ctx context.Context, query string, args ...any) *TimedRow {
 	started := time.Now()
+	originalQuery := query
 	handle := store.db
 	if store.owner != nil {
 		handle = store.owner.selectReadDB(ctx, query)
+		if handle == store.owner.remoteDB {
+			query = adaptDatabaseSQL(store.owner.driver, query)
+		} else if store.owner.mirror != nil && handle == store.owner.mirror.db {
+			query = normalizeMirrorSQL(query)
+		}
 	}
 	row := handle.QueryRowContext(ctx, query, args...)
 	wrapped := &TimedRow{row: row, started: started}
@@ -303,7 +759,7 @@ func (store readStore) QueryRowContext(ctx context.Context, query string, args .
 			if !store.owner.activateMirror(original) {
 				return original
 			}
-			return store.owner.mirror.db.QueryRowContext(ctx, query, args...).Scan(destinations...)
+			return store.owner.mirror.db.QueryRowContext(ctx, normalizeMirrorSQL(originalQuery), args...).Scan(destinations...)
 		}
 	}
 	wrapped.observe = func(duration time.Duration, err error) {
@@ -345,6 +801,15 @@ func (db *DB) selectReadDBLocked(ctx context.Context, query string) *sql.DB {
 		return db.readDB
 	}
 	return db.db
+}
+
+func (db *DB) activeDialect() string {
+	db.mu.RLock()
+	defer db.mu.RUnlock()
+	if db.degraded || (db.mirror != nil && db.db == db.mirror.db) {
+		return "sqlite"
+	}
+	return db.driver
 }
 
 func (db *DB) activateMirror(err error) bool {
@@ -412,10 +877,10 @@ func isRemoteConnectionError(err error) bool {
 
 func sanitizeMirrorError(err error) string {
 	message := strings.TrimSpace(err.Error())
-	if strings.Contains(message, "@") || strings.Contains(message, "authToken=") {
+	if strings.Contains(message, "@") && (strings.Contains(message, "://") || strings.Contains(message, "@tcp(")) {
 		return "connection failed"
 	}
-	return message
+	return databaseSecretPattern.ReplaceAllString(message, "$1$2xxxxx")
 }
 
 // DatabaseManager manages both server and users databases per AI.md PART 24
@@ -436,10 +901,21 @@ type DatabaseManager struct {
 
 // DatabaseConfig holds database configuration
 type DatabaseConfig struct {
-	// sqlite or libsql (turso)
-	Driver string `yaml:"driver"`
-	// connection string (for non-sqlite)
-	DSN string `yaml:"dsn"`
+	// Driver and DSN identify the configured primary database.
+	Driver          string `yaml:"driver"`
+	DSN             string `yaml:"dsn"`
+	Host            string `yaml:"host"`
+	Port            string `yaml:"port"`
+	Name            string `yaml:"name"`
+	Username        string `yaml:"username"`
+	Password        string `yaml:"password"`
+	Token           string `yaml:"token"`
+	SSLMode         string `yaml:"sslmode"`
+	SSLCA           string `yaml:"ssl_ca"`
+	SSLCert         string `yaml:"ssl_cert"`
+	SSLKey          string `yaml:"ssl_key"`
+	ConfigError     string `yaml:"-"`
+	ConnectionError string `yaml:"-"`
 	// data directory (for sqlite)
 	DataDir string `yaml:"data_dir"`
 	// max open connections
@@ -449,7 +925,7 @@ type DatabaseConfig struct {
 	// connection max lifetime in seconds
 	Lifetime int `yaml:"lifetime"`
 	// max idle time in seconds before an idle connection is closed
-	// (AI.md PART 10 "Connection Pool Configuration": server.database.pool.max_idle_time)
+	// (AI.md PART 10 "Connection Pool Configuration": db.pool.max_idle_time)
 	IdleTime int `yaml:"max_idle_time"`
 	// Remote databases always use a local SQLite mirror.
 	MirrorPath         string        `yaml:"mirror_path"`
@@ -473,6 +949,12 @@ func DefaultDatabaseConfig() *DatabaseConfig {
 func NewDatabaseManager(cfg *DatabaseConfig) (*DatabaseManager, error) {
 	if cfg == nil {
 		cfg = DefaultDatabaseConfig()
+	}
+	if cfg.ConfigError != "" {
+		return nil, fmt.Errorf("invalid database configuration: %s", cfg.ConfigError)
+	}
+	if cfg.ConnectionError != "" {
+		return nil, errors.New(cfg.ConnectionError)
 	}
 
 	configCopy := *cfg
@@ -506,6 +988,9 @@ func NewRecoverableDatabaseManager(cfg *DatabaseConfig) (*DatabaseManager, error
 	if cfg == nil {
 		cfg = DefaultDatabaseConfig()
 	}
+	if cfg.ConfigError != "" {
+		return nil, fmt.Errorf("invalid database configuration: %s", cfg.ConfigError)
+	}
 	configCopy := *cfg
 	dm := &DatabaseManager{dataDir: configCopy.DataDir, config: &configCopy}
 	if err := dm.Reconnect(); err != nil {
@@ -524,6 +1009,12 @@ func (dm *DatabaseManager) Reconnect() error {
 	defer dm.mu.Unlock()
 	if dm.config == nil {
 		return errors.New("database manager has no recovery configuration")
+	}
+	if dm.config.ConfigError != "" {
+		return fmt.Errorf("invalid database configuration: %s", dm.config.ConfigError)
+	}
+	if dm.config.ConnectionError != "" {
+		return errors.New(dm.config.ConnectionError)
 	}
 	if err := os.MkdirAll(dm.config.DataDir, 0755); err != nil {
 		return fmt.Errorf("failed to create database directory: %w", err)
@@ -548,6 +1039,12 @@ func (dm *DatabaseManager) Reconnect() error {
 // connectDatabase creates a connection to a specific database
 // Per AI.md PART 5: Multi-database driver support with config aliases
 func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (*DB, error) {
+	if cfg.ConfigError != "" {
+		return nil, fmt.Errorf("invalid database configuration: %s", cfg.ConfigError)
+	}
+	if cfg.ConnectionError != "" {
+		return nil, errors.New(cfg.ConnectionError)
+	}
 	// Normalize driver name per AI.md PART 5
 	normalizedDriver := normalizeDriver(cfg.Driver)
 
@@ -562,8 +1059,11 @@ func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (
 		// single-connection and uses BEGIN IMMEDIATE; every read connection is
 		// query-only. DSN pragmas apply to every connection in each pool.
 		dbPath := filepath.Join(cfg.DataDir, dbName)
-		if dbName == "server.db" && cfg.DSN != "" {
-			dbPath = cfg.DSN
+		if dbName == "server.db" && (cfg.DSN != "" || cfg.Host != "") {
+			dbPath, err = BuildDatabaseDSN(cfg)
+			if err != nil {
+				return nil, err
+			}
 		}
 		db.dsn = dbPath
 		db.db, err = sql.Open("sqlite", sqliteDSNWithPragmas(db.dsn)+"&_txlock=immediate")
@@ -580,13 +1080,32 @@ func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (
 		// libSQL/Turso - uses DSN from config
 		// DSN format: libsql://your-db.turso.io?authToken=xxx
 		// Or: https://your-db.turso.io with separate token
-		if cfg.DSN == "" {
-			return nil, fmt.Errorf("libsql requires DSN in config (libsql://host?authToken=xxx)")
-		}
-		db.dsn = cfg.DSN
-		db.db, err = sql.Open("libsql", db.dsn)
+		db.dsn, err = BuildDatabaseDSN(cfg)
 		if err != nil {
-			return nil, fmt.Errorf("failed to open libsql database: %w", err)
+			return nil, err
+		}
+		db.db, err = openLibSQLDatabase(db.dsn, cfg.Token)
+		if err != nil {
+			return nil, fmt.Errorf("failed to open libsql database: %s", sanitizeMirrorError(err))
+		}
+		db.remoteDB = db.db
+		db.mirror, err = openLocalMirror(cfg.MirrorPath, cfg.MaxOpen, cfg.MirrorSyncInterval, cfg.MirrorMaxAge)
+		if err != nil {
+			_ = db.db.Close()
+			return nil, fmt.Errorf("open local SQLite mirror: %w", err)
+		}
+
+	case "pgx", "mysql", "sqlserver":
+		db.dsn, err = BuildDatabaseDSN(cfg)
+		if err == nil {
+			db.dsn, err = normalizeRemoteDSN(normalizedDriver, db.dsn)
+		}
+		if err != nil {
+			return nil, err
+		}
+		db.db, err = openDialectDatabase(normalizedDriver, db.dsn, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("failed to open %s database: %s", normalizedDriver, sanitizeMirrorError(err))
 		}
 		db.remoteDB = db.db
 		db.mirror, err = openLocalMirror(cfg.MirrorPath, cfg.MaxOpen, cfg.MirrorSyncInterval, cfg.MirrorMaxAge)
@@ -596,7 +1115,7 @@ func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (
 		}
 
 	default:
-		return nil, fmt.Errorf("unsupported database driver: %s (supported: sqlite, libsql)", cfg.Driver)
+		return nil, fmt.Errorf("unsupported database driver: %s (supported: sqlite, libsql, postgres, mysql, mssql)", cfg.Driver)
 	}
 
 	// Configure separate write and read pools for SQLite.
@@ -607,7 +1126,7 @@ func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (
 	defer cancel()
 
 	if err := db.db.PingContext(ctx); err != nil {
-		if db.driver == "libsql" && db.mirror.hasCompletedSync(ctx) {
+		if db.remoteDB != nil && db.mirror.hasCompletedSync(ctx) {
 			db.db = db.mirror.db
 			db.degraded = true
 			db.ready = true
@@ -620,7 +1139,7 @@ func (dm *DatabaseManager) connectDatabase(cfg *DatabaseConfig, dbName string) (
 		db.db = nil
 		mirrorErr := db.mirror.close()
 		db.mirror = nil
-		return nil, fmt.Errorf("failed to ping database: %w", errors.Join(err, closeErr, mirrorErr))
+		return nil, fmt.Errorf("failed to ping database: %s", sanitizeMirrorError(errors.Join(err, closeErr, mirrorErr)))
 	}
 	if db.readDB != nil {
 		if err := verifySQLiteSetup(ctx, db.db, db.readDB, db.dsn); err != nil {
@@ -909,6 +1428,9 @@ func NewDB(cfg *DatabaseConfig) (*DB, error) {
 func (db *DB) connect(cfg *DatabaseConfig) error {
 	db.mu.Lock()
 	defer db.mu.Unlock()
+	if cfg.ConfigError != "" {
+		return fmt.Errorf("invalid database configuration: %s", cfg.ConfigError)
+	}
 
 	// Normalize driver name per AI.md PART 5
 	normalizedDriver := normalizeDriver(cfg.Driver)
@@ -921,6 +1443,12 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 		// Keep writes on one immediate-transaction connection and reads in a
 		// separate query-only pool.
 		db.dsn = cfg.DSN
+		if db.dsn != "" || cfg.Host != "" {
+			db.dsn, err = BuildDatabaseDSN(cfg)
+			if err != nil {
+				return err
+			}
+		}
 		if db.dsn == "" || db.dsn == ":memory:" {
 			db.dsn = fmt.Sprintf("file:search-%d?mode=memory&cache=shared", time.Now().UnixNano())
 		}
@@ -930,17 +1458,24 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 		}
 	case "libsql":
 		// libSQL/Turso remote database
-		db.db, err = sql.Open("libsql", cfg.DSN)
+		db.dsn, err = BuildDatabaseDSN(cfg)
+		if err == nil {
+			db.db, err = openLibSQLDatabase(db.dsn, cfg.Token)
+		}
+	case "pgx", "mysql", "sqlserver":
+		db.dsn, err = BuildDatabaseDSN(cfg)
+		if err == nil {
+			db.dsn, err = normalizeRemoteDSN(normalizedDriver, db.dsn)
+		}
+		if err == nil {
+			db.db, err = openDialectDatabase(normalizedDriver, db.dsn, cfg)
+		}
 	default:
-		// AI.md PART 10 lines 13482-13487 define exactly two backends: local
-		// SQLite and remote libsql/Turso. No other driver is imported, so any
-		// other name could only ever fail at sql.Open with a confusing
-		// "unknown driver" - reject it here with the supported list instead.
-		return fmt.Errorf("unsupported database driver: %s (supported: sqlite, libsql)", cfg.Driver)
+		return fmt.Errorf("unsupported database driver: %s (supported: sqlite, libsql, postgres, mysql, mssql)", cfg.Driver)
 	}
 
 	if err != nil {
-		return fmt.Errorf("failed to open database: %w", err)
+		return fmt.Errorf("failed to open database: %s", sanitizeMirrorError(err))
 	}
 
 	// Configure independent SQLite write and read pools.
@@ -955,7 +1490,20 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 		// lazily, so returning here without Close leaks the pool.
 		closeErr := db.db.Close()
 		db.db = nil
-		return fmt.Errorf("failed to ping database: %w", errors.Join(err, closeErr))
+		return fmt.Errorf("failed to ping database: %s", sanitizeMirrorError(errors.Join(err, closeErr)))
+	}
+	if db.driver != "sqlite" {
+		mirrorPath := cfg.MirrorPath
+		if mirrorPath == "" {
+			mirrorPath = filepath.Join(cfg.DataDir, "cache.db")
+		}
+		db.remoteDB = db.db
+		db.mirror, err = openLocalMirror(mirrorPath, cfg.MaxOpen, cfg.MirrorSyncInterval, cfg.MirrorMaxAge)
+		if err != nil {
+			_ = db.db.Close()
+			db.db = nil
+			return fmt.Errorf("open local SQLite mirror: %w", err)
+		}
 	}
 	if db.readDB != nil {
 		if err := verifySQLiteSetup(ctx, db.db, db.readDB, db.dsn); err != nil {
@@ -1022,11 +1570,11 @@ func (db *DB) IsReady() bool {
 }
 
 // IsRemote returns true if using a remote database (not local SQLite)
-// Per AI.md PART 5: remote databases (libsql/Turso) are supported in single-instance mode
+// Remote databases use a local SQLite mirror while remaining single-instance.
 func (db *DB) IsRemote() bool {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
-	// AI.md PART 10 defines exactly two backends: sqlite is local, libsql/Turso is remote
+	// SQLite is local; libsql, PostgreSQL, MySQL/MariaDB, and MSSQL are remote.
 	return db.driver != "" && db.driver != "sqlite"
 }
 
@@ -1091,7 +1639,7 @@ func (db *DB) syncMirror(ctx context.Context) error {
 		db.mu.Unlock()
 		return fmt.Errorf("complete remote mirror sync: %w", err)
 	}
-	if err := recordMirrorRecovery(ctx, db.remoteDB, replayed, conflicts); err != nil {
+	if err := recordMirrorRecovery(ctx, db.remoteDB, db.driver, replayed, conflicts); err != nil {
 		db.mu.Lock()
 		db.mirrorSyncing = false
 		db.mu.Unlock()
@@ -1107,10 +1655,11 @@ func (db *DB) syncMirror(ctx context.Context) error {
 	return nil
 }
 
-func recordMirrorRecovery(ctx context.Context, remote *sql.DB, replayed, conflicts int) error {
+func recordMirrorRecovery(ctx context.Context, remote *sql.DB, driver string, replayed, conflicts int) error {
 	var table string
 	for _, candidate := range []string{"srv_audit_log", "audit_log"} {
-		if err := remote.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name=?`, candidate).Scan(&table); err == nil {
+		query := adaptDatabaseSQL(driver, `SELECT name FROM sqlite_master WHERE type='table' AND name=?`)
+		if err := remote.QueryRowContext(ctx, query, candidate).Scan(&table); err == nil {
 			break
 		}
 	}
@@ -1121,7 +1670,8 @@ func recordMirrorRecovery(ctx context.Context, remote *sql.DB, replayed, conflic
 	if err != nil {
 		return err
 	}
-	_, err = remote.ExecContext(ctx, `INSERT INTO `+quoteIdentifier(table)+` (id, actor_type, action, resource_type, details, severity, category) VALUES (?, 'system', 'database.recovered', 'database', ?, 'info', 'database')`, uuid.NewString(), string(details))
+	query := adaptDatabaseSQL(driver, `INSERT INTO `+quoteIdentifier(table)+` (id, actor_type, action, resource_type, details, severity, category) VALUES (?, 'system', 'database.recovered', 'database', ?, 'info', 'database')`)
+	_, err = remote.ExecContext(ctx, query, uuid.NewString(), string(details))
 	return err
 }
 
@@ -1176,10 +1726,16 @@ func (db *DB) QueryWithTimeout(ctx context.Context, timeout time.Duration, query
 	}
 	readDB := db.selectReadDBLocked(ctx, query)
 	db.mu.RUnlock()
+	originalQuery := query
+	if readDB == db.remoteDB {
+		query = adaptDatabaseSQL(db.driver, query)
+	} else if db.mirror != nil && readDB == db.mirror.db {
+		query = normalizeMirrorSQL(query)
+	}
 	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	rawRows, queryErr := readDB.QueryContext(queryCtx, query, args...)
 	if queryErr != nil && db.activateMirror(queryErr) {
-		rawRows, queryErr = db.mirror.db.QueryContext(queryCtx, query, args...)
+		rawRows, queryErr = db.mirror.db.QueryContext(queryCtx, normalizeMirrorSQL(originalQuery), args...)
 	}
 	if queryErr != nil {
 		cancel()
@@ -1207,6 +1763,12 @@ func (db *DB) QueryRowWithTimeout(ctx context.Context, timeout time.Duration, qu
 	db.mu.RLock()
 	readDB := db.selectReadDBLocked(ctx, query)
 	db.mu.RUnlock()
+	originalQuery := query
+	if readDB == db.remoteDB {
+		query = adaptDatabaseSQL(db.driver, query)
+	} else if db.mirror != nil && readDB == db.mirror.db {
+		query = normalizeMirrorSQL(query)
+	}
 	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	row := &TimedRow{row: readDB.QueryRowContext(queryCtx, query, args...), cancel: cancel}
 	if readDB == db.remoteDB {
@@ -1214,7 +1776,7 @@ func (db *DB) QueryRowWithTimeout(ctx context.Context, timeout time.Duration, qu
 			if !db.activateMirror(original) {
 				return original
 			}
-			return db.mirror.db.QueryRowContext(queryCtx, query, args...).Scan(destinations...)
+			return db.mirror.db.QueryRowContext(queryCtx, normalizeMirrorSQL(originalQuery), args...).Scan(destinations...)
 		}
 	}
 	row.observe = func(duration time.Duration, err error) {
@@ -1348,7 +1910,7 @@ func (db *DB) writeWithBusyRetry(ctx context.Context, fn func(Tx) error) error {
 	for attempt := 0; attempt < 5; attempt++ {
 		attemptStart := time.Now()
 		err = db.writeOnce(ctx, func(tx *sql.Tx) error {
-			return fn(observedTx{tx: tx, ctx: ctx, observe: db.observeQueryDuration, diagnose: db.observeDiagnostic})
+			return fn(observedTx{tx: tx, driver: db.activeDialect(), ctx: ctx, observe: db.observeQueryDuration, diagnose: db.observeDiagnostic})
 		})
 		if isSQLiteBusy(err) {
 			busyWait += time.Since(attemptStart)
@@ -1381,7 +1943,7 @@ func (db *DB) writeWithBusyRetry(ctx context.Context, fn func(Tx) error) error {
 
 func (db *DB) newCapturingTx(ctx context.Context, raw *sql.Tx, journal bool) *capturingTx {
 	return &capturingTx{
-		observed: observedTx{tx: raw, ctx: ctx, observe: db.observeQueryDuration, diagnose: db.observeDiagnostic},
+		observed: observedTx{tx: raw, driver: db.activeDialect(), ctx: ctx, observe: db.observeQueryDuration, diagnose: db.observeDiagnostic},
 		raw:      raw, mirror: db.mirror, ctx: ctx, journal: journal,
 		before: make(map[string]map[string]mirrorRow), changed: make(map[string]struct{}),
 	}

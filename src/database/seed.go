@@ -226,7 +226,11 @@ func sqliteTableColumnNames(ctx context.Context, source *sql.DB, table string) (
 }
 
 func quoteIdentifier(identifier string) string {
-	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
+	parts := strings.Split(identifier, ".")
+	for index, part := range parts {
+		parts[index] = `"` + strings.ReplaceAll(part, `"`, `""`) + `"`
+	}
+	return strings.Join(parts, ".")
 }
 
 func errorsJoinClose(err error, rows *sql.Rows) error {

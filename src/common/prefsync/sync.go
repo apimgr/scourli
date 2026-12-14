@@ -218,13 +218,16 @@ func Apply(w http.ResponseWriter, r *http.Request, projectName string, result Im
 func validTheme(value string) bool { return value == "dark" || value == "light" || value == "auto" }
 
 func validPref(key, value string) bool {
+	if key == "engine_order" {
+		return false
+	}
 	if key == "custom_css" {
 		return ValidCustomCSS(value)
 	}
 	if key == "accent_color" {
 		return ValidAccentColor(value)
 	}
-	if key == "engines" || key == "engine_order" {
+	if key == "engines" {
 		if len(value) == 0 || len(value) > 64 {
 			return false
 		}

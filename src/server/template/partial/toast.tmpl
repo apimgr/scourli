@@ -1,3 +1,3 @@
 {{define "toast"}}
-<div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-label="{{t "accessibility.notifications"}}" data-toast-duration="{{.Config.Server.Notifications.WebUI.Duration}}" data-toast-warning-duration="{{.Config.Server.Notifications.WebUI.WarningDuration}}"></div>
+<div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-label="{{t "accessibility.notifications"}}" data-dismiss-label="{{t "common.dismiss"}}" data-toast-duration="{{.Config.Server.Notifications.WebUI.Duration}}" data-toast-warning-duration="{{.Config.Server.Notifications.WebUI.WarningDuration}}"><template id="toast-template"><div class="toast"><span data-toast-message></span><button type="button" class="toast-close" data-toast-dismiss aria-label="{{t "common.dismiss"}}">×</button></div></template></div>
 {{end}}

@@ -12,7 +12,7 @@ import (
 	"github.com/apimgr/search/src/logging"
 )
 
-func TestLogConsentUpdatedRecordsPolicyVersionAndAnonymizedAddress(t *testing.T) {
+func TestLogConsentUpdatedRecordsPolicyVersionAndFullAddress(t *testing.T) {
 	logDir := filepath.Join(newProjectTempDir(t), "logs")
 	logManager := logging.NewManager(logDir)
 	t.Cleanup(func() {
@@ -22,7 +22,7 @@ func TestLogConsentUpdatedRecordsPolicyVersionAndAnonymizedAddress(t *testing.T)
 	})
 
 	cfg := config.DefaultServerConfig()
-	cfg.Server.Privacy.Consent.Policy.Version = "2026-01"
+	cfg.Privacy.Consent.PolicyVersion = "2026-01"
 	s := &Server{config: cfg, logManager: logManager}
 	r := httptest.NewRequest("POST", "/server/consent", nil)
 	r.RemoteAddr = "203.0.113.44:12345"
@@ -48,33 +48,13 @@ func TestLogConsentUpdatedRecordsPolicyVersionAndAnonymizedAddress(t *testing.T)
 	if entry.Actor.Type != "anonymous" || entry.Actor.ID != "" {
 		t.Errorf("anonymous actor = %+v, want anonymous with no ID", entry.Actor)
 	}
-	if entry.Actor.IP != "203.0.113.0" {
-		t.Errorf("actor IP = %q, want anonymized address 203.0.113.0", entry.Actor.IP)
+	if entry.Actor.IP != "203.0.113.44" {
+		t.Errorf("actor IP = %q, want full address 203.0.113.44", entry.Actor.IP)
 	}
 	if entry.Details["policy_version"] != "2026-01" {
 		t.Errorf("policy_version = %v, want 2026-01", entry.Details["policy_version"])
 	}
 	if entry.Details["consent_type"] != "cookie_categories" {
 		t.Errorf("consent_type = %v, want cookie_categories", entry.Details["consent_type"])
-	}
-}
-
-func TestAnonymizeConsentIP(t *testing.T) {
-	tests := []struct {
-		name string
-		ip   string
-		want string
-	}{
-		{name: "IPv4", ip: "192.0.2.129", want: "192.0.2.0"},
-		{name: "IPv6", ip: "2001:db8:1234:5678:9abc:def0:1234:5678", want: "2001:db8:1234::"},
-		{name: "mapped IPv4", ip: "::ffff:192.0.2.129", want: "192.0.2.0"},
-		{name: "invalid", ip: "not-an-ip", want: ""},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := anonymizeConsentIP(test.ip); got != test.want {
-				t.Errorf("anonymizeConsentIP(%q) = %q, want %q", test.ip, got, test.want)
-			}
-		})
 	}
 }

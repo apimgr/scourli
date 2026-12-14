@@ -96,6 +96,9 @@ func TestPART10SerializationFailureClassification(t *testing.T) {
 	}{
 		{message: "SQLITE_BUSY", want: true},
 		{message: "database is locked", want: true},
+		{message: "40001 serialization_failure", want: true},
+		{message: "1213 Deadlock found when trying to get lock", want: true},
+		{message: "1205 deadlock victim", want: true},
 		{message: "constraint failed", want: false},
 	}
 	for _, test := range tests {

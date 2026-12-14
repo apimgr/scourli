@@ -248,9 +248,9 @@ func TestNoJSSearchCategoryCanBeSelectedNatively(t *testing.T) {
 	var pageURL, category, html, referrerPolicy string
 	runNoJS(t,
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#nojs-category`, chromedp.ByQuery),
-		chromedp.OuterHTML(`#nojs-category`, &html, chromedp.ByQuery),
-		chromedp.SetValue(`#nojs-category`, "images", chromedp.ByQuery),
+		chromedp.WaitVisible(`#categoryInput`, chromedp.ByQuery),
+		chromedp.OuterHTML(`#categoryInput`, &html, chromedp.ByQuery),
+		chromedp.SetValue(`#categoryInput`, "images", chromedp.ByQuery),
 		chromedp.SendKeys(`#searchQuery`, "mountain landscape"),
 		chromedp.Click(`.search-btn`, chromedp.ByQuery),
 		chromedp.WaitVisible(`[data-search-results]`, chromedp.ByQuery),
@@ -276,7 +276,7 @@ func TestNoJSAdvancedSearchUsesNativeForm(t *testing.T) {
 	var pageURL, query, language, region, timeRange string
 	runNoJS(t,
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`form.advanced-search-fallback`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#advanced-search-fallback form`, chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-allwords`, "golang testing", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-exactphrase`, "unit tests", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-anywords`, "fast secure", chromedp.ByQuery),
@@ -286,7 +286,7 @@ func TestNoJSAdvancedSearchUsesNativeForm(t *testing.T) {
 		chromedp.SetValue(`#nojs-as-time`, "week", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-lang`, "fr", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-region`, "uk", chromedp.ByQuery),
-		chromedp.Click(`form.advanced-search-fallback button[type=submit]`, chromedp.ByQuery),
+		chromedp.Click(`#advanced-search-fallback form button[type=submit]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`[data-search-results]`, chromedp.ByQuery),
 		chromedp.Location(&pageURL),
 		chromedp.AttributeValue(`[data-search-results]`, `data-query`, &query, nil, chromedp.ByQuery),
@@ -958,7 +958,6 @@ func TestNoJSPreferencesFormSavesWithoutScript(t *testing.T) {
 	var html string
 	var preferencesHTML string
 	var enginePreferencesState string
-	var engineExpectedFirst string
 	var videoPreviewsEnabled bool
 	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
 	if err := chromedp.Run(ctx,
@@ -973,7 +972,7 @@ func TestNoJSPreferencesFormSavesWithoutScript(t *testing.T) {
 		chromedp.SetValue(`#lang`, "de", chromedp.ByQuery),
 		chromedp.SetValue(`#weather-units`, "metric", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('#video-previews').checked = false`, nil),
-		chromedp.Evaluate(`(() => { const controls = Array.from(document.querySelectorAll('input[name="search_pref_engine"][value$=":general"]')); controls.forEach(input => { input.checked = false; }); if (controls[0]) controls[0].checked = true; const rows = Array.from(document.querySelectorAll('#engine-preference-list [data-engine-id]')).map(row => row.dataset.engineId).reverse(); document.querySelector('#search-pref-engine-order').value = rows.join(','); return rows[0] || ''; })()`, &engineExpectedFirst),
+		chromedp.Evaluate(`(() => { const controls = Array.from(document.querySelectorAll('input[name="search_pref_engine"][value$=":general"]')); controls.forEach(input => { input.checked = false; }); if (controls[0]) controls[0].checked = true; })()`, nil),
 		chromedp.Evaluate(`document.querySelector('#widget-toggles input[name="widget"][value="clock"]').checked = false`, nil),
 	); err != nil {
 		t.Fatalf("prepare no-JS preferences: %v", err)
@@ -987,7 +986,7 @@ func TestNoJSPreferencesFormSavesWithoutScript(t *testing.T) {
 		chromedp.Navigate(site.URL+"/server/preferences"),
 		chromedp.OuterHTML("html", &preferencesHTML),
 		chromedp.Evaluate(`document.querySelector('#video-previews').checked`, &videoPreviewsEnabled),
-		chromedp.Evaluate(`JSON.stringify({selected: Array.from(document.querySelectorAll('input[name="search_pref_engine"][value$=":general"]:checked')).map(input => input.value.split(':')[0]), order: Array.from(document.querySelectorAll('#engine-preference-list [data-engine-id]')).map(row => row.dataset.engineId)})`, &enginePreferencesState),
+		chromedp.Evaluate(`JSON.stringify(Array.from(document.querySelectorAll('input[name="search_pref_engine"][value$=":general"]:checked')).map(input => input.value.split(':')[0]))`, &enginePreferencesState),
 	); err != nil {
 		t.Fatalf("read back no-JS preferences: %v", err)
 	}
@@ -1014,15 +1013,12 @@ func TestNoJSPreferencesFormSavesWithoutScript(t *testing.T) {
 	if videoPreviewsEnabled {
 		t.Errorf("no-JS video preview preference did not persist as disabled")
 	}
-	var enginePreferences struct {
-		Selected []string `json:"selected"`
-		Order    []string `json:"order"`
-	}
-	if err := json.Unmarshal([]byte(enginePreferencesState), &enginePreferences); err != nil {
+	var selectedEngines []string
+	if err := json.Unmarshal([]byte(enginePreferencesState), &selectedEngines); err != nil {
 		t.Fatalf("decode no-JS engine preferences %q: %v", enginePreferencesState, err)
 	}
-	if len(enginePreferences.Selected) != 1 || len(enginePreferences.Order) == 0 || enginePreferences.Order[0] != engineExpectedFirst {
-		t.Errorf("no-JS engine selection/order did not persist: %#v", enginePreferences)
+	if len(selectedEngines) != 1 {
+		t.Errorf("no-JS engine selection did not persist: %#v", selectedEngines)
 	}
 	for _, marker := range []string{`id="custom-css"`, `name="search_pref_custom_css"`, `maxlength="64"`, `action="/server/preferences"`} {
 		if !strings.Contains(preferencesHTML, marker) {

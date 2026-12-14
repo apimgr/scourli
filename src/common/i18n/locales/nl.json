@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "modus",
+    "banner_running_as_label": "uitgevoerd als",
+    "banner_listening_label": "luistert op",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "token",
+    "banner_shown_once": "eenmalig getoond",
+    "banner_started_label": "gestart op",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "nl",
     "name": "Dutch",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "Toevoegen",
     "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
@@ -109,6 +121,8 @@
     "recovery_code": "Herstelcode"
   },
   "search": {
+    "more_results_error": "Meer resultaten konden niet worden geladen. Gebruik de paginalinks om verder te gaan.",
+    "related_title": "Gerelateerde zoekopdrachten",
     "placeholder": "Zoeken op het web...",
     "button": "Zoeken",
     "results": "Resultaten",
@@ -233,6 +247,9 @@
     "prev_page": "Vorige"
   },
   "preferences": {
+    "custom_bang_storage_failed": "Deze browser kon de aangepaste bang niet opslaan. Controleer de opslaginstellingen van de site en probeer het opnieuw.",
+    "custom_bang_updated": "Aangepaste bang bijgewerkt.",
+    "custom_bang_invalid": "Voer een geldige HTTP- of HTTPS-URL-sjabloon in met {query}.",
     "title": "Voorkeuren",
     "general": "Algemeen",
     "interface": "Interface",
@@ -337,7 +354,6 @@
     "custom_css_label": "Stijlblad",
     "custom_css_limit": "Maximaal 64 tekens. Aangepaste CSS wordt opgenomen in exports van voorkeuren.",
     "engines_help": "Kies zoekmachines per categorie. Aanbieders die niet beschikbaar zijn op deze server kunnen niet worden geselecteerd.",
-    "engines_order_help": "Sleep zoekmachines om hun prioriteitsvolgorde te wijzigen.",
     "owner_tokens": {
       "heading": "Owner-tokens",
       "never": "Nooit",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "Herstelpogingen",
     "last_attempt": "Laatste poging",
     "next_attempt": "Volgende poging",
-    "degraded_reasons": "Redenen voor verminderde werking",
+    "degraded_reasons_title": "Redenen voor verminderde werking",
     "degraded_reason_label": "Reden",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "Het serverbeheertoken is ongeldig.",
-      "secrets_unreadable": "Het geheimenbestand kon niet worden gelezen."
+      "secrets_unreadable": "Het geheimenbestand kon niet worden gelezen.",
+      "config_conflict": "Conflicterende oude configuratiesleutels zijn behouden."
     }
   },
   "widgets_ui": {
+    "unavailable": "Deze widget is momenteel niet beschikbaar.",
+    "quicklinks_url": "Website-URL",
+    "quicklinks_storage_error": "Deze browser kon de link niet opslaan. Controleer de opslaginstellingen van de site en probeer het opnieuw.",
+    "quicklinks_invalid": "Voer een geldige HTTP- of HTTPS-URL in.",
+    "order_saved": "Widgetvolgorde opgeslagen.",
+    "order_error": "De widgetvolgorde kon niet worden opgeslagen. De huidige volgorde is ongewijzigd.",
+    "no_data": "Er zijn geen gegevens beschikbaar voor deze widget.",
+    "move_up": "Widget omlaag verplaatsen",
+    "move_down": "Widget omhoog verplaatsen",
+    "javascript_required": "Widgets hebben JavaScript nodig; het zoekformulier blijft zonder JavaScript beschikbaar.",
+    "calculator_invalid": "Voer een geldige rekenkundige uitdrukking in.",
+    "calculate": "Berekenen",
     "wikipedia_search_placeholder": "Zoek op Wikipedia...",
     "wikipedia_enter_topic": "Voer een onderwerp in om te zoeken",
     "wikipedia_read_more": "Meer lezen",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "Op grond van de California Consumer Privacy Act (CCPA) kun je je afmelden voor de verkoop van je persoonlijke gegevens. Je keuze wordt op dit apparaat onthouden.",
     "ccpa_opt_out_status_active": "Je hebt je op dit apparaat afgemeld voor de verkoop van je persoonlijke gegevens.",
     "ccpa_opt_out_button": "Verkoop mijn persoonlijke gegevens niet",
-    "ccpa_opt_in_button": "Verkoop van mijn persoonlijke gegevens toestaan"
+    "ccpa_opt_in_button": "Verkoop van mijn persoonlijke gegevens toestaan",
+    "cookies": {
+      "essential": "Nodig om de site te laten werken, waaronder de cookie van de beheerder, beveiligingstokens en je toestemmingskeuze.",
+      "preferences": "Ze onthouden instellingen zoals thema, taal, eenheden, lettergrootte en interfacevoorkeuren.",
+      "analytics": "Ze helpen ons te begrijpen hoe bezoekers de site gebruiken.",
+      "analytics_suffix_not_sold": "Analysegegevens zijn geanonimiseerd, worden alleen gebruikt om de dienst te begrijpen en te verbeteren, en worden nooit verkocht.",
+      "analytics_suffix_sold": "Analysegegevens kunnen worden gedeeld met of verkocht aan externe partners zoals beschreven in dit beleid."
+    },
+    "consent": {
+      "message": "Essentiële cookies zijn altijd actief. Optionele voorkeuren- en analysecookies blijven uit totdat u ze accepteert.",
+      "policy_label": "Privacybeleid",
+      "accept": "Accepteren",
+      "decline": "Weigeren",
+      "preferences": "Voorkeuren"
+    }
   },
   "terms": {
     "last_updated": "Laatst bijgewerkt: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "Een privacyverzoek indienen"
   },
   "pwa": {
+    "offline_message": "Je bent offline. De site reageerde niet.",
     "update_available": "Er is een nieuwe versie beschikbaar",
     "update_now": "Nu bijwerken",
     "update_later": "Later",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "Database hersteld - {app_name}",
-        "body": "De externe database is weer bereikbaar en de lokale spiegel is gesynchroniseerd.\n\nDuur van de storing: {duration}\nOpnieuw afgespeelde lokale schrijfacties: {replayed_writes}\nConflicten behouden uit de externe database: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "De externe database is weer bereikbaar en de lokale spiegel is gesynchroniseerd.\n\nHet probleem begon: {since}\nDuur van de storing: {duration}\nOpnieuw afgespeelde lokale schrijfacties: {replayed}\nConflicten behouden uit de externe database: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "Server hersteld - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "SSL-certificaat verloopt - {app_name}",
-        "body": "SSL-CERTIFICAAT VERVALT\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nUw SSL-certificaat voor {domain} verloopt binnenkort.\n\nDomein: {domain}\nVerloopt over: {expires_in}\nVervaldatum: {expiry_date}\n\nVernieuw uw certificaat voordat het verloopt om ononderbroken beveiligde verbindingen te garanderen.\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL-CERTIFICAAT VERVALT\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nUw SSL-certificaat voor {certificate_domain} verloopt binnenkort.\n\nDomein: {certificate_domain}\nVerloopt over: {expires_in}\nVervaldatum: {expiry_date}\n\nVernieuw uw certificaat voordat het verloopt om ononderbroken beveiligde verbindingen te garanderen.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "SSL-verlenging mislukt - {app_name}",
-        "body": "VERNIEUWING SSL-CERTIFICAAT MISLUKT\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nEen poging om uw SSL-certificaat te vernieuwen is mislukt.\n\nDomein: {domain}\nFout: {error}\nDagen tot vervaldatum: {days_left}\nVolgende nieuwe poging: {next_retry}\n\nControleer uw DNS-01-challengeconfiguratie en de inloggegevens van uw certificaatprovider.\n\n--\n{app_name}\n{app_url}"
+        "body": "VERNIEUWING SSL-CERTIFICAAT MISLUKT\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nEen poging om uw SSL-certificaat te vernieuwen is mislukt.\n\nDomein: {certificate_domain}\nFout: {error}\nDagen tot vervaldatum: {days_left}\nVolgende nieuwe poging: {next_retry}\n\nControleer uw DNS-01-challengeconfiguratie en de inloggegevens van uw certificaatprovider.\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "SSL-certificaat vernieuwd - {app_name}",
-        "body": "SSL-CERTIFICAAT VERNIEUWD\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nUw SSL-certificaat voor {domain} is succesvol verlengd.\n\nDomein: {domain}\nGeldig tot: {valid_until}\n\nUw beveiligde verbindingen blijven ononderbroken bestaan.\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL-CERTIFICAAT VERNIEUWD\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nUw SSL-certificaat voor {certificate_domain} is succesvol verlengd.\n\nDomein: {certificate_domain}\nGeldig tot: {valid_until}\n\nUw beveiligde verbindingen blijven ononderbroken bestaan.\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "Server gestart - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "Deze CLI is te oud; de server vereist {version} — voer '{binary} --update yes' uit om bij te werken.",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} is bijgewerkt ({version}).",
       "version_compatibility_c524bc70d483": "{version} ({compatibility})",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}) gebouwd op {date}",
       "failed_to_initialize_client_92c1a0f91f24": "client initialiseren is mislukt",
       "total_total_results_page_page_of_pages_c5da60692f79": "Totaal: {total} resultaten (pagina {page} van {pages})",
@@ -3541,7 +3586,7 @@
       "report_last_backup": "Laatste back-up: {date}",
       "report_open_security_reports": "Beveiligingsrapporten openen: {count}",
       "report_owners": "Eigenaars: {count}",
-      "report_privacy_heading": "Privacybeleid (server.privacy):",
+      "report_privacy_heading": "Privacybeleid (privacy):",
       "report_privacy_retention": "Bewaartermijn: {period}",
       "report_resources": "Bronnen: {count}",
       "report_standard_retention": "{standard}: {period}",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "OK",
       "backup_check_pgp_keypair_ok": "  PGP-sleutelpaar: OK",
       "backup_check_pgp_keypair_missing": "  PGP-sleutelpaar: niet geconfigureerd in deze back-up",
-      "help_full": "Onderhoudsopdrachten:\n\nbackup [file] [--include-ssl] [--include-data] - Een back-up maken\n                                        Optioneel: SSL-configuratiebestanden en gegevensbestanden opnemen\n                                        Standaard: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - Een back-up controleren zonder livegegevens te wijzigen\n                                        Standaard: de nieuwste volledige back-up in {backup_dir}; bij een versleutelde back-up wordt om het wachtwoord gevraagd\n\nrestore [backup-file]                 - Herstel een back-up na getypte bevestiging\n                                        De service moet gestopt zijn; na herstel toont de CLI het gevonden startcommando.\n                                        Herstart de server om de herstelde configuratie toe te passen\n\nupdate [cmd]                          - Updates beheren\n  check                               - Beschikbare updates controleren\n  yes                                 - Update downloaden en installeren\n  branch <name>                       - Updatebranch wisselen (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Applicatiemodus instellen\n  production                          - Normale werking (standaard)\n  development                         - Uitgebreide logging (debug-eindpunten vereisen de debug-optie)\n\nsetup                                 - Serverconfiguratie herstellen (alleen eerste start of root)\n\npgp <action>                          - PGP-sleutelpaar beheren (voer 'pgp help' uit voor details)\n\nsecurity list|show|export|update       - Gecoördineerde openbaarmakingsrapporten beheren\n\nsecret rotate <name>                  - installation_secret of encryption_key roteren\n\ntoken list|revoke <prefix>            - API-tokens weergeven of intrekken\ndata export --owner <prefix> [--output FILE] - Gegevens van één eigenaar exporteren\ndata delete --owner <prefix> [--yes]   - Een eigenaar en diens resources verwijderen\n\ncompliance report                     - Een nalevingsoverzicht afdrukken\nemail test [--to ADDRESS] [--dry-run]  - E-mailsjablonen verzenden of bekijken\nscheduler list|show|run|enable|disable|history - Geplande taken beheren\ntor <action>                           - Tor-hiddenservice beheren\n\nVoorbeelden:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "Onderhoudsopdrachten:\n\nbackup [file] [--include-ssl] [--include-data] - Een back-up maken\n                                        Optioneel: SSL-configuratiebestanden en gegevensbestanden opnemen\n                                        Standaard: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - Een back-up controleren zonder livegegevens te wijzigen\n                                        Standaard: de nieuwste volledige back-up in {backup_dir}; bij een versleutelde back-up wordt om het wachtwoord gevraagd\n\nrestore [backup-file]                 - Herstel een back-up na getypte bevestiging\n                                        De service moet gestopt zijn; na herstel toont de CLI het gevonden startcommando.\n                                        Herstart de server om de herstelde configuratie toe te passen\n\nupdate [cmd]                          - Updates beheren\n  check                               - Beschikbare updates controleren\n  yes                                 - Update downloaden en installeren\n  branch <name>                       - Updatebranch wisselen (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - Applicatiemodus instellen\n  production                          - Normale werking (standaard)\n  development                         - Uitgebreide logging (debug-eindpunten vereisen de debug-optie)\n\nsetup                                 - Serverconfiguratie herstellen (alleen eerste start of root)\n\npgp <action>                          - PGP-sleutelpaar beheren (voer 'pgp help' uit voor details)\n\nsecurity list|show|export|update       - Gecoördineerde openbaarmakingsrapporten beheren\n\nsecret rotate <name>                  - installation_secret of encryption_key roteren\n\ntoken list|revoke <prefix>            - API-tokens weergeven of intrekken\ndata export --owner <prefix> [--output FILE] - Gegevens van één eigenaar exporteren\ndata delete --owner <prefix> [--yes]   - Een eigenaar en diens resources verwijderen\n\ncompliance report                     - Een nalevingsoverzicht afdrukken\nemail test [--to ADDRESS] [--dry-run]  - E-mailsjablonen verzenden of bekijken\nscheduler list|show|run|enable|disable|history - Geplande taken beheren\ntor <action>                           - Tor-hiddenservice beheren\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\nVoorbeelden:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "voorvoegsel van eigenaartoken is vereist",
       "owner_prefix_ambiguous": "voorvoegsel van eigenaartoken is dubbelzinnig",
       "owner_prefix_not_found": "geen eigenaartoken komt overeen met het opgegeven voorvoegsel",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "Het systeemserviceaccount maken is mislukt"
     },
     "help": {
-      "full": "{binary} - Privacy-respecterende metazoekmachine\n\nGebruik:\n  {binary} [opties] Start de server met optionele vlaggen\n  {binary} [opdracht] Voer een opdracht uit\n\nRuntime-vlaggen:\n  --mode <mode> Applicatiemodus instellen (productie|ontwikkeling|debuggen)\n  --data <dir> Gegevensmap instellen\n  --config <dir> Configuratiemap instellen\n  --cache <dir> Cachemap instellen\n  --log <dir> Logmap instellen\n  --backup <dir> Back-upmap instellen\n  --pid <file> Bestandspad PID instellen\n  --address <addr> Luisteradres instellen\n  --port <poort[,https]> Luisterpoort(en) instellen\n  --i2p Schakel de I2P eepsite in (standaard ingeschakeld in applicatiecontainers)\n  --baseurl <path> URL padvoorvoegsel instellen voor reverse proxy (standaard: /)\n  --color <mode> Kleuruitvoermodus instellen (auto|on|off)\n  --lang <code> Taal voor uitvoer instellen (standaard: automatisch, van LANG env)\n  --daemon Daemoniseren (loskoppelen van terminal, alleen Unix)\n  --debug Debug-modus inschakelen (uitgebreide logboekregistratie, foutopsporing van eindpunten)\n\nInformatie:\n  --help, -h Dit helpbericht weergeven\n  --version, -v Versie-informatie weergeven\n  --status Toon serverstatus en -status\n\nShell-integratie:\n  --shell-voltooiingen [SHELL] Shell-voltooiingsscript afdrukken\n  --shell init [SHELL] Print shell init-opdracht voor evaluatie\n  --shell --help Shell-help weergeven\n\nServicebeheer:\n  --service <action> Servicebeheer (vereist rechten):\n    --install Installeer, schakel in en start de systeemservice\n    --uninstall Systeemservice stoppen, uitschakelen en verwijderen\n    start Start de dienst\n    stop Stop de dienst\n    opnieuw opstarten Start de service opnieuw\n    herladen Configuratie herladen (SIGHUP)\n    --disable Autostart van service stoppen en uitschakelen\n    --help Toon serviceopdrachten en huidige status\n\nOnderhoud:--maintenance <action> Onderhoudsopdrachten:\n    backup [bestand] Back-uparchief maken\n    back-uptest [bestand] Controleer een back-up zonder deze te herstellen\n                           Configureer server.backup.encryption_password in secrets.yml voor codering\n    herstellen <file> Herstellen vanaf back-up\n                           Voer het wachtwoord in wanneer daarom wordt gevraagd, indien gecodeerd\n    update Alias voor --update ja\n    modus Onderhoudsmodus schakelen\n    setup Reset de configuratie naar de standaardwaarden\n    pgp <action> PGP sleutelpaarbeheer (genereren/exporteren/importeren)\n    geheim roteren <name> Een installatie- of coderingsgeheim roteren\n    tokenlijst|<prefix> intrekken API-tokens beheren\n    gegevensexport --owner <prefix> [--output FILE]\n                             Gegevens van één eigenaar exporteren (FILE kan zijn - voor stdout)\n    gegevens verwijderen --owner <prefix> [--yes]\n                             Verwijder één eigenaar en de bijbehorende bronnen\n    nalevingsrapport Druk een nalevingssamenvatting af\n    e-mailtest [--to ADDRESS] [--dry-run]\n                           E-mailsjablonen verzenden of bekijken\n    plannerlijst|toon|uitvoeren|inschakelen|uitschakelen|geschiedenis\n                           Geplande taken inspecteren en controleren\n    --help Onderhoudsopdrachten weergeven\n\nUpdates:\n  --update [subopdracht] Updatebeheer:\n    check Controleer op beschikbare updates\n    ja Update downloaden en installeren (standaard)\n    branch <name> Update branch instellen (stabiel|beta|devel; aliassen: dagelijks, rolling, dev, ontwikkeling)\n\nTor verborgen dienst:\n  --maintenance tor <subcommand> Tor verborgen servicebeheer (praat met een draaiende\n                           server via het loopback-controle-eindpunt):\n    status Bekijk de verborgen servicestatus van Tor\n    valideren Valideer Tor-configuratie\n    herstarten Start het Tor-proces opnieuw\n    regenerate Regenereer het .onion-adres\n    vanity start <prefix> Zoeken naar vanity-adres starten\n    vanity toepassen Pas het gevonden vanity-adres toeimport-keys <path> Importeer een bestaand Tor-sleutelbestand\n\nOmgevingsvariabelen:\n  DOMAIN Openbare hostnaam overschrijven\n  MODE Applicatiemodus (productie|ontwikkeling|debuggen)\n  DATABASE_DRIVER Databasestuurprogramma\n  DATABASE_URL Databaseverbindingsreeks\n  SMTP_HOST, SMTP_PORT SMTP serververbinding\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-authenticatie\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identiteit en transport van de afzender\n  I2P_ENABLED De eepsite I2P in- of uitschakelen\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuratie-, gegevens- en logmappen\n  DATABASE_DIR, BACKUP_DIR Database- en back-upmappen\n  PORT, LISTEN Serverpoort en luisteradres, bij elke start gecontroleerd\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titel en beschrijving van de eerste run\n  DEBUG Foutopsporingsfuncties inschakelen\n  NO_COLOR, TERM Standaard terminalgedrag\n\nVoorbeelden:\n  {binary} Start server met standaardinstellingen\n  {binary} --port 8080 Start op poort 8080\n  {binary} --mode ontwikkeling Start in dev-modus\n  {binary} --config /etc/search --data /var/lib/search Aangepaste mappen\n  {binary} --service --install Installeren als systeemservice\n  {binary} --service herladen Herlaadconfiguratie\n  {binary} --update controleren Controleer op updates\n\nVoor meer informatie: https://github.com/apimgr/search"
+      "full": "{binary} - Privacy-respecterende metazoekmachine\n\nGebruik:\n  {binary} [opties] Start de server met optionele vlaggen\n  {binary} [opdracht] Voer een opdracht uit\n\nRuntime-vlaggen:\n  --mode <mode> Applicatiemodus instellen (productie|ontwikkeling|debuggen)\n  --data <dir> Gegevensmap instellen\n  --config <dir> Configuratiemap instellen\n  --cache <dir> Cachemap instellen\n  --log <dir> Logmap instellen\n  --backup <dir> Back-upmap instellen\n  --pid <file> Bestandspad PID instellen\n  --address <addr> Luisteradres instellen\n  --port <poort[,https]> Luisterpoort(en) instellen\n  --baseurl <path> URL padvoorvoegsel instellen voor reverse proxy (standaard: /)\n  --color <mode> Kleuruitvoermodus instellen (auto|on|off)\n  --lang <code> Taal voor uitvoer instellen (standaard: automatisch, van LANG env)\n  --daemon Daemoniseren (loskoppelen van terminal, alleen Unix)\n  --debug Debug-modus inschakelen (uitgebreide logboekregistratie, foutopsporing van eindpunten)\n\nInformatie:\n  --help, -h Dit helpbericht weergeven\n  --version, -v Versie-informatie weergeven\n  --status Toon serverstatus en -status\n\nShell-integratie:\n  --shell-voltooiingen [SHELL] Shell-voltooiingsscript afdrukken\n  --shell init [SHELL] Print shell init-opdracht voor evaluatie\n  --shell --help Shell-help weergeven\n\nServicebeheer:\n  --service <action> Servicebeheer (vereist rechten):\n    --install Installeer, schakel in en start de systeemservice\n    --uninstall Systeemservice stoppen, uitschakelen en verwijderen\n    start Start de dienst\n    stop Stop de dienst\n    opnieuw opstarten Start de service opnieuw\n    herladen Configuratie herladen (SIGHUP)\n    --disable Autostart van service stoppen en uitschakelen\n    --help Toon serviceopdrachten en huidige status\n\nOnderhoud:--maintenance <action> Onderhoudsopdrachten:\n    backup [bestand] Back-uparchief maken\n    back-uptest [bestand] Controleer een back-up zonder deze te herstellen\n                           Configureer server.backup.encryption_password in secrets.yml voor codering\n    herstellen <file> Herstellen vanaf back-up\n                           Voer het wachtwoord in wanneer daarom wordt gevraagd, indien gecodeerd\n    update Alias voor --update ja\n    modus Onderhoudsmodus schakelen\n    setup Reset de configuratie naar de standaardwaarden\n    pgp <action> PGP sleutelpaarbeheer (genereren/exporteren/importeren)\n    geheim roteren <name> Een installatie- of coderingsgeheim roteren\n    tokenlijst|<prefix> intrekken API-tokens beheren\n    gegevensexport --owner <prefix> [--output FILE]\n                             Gegevens van één eigenaar exporteren (FILE kan zijn - voor stdout)\n    gegevens verwijderen --owner <prefix> [--yes]\n                             Verwijder één eigenaar en de bijbehorende bronnen\n    nalevingsrapport Druk een nalevingssamenvatting af\n    e-mailtest [--to ADDRESS] [--dry-run]\n                           E-mailsjablonen verzenden of bekijken\n    plannerlijst|toon|uitvoeren|inschakelen|uitschakelen|geschiedenis\n                           Geplande taken inspecteren en controleren\n    --help Onderhoudsopdrachten weergeven\n\nUpdates:\n  --update [subopdracht] Updatebeheer:\n    check Controleer op beschikbare updates\n    ja Update downloaden en installeren (standaard)\n    branch <name> Update branch instellen (stabiel|beta|devel; aliassen: dagelijks, rolling, dev, ontwikkeling)\n\nTor verborgen dienst:\n  --maintenance tor <subcommand> Tor verborgen servicebeheer (praat met een draaiende\n                           server via het loopback-controle-eindpunt):\n    status Bekijk de verborgen servicestatus van Tor\n    valideren Valideer Tor-configuratie\n    herstarten Start het Tor-proces opnieuw\n    regenerate Regenereer het .onion-adres\n    vanity start <prefix> Zoeken naar vanity-adres starten\n    vanity toepassen Pas het gevonden vanity-adres toeimport-keys <path> Importeer een bestaand Tor-sleutelbestand\n\nOmgevingsvariabelen:\n  DOMAIN Openbare hostnaam overschrijven\n  MODE Applicatiemodus (productie|ontwikkeling|debuggen)\n  DATABASE_DRIVER Databasestuurprogramma\n  DATABASE_URL Databaseverbindingsreeks\n  SMTP_HOST, SMTP_PORT SMTP serververbinding\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-authenticatie\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identiteit en transport van de afzender\n  I2P_ENABLED De eepsite I2P in- of uitschakelen\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuratie-, gegevens- en logmappen\n  DATABASE_DIR, BACKUP_DIR Database- en back-upmappen\n  PORT, LISTEN Serverpoort en luisteradres, bij elke start gecontroleerd\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titel en beschrijving van de eerste run\n  DEBUG Foutopsporingsfuncties inschakelen\n  NO_COLOR, TERM Standaard terminalgedrag\n\nVoorbeelden:\n  {binary} Start server met standaardinstellingen\n  {binary} --port 8080 Start op poort 8080\n  {binary} --mode ontwikkeling Start in dev-modus\n  {binary} --config /etc/search --data /var/lib/search Aangepaste mappen\n  {binary} --service --install Installeren als systeemservice\n  {binary} --service herladen Herlaadconfiguratie\n  {binary} --update controleren Controleer op updates\n\nVoor meer informatie: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

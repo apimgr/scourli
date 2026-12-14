@@ -164,7 +164,7 @@ func (s *Server) recordUpdateFailure(version, stage string, cause error) {
 	}
 }
 
-// initScheduler initializes and starts the scheduler per AI.md PART 19
+// initScheduler initializes and starts the scheduler per AI.md PART 18
 // The scheduler is ALWAYS RUNNING - there is no enable/disable option
 func (s *Server) initScheduler(db *database.DB, start bool) {
 	// Standalone node ID (single-node mode)
@@ -172,14 +172,14 @@ func (s *Server) initScheduler(db *database.DB, start bool) {
 	sched := scheduler.NewSchedulerWithDB(db, nodeID)
 
 	// Configure timezone
-	if tz := s.config.Server.Scheduler.Timezone; tz != "" {
+	if tz := s.config.Scheduler.Timezone; tz != "" {
 		if err := sched.SetTimezone(tz); err != nil {
-			slog.Warn("invalid scheduler timezone, using default", "config_key", "server.scheduler.timezone", "timezone", tz, "default", scheduler.DefaultTimezoneName(), "err", err)
+			slog.Warn("invalid scheduler timezone, using default", "config_key", "scheduler.timezone", "timezone", tz, "default", scheduler.DefaultTimezoneName(), "err", err)
 		}
 	}
 
 	// Configure catch-up window
-	if cw := s.config.Server.Scheduler.CatchUpWindow; cw != "" {
+	if cw := s.config.Scheduler.CatchUpWindow; cw != "" {
 		if d, err := time.ParseDuration(cw); err == nil {
 			sched.SetCatchUpWindow(d)
 		}
@@ -229,7 +229,7 @@ func (s *Server) initScheduler(db *database.DB, start bool) {
 	// Apply task-specific config (for skippable tasks)
 	s.applyTaskConfig(sched)
 
-	// Set up task failure notifications per AI.md PART 19
+	// Set up task failure notifications per AI.md PART 18
 	// Failed tasks trigger notifications (if configured)
 	sched.SetNotifyFunc(s.handleTaskFailureNotification)
 	sched.SetAuditFunc(func(execution *scheduler.TaskExecution) {
@@ -305,9 +305,6 @@ func (s *Server) CloseMaintenance() error {
 	}
 	if s.scheduler != nil {
 		s.scheduler.Close()
-	}
-	if mailer := s.currentMailer(); mailer != nil {
-		mailer.StopQueue()
 	}
 	var closeErr error
 	if s.i2pManager != nil {
@@ -397,8 +394,8 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 			}
 			return err
 		},
-		DiskCheckSchedule:     s.config.Server.Scheduler.Tasks.DiskCheck.Schedule,
-		DatabaseCheckSchedule: s.config.Server.Scheduler.Tasks.DatabaseCheck.Schedule,
+		DiskCheckSchedule:     s.config.Scheduler.DiskCheck.Schedule,
+		DatabaseCheckSchedule: s.config.Scheduler.DatabaseCheck.Schedule,
 		DatabaseCheck: func(ctx context.Context) error {
 			if !s.config.Server.Notifications.DatabaseError.Enabled || s.dbManager == nil {
 				return nil
@@ -838,8 +835,11 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 	if sched == nil {
 		return
 	}
-	tasks := s.config.Server.Scheduler.Tasks
+	tasks := s.config.Scheduler
 	applySettings := func(id scheduler.TaskID, taskConfig config.TaskConfig) {
+		if _, err := sched.GetTask(id); err != nil {
+			return
+		}
 		if taskConfig.Schedule != "" {
 			if err := sched.SetTaskSchedule(id, taskConfig.Schedule); err != nil {
 				slog.Warn("failed to set scheduler task schedule", "task", id, "error", err)
@@ -848,7 +848,7 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 		if taskConfig.Timeout != "" {
 			timeout, err := time.ParseDuration(taskConfig.Timeout)
 			if err != nil || timeout <= 0 {
-				slog.Warn("invalid scheduler task timeout; using default", "config_key", "server.scheduler.tasks."+string(id)+".timeout", "value", taskConfig.Timeout, "default", scheduler.DefaultTaskTimeout)
+				slog.Warn("invalid scheduler task timeout; using default", "config_key", "scheduler."+string(id)+".timeout", "value", taskConfig.Timeout, "default", scheduler.DefaultTaskTimeout)
 			} else if err := sched.SetTaskTimeout(id, timeout); err != nil {
 				slog.Warn("failed to set scheduler task timeout", "task", id, "error", err)
 			}
@@ -866,12 +866,8 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 		}
 	}
 
-	// Apply config for skippable tasks only
-	backupDaily := tasks.BackupDaily
-	if tasks.Backup.Schedule != "" || tasks.Backup.Timeout != "" || tasks.Backup.Enabled || tasks.Backup.RetryOnFail || tasks.Backup.RetryDelay != "" {
-		backupDaily = tasks.Backup
-	}
-	applySettings(scheduler.TaskBackupDaily, backupDaily)
+	// Apply configuration for every task; only skippable tasks use Enabled.
+	applySettings(scheduler.TaskBackupDaily, tasks.BackupDaily)
 	applySettings(scheduler.TaskBackupHourly, tasks.BackupHourly)
 	applySettings(scheduler.TaskSSLRenewal, tasks.SSLRenewal)
 	applySettings(scheduler.TaskGeoIPUpdate, tasks.GeoIPUpdate)
@@ -890,48 +886,36 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 	applySettings(scheduler.TaskAlertsImmediate, tasks.AlertsImmediate)
 	applySettings(scheduler.TaskAlertsDaily, tasks.AlertsDaily)
 	applySettings(scheduler.TaskAlertsWeekly, tasks.AlertsWeekly)
-	if !tasks.BackupDaily.Enabled {
-		if err := sched.Disable(scheduler.TaskBackupDaily); err != nil {
-			slog.Warn("failed to disable daily backup task", "error", err)
+	applySettings(scheduler.TaskSecurityCleanup, tasks.SecurityCleanup)
+	applySettings(scheduler.TaskKeyserverRetry, tasks.KeyserverRetry)
+	applySettings(scheduler.TaskIPBlockCleanup, tasks.IPBlockCleanup)
+	applySettings(scheduler.TaskPublicIPRefresh, tasks.PublicIPRefresh)
+	if _, err := sched.GetTask(scheduler.TaskHealthProbe); err == nil {
+		applySettings(scheduler.TaskHealthProbe, tasks.HealthProbe)
+	}
+	setEnabled := func(id scheduler.TaskID, enabled bool) {
+		info, err := sched.GetTask(id)
+		if err != nil || !info.Skippable {
+			return
+		}
+		if enabled {
+			err = sched.Enable(id)
+		} else {
+			err = sched.Disable(id)
+		}
+		if err != nil {
+			slog.Warn("failed to apply scheduler task enabled setting", "task", id, "enabled", enabled, "error", err)
 		}
 	}
-	if tasks.BackupHourly.Enabled {
-		if err := sched.Enable(scheduler.TaskBackupHourly); err != nil {
-			slog.Warn("failed to enable hourly backup task", "error", err)
-		}
-	} else if err := sched.Disable(scheduler.TaskBackupHourly); err != nil {
-		slog.Warn("failed to disable hourly backup task", "error", err)
-	}
-	if !tasks.GeoIPUpdate.Enabled {
-		if err := sched.Disable(scheduler.TaskGeoIPUpdate); err != nil {
-			slog.Warn("failed to disable GeoIP update task", "error", err)
-		}
-	}
-	if !tasks.BlocklistUpdate.Enabled {
-		if err := sched.Disable(scheduler.TaskBlocklistUpdate); err != nil {
-			slog.Warn("failed to disable blocklist update task", "error", err)
-		}
-	}
-	if !tasks.CVEUpdate.Enabled {
-		if err := sched.Disable(scheduler.TaskCVEUpdate); err != nil {
-			slog.Warn("failed to disable CVE update task", "error", err)
-		}
-	}
-	if !tasks.UpdateCheck.Enabled {
-		if err := sched.Disable(scheduler.TaskUpdateCheck); err != nil {
-			slog.Warn("failed to disable update check task", "error", err)
-		}
-	}
-	if !tasks.DiskCheck.Enabled || !s.config.Server.Notifications.DiskLow.Enabled {
-		if err := sched.Disable(scheduler.TaskDiskCheck); err != nil {
-			slog.Warn("failed to disable disk check task", "error", err)
-		}
-	}
-	if !tasks.DatabaseCheck.Enabled || !s.config.Server.Notifications.DatabaseError.Enabled {
-		if err := sched.Disable(scheduler.TaskDatabaseCheck); err != nil {
-			slog.Warn("failed to disable database check task", "error", err)
-		}
-	}
+	setEnabled(scheduler.TaskBackupDaily, tasks.BackupDaily.Enabled)
+	setEnabled(scheduler.TaskBackupHourly, tasks.BackupHourly.Enabled)
+	setEnabled(scheduler.TaskGeoIPUpdate, tasks.GeoIPUpdate.Enabled)
+	setEnabled(scheduler.TaskBlocklistUpdate, tasks.BlocklistUpdate.Enabled)
+	setEnabled(scheduler.TaskCVEUpdate, tasks.CVEUpdate.Enabled)
+	setEnabled(scheduler.TaskPublicIPRefresh, tasks.PublicIPRefresh.Enabled)
+	setEnabled(scheduler.TaskUpdateCheck, tasks.UpdateCheck.Enabled)
+	setEnabled(scheduler.TaskDiskCheck, tasks.DiskCheck.Enabled && s.config.Server.Notifications.DiskLow.Enabled)
+	setEnabled(scheduler.TaskDatabaseCheck, tasks.DatabaseCheck.Enabled && s.config.Server.Notifications.DatabaseError.Enabled)
 }
 
 // GetSchedulerTasks returns all registered tasks for internal status views.
@@ -986,7 +970,7 @@ func (e *TaskNotFoundError) Error() string {
 }
 
 // handleTaskFailureNotification handles task failure notifications
-// Per AI.md PART 19: Failed tasks trigger notifications (if configured)
+// Per AI.md PART 18: Failed tasks trigger notifications (if configured)
 func (s *Server) handleTaskFailureNotification(notification *scheduler.TaskFailureNotification) {
 	// Log the failure
 	slog.Error("task failure notification",

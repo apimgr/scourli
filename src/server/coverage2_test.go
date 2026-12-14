@@ -336,9 +336,9 @@ func TestHandleLlmsTxtOmitsAbsoluteURLsWithoutResolvedOrigin(t *testing.T) {
 // restoring it after the test to avoid mutating global state permanently.
 func TestHandleLlmsTxt_WithTagline(t *testing.T) {
 	s := newTestServer(t)
-	origTagline := s.config.Server.Branding.Tagline
-	t.Cleanup(func() { s.config.Server.Branding.Tagline = origTagline })
-	s.config.Server.Branding.Tagline = "Privacy-first search"
+	origTagline := s.config.Branding.Tagline
+	t.Cleanup(func() { s.config.Branding.Tagline = origTagline })
+	s.config.Branding.Tagline = "Privacy-first search"
 
 	req := httptest.NewRequest(http.MethodGet, "/llms.txt", nil)
 	rec := httptest.NewRecorder()

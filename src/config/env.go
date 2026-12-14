@@ -38,14 +38,15 @@ type EnvConfig struct {
 	// SMTPTLS is the TLS mode: auto, starttls, tls, or none.
 	SMTPTLS string
 	// I2P_ENABLED seeds server.i2p.enabled on first run.
-	I2PEnabled      string
-	I2PFlagOverride *bool
+	I2PEnabled string
 
 	// Directory Variables (Every Startup) - per AI.md PART 5
 	// ConfigDir is the configuration directory.
 	ConfigDir string
 	// DataDir is the data directory.
 	DataDir string
+	// CacheDir is the cache directory.
+	CacheDir string
 	// LogDir is the log directory.
 	LogDir string
 	// DatabaseDir is the SQLite database directory.
@@ -54,9 +55,13 @@ type EnvConfig struct {
 	BackupDir string
 	// Init-Only Variables (First Run Only) - per AI.md PART 5
 	// First-run database driver and host.
-	DatabaseType  string
-	DatabaseHost  string
-	DatabaseToken string
+	DatabaseType     string
+	DatabaseHost     string
+	DatabasePort     string
+	DatabaseName     string
+	DatabaseUser     string
+	DatabasePassword string
+	DatabaseToken    string
 	// Deprecated first-run database driver alias.
 	DatabaseDriver string
 	// First-run database connection URL.
@@ -93,6 +98,10 @@ func LoadFromEnv() *EnvConfig {
 	cfg.DatabaseDriver = initValues.DatabaseDriver
 	cfg.DatabaseType = initValues.DatabaseType
 	cfg.DatabaseHost = initValues.DatabaseHost
+	cfg.DatabasePort = initValues.DatabasePort
+	cfg.DatabaseName = initValues.DatabaseName
+	cfg.DatabaseUser = initValues.DatabaseUser
+	cfg.DatabasePassword = initValues.DatabasePassword
 	cfg.DatabaseToken = initValues.DatabaseToken
 	cfg.DatabaseURL = initValues.DatabaseURL
 	cfg.CacheURL = initValues.CacheURL
@@ -112,7 +121,6 @@ func LoadFromEnv() *EnvConfig {
 // LoadRuntimeFromEnv reads only variables that apply on every start.
 func LoadRuntimeFromEnv() *EnvConfig {
 	cfg := &EnvConfig{}
-	cfg.I2PFlagOverride = getI2PFlagOverride()
 
 	// Runtime Variables (Always Checked) - per AI.md PART 5
 	// NO_COLOR and TERM checked directly via os.Getenv where needed
@@ -126,6 +134,7 @@ func LoadRuntimeFromEnv() *EnvConfig {
 	// Directory Variables (Every Startup) - per AI.md PART 5
 	cfg.ConfigDir = os.Getenv("CONFIG_DIR")
 	cfg.DataDir = os.Getenv("DATA_DIR")
+	cfg.CacheDir = os.Getenv("CACHE_DIR")
 	cfg.LogDir = os.Getenv("LOG_DIR")
 	cfg.DatabaseDir = os.Getenv("DATABASE_DIR")
 	cfg.BackupDir = os.Getenv("BACKUP_DIR")
@@ -155,6 +164,10 @@ func LoadInitFromEnv() *EnvConfig {
 
 	cfg.DatabaseType = os.Getenv("DB_TYPE")
 	cfg.DatabaseHost = os.Getenv("DB_HOST")
+	cfg.DatabasePort = strings.TrimSpace(os.Getenv("DB_PORT"))
+	cfg.DatabaseName = os.Getenv("DB_NAME")
+	cfg.DatabaseUser = os.Getenv("DB_USER")
+	cfg.DatabasePassword = os.Getenv("DB_PASSWORD")
 	cfg.DatabaseToken = os.Getenv("DB_TOKEN")
 	cfg.DatabaseDriver = os.Getenv("DATABASE_DRIVER")
 	cfg.DatabaseURL = os.Getenv("DATABASE_URL")

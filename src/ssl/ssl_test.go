@@ -194,6 +194,22 @@ func TestManagerIsEnabledWithTLSConfig(t *testing.T) {
 	}
 }
 
+func TestManagerForHTTPSListenerDoesNotRewriteSSLSetting(t *testing.T) {
+	dir := t.TempDir()
+	certFile, keyFile, err := generateTestCert(dir)
+	if err != nil {
+		t.Fatalf("generate test certificate: %v", err)
+	}
+	cfg := &config.SSLConfig{Enabled: false, CertFile: certFile, KeyFile: keyFile}
+	manager := NewManagerForHTTPSListenerWithKeysAndHost(cfg, t.TempDir(), "", "", "localhost")
+	if !manager.IsEnabled() {
+		t.Fatal("HTTPS listener manager is disabled with a valid configured certificate")
+	}
+	if cfg.Enabled {
+		t.Fatal("HTTPS listener setup changed ssl.enabled")
+	}
+}
+
 func TestManagerGetTLSConfig(t *testing.T) {
 	cfg := &config.SSLConfig{
 		Enabled: false,

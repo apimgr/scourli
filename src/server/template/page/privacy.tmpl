@@ -6,7 +6,7 @@
     </header>
     <p class="last-updated">{{t "health.last_updated"}} <time datetime="{{.BuildDate}}">{{.BuildDate}}</time></p>
 
-    {{/* Summary key points — the sold/not-sold point swaps on server.privacy.data.sold */}}
+    {{/* Summary key points — the sold/not-sold point swaps on privacy.data.sold */}}
     <section class="section-card privacy-section privacy-summary" id="summary" aria-labelledby="privacy-summary-heading">
       <h2 class="section-card-title" id="privacy-summary-heading">{{t "privacy.summary_heading"}}</h2>
       <div class="key-points">
@@ -36,27 +36,22 @@
       </div>
     </section>
 
-    {{/* Cookie categories from server.privacy.cookies; analytics description swaps on data.sold */}}
+    {{/* Cookie descriptions are localized; category flags only control the offered optional choices. */}}
     <section class="section-card privacy-section" id="cookies" aria-labelledby="privacy-cookies-heading">
       <h2 class="section-card-title" id="privacy-cookies-heading">{{t "privacy.cookies_heading"}}</h2>
       <p>{{t "privacy.cookies_intro"}}</p>
       <ul>
-        {{if .Config.Server.Privacy.Cookies.Essential.Enabled}}
-        <li><strong>{{t "privacy.session_cookie_label"}}:</strong> {{.Config.Server.Privacy.Cookies.Essential.Description}}</li>
-        {{end}}
-        {{if .Config.Server.Privacy.Cookies.Preferences.Enabled}}
-        <li><strong>{{t "privacy.preference_cookie_label"}}:</strong> {{.Config.Server.Privacy.Cookies.Preferences.Description}}</li>
+        <li><strong>{{t "privacy.session_cookie_label"}}:</strong> {{t "privacy.cookies.essential"}}</li>
+        {{if .Config.Privacy.Cookies.PreferencesEnabled}}
+        <li><strong>{{t "privacy.preference_cookie_label"}}:</strong> {{t "privacy.cookies.preferences"}}</li>
         {{end}}
       </ul>
-      {{if .Config.Server.Privacy.Cookies.Analytics.Enabled}}
-      <h3>{{t "privacy.analytics_heading"}}</h3>
       {{if and .Config.Server.Tracking.Type (ne .Config.Server.Tracking.Type "none")}}
-      <p>{{if .DataSold}}{{t "privacy.analytics_suffix_sold"}}{{else}}{{t "privacy.analytics_suffix_not_sold"}}{{end}}</p>
-      <p>{{.Config.Server.Privacy.AnalyticsDescription}}</p>
+      <h3>{{t "privacy.analytics_heading"}}</h3>
+      <p>{{.Config.Privacy.AnalyticsDescription .Lang}}</p>
       <p>{{tf "privacy.analytics_provider" "provider" (title .Config.Server.Tracking.Type)}}</p>
       {{else}}
       <p>{{t "privacy.analytics_none"}}</p>
-      {{end}}
       {{end}}
       <p>{{t "privacy.cookies_followup"}}</p>
       <p>{{if .CookieConsent}}<button type="button" class="btn btn-secondary" data-action="cookie-preferences">{{default "Manage Preferences" .CookieConsent.PreferencesText}}</button> {{end}}<a href="{{ path "/server/preferences" }}#privacy">{{t "preferences.title"}}</a></p>
@@ -64,38 +59,38 @@
 
     <section class="section-card privacy-section" aria-labelledby="privacy-data-collection-heading">
       <h2 class="section-card-title" id="privacy-data-collection-heading">{{t "privacy.data_collection_heading"}}</h2>
-      {{ .Config.Server.Privacy.Content.DataCollection | markdownToHTML }}
+      {{ .Config.Privacy.Content.DataCollection | markdownToHTML }}
       <p>{{t "privacy.weather_geolocation_notice"}}</p>
     </section>
 
-    {{/* Data usage copy swaps on server.privacy.data.sold (data_usage vs data_usage_if_sold) */}}
+    {{/* Data usage copy swaps on privacy.data.sold (data_usage vs data_usage_if_sold) */}}
     <section class="section-card privacy-section" aria-labelledby="privacy-data-usage-heading">
       <h2 class="section-card-title" id="privacy-data-usage-heading">{{t "privacy.data_usage_heading"}}</h2>
       {{if .DataSold}}
-      {{.Config.Server.Privacy.Content.DataUsageIfSold | markdownToHTML}}
+      {{.Config.Privacy.Content.DataUsageIfSold | markdownToHTML}}
       {{else}}
-      {{.Config.Server.Privacy.Content.DataUsage | markdownToHTML}}
+      {{.Config.Privacy.Content.DataUsage | markdownToHTML}}
       {{end}}
     </section>
 
     <section class="section-card privacy-section" aria-labelledby="privacy-data-security-heading">
       <h2 class="section-card-title" id="privacy-data-security-heading">{{t "privacy.data_security_heading"}}</h2>
-      {{ .Config.Server.Privacy.Content.DataSecurity | markdownToHTML }}
+      {{ .Config.Privacy.Content.DataSecurity | markdownToHTML }}
       <p>{{if .RequestSecure}}{{t "privacy.connection_tls"}}{{else}}{{t "privacy.connection_no_tls"}}{{end}}</p>
     </section>
 
-    {{/* Data storage note swaps on server.privacy.data.sold */}}
+    {{/* Data storage note swaps on privacy.data.sold */}}
     <section class="section-card privacy-section" id="data-storage" aria-labelledby="privacy-data-storage-heading">
       <h2 class="section-card-title" id="privacy-data-storage-heading">{{t "privacy.data_storage_heading"}}</h2>
-      {{if .Config.Server.Privacy.Data.StoredOnServer}}
+      {{if .Config.Privacy.Data.StoredOnServer}}
       <p>{{t "privacy.data_stored_on_server"}}</p>
       {{else}}
       <p>{{t "privacy.data_stored_off_server"}}</p>
       {{end}}
-      {{if .Config.Server.Privacy.Data.Sharing}}
+      {{if .Config.Privacy.Data.Sharing}}
       <h3>{{t "privacy.data_sharing_heading"}}</h3>
       <ul>
-        {{range .Config.Server.Privacy.Data.Sharing}}
+        {{range .Config.Privacy.Data.Sharing}}
         <li><strong>{{title (replace .Condition "_" " ")}}:</strong> {{.When}} — {{.Data}}</li>
         {{end}}
       </ul>
@@ -105,16 +100,16 @@
       <p>{{if .DataSold}}{{t "privacy.data_storage_may_sell"}}{{else}}{{t "privacy.data_storage_never_sold"}}{{end}}</p>
     </section>
 
-    {{/* Retention period from server.privacy.retention.period (falls back to translated default) */}}
+    {{/* Retention period from privacy.retention.period (falls back to translated default) */}}
     <section class="section-card privacy-section" aria-labelledby="privacy-data-retention-heading">
       <h2 class="section-card-title" id="privacy-data-retention-heading">{{t "privacy.data_retention_heading"}}</h2>
-      <p>{{privacyRetentionPeriod .Config.Server.Privacy.Retention}}</p>
+      <p>{{privacyRetentionPeriod .Config.Privacy.Retention}}</p>
     </section>
 
-    {{/* Third-party services from server.privacy.third_party.services */}}
+    {{/* Third-party services from privacy.third_party.services */}}
     <section class="section-card privacy-section" aria-labelledby="privacy-third-parties-heading">
       <h2 class="section-card-title" id="privacy-third-parties-heading">{{t "privacy.third_parties_heading"}}</h2>
-      {{if .Config.Server.Privacy.ThirdParty.Services}}
+      {{if .Config.Privacy.ThirdParty.Services}}
       <p>{{t "privacy.third_parties_intro"}}</p>
       <div class="table-wrapper" tabindex="0"><table class="data-table third-party-table">
           <thead>
@@ -126,7 +121,7 @@
             </tr>
           </thead>
           <tbody>
-            {{range .Config.Server.Privacy.ThirdParty.Services}}
+            {{range .Config.Privacy.ThirdParty.Services}}
             <tr>
               <td>{{.Name}}</td>
               <td>{{.Purpose}}</td>
@@ -142,17 +137,17 @@
       {{end}}
     </section>
 
-    {{/* Your rights — export/deletion items gated by server.privacy.retention flags */}}
+    {{/* Your rights — export/deletion items gated by privacy.retention flags */}}
     <section class="section-card privacy-section" aria-labelledby="privacy-your-rights-heading">
       <h2 class="section-card-title" id="privacy-your-rights-heading">{{t "privacy.your_rights_heading"}}</h2>
-      {{if or .Config.Server.Privacy.Retention.ExportAvailable .Config.Server.Privacy.Retention.DeletionAvailable}}
+      {{if or .Config.Privacy.Retention.ExportAvailable .Config.Privacy.Retention.DeletionAvailable}}
       <p>{{t "privacy.your_rights_intro"}}</p>
       <ul>
         <li><strong>{{t "privacy.your_rights_access_label"}}:</strong> {{t "privacy.your_rights_access_desc"}}</li>
-        {{if .Config.Server.Privacy.Retention.ExportAvailable}}
+        {{if .Config.Privacy.Retention.ExportAvailable}}
         <li><strong>{{t "privacy.your_rights_export_label"}}:</strong> {{t "privacy.your_rights_export_desc"}}</li>
         {{end}}
-        {{if .Config.Server.Privacy.Retention.DeletionAvailable}}
+        {{if .Config.Privacy.Retention.DeletionAvailable}}
         <li><strong>{{t "privacy.your_rights_deletion_label"}}:</strong> {{t "privacy.your_rights_deletion_desc"}}</li>
         {{end}}
         <li><strong>{{t "privacy.your_rights_correction_label"}}:</strong> {{t "privacy.your_rights_correction_desc"}}</li>
@@ -189,9 +184,14 @@
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <input type="hidden" name="action" value="opt-out">
         <input type="hidden" name="optout" value="true">
-        <button type="submit" class="btn btn-decline">{{t "privacy.ccpa_opt_out_button"}}</button>
+        <button type="submit" class="btn btn-secondary">{{t "privacy.ccpa_opt_out_button"}}</button>
       </form>
       {{end}}
+    </section>
+    {{else}}
+    <section class="section-card privacy-section ccpa-section" id="ccpa-notice" aria-labelledby="privacy-ccpa-notice-heading">
+      <h2 class="section-card-title" id="privacy-ccpa-notice-heading">{{t "privacy.ccpa_heading"}}</h2>
+      <p>{{t "privacy.ccpa_no_sell_notice"}}</p>
     </section>
     {{end}}
   </article>

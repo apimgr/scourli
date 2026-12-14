@@ -2,9 +2,9 @@
 {{template "public/header" .}}
 <main id="main-content" class="site-main{{if eq .Page "home"}} page-home{{end}}">
   {{if .Flash}}
-  <div class="flash flash-{{.Flash.Type}}" role="alert">
+  <div class="alert alert-{{.Flash.Type}} cluster" role="alert">
     {{.Flash.Message}}
-    <button class="flash-close" aria-label="{{t "common.close"}}">&times;</button>
+    <button type="button" class="btn-icon" aria-label="{{t "common.close"}}">&times;</button>
   </div>
   {{end}}
   {{block "content" .}}{{end}}
@@ -15,18 +15,5 @@
 
 {{define "dialogs"}}
 {{template "public/cookie_consent_dialog" .}}
-<dialog class="modal mobile-preferences-sheet" data-js-mobile-preferences role="dialog" aria-modal="true" aria-labelledby="mobile-preferences-title">
-  <div class="modal-content">
-    <div class="dialog-header modal-header">
-      <h2 class="modal-title" id="mobile-preferences-title">{{t "preferences.title"}}</h2>
-      <form method="dialog">
-        <button type="submit" class="modal-close" aria-label="{{t "common.close"}}" autofocus>&times;</button>
-      </form>
-    </div>
-    <div class="dialog-body modal-body" data-js-mobile-preferences-content aria-busy="false">
-      <p role="status" data-js-mobile-preferences-loading>{{t "common.loading"}}</p>
-    </div>
-  </div>
-</dialog>
 {{template "public/page_dialogs" .}}
 {{end}}

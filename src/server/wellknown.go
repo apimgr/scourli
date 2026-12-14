@@ -242,8 +242,8 @@ func (s *Server) handleLlmsTxt(w http.ResponseWriter, r *http.Request) {
 	if description := strings.TrimSpace(s.config.Server.Description); description != "" {
 		writeResponseFormatted(w, "> %s\n", description)
 	}
-	if s.config.Server.Branding.Tagline != "" {
-		writeResponseFormatted(w, "> %s\n", s.config.Server.Branding.Tagline)
+	if s.config.Branding.Tagline != "" {
+		writeResponseFormatted(w, "> %s\n", s.config.Branding.Tagline)
 	}
 	writeResponseText(w, "\n")
 

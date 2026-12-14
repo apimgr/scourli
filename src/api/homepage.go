@@ -66,7 +66,7 @@ type HomepageItem struct {
 func DefaultHomepage() HomepageResponse {
 	leadComponent := "Search form and suggestions"
 	return HomepageResponse{
-		Title:         "search",
+		Title:         "Search",
 		Description:   "Search the web privately with search.",
 		LeadComponent: &leadComponent,
 		Actions:       []HomepageAction{},
@@ -94,7 +94,7 @@ func LocalizedHomepage(manager *i18n.Manager, lang, projectName string) Homepage
 	}
 	leadComponent := "Search form and suggestions"
 	return HomepageResponse{
-		Title:         manager.Tf(lang, "homepage.title", "project_name", projectName),
+		Title:         manager.T(lang, "homepage.sections.search.title"),
 		Description:   manager.Tf(lang, "homepage.description", "project_name", projectName),
 		LeadComponent: &leadComponent,
 		Actions:       []HomepageAction{},

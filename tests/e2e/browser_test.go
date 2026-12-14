@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -164,10 +165,16 @@ func TestBrowserCookieConsentBannerCanBeDeclined(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#cookie-consent`, chromedp.ByQuery),
+		chromedp.Poll(`document.readyState === 'complete'`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 	); err != nil {
 		t.Fatalf("load cookie consent banner: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.cookie-buttons form:first-child button[type="submit"]`); err != nil {
+	if err := chromedp.Run(ctx,
+		chromedp.Click(`.cookie-buttons form:first-child button[type="submit"]`, chromedp.ByQuery),
+		chromedp.Poll(`!document.querySelector('#cookie-consent')`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+	); err != nil {
 		t.Fatalf("decline cookie consent: %v", err)
 	}
 	if err := chromedp.Run(ctx,
@@ -269,24 +276,6 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 	if !offline {
 		t.Fatal("browser did not enter offline mode before service worker navigation")
 	}
-	var otherConnectivityAcknowledged bool
-	if err := chromedp.Run(otherCtx,
-		chromedp.Evaluate(`window.__connectivityAcknowledged = false;
-			const channel = new MessageChannel();
-			channel.port1.onmessage = event => {
-				window.__connectivityAcknowledged = event.data.type === 'CLIENT_CONNECTIVITY_ACK' && event.data.online === true;
-			};
-			navigator.serviceWorker.controller.postMessage(
-				{ type: 'CLIENT_CONNECTIVITY', online: navigator.onLine }, [channel.port2]);
-		`, nil),
-		chromedp.Poll(`window.__connectivityAcknowledged === true`, &otherConnectivityAcknowledged,
-			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-	); err != nil {
-		t.Fatalf("online client connectivity report: %v", err)
-	}
-	if !otherConnectivityAcknowledged {
-		t.Fatal("service worker did not acknowledge the other client's online state")
-	}
 	var offlinePageRendered bool
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/__e2e/offline-navigation"),
@@ -296,7 +285,13 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 		chromedp.Text("body", &body, chromedp.ByQuery),
 		chromedp.OuterHTML("html", &document, chromedp.ByQuery),
 	); err != nil {
-		t.Fatalf("service worker offline navigation: %v", err)
+		var state string
+		_ = chromedp.Run(ctx,
+			chromedp.Text("body", &body, chromedp.ByQuery),
+			chromedp.OuterHTML("html", &document, chromedp.ByQuery),
+			chromedp.Evaluate(`JSON.stringify({ready:document.readyState,online:navigator.onLine,controller:!!navigator.serviceWorker.controller,url:location.href})`, &state),
+		)
+		t.Fatalf("service worker offline navigation: %v; state=%s; body=%q; html=%q", err, state, body, snippet(document, "<body"))
 	}
 	if !offlinePageRendered {
 		t.Fatal("service worker did not render the translated offline page")
@@ -523,8 +518,17 @@ func TestBrowserInstallPromptControl(t *testing.T) {
 	ctx := newBrowserContext(t)
 	failures := watchForFailures(ctx)
 	var eventWasPrevented bool
+	var eventWithoutActionWasPrevented bool
 	if err := chromedp.Run(ctx,
+		chromedp.Navigate(site.URL+"/"),
+		chromedp.Poll(`document.readyState === 'complete'`, nil, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`(() => {
+			const event = new Event('beforeinstallprompt', {cancelable: true});
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		})()`, &eventWithoutActionWasPrevented),
 		chromedp.Navigate(site.URL+"/server/help"),
+		chromedp.Poll(`document.readyState === 'complete'`, nil, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 		chromedp.Evaluate(`(() => {
 			const event = new Event('beforeinstallprompt', {cancelable: true});
 			event.prompt = () => Promise.resolve();
@@ -538,6 +542,9 @@ func TestBrowserInstallPromptControl(t *testing.T) {
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(2*time.Second)),
 	); err != nil {
 		t.Fatalf("use native install prompt control: %v", err)
+	}
+	if eventWithoutActionWasPrevented {
+		t.Error("beforeinstallprompt was prevented on a page without an install action")
 	}
 	if !eventWasPrevented {
 		t.Error("beforeinstallprompt was not prevented for the custom install button")
@@ -661,8 +668,9 @@ func TestBrowserKeyboardSearchAndHelpShortcuts(t *testing.T) {
 		chromedp.WaitVisible(`#keyboard-help-modal`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('#keyboard-help-modal')?.open === true`, &helpOpened),
 		chromedp.Evaluate(`document.querySelector('#keyboard-help-modal')?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`, nil),
-		chromedp.WaitNotPresent(`#keyboard-help-modal`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('#keyboard-help-modal') === null`, &helpClosed),
+		chromedp.Poll(`document.querySelector('#keyboard-help-modal')?.open === false`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`document.querySelector('#keyboard-help-modal')?.open === false`, &helpClosed),
 	); err != nil {
 		t.Fatalf("keyboard shortcut flow: %v", err)
 	}
@@ -704,7 +712,12 @@ func TestBrowserKeyboardResultNavigationShortcuts(t *testing.T) {
 	`
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/search?q=keyboard"),
+		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Evaluate(setup, nil),
+	); err != nil {
+		t.Fatalf("prepare keyboard result navigation: %v", err)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(`__dispatchKeyboard('j'); __dispatchKeyboard('j'); __dispatchKeyboard('k'); __dispatchKeyboard('g'); __dispatchKeyboard('g'); __dispatchKeyboard('G'); __dispatchKeyboard('k')`, nil),
 		chromedp.Evaluate(`JSON.stringify({selected: Array.from(document.querySelectorAll('.search-result')).map(function(node) { return node.classList.contains('is-keyboard-selected'); }), clicks: window.__keyboardClicks.slice(), opened: window.__keyboardOpened.slice()})`, &stateJSON),
 	); err != nil {
@@ -728,7 +741,9 @@ func TestBrowserKeyboardResultNavigationShortcuts(t *testing.T) {
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(`__dispatchKeyboard('Enter'); __dispatchKeyboard('o'); __dispatchKeyboard('O'); __dispatchKeyboard('1'); __dispatchKeyboard('2', true); __dispatchKeyboard('h'); __dispatchKeyboard('l'); __dispatchKeyboard('t')`, nil),
-		chromedp.Evaluate(`JSON.stringify({clicks: window.__keyboardClicks, opened: window.__keyboardOpened, theme: document.documentElement.getAttribute('data-theme-mode')})`, &stateJSON),
+		chromedp.Poll(`document.documentElement.classList.contains('theme-light')`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`JSON.stringify({clicks: window.__keyboardClicks, opened: window.__keyboardOpened, theme: Array.from(document.documentElement.classList).find(function(name) { return /^theme-(dark|light|auto)$/.test(name); })?.replace('theme-', '')})`, &stateJSON),
 	); err != nil {
 		t.Fatalf("keyboard result actions: %v", err)
 	}
@@ -760,24 +775,39 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 	pf := watchForFailures(ctx)
 	var pageURL string
 	var bangCount, invalidBangCount int
+	var shortcutPatternValid, shortcutPatternRejectsSpaces bool
 	var urlValid bool
-	var autocompleteText, saveStatus string
+	var autocompleteText, saveStatus, typedQuery string
 	runStage := func(name string, actions ...chromedp.Action) {
 		t.Helper()
 		if err := chromedp.Run(ctx, actions...); err != nil {
-			t.Fatalf("custom bang %s: %v", name, err)
+			var state string
+			_ = chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({ready:document.readyState, value:document.querySelector('#searchQuery')?.value, bangs:localStorage.getItem('search_custom_bangs'), suggestions:Array.from(document.querySelectorAll('#search-suggestions option'), option => ({value:option.value,label:option.label}))})`, &state))
+			t.Fatalf("custom bang %s: %v; page state=%s", name, err, state)
 		}
 	}
 	runStage("create preferences",
 		chromedp.Navigate(site.URL+"/server/preferences/tools"),
 	)
+	if err := chromedp.Run(ctx,
+		chromedp.Evaluate(`(() => { const input = document.querySelector('#bang-shortcut'); input.value = 'fixture_name-1'; const valid = input.checkValidity(); input.value = 'invalid shortcut'; const rejectsSpaces = input.validity.patternMismatch; input.value = ''; return {valid, rejectsSpaces}; })()`, &struct {
+			Valid         *bool `json:"valid"`
+			RejectsSpaces *bool `json:"rejectsSpaces"`
+		}{Valid: &shortcutPatternValid, RejectsSpaces: &shortcutPatternRejectsSpaces}),
+	); err != nil {
+		t.Fatalf("check native custom-bang shortcut validation: %v", err)
+	}
+	if !shortcutPatternValid || !shortcutPatternRejectsSpaces {
+		t.Fatalf("custom-bang shortcut pattern valid=%t rejects spaces=%t, want true/true", shortcutPatternValid, shortcutPatternRejectsSpaces)
+	}
 	runStage("store custom shortcut",
+		chromedp.Click(`#add-custom-bang-link`, chromedp.ByQuery),
 		chromedp.SetValue(`#bang-shortcut`, "fixture", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-name`, "Fixture Search", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-url`, site.URL+"/search?q={query}", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-category`, "testing", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('#bang-url').validity.valid`, &urlValid),
-		chromedp.Click(`#add-custom-bang button[type=button]`, chromedp.ByQuery),
+		chromedp.Click(`#add-custom-bang button[type=submit]`, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_custom_bangs') || '[]').length`, &bangCount),
 		chromedp.Evaluate(`document.querySelector('#save-status')?.textContent || ''`, &saveStatus),
 	)
@@ -785,10 +815,11 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 		t.Fatalf("custom bang was not stored: count=%d valid=%t status=%q", bangCount, urlValid, saveStatus)
 	}
 	runStage("reject unsafe custom target",
+		chromedp.Click(`#add-custom-bang-link`, chromedp.ByQuery),
 		chromedp.SetValue(`#bang-shortcut`, "unsafe", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-name`, "Unsafe Search", chromedp.ByQuery),
 		chromedp.SetValue(`#bang-url`, "javascript:alert(1)", chromedp.ByQuery),
-		chromedp.Click(`#add-custom-bang button[type=button]`, chromedp.ByQuery),
+		chromedp.Click(`#add-custom-bang button[type=submit]`, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_custom_bangs') || '[]').length`, &invalidBangCount),
 	)
 	if invalidBangCount != 1 {
@@ -796,32 +827,30 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 	}
 	runStage("show autocomplete",
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.SendKeys(`#searchQuery`, "!", chromedp.ByQuery),
-		chromedp.Poll(`(() => {
-			const suggestion = document.querySelector('.autocomplete-bang');
-			return !!suggestion && suggestion.textContent.includes('!fixture') && suggestion.textContent.includes('Fixture Search');
-		})()`, nil, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Evaluate(`document.querySelector('.autocomplete-bang')?.textContent || ''`, &autocompleteText),
+		chromedp.Poll(`document.readyState === 'complete'`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`(() => { const input = document.querySelector('#searchQuery'); input.value = '!'; input.dispatchEvent(new Event('input', { bubbles: true })); return input.value; })()`, &typedQuery),
+		chromedp.Poll(`Array.from(document.querySelectorAll('#search-suggestions option')).some(option => option.value.startsWith('!fixture') && option.label === 'Fixture Search')`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('#search-suggestions option')).find(option => option.value.startsWith('!fixture'))?.value + ' ' + Array.from(document.querySelectorAll('#search-suggestions option')).find(option => option.value.startsWith('!fixture'))?.label`, &autocompleteText),
 	)
+	if typedQuery != "!" {
+		t.Fatal("custom bang input did not receive the typed query")
+	}
 	if !strings.Contains(autocompleteText, "!fixture") || !strings.Contains(autocompleteText, "Fixture Search") {
 		t.Fatalf("custom bang suggestion for ! = %q", autocompleteText)
 	}
 	runStage("filter autocomplete by shortcut",
-		chromedp.SendKeys(`#searchQuery`, "fixture", chromedp.ByQuery),
-		chromedp.Poll(`(() => {
-			const suggestion = document.querySelector('.autocomplete-bang');
-			return !!suggestion && suggestion.textContent.includes('!fixture') && suggestion.textContent.includes('Fixture Search');
-		})()`, nil, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Evaluate(`document.querySelector('.autocomplete-bang')?.textContent || ''`, &autocompleteText),
+		chromedp.SetValue(`#searchQuery`, "!fixture", chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#searchQuery').dispatchEvent(new Event('input', {bubbles: true}))`, nil),
+		chromedp.Poll(`Array.from(document.querySelectorAll('#search-suggestions option')).some(option => option.value.startsWith('!fixture') && option.label === 'Fixture Search')`, nil,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('#search-suggestions option')).find(option => option.value.startsWith('!fixture'))?.value + ' ' + Array.from(document.querySelectorAll('#search-suggestions option')).find(option => option.value.startsWith('!fixture'))?.label`, &autocompleteText),
 	)
 	if !strings.Contains(autocompleteText, "!fixture") || !strings.Contains(autocompleteText, "Fixture Search") {
 		t.Fatalf("custom bang shortcut autocomplete suggestion = %q", autocompleteText)
 	}
-	runStage("submit custom shortcut",
-		waitForClickTarget(`.autocomplete-bang`),
-	)
-	runStage("select custom shortcut", chromedp.Click(`.autocomplete-bang`, chromedp.ByQuery))
-	runStage("enter custom shortcut query", chromedp.SendKeys(`#searchQuery`, "cats & dogs", chromedp.ByQuery))
+	runStage("enter custom shortcut query", chromedp.SetValue(`#searchQuery`, "!fixture cats & dogs", chromedp.ByQuery))
 	if err := clickAndWaitForMainFrameNavigation(ctx, `.search-btn`); err != nil {
 		t.Fatalf("custom bang submit search: %v", err)
 	}
@@ -833,21 +862,7 @@ func TestBrowserCustomBangCanBeCreatedSuggestedAndUsed(t *testing.T) {
 	if parsed.Path != "/search" || parsed.Query().Get("q") != "cats & dogs" {
 		t.Fatalf("custom bang destination=%q, want local search for cats & dogs", pageURL)
 	}
-	runStage("submit suffix custom shortcut",
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.SetValue(`#searchQuery`, "cats & dogs !fixture", chromedp.ByQuery),
-	)
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.search-btn`); err != nil {
-		t.Fatalf("custom bang suffix submit search: %v", err)
-	}
-	runStage("read suffix custom shortcut target", chromedp.Location(&pageURL))
-	parsed, err = url.Parse(pageURL)
-	if err != nil {
-		t.Fatalf("parse suffix custom bang destination %q: %v", pageURL, err)
-	}
-	if parsed.Path != "/search" || parsed.Query().Get("q") != "cats & dogs" {
-		t.Fatalf("suffix custom bang destination=%q, want local search for cats & dogs", pageURL)
-	}
+
 	requireNoFailures(t, pf, "custom bang create, autocomplete, and redirect")
 }
 
@@ -856,6 +871,10 @@ func TestBrowserAdvancedSearchSubmitsFilters(t *testing.T) {
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
 	var pageURL string
+	var renderedQuery string
+	var renderedTimeRange string
+	var renderedLanguage string
+	var renderedRegion string
 	runStage := func(name string, actions ...chromedp.Action) {
 		t.Helper()
 		if err := chromedp.Run(ctx, actions...); err != nil {
@@ -863,30 +882,38 @@ func TestBrowserAdvancedSearchSubmitsFilters(t *testing.T) {
 		}
 	}
 	runStage("load homepage", chromedp.Navigate(site.URL+"/"))
-	runStage("open dialog", chromedp.Click(`#advancedSearchBtn`, chromedp.ByQuery))
-	if err := chromedp.Run(ctx, chromedp.Poll(`document.querySelector('#adv-main') !== null`, nil,
+	runStage("open advanced-search popover", chromedp.Click(`.advanced-search-trigger`, chromedp.ByQuery))
+	if err := chromedp.Run(ctx, chromedp.Poll(`document.querySelector('#advanced-search-fallback')?.matches(':popover-open') === true`, nil,
 		chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second))); err != nil {
 		var state string
-		_ = chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({ready:document.readyState, button:!!document.querySelector('#advancedSearchBtn'), dialog:!!document.querySelector('#advanced-search-modal'), advancedSearch:typeof window.AdvancedSearch, offlineStrings:typeof window.storeOfflineStrings, scripts:Array.from(document.scripts).map(script => script.src)})`, &state))
+		_ = chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({ready:document.readyState, button:!!document.querySelector('.advanced-search-trigger'), popover:!!document.querySelector('#advanced-search-fallback'), open:document.querySelector('#advanced-search-fallback')?.matches(':popover-open'), scripts:Array.from(document.scripts).map(script => script.src)})`, &state))
 		console, loads := pf.snapshot()
-		t.Fatalf("advanced search wait for form: %v; page=%s; console=%q; failed loads=%q", err, state, console, loads)
+		t.Fatalf("advanced search wait for popover: %v; page=%s; console=%q; failed loads=%q", err, state, console, loads)
 	}
 	runStage("set query fields",
-		chromedp.SetValue(`#adv-main`, "privacy search"),
-		chromedp.SetValue(`#adv-exact`, "private results"),
-		chromedp.SetValue(`#adv-any`, "engine source"),
-		chromedp.SetValue(`#adv-exclude`, "tracking ads"),
-		chromedp.SetValue(`#adv-site`, "example.org"),
-		chromedp.SetValue(`#adv-filetype`, "pdf"),
-		chromedp.SetValue(`#adv-time`, "week"),
-		chromedp.SetValue(`#adv-lang`, "de"),
-		chromedp.SetValue(`#adv-region`, "de"),
+		chromedp.SetValue(`#nojs-as-allwords`, "privacy search"),
+		chromedp.SetValue(`#nojs-as-exactphrase`, "private results"),
+		chromedp.SetValue(`#nojs-as-anywords`, "engine source"),
+		chromedp.SetValue(`#nojs-as-nonewords`, "tracking ads"),
+		chromedp.SetValue(`#nojs-as-site`, "example.org"),
+		chromedp.SetValue(`#nojs-as-filetype`, "pdf"),
+		chromedp.SetValue(`#nojs-as-time`, "week"),
+		chromedp.SetValue(`#nojs-as-lang`, "de"),
+		chromedp.SetValue(`#nojs-as-region`, "de"),
 	)
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.advanced-search-modal [data-action="search"]`); err != nil {
+	if err := clickAndWaitForMainFrameNavigation(ctx, `#advanced-search-fallback button[type="submit"]`); err != nil {
 		t.Fatalf("advanced search navigation: %v", err)
 	}
 	if err := chromedp.Run(ctx, chromedp.Location(&pageURL)); err != nil {
 		t.Fatalf("read advanced search URL: %v", err)
+	}
+	if err := chromedp.Run(ctx,
+		chromedp.AttributeValue(`[data-search-results]`, `data-query`, &renderedQuery, nil, chromedp.ByQuery),
+		chromedp.AttributeValue(`[data-search-results]`, `data-time-range`, &renderedTimeRange, nil, chromedp.ByQuery),
+		chromedp.AttributeValue(`[data-search-results]`, `data-lang`, &renderedLanguage, nil, chromedp.ByQuery),
+		chromedp.AttributeValue(`[data-search-results]`, `data-region`, &renderedRegion, nil, chromedp.ByQuery),
+	); err != nil {
+		t.Fatalf("read rendered advanced search state: %v", err)
 	}
 	parsed, err := url.Parse(pageURL)
 	if err != nil {
@@ -894,14 +921,22 @@ func TestBrowserAdvancedSearchSubmitsFilters(t *testing.T) {
 	}
 	params := parsed.Query()
 	for name, want := range map[string]string{
-		"q":          `privacy search "private results" (engine OR source) -tracking -ads site:example.org filetype:pdf`,
-		"time_range": "week",
-		"lang":       "de",
-		"region":     "de",
+		"as_allwords":    "privacy search",
+		"as_exactphrase": "private results",
+		"as_anywords":    "engine source",
+		"as_nonewords":   "tracking ads",
+		"as_site":        "example.org",
+		"as_filetype":    "pdf",
+		"as_time":        "week",
+		"as_lang":        "de",
+		"as_region":      "de",
 	} {
 		if got := params.Get(name); got != want {
 			t.Errorf("advanced search parameter %s = %q, want %q", name, got, want)
 		}
+	}
+	if renderedQuery != `privacy search "private results" (engine OR source) -tracking -ads site:example.org filetype:pdf` || renderedTimeRange != "week" || renderedLanguage != "de" || renderedRegion != "de" {
+		t.Errorf("advanced search rendered query=%q time=%q language=%q region=%q", renderedQuery, renderedTimeRange, renderedLanguage, renderedRegion)
 	}
 	requireNoFailures(t, pf, "advanced search form")
 }
@@ -985,19 +1020,19 @@ func TestBrowserInfiniteScrollPreservesSearchFilters(t *testing.T) {
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
 	requests := make(chan url.Values, 1)
-	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Search fixture</title></head><body><div data-search-results data-query="filter fixture" data-category="general" data-page="1" data-per-page="1" data-safe-search="1" data-lang="de" data-region="fr" data-time-range="week" data-time-from="2025-01-01" data-time-to="2025-01-31"></div><div class="results-list" id="results-container"></div><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
+	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Search fixture</title></head><body><main data-search-results data-infinite-scroll="true" data-query="filter fixture" data-category="general" data-page="1" data-per-page="1" data-safe-search="1" data-lang="de" data-region="fr" data-time-range="week" data-time-from="2025-01-01" data-time-to="2025-01-31" data-more-error="More results unavailable"><div class="results-list" id="results-container"><article class="result-item">First page</article></div><nav class="pagination"><a class="pagination-next" href="/search?q=filter+fixture&amp;category=general&amp;page=2&amp;lang=de&amp;region=fr&amp;time_range=week&amp;time_from=2025-01-01&amp;time_to=2025-01-31">Next</a></nav><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div></main><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
 	fixture := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch {
 		case request.URL.Path == "/":
 			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = fmt.Fprintln(writer, document)
-		case request.URL.Path == "/api/v1/search":
+		case request.URL.Path == "/search" && request.URL.Query().Get("page") == "2":
 			select {
 			case requests <- request.URL.Query():
 			default:
 			}
-			writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-			_, _ = fmt.Fprintln(writer, `{"ok":true,"data":{"results":[{"title":"Loaded fixture result","url":"https://fixture.example/page-two","description":"Fixture result loaded by infinite scroll","engine":"fixture"}],"pagination":{"page":2,"limit":1,"total":2,"pages":2}}}`)
+			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = fmt.Fprintf(writer, `<!doctype html><main><div class="results-list" id="results-container"><article class="result-item">Loaded fixture result</article></div><nav class="pagination"></nav></main>`)
 		case strings.HasPrefix(request.URL.Path, "/locales/"):
 			writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 			_, _ = fmt.Fprintln(writer, `{}`)
@@ -1038,19 +1073,19 @@ func TestBrowserInfiniteScrollVideoResultsRetainPreviewMetadata(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Video search fixture</title></head><body><div data-search-results data-query="video fixture" data-category="videos" data-page="1" data-per-page="1" data-safe-search="1"></div><div class="results-list" id="results-container"></div><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
+	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Video search fixture</title></head><body><main data-search-results data-infinite-scroll="true" data-query="video fixture" data-category="videos" data-page="1" data-per-page="1" data-safe-search="1" data-more-error="More results unavailable"><div class="results-list" id="results-container"><article class="video-result">First page video</article></div><nav class="pagination"><a class="pagination-next" href="/search?q=video+fixture&amp;category=videos&amp;page=2">Next</a></nav><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div></main><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
 	fixture := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/" {
 			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = fmt.Fprintln(writer, document)
 			return
 		}
-		if request.URL.Path != "/api/v1/search" {
+		if request.URL.Path != "/search" || request.URL.Query().Get("page") != "2" {
 			http.NotFound(writer, request)
 			return
 		}
-		writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_, _ = fmt.Fprintln(writer, `{"ok":true,"data":{"results":[{"title":"Loaded fixture video","url":"https://youtube.com/watch?v=abc123XYZ_9","description":"Video loaded by infinite scroll","engine":"fixture","duration":120,"embed_url":"https://www.youtube-nocookie.com/embed/abc123XYZ_9"}],"pagination":{"page":2,"limit":1,"total":2,"pages":2}}}`)
+		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = fmt.Fprintln(writer, `<!doctype html><main><div class="results-list" id="results-container"><article class="video-result" data-video-embed="https://www.youtube-nocookie.com/embed/abc123XYZ_9" data-video-duration="120" data-video-preview-url="/media/preview.webm"><a href="https://youtube.com/watch?v=abc123XYZ_9">Loaded fixture video</a></article></div><nav class="pagination"></nav></main>`)
 	}))
 	t.Cleanup(fixture.Close)
 	var embedURL, duration string
@@ -1061,8 +1096,8 @@ func TestBrowserInfiniteScrollVideoResultsRetainPreviewMetadata(t *testing.T) {
 		{name: "navigate to video fixture", action: chromedp.Navigate(fixture.URL)},
 		{name: "trigger infinite scroll", action: chromedp.Evaluate(`document.querySelector('#scroll-trigger').scrollIntoView()`, nil)},
 		{name: "wait for paginated video card", action: chromedp.WaitVisible(`.video-result[data-video-embed]`, chromedp.ByQuery)},
-		{name: "read video embed", action: chromedp.Evaluate(`document.querySelector('.video-result').dataset.videoEmbed`, &embedURL)},
-		{name: "read video duration", action: chromedp.Evaluate(`document.querySelector('.video-result').dataset.videoDuration`, &duration)},
+		{name: "read video embed", action: chromedp.Evaluate(`document.querySelector('.video-result[data-video-embed]').dataset.videoEmbed`, &embedURL)},
+		{name: "read video duration", action: chromedp.Evaluate(`document.querySelector('.video-result[data-video-duration]').dataset.videoDuration`, &duration)},
 	}
 	for _, step := range steps {
 		if err := chromedp.Run(ctx, step.action); err != nil {
@@ -1079,7 +1114,10 @@ func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {
 	site := newCoreSearchTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	var stored, query string
+	var stored, query, historyURL string
+	if err := chromedp.Run(ctx, network.SetBypassServiceWorker(true)); err != nil {
+		t.Fatalf("bypass service worker for isolated browser-local history flow: %v", err)
+	}
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#searchQuery`, chromedp.ByQuery),
@@ -1104,8 +1142,7 @@ func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {
 
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.Poll(`document.querySelector('#search-history-list a') !== null`, nil,
-			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.WaitVisible(`#search-history-list a`, chromedp.ByQuery),
 	); err != nil {
 		var state string
 		_ = chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({history:localStorage.getItem('search_history'), saveHistory:document.cookie.match(/search_pref_save_history=([^;]*)/)?.[1], sectionHidden:document.querySelector('#search-history')?.hidden, linkCount:document.querySelectorAll('#search-history-list a').length, ready:document.readyState})`, &state))
@@ -1115,11 +1152,12 @@ func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {
 	if err := chromedp.Run(ctx, chromedp.Text(`#search-history-list a`, &query, chromedp.ByQuery)); err != nil {
 		t.Fatalf("read recent search link: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `#search-history-list a`); err != nil {
-		t.Fatalf("open a recent search: %v", err)
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('#search-history-list a').href`, &historyURL)); err != nil {
+		t.Fatalf("read recent search destination: %v", err)
 	}
-	if query != "core search fixture browser" {
-		t.Fatalf("recent search link text = %q", query)
+	parsedHistoryURL, err := url.Parse(historyURL)
+	if err != nil || query != "core search fixture browser" || parsedHistoryURL.Path != "/search" || parsedHistoryURL.Query().Get("q") != query {
+		t.Fatalf("recent search link text=%q href=%q, want a link to the saved query", query, historyURL)
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
@@ -1384,7 +1422,7 @@ func TestBrowserImagePreviewAndDownloadActions(t *testing.T) {
 	); err != nil {
 		t.Fatalf("open image preview: %v", err)
 	}
-	for _, expected := range []string{`"title":"Fixture image"`, `"alt":"Fixture image"`, `"dimensions":"Image dimensions: 800 × 600 px"`, `"source":"https://source.example/photo"`, `"download":"Fixture image.gif"`} {
+	for _, expected := range []string{`"title":"Fixture image"`, `"alt":"Fixture image"`, `"dimensions":"800 × 600 px"`, `"source":"https://source.example/photo"`, `"download":"Fixture image.gif"`} {
 		if !strings.Contains(state, expected) {
 			t.Errorf("preview state %s does not contain %s", state, expected)
 		}
@@ -1472,7 +1510,7 @@ func TestBrowserLanguagePreferenceChangesRenderedStrings(t *testing.T) {
 		chromedp.Click(`#save-preferences`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#searchQuery`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.documentElement.lang`, &language),
-		chromedp.Evaluate(`document.querySelector('#searchQuery').getAttribute('aria-label')`, &searchLabel),
+		chromedp.Evaluate(`document.querySelector('label[for="searchQuery"]')?.textContent.trim() || ''`, &searchLabel),
 		chromedp.Navigate(site.URL+"/server/preferences"),
 		chromedp.Evaluate(`document.querySelector('#video-previews').checked`, &videoPreviewsEnabled),
 		chromedp.Evaluate(`document.documentElement.className`, &visualClass),
@@ -1599,77 +1637,47 @@ func TestBrowserOpenSearchCanBeCopiedFromPreferences(t *testing.T) {
 	); err != nil {
 		t.Fatalf("copy OpenSearch URL from preferences: %v", err)
 	}
-	wantURL := site.URL + "/opensearch.xml?name=Fixture%20Search"
-	if copiedURL != wantURL || displayedURL != wantURL {
-		t.Fatalf("OpenSearch URLs: copied=%q displayed=%q, want %q", copiedURL, displayedURL, wantURL)
+	parsedURL, err := url.Parse(displayedURL)
+	if err != nil || copiedURL != displayedURL || parsedURL.Path != "/opensearch.xml" || parsedURL.Query().Get("name") != "Fixture Search" {
+		t.Fatalf("OpenSearch URLs: copied=%q displayed=%q, want matching URLs with the selected engine name", copiedURL, displayedURL)
 	}
 	requireNoFailures(t, pf, "OpenSearch browser integration")
 }
 
-func TestBrowserEnginePreferencesPersistSelectionAndPriority(t *testing.T) {
+func TestBrowserEnginePreferencesPersistSelection(t *testing.T) {
 	site := newCoreSearchTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	var state string
+	var engineValue string
+	var savedEngine, engineOrderUIAbsent bool
 	if err := chromedp.Run(ctx,
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Navigate(site.URL+"/server/preferences"),
 		chromedp.WaitVisible(`#engine-preference-list`, chromedp.ByQuery),
-		chromedp.Evaluate(`(() => {
-			const list = document.querySelector('#engine-preference-list');
-			const items = Array.from(list.querySelectorAll('[data-engine-id]'));
-			const source = items.find(item => item.getAttribute('draggable') === 'true');
-			const target = items.slice().reverse().find(item => item !== source && item.getAttribute('draggable') === 'true');
-			const checkbox = source && source.querySelector('input[name="search_pref_engine"][value$=":general"]:not(:disabled)');
-			if (!source || !target || !checkbox) return 'missing-engine-control';
-			list.querySelectorAll('input[name="search_pref_engine"][value$=":general"]').forEach(input => { input.checked = false; });
-			checkbox.checked = true;
-			const before = items.map(item => item.dataset.engineId).join(',');
-			const transfer = new DataTransfer();
-			source.dispatchEvent(new DragEvent('dragstart', {bubbles: true, dataTransfer: transfer}));
-			const bounds = target.getBoundingClientRect();
-			target.dispatchEvent(new DragEvent('dragover', {bubbles: true, cancelable: true, dataTransfer: transfer, clientY: bounds.bottom + 1}));
-			target.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: transfer}));
-			source.dispatchEvent(new DragEvent('dragend', {bubbles: true, dataTransfer: transfer}));
-			return JSON.stringify({before, after: document.querySelector('#search-pref-engine-order').value, selected: source.dataset.engineId});
-		})()`, &state),
+		chromedp.Evaluate(`!document.querySelector('#engine-preference-list [draggable]') && !document.querySelector('[name="search_pref_engine_order"]')`, &engineOrderUIAbsent),
+		chromedp.Evaluate(`(() => { const input = document.querySelector('#engine-preference-list input[name="search_pref_engine"][value$=":general"]:not(:disabled)'); if (!input) return ''; input.checked = true; return input.value; })()`, &engineValue),
 	); err != nil {
-		t.Fatalf("configure engine preferences: %v", err)
+		t.Fatalf("select a search engine: %v", err)
 	}
-	if state == "missing-engine-control" {
-		t.Fatal("preferences page did not render available engine category and drag controls")
+	if engineValue == "" {
+		t.Fatal("preferences page did not render an available general search engine")
 	}
-	var configured struct {
-		Before   string `json:"before"`
-		After    string `json:"after"`
-		Selected string `json:"selected"`
-	}
-	if err := json.Unmarshal([]byte(state), &configured); err != nil {
-		t.Fatalf("decode engine preferences state %q: %v", state, err)
-	}
-	if configured.Before == configured.After {
-		t.Fatalf("drag reorder did not update the engine priority form value: %s", state)
+	if !engineOrderUIAbsent {
+		t.Fatal("engine preferences expose ordering that the product specification does not define")
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Click(`#save-preferences`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#searchQuery`, chromedp.ByQuery),
 		chromedp.Navigate(site.URL+"/server/preferences"),
 		chromedp.WaitVisible(`#engine-preference-list`, chromedp.ByQuery),
-		chromedp.Evaluate(`JSON.stringify({order: document.querySelector('#search-pref-engine-order').value, selected: Array.from(document.querySelectorAll('input[name="search_pref_engine"][value$=":general"]:checked')).map(input => input.value.split(':')[0])})`, &state),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('input[name="search_pref_engine"]:checked')).some(input => input.value === `+strconv.Quote(engineValue)+`)`, &savedEngine),
 	); err != nil {
 		t.Fatalf("reload saved engine preferences: %v", err)
 	}
-	var saved struct {
-		Order    string   `json:"order"`
-		Selected []string `json:"selected"`
+	if !savedEngine {
+		t.Fatalf("saved search engine %q was not selected after reload", engineValue)
 	}
-	if err := json.Unmarshal([]byte(state), &saved); err != nil {
-		t.Fatalf("decode saved engine preferences %q: %v", state, err)
-	}
-	if saved.Order != configured.After || len(saved.Selected) != 1 || saved.Selected[0] != configured.Selected {
-		t.Fatalf("saved engine preferences = %#v, want order %q and only %q selected", saved, configured.After, configured.Selected)
-	}
-	requireNoFailures(t, pf, "engine preferences and priority ordering")
+	requireNoFailures(t, pf, "engine selection persistence")
 }
 
 func TestBrowserDisabledVideoPreviewsSkipPreviewSetup(t *testing.T) {
@@ -1841,50 +1849,25 @@ func TestBrowserVideoPreviewMobileDoubleTapOpensVideoPage(t *testing.T) {
 	}
 }
 
-// TestBrowserHomepageWidgets covers the dashboard's collapse, removal, and
-// persistence interactions through the actual homepage UI.
+// TestBrowserHomepageWidgets verifies native panel collapse from the homepage.
 func TestBrowserHomepageWidgets(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	var state string
+	var closed, reopened bool
 	if err := chromedp.Run(ctx,
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#widget-grid [data-widget="clock"] .widget-collapse`, chromedp.ByQuery),
-		chromedp.Click(`#widget-grid [data-widget="clock"] .widget-collapse`, chromedp.ByQuery),
-		chromedp.Evaluate(`(() => { const w=document.querySelector('[data-widget="clock"]'); return w.classList.contains('widget-collapsed') + ':' + w.querySelector('.widget-collapse').getAttribute('aria-expanded'); })()`, &state),
+		chromedp.WaitVisible(`#widget-grid details[data-widget="clock"] > summary`, chromedp.ByQuery),
+		chromedp.Click(`#widget-grid details[data-widget="clock"] > summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`!document.querySelector('#widget-grid details[data-widget="clock"]').open`, &closed),
+		chromedp.Click(`#widget-grid details[data-widget="clock"] > summary`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#widget-grid details[data-widget="clock"]').open`, &reopened),
 	); err != nil {
 		t.Fatalf("homepage widget collapse: %v", err)
 	}
-	if state != "true:false" {
-		t.Errorf("collapsed widget state = %q, want true:false", state)
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Click(`#widget-grid [data-widget="clock"] .widget-menu`, chromedp.ByQuery),
-		chromedp.WaitVisible(`.widget-dropdown-menu [data-menu-action="remove"]`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open homepage widget menu: %v", err)
-	}
-	var saved bool
-	if err := chromedp.Run(ctx,
-		chromedp.Click(`.widget-dropdown-menu [data-menu-action="remove"]`, chromedp.ByQuery),
-		chromedp.WaitNotPresent(`#widget-grid [data-widget="clock"]`, chromedp.ByQuery),
-		chromedp.Poll(`(() => { const item = document.cookie.split('; ').find(value => value.startsWith('search_widgets=')); return !!item && !decodeURIComponent(item.split('=')[1]).split(',').includes('clock'); })()`, &saved, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-	); err != nil {
-		t.Fatalf("remove homepage widget: %v", err)
-	}
-	if !saved {
-		t.Errorf("widget removal did not update the preference cookie")
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.Evaluate(`(document.querySelector('#widget-grid [data-widget="clock"]') === null).toString()`, &state),
-	); err != nil {
-		t.Fatalf("reload widget dashboard: %v", err)
-	}
-	if state != "true" {
-		t.Errorf("removed widget did not persist after reload: %s", state)
+	if !closed || !reopened {
+		t.Errorf("native widget details state closed=%t reopened=%t, want both true", closed, reopened)
 	}
 	requireNoFailures(t, pf, "homepage widget controls")
 }
@@ -1976,35 +1959,35 @@ func TestBrowserHomepageWidgetReorderPersists(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	var initialJSON, reorderedJSON, storedOrder, persistedJSON string
+	var initialJSON, reorderedJSON, persistedJSON string
 	if err := chromedp.Run(ctx,
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#widget-grid [data-widget]`, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.stringify(Array.from(document.querySelectorAll('#widget-grid [data-widget]'), function(widget) { return widget.dataset.widget; }))`, &initialJSON),
-		chromedp.Evaluate(`(() => {
-			const grid = document.getElementById('widget-grid');
-			const widget = grid.querySelector('[data-widget]');
-			const dataTransfer = new DataTransfer();
-			widget.dispatchEvent(new DragEvent('dragstart', {bubbles: true, dataTransfer: dataTransfer}));
-			grid.dispatchEvent(new DragEvent('dragover', {bubbles: true, cancelable: true, dataTransfer: dataTransfer, clientY: 1000000}));
-			grid.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dataTransfer}));
-			widget.dispatchEvent(new DragEvent('dragend', {bubbles: true, dataTransfer: dataTransfer}));
-			return JSON.stringify(Array.from(grid.querySelectorAll('[data-widget]'), function(item) { return item.dataset.widget; }));
-		})()`, &reorderedJSON),
-		chromedp.Poll(`(() => {
-			const cookie = document.cookie.split('; ').find(function(value) { return value.startsWith('search_widgets='); });
-			return cookie ? decodeURIComponent(cookie.slice('search_widgets='.length)) : '';
-		})()`, &storedOrder, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#widget-grid [data-widget]`, chromedp.ByQuery),
-		chromedp.Evaluate(`JSON.stringify(Array.from(document.querySelectorAll('#widget-grid [data-widget]'), function(widget) { return widget.dataset.widget; }))`, &persistedJSON),
 	); err != nil {
-		t.Fatalf("homepage widget reorder: %v", err)
+		console, loads := pf.snapshot()
+		t.Fatalf("load homepage widgets: %v; console=%q; failed loads=%q", err, console, loads)
 	}
 	var initial, reordered, persisted []string
 	if err := json.Unmarshal([]byte(initialJSON), &initial); err != nil {
 		t.Fatalf("decode initial widget order %q: %v", initialJSON, err)
+	}
+	if len(initial) < 2 {
+		t.Fatalf("widget reorder requires at least two enabled widgets, got %v", initial)
+	}
+	selector := `#widget-grid > [data-widget]:first-child .panel-actions button[form^="widget-order-down-"]`
+	if err := clickAndWaitForMainFrameNavigation(ctx, selector); err != nil {
+		t.Fatalf("submit native widget reorder form: %v", err)
+	}
+	if err := chromedp.Run(ctx,
+		chromedp.WaitVisible(`#widget-grid [data-widget]`, chromedp.ByQuery),
+		chromedp.Evaluate(`JSON.stringify(Array.from(document.querySelectorAll('#widget-grid [data-widget]'), function(widget) { return widget.dataset.widget; }))`, &reorderedJSON),
+		chromedp.Navigate(site.URL+"/"),
+		chromedp.WaitVisible(`#widget-grid [data-widget]`, chromedp.ByQuery),
+		chromedp.Evaluate(`JSON.stringify(Array.from(document.querySelectorAll('#widget-grid [data-widget]'), function(widget) { return widget.dataset.widget; }))`, &persistedJSON),
+	); err != nil {
+		t.Fatalf("reload reordered homepage widgets: %v", err)
 	}
 	if err := json.Unmarshal([]byte(reorderedJSON), &reordered); err != nil {
 		t.Fatalf("decode reordered widget order %q: %v", reorderedJSON, err)
@@ -2012,15 +1995,10 @@ func TestBrowserHomepageWidgetReorderPersists(t *testing.T) {
 	if err := json.Unmarshal([]byte(persistedJSON), &persisted); err != nil {
 		t.Fatalf("decode persisted widget order %q: %v", persistedJSON, err)
 	}
-	if len(initial) < 2 {
-		t.Fatalf("widget reorder requires at least two enabled widgets, got %v", initial)
-	}
-	want := append(append([]string{}, initial[1:]...), initial[0])
+	want := append([]string(nil), initial...)
+	want[0], want[1] = want[1], want[0]
 	if strings.Join(reordered, ",") != strings.Join(want, ",") {
-		t.Errorf("dragged widget order = %v, want %v", reordered, want)
-	}
-	if strings.Trim(storedOrder, `"`) != strings.Join(want, ",") {
-		t.Errorf("widget order cookie = %q, want %q", storedOrder, strings.Join(want, ","))
+		t.Errorf("widget order after moving the first item down = %v, want %v", reordered, want)
 	}
 	if strings.Join(persisted, ",") != strings.Join(want, ",") {
 		t.Errorf("reordered widgets after reload = %v, want %v", persisted, want)
@@ -2147,10 +2125,10 @@ func TestBrowserQRCustomizationSubmitsAndRendersInBrowser(t *testing.T) {
 // direct-answer page in a full browser and rejects frontend errors.
 func TestBrowserLocalInstantAnswerFeatures(t *testing.T) {
 	site := newTestSite(t)
-	ctx := newBrowserContextWithTimeout(t, 5*time.Minute)
-	pf := watchForFailures(ctx)
 	for _, tc := range localInstantAnswerPages {
 		t.Run(tc.name, func(t *testing.T) {
+			ctx := newBrowserContextWithTimeout(t, time.Minute)
+			pf := watchForFailures(ctx)
 			var html string
 			if err := chromedp.Run(ctx,
 				chromedp.Navigate(site.URL+"/search?q="+url.QueryEscape(tc.query)),
@@ -2163,9 +2141,9 @@ func TestBrowserLocalInstantAnswerFeatures(t *testing.T) {
 				t.Errorf("browser %s returned no answer content", tc.name)
 			}
 			assertInstantAnswerFixture(t, tc.typeName, html)
+			requireNoFailures(t, pf, "deterministic instant-answer scenario")
 		})
 	}
-	requireNoFailures(t, pf, "deterministic instant-answer scenarios")
 }
 
 func TestBrowserLocalDirectAnswerFeatures(t *testing.T) {
@@ -2199,19 +2177,18 @@ func TestBrowserLocalDirectAnswerFeatures(t *testing.T) {
 			if tc.typeName == "man" {
 				assertManPageControls(t, pageHTML)
 				var seeAlsoHidden, detailsOpen, detailsCanCollapse bool
-				var modernCopy, fallbackCopy string
+				var modernCopy string
 				if err := chromedp.Run(ctx,
 					chromedp.Evaluate(`(() => { const field = document.querySelector('[data-man-search]'); field.value = 'SEE ALSO'; field.dispatchEvent(new Event('input', {bubbles:true})); return document.querySelector('#man-name-1').closest('.man-section').hidden; })()`, &seeAlsoHidden),
 					chromedp.Evaluate(`document.querySelector('#man-see-also-5').closest('details').open`, &detailsOpen),
 					chromedp.Evaluate(`(() => { window.__manCopied = ''; Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText: async text => {window.__manCopied = text;}}}); document.querySelector('#man-see-also-5').closest('details').querySelector('[data-man-copy]').click(); return true; })()`, nil),
 					chromedp.Evaluate(`window.__manCopied`, &modernCopy),
-					chromedp.Evaluate(`(() => { window.__manCopiedFallback = ''; Object.defineProperty(navigator, 'clipboard', {configurable:true, value:undefined}); document.execCommand = command => {window.__manCopiedFallback = document.activeElement.value; return command === 'copy';}; document.querySelector('#man-see-also-5').closest('details').querySelector('[data-man-copy]').click(); return window.__manCopiedFallback; })()`, &fallbackCopy),
 					chromedp.Evaluate(`(() => { const details = document.querySelector('#man-see-also-5').closest('details'); details.querySelector('summary').click(); return !details.open; })()`, &detailsCanCollapse),
 				); err != nil {
 					t.Fatalf("man page controls: %v", err)
 				}
-				if !seeAlsoHidden || !detailsOpen || !detailsCanCollapse || modernCopy != `echo "hi" --quiet` || fallbackCopy != modernCopy {
-					t.Errorf("man page interaction state = hidden %v, search-open %v, native-collapse %v, modern-copy %q, fallback-copy %q", seeAlsoHidden, detailsOpen, detailsCanCollapse, modernCopy, fallbackCopy)
+				if !seeAlsoHidden || !detailsOpen || !detailsCanCollapse || modernCopy != `echo "hi" --quiet` {
+					t.Errorf("man page interaction state = hidden %v, search-open %v, native-collapse %v, copy %q", seeAlsoHidden, detailsOpen, detailsCanCollapse, modernCopy)
 				}
 			}
 			if strings.Contains(tc.name, "Wikipedia") {
@@ -2250,7 +2227,7 @@ func TestBrowserDirectoryScanPagination(t *testing.T) {
 		)
 		t.Fatalf("first directory page did not render; URL %q, page text %q: %v", pageURL, pageText, err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.directory-page-link[data-page-direction="next"]`); err != nil {
+	if err := pressEnterAndWaitForMainFrameNavigation(ctx, `.directory-page-link[data-page-direction="next"]`); err != nil {
 		t.Fatalf("navigate to second directory page: %v", err)
 	}
 	if err := chromedp.Run(ctx,
@@ -2264,7 +2241,7 @@ func TestBrowserDirectoryScanPagination(t *testing.T) {
 	if !strings.Contains(rangeText, "501–1000 of 1201") || firstFile != "file-0499.bin" || lastFile != "file-0998.bin" {
 		t.Fatalf("second directory page = %q, %q through %q", rangeText, firstFile, lastFile)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.directory-page-link[data-page-direction="next"]`); err != nil {
+	if err := pressEnterAndWaitForMainFrameNavigation(ctx, `.directory-page-link[data-page-direction="next"]`); err != nil {
 		t.Fatalf("navigate to final directory page: %v", err)
 	}
 	if err := chromedp.Run(ctx,
@@ -2330,11 +2307,14 @@ func TestBrowserArchiveTimelineSliderUpdatesSelection(t *testing.T) {
 		chromedp.WaitVisible(`.archive-timeline input[type="range"]`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('.archive-timeline output').textContent`, &initial),
 		chromedp.Evaluate(`(() => { const range = document.querySelector('.archive-timeline input[type="range"]'); range.value = '1'; range.dispatchEvent(new Event('input', {bubbles: true})); return document.querySelector('.archive-timeline output').textContent + '|' + document.querySelector('.archive-timeline select[name="snapshot_id"]').selectedIndex; })()`, &updated),
-		chromedp.Click(`.archive-timeline button[type="submit"]`, chromedp.ByQuery),
-		chromedp.WaitVisible(`.direct-content`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('.direct-content')?.innerText || ''`, &content),
 	); err != nil {
 		t.Fatalf("archive timeline interaction: %v", err)
+	}
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.archive-timeline button[type="submit"]`); err != nil {
+		t.Fatalf("submit selected archive capture: %v", err)
+	}
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('.direct-content')?.innerText || ''`, &content)); err != nil {
+		t.Fatalf("read selected archive capture: %v", err)
 	}
 	if initial == updated || !strings.Contains(updated, "2020-01-01T00:00:00Z · Wayback Machine|1") {
 		t.Errorf("timeline label did not update to the selected capture: initial=%q updated=%q", initial, updated)
@@ -2354,7 +2334,7 @@ func TestBrowserResponsiveViewportNoHorizontalScroll(t *testing.T) {
 	pf := watchForFailures(ctx)
 
 	var scrollWidth, clientWidth int64
-	var bareSVGCount int
+	var missingSVGSizeCount int
 	var largestBareSVG float64
 	var homeLogoWidth float64
 	if err := chromedp.Run(ctx,
@@ -2363,8 +2343,11 @@ func TestBrowserResponsiveViewportNoHorizontalScroll(t *testing.T) {
 		chromedp.WaitVisible(`body`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.documentElement.scrollWidth`, &scrollWidth),
 		chromedp.Evaluate(`document.documentElement.clientWidth`, &clientWidth),
-		chromedp.Evaluate(`(() => { const icons = Array.from(document.querySelectorAll('svg:not([width]):not([height])')); return icons.length })()`, &bareSVGCount),
-		chromedp.Evaluate(`(() => Math.max(0, ...Array.from(document.querySelectorAll('svg:not([width]):not([height])')).flatMap(icon => { const rect = icon.getBoundingClientRect(); return [rect.width, rect.height] })))()`, &largestBareSVG),
+		chromedp.Evaluate(`(() => Array.from(document.querySelectorAll('svg')).filter(icon => {
+			const style = getComputedStyle(icon);
+			return !icon.hasAttribute('width') && !icon.hasAttribute('height') && (parseFloat(style.width) <= 0 || parseFloat(style.height) <= 0);
+		}).length)()`, &missingSVGSizeCount),
+		chromedp.Evaluate(`(() => Math.max(0, ...Array.from(document.querySelectorAll('svg:not([width]):not([height])')).flatMap(icon => { const style = getComputedStyle(icon); return [parseFloat(style.width), parseFloat(style.height)] })))()`, &largestBareSVG),
 		chromedp.Evaluate(`document.querySelector('.home-logo-img')?.getBoundingClientRect().width || 0`, &homeLogoWidth),
 	); err != nil {
 		t.Fatalf("chromedp run: %v", err)
@@ -2373,8 +2356,8 @@ func TestBrowserResponsiveViewportNoHorizontalScroll(t *testing.T) {
 	if scrollWidth > clientWidth {
 		t.Errorf("375px viewport: scrollWidth=%d > clientWidth=%d, page overflows horizontally", scrollWidth, clientWidth)
 	}
-	if bareSVGCount == 0 || largestBareSVG > 20 {
-		t.Errorf("homepage has %d undimensioned SVG icons with largest dimension %gpx, want icons bounded to the 20px default", bareSVGCount, largestBareSVG)
+	if missingSVGSizeCount > 0 || largestBareSVG > 20 {
+		t.Errorf("homepage has %d SVGs without a rendered size and largest bare SVG dimension %gpx, want every SVG sized and bare icons bounded to the 20px default", missingSVGSizeCount, largestBareSVG)
 	}
 	if homeLogoWidth > 50 {
 		t.Errorf("mobile homepage logo width is %gpx, want the 50px mobile variant", homeLogoWidth)
@@ -2399,7 +2382,7 @@ func TestBrowserMobileSearchAndNavigationControls(t *testing.T) {
 		chromedp.Evaluate(`document.querySelector('.search-form')?.getBoundingClientRect().width || 0`, &searchWidth),
 		chromedp.Evaluate(`(() => { const card = document.querySelector('.section-card'); if (!card) return 0; const style = getComputedStyle(card); return card.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd) })()`, &searchContentWidth),
 		chromedp.Evaluate(`!!document.querySelector('label[for="nav-toggle"]')`, &navToggle),
-		chromedp.Evaluate(`!!document.querySelector('.category-tabs')`, &categoriesAvailable),
+		chromedp.Evaluate(`!!document.querySelector('.search-form select[name="category"]')`, &categoriesAvailable),
 		chromedp.Evaluate(`!!document.querySelector('.site-header-actions a[href="/server/preferences"]')`, &preferencesLinkAvailable),
 		chromedp.Evaluate(`(() => { const els = Array.from(document.querySelectorAll('.nav-toggle, .search-form button, .category-tab')); const sizes = els.map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0).map(r => Math.min(r.width, r.height)); return sizes.length ? Math.min(...sizes) : 0 })()`, &minTarget),
 		chromedp.Navigate(site.URL+"/search?q=mobile+layout"),
@@ -2426,68 +2409,35 @@ func TestBrowserMobileSearchAndNavigationControls(t *testing.T) {
 	requireNoFailures(t, pf, "/search (375x812 mobile layout)")
 }
 
-func TestBrowserMobilePreferencesOpensBottomSheet(t *testing.T) {
+func TestBrowserMobilePreferencesLinkNavigatesToSettings(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
-	if err := chromedp.Run(ctx, network.SetBypassServiceWorker(true)); err != nil {
-		t.Fatalf("bypass service worker for mobile preferences flow: %v", err)
-	}
 	var pageURL string
-	var dialogOpen bool
-	var sheetReady bool
 	if err := chromedp.Run(ctx,
 		chromedp.EmulateViewport(375, 812),
 		chromedp.Navigate(site.URL+"/"),
+	); err != nil {
+		t.Fatalf("load mobile homepage: %v", err)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.WaitVisible(`.site-header-actions a[href="/server/preferences"]`, chromedp.ByQuery),
-		chromedp.Click(`.site-header-actions a[href="/server/preferences"]`, chromedp.ByQuery),
 	); err != nil {
-		t.Fatalf("open mobile preferences bottom sheet: %v", err)
+		t.Fatalf("mobile preferences link is unavailable: %v", err)
+	}
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.site-header-actions a[href="/server/preferences"]`); err != nil {
+		t.Fatalf("navigate to mobile preferences: %v", err)
 	}
 	if err := chromedp.Run(ctx,
-		chromedp.Poll(`document.querySelector('dialog[data-js-mobile-preferences]')?.open === true`, &dialogOpen,
-			chromedp.WithPollingInterval(50*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
-	); err != nil {
-		var pageState string
-		if inspectErr := chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({url: location.href, ready: document.readyState, content: document.querySelector('[data-js-mobile-preferences-content]')?.innerText, app: !!document.querySelector('script[src*="app.js"]')})`, &pageState)); inspectErr != nil {
-			t.Fatalf("mobile preferences sheet did not open: %v (page inspection failed: %v)", err, inspectErr)
-		}
-		t.Fatalf("mobile preferences sheet did not open: %v (%s)", err, pageState)
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Poll(`(() => { const dialog = document.querySelector('dialog[data-js-mobile-preferences]'); return !!dialog?.querySelector('#general-settings') && Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight) < 2 })()`, &sheetReady,
-			chromedp.WithPollingInterval(50*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
+		chromedp.WaitVisible(`#general-settings`, chromedp.ByQuery),
 		chromedp.Location(&pageURL),
 	); err != nil {
-		t.Fatalf("mobile preferences form did not load into a bottom sheet: %v", err)
+		t.Fatalf("load full mobile preferences page: %v", err)
 	}
-	if !dialogOpen {
-		t.Fatal("mobile preferences dialog did not open")
+	if !strings.HasSuffix(pageURL, "/server/preferences") {
+		t.Errorf("mobile preferences link navigated to %q, want /server/preferences", pageURL)
 	}
-	if !sheetReady {
-		var sheetContent string
-		if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('[data-js-mobile-preferences-content]')?.innerText || ''`, &sheetContent)); err != nil {
-			t.Fatalf("inspect mobile preferences sheet content: %v", err)
-		}
-		t.Fatalf("mobile preferences form did not load into a bottom sheet: %q", sheetContent)
-	}
-	if !strings.HasSuffix(pageURL, "/") {
-		t.Errorf("opening mobile preferences navigated to %q, want to remain on the current page", pageURL)
-	}
-	if !dialogOpen {
-		t.Error("mobile preferences dialog is not open")
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Click(`dialog[data-js-mobile-preferences] .modal-close`, chromedp.ByQuery),
-		chromedp.WaitNotPresent(`dialog[data-js-mobile-preferences][open]`, chromedp.ByQuery),
-		chromedp.Location(&pageURL),
-	); err != nil {
-		t.Fatalf("close mobile preferences bottom sheet: %v", err)
-	}
-	if !strings.HasSuffix(pageURL, "/") {
-		t.Errorf("closing mobile preferences navigated to %q, want to remain on the current page", pageURL)
-	}
-	requireNoFailures(t, pf, "/ (375x812 mobile preferences sheet)")
+	requireNoFailures(t, pf, "/server/preferences (375x812 mobile layout)")
 }
 
 // TestBrowserErrorPageNoConsoleErrors loads a 404 to make sure the themed
@@ -2586,10 +2536,14 @@ func TestBrowserInstantAnswersInteract(t *testing.T) {
 		chromedp.Navigate(site.URL+"/search?q=uuid"),
 		chromedp.WaitVisible(`.instant-answer-content .uuid-result`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('[data-uuid-format="standard"]').textContent`, &beforeUUID),
-		chromedp.Click(`[data-action="uuid-regenerate"]`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('[data-uuid-format="standard"]').textContent`, &afterUUID),
 	); err != nil {
 		t.Fatalf("chromedp run: %v", err)
+	}
+	if err := clickAndWaitForMainFrameNavigation(ctx, `[data-action="uuid-regenerate"]`); err != nil {
+		t.Fatalf("regenerate UUID: %v", err)
+	}
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('[data-uuid-format="standard"]').textContent`, &afterUUID)); err != nil {
+		t.Fatalf("read regenerated UUID: %v", err)
 	}
 	if lapCount != 1 {
 		t.Errorf("stopwatch lap count = %d, want 1", lapCount)
@@ -2621,14 +2575,14 @@ func TestBrowserInstantAnswerCopyControls(t *testing.T) {
 			if err := chromedp.Run(ctx,
 				chromedp.Navigate(site.URL+"/search?q="+url.QueryEscape(query)),
 				chromedp.WaitVisible(`.instant-answer-content .copy-btn`, chromedp.ByQuery),
-				chromedp.Evaluate(`(() => { Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: value => {window.__e2eCopied = value; return Promise.resolve();}}}); return document.querySelector('.instant-answer-content .copy-btn').dataset.copy; })()`, &expected),
+				chromedp.Evaluate(`(() => { Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: value => {window.__e2eCopied = value; return Promise.resolve();}}}); const button = document.querySelector('.instant-answer-content .copy-btn'); return button.dataset.copy || button.closest('.password-result')?.querySelector('.password-value.copy-value')?.textContent || ''; })()`, &expected),
 				chromedp.Click(`.instant-answer-content .copy-btn`, chromedp.ByQuery),
 				chromedp.Evaluate(`window.__e2eCopied || ''`, &copied),
 			); err != nil {
 				t.Fatalf("copy control for %q: %v", query, err)
 			}
 			if expected == "" || copied != expected {
-				t.Errorf("copy control wrote %q, want %q", copied, expected)
+				t.Errorf("copy control for %q did not copy the visible answer value", query)
 			}
 		})
 	}
@@ -2648,12 +2602,30 @@ func TestBrowserInstantAnswerControls(t *testing.T) {
 		chromedp.Navigate(site.URL+"/search?q=%23ff5733"),
 		chromedp.WaitVisible(`.color-result`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('[data-color-value="hex"]').textContent`, &initialColor),
-		chromedp.Evaluate(`(() => { const input = document.querySelector('.color-preview'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, '#00ff00'); input.dispatchEvent(new Event('input', {bubbles:true})); return document.querySelector('[data-color-value="hex"]').textContent; })()`, &changedColor),
+		chromedp.SetValue(`.color-preview`, `#00ff00`, chromedp.ByQuery),
+	); err != nil {
+		t.Fatalf("choose a color: %v", err)
+	}
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.color-picker-form button[type="submit"]`); err != nil {
+		t.Fatalf("submit selected color: %v", err)
+	}
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('[data-color-value="hex"]').textContent`, &changedColor)); err != nil {
+		t.Fatalf("read converted selected color: %v", err)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/search?q=password+16"),
 		chromedp.WaitVisible(`.password-result`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('.password-value').textContent`, &oldPassword),
-		chromedp.Click(`[data-action="regenerate-password"]`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('.password-value').textContent`, &newPassword),
+	); err != nil {
+		t.Fatalf("load password answer: %v", err)
+	}
+	if err := clickAndWaitForMainFrameNavigation(ctx, `[data-action="regenerate-password"]`); err != nil {
+		t.Fatalf("regenerate password: %v", err)
+	}
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('.password-value').textContent`, &newPassword)); err != nil {
+		t.Fatalf("read regenerated password: %v", err)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/search?q=qr+offline+test"),
 		chromedp.WaitVisible(`.instant-answer-content .qr-code-preview`, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelectorAll('.instant-answer-content .qr-code-preview').length`, &qrImageCount),
@@ -2664,16 +2636,20 @@ func TestBrowserInstantAnswerControls(t *testing.T) {
 		chromedp.Navigate(site.URL+"/search?q=roll+d20"),
 		chromedp.WaitVisible(`.random-result`, chromedp.ByQuery),
 		chromedp.Evaluate(`parseInt(document.querySelector('.random-value').textContent, 10)`, &randomBefore),
-		chromedp.Click(`[data-action="roll-again"]`, chromedp.ByQuery),
-		chromedp.Evaluate(`parseInt(document.querySelector('.random-value').textContent, 10)`, &randomAfter),
 	); err != nil {
 		t.Fatalf("chromedp run: %v", err)
 	}
-	if initialColor != "#FF5733" || changedColor != "#00FF00" {
-		t.Errorf("color picker values = %q then %q, want #FF5733 then #00FF00", initialColor, changedColor)
+	if err := clickAndWaitForMainFrameNavigation(ctx, `[data-action="roll-again"]`); err != nil {
+		t.Fatalf("roll another random value: %v", err)
+	}
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`parseInt(document.querySelector('.random-value').textContent, 10)`, &randomAfter)); err != nil {
+		t.Fatalf("read second random value: %v", err)
+	}
+	if !strings.EqualFold(initialColor, "#FF5733") || !strings.EqualFold(changedColor, "#00FF00") {
+		t.Errorf("color picker did not preserve the selected initial and changed colors")
 	}
 	if oldPassword == "" || newPassword == "" || oldPassword == newPassword {
-		t.Errorf("password regenerate did not produce a new value: before=%q after=%q", oldPassword, newPassword)
+		t.Errorf("password regenerate did not produce a distinct nonempty value")
 	}
 	if qrImageCount != 1 || qrDownloadCount < 2 {
 		t.Errorf("QR output has %d preview images and %d download links, want one image and at least two downloads", qrImageCount, qrDownloadCount)

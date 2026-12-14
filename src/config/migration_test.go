@@ -13,10 +13,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func migratedScalarText(document *yaml.Node, path string) string {
+	node := configPathValue(document, path)
+	if node == nil || node.Kind != yaml.ScalarNode {
+		return ""
+	}
+	return node.Value
+}
+
 func TestMigrateLegacySchedulerSchedulesAndTaskKeys(t *testing.T) {
 	dir := t.TempDir()
 	serverPath := filepath.Join(dir, "server.yml")
-	contents := "server:\n  schedule:\n    database_check: '@every 3m'\n    unknown_task: '@daily'\n    disk_check:\n      - malformed\n  scheduler:\n    tasks:\n      backup_daily:\n        schedule: '@daily'\n        timeout: 2h\n        retention: 99\n"
+	contents := "server:\n  schedule:\n    database_check: '@every 3m'\n    unknown_task: '@daily'\n    disk_check:\n      - malformed\n  scheduler:\n    timezone: UTC\n    tasks:\n      backup_daily:\n        schedule: '@daily'\n        timeout: 2h\n        retention: 99\nscheduler:\n  backup_daily:\n    enabled: true\n"
 	if err := os.WriteFile(serverPath, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -37,17 +45,24 @@ func TestMigrateLegacySchedulerSchedulesAndTaskKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read migrated server config: %v", err)
 	}
-	if got := configScalarValue(area, "server.scheduler.tasks.database_check.schedule"); got != "@every 3m" {
-		t.Fatalf("migrated scalar schedule = %q, want %q", got, "@every 3m")
+	if got := configScalarValue(area, "scheduler.database_check.schedule"); got != "@every 3m" {
+		encoded, _ := yaml.Marshal(area)
+		t.Fatalf("migrated scalar schedule = %q, want %q; migrated config: %s", got, "@every 3m", encoded)
 	}
-	if got := configScalarValue(area, "server.scheduler.tasks.backup_daily.timeout"); got != "2h" {
+	if got := configScalarValue(area, "scheduler.backup_daily.timeout"); got != "2h" {
 		t.Fatalf("migrated timeout = %q, want 2h", got)
 	}
-	if configPathValue(area, "server.scheduler.tasks.backup_daily.retention") != nil {
-		t.Fatal("legacy per-task retention was retained; retention belongs under server.backup.retention")
+	if configPathValue(area, "scheduler.backup_daily.retention") != nil {
+		t.Fatal("legacy per-task retention was retained; retention belongs under backup.retention")
 	}
-	if configPathValue(area, "server.scheduler.tasks.unknown_task") != nil {
+	if configPathValue(area, "scheduler.unknown_task") != nil {
 		t.Fatal("unknown scheduler task was migrated")
+	}
+	if got := configScalarValue(area, "scheduler.timezone"); got != "UTC" {
+		t.Fatalf("legacy scheduler timezone = %q, want UTC", got)
+	}
+	if got := configScalarValue(area, "server.scheduler.tasks.backup_daily.enabled"); got != "" {
+		t.Fatalf("legacy nested scheduler settings remain at old path: %q", got)
 	}
 }
 
@@ -62,7 +77,7 @@ func TestMigrateLegacyKeyDoesNotOverrideHigherPrecedenceCanonicalValue(t *testin
 		t.Fatal(err)
 	}
 	canonicalPath := filepath.Join(dropInDir, "30-logs.yml")
-	if err := os.WriteFile(canonicalPath, []byte("server:\n  logs:\n    level: error\n"), 0o600); err != nil {
+	if err := os.WriteFile(canonicalPath, []byte("log:\n  level: error\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := migrateLegacyConfiguration(serverPath); err != nil {
@@ -79,10 +94,10 @@ func TestMigrateLegacyKeyDoesNotOverrideHigherPrecedenceCanonicalValue(t *testin
 	if err != nil {
 		t.Fatalf("read canonical drop-in: %v", err)
 	}
-	if got := configScalarValue(canonical, "server.logs.level"); got != "error" {
+	if got := configScalarValue(canonical, "log.level"); got != "error" {
 		t.Fatalf("higher-precedence canonical value = %q, want %q", got, "error")
 	}
-	if got := configScalarValue(server, "server.branding.title"); got != "Migrated title" {
+	if got := configScalarValue(server, "branding.title"); got != "Migrated title" {
 		t.Fatalf("in-place legacy key = %q, want migrated title", got)
 	}
 	if _, err := os.Stat(filepath.Join(dropInDir, "logging.yml")); !os.IsNotExist(err) {
@@ -134,7 +149,7 @@ func TestMigrateLegacyKeysInPlaceAndSecrets(t *testing.T) {
 	if err := os.WriteFile(serverPath, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dropInDir, "branding.yml"), []byte("server:\n  branding:\n    title: Existing title\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dropInDir, "branding.yml"), []byte("branding:\n  title: Existing title\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := migrateLegacyConfiguration(serverPath)
@@ -145,7 +160,7 @@ func TestMigrateLegacyKeysInPlaceAndSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(server), "token:") || strings.Contains(string(server), "branding:") || !strings.Contains(string(server), "safe_search: true") {
+	if strings.Contains(string(server), "token:") || !strings.Contains(string(server), "branding:\n  title: Legacy title") || !strings.Contains(string(server), "safe_search: true") {
 		t.Fatalf("settings did not remain in server.yml while credentials moved: %s", server)
 	}
 	backup, err := os.Stat(serverPath + ".bak")
@@ -157,17 +172,22 @@ func TestMigrateLegacyKeysInPlaceAndSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	var brandingConfig struct {
-		Server struct {
-			Branding struct {
-				Title string `yaml:"title"`
-			} `yaml:"branding"`
-		} `yaml:"server"`
+		Branding struct {
+			Title string `yaml:"title"`
+		} `yaml:"branding"`
 	}
 	if err := yaml.Unmarshal(branding, &brandingConfig); err != nil {
 		t.Fatal(err)
 	}
-	if brandingConfig.Server.Branding.Title != "Existing title" {
+	if brandingConfig.Branding.Title != "Existing title" {
 		t.Fatalf("existing drop-in value lost: %s", branding)
+	}
+	loaded, err := LoadServerConfigFromFile(serverPath)
+	if err != nil {
+		t.Fatalf("load migrated configuration: %v", err)
+	}
+	if loaded.Branding.Title != "Existing title" {
+		t.Fatalf("effective branding title = %q, want higher-precedence drop-in value", loaded.Branding.Title)
 	}
 	secrets, err := os.ReadFile(filepath.Join(dir, "secrets.yml"))
 	if err != nil || !strings.Contains(string(secrets), "operator-token") {
@@ -175,6 +195,31 @@ func TestMigrateLegacyKeysInPlaceAndSecrets(t *testing.T) {
 	}
 	if !strings.Contains(string(server), "frame_src_extra") {
 		t.Fatalf("legacy server.web was not migrated in place: %s", server)
+	}
+}
+
+func TestMigrateLegacyPrivacySectionToRoot(t *testing.T) {
+	dir := t.TempDir()
+	serverPath := filepath.Join(dir, "server.yml")
+	contents := "server:\n  privacy:\n    data:\n      sold: true\n    cookies:\n      preferences_enabled: false\n"
+	if err := os.WriteFile(serverPath, []byte(contents), 0o600); err != nil {
+		t.Fatalf("write legacy config: %v", err)
+	}
+	if _, err := migrateLegacyConfiguration(serverPath); err != nil {
+		t.Fatalf("migrateLegacyConfiguration() error = %v", err)
+	}
+	node, err := yamlNodeFromConfig(serverPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	if got := configPathValue(node, "privacy.data.sold"); got == nil || got.Tag != "!!bool" || got.Value != "true" {
+		t.Fatalf("privacy.data.sold = %#v, want true", got)
+	}
+	if got := configPathValue(node, "privacy.cookies.preferences_enabled"); got == nil || got.Tag != "!!bool" || got.Value != "false" {
+		t.Fatalf("privacy.cookies.preferences_enabled = %#v, want false", got)
+	}
+	if got := configPathValue(node, "server.privacy"); got != nil {
+		t.Fatalf("legacy server.privacy remains after migration: %#v", got)
 	}
 }
 
@@ -229,18 +274,16 @@ func TestMigrateEncryptedLegacyDNSCredentialsIntoFlatSecretMap(t *testing.T) {
 		t.Fatalf("read migrated secrets.yml: %v", err)
 	}
 	var migrated struct {
-		Server struct {
-			SSL struct {
-				LetsEncrypt struct {
-					DNSCredentials map[string]string `yaml:"dns_credentials"`
-				} `yaml:"letsencrypt"`
-			} `yaml:"ssl"`
-		} `yaml:"server"`
+		SSL struct {
+			LetsEncrypt struct {
+				DNSCredentials map[string]string `yaml:"dns_credentials"`
+			} `yaml:"letsencrypt"`
+		} `yaml:"ssl"`
 	}
 	if err := yaml.Unmarshal(secrets, &migrated); err != nil {
 		t.Fatalf("decode migrated secrets.yml: %v", err)
 	}
-	stored := migrated.Server.SSL.LetsEncrypt.DNSCredentials["CF_DNS_API_TOKEN"]
+	stored := migrated.SSL.LetsEncrypt.DNSCredentials["CF_DNS_API_TOKEN"]
 	if !strings.HasPrefix(stored, "enc:v1:") || strings.Contains(string(secrets), "legacy-provider-token") {
 		t.Fatalf("DNS credential was not encrypted at rest: %s", secrets)
 	}
@@ -316,11 +359,176 @@ func TestLoadMigratesWebSettingsToCanonicalRoot(t *testing.T) {
 	if cfg.Web.Security.Contact != "security@example.test" {
 		t.Fatalf("web.security.contact = %q, want migrated contact", cfg.Web.Security.Contact)
 	}
-	if cfg.Server.Privacy.Consent.Message != "Custom consent message" {
-		t.Fatalf("server.privacy.consent.message = %q, want migrated message", cfg.Server.Privacy.Consent.Message)
+	if cfg.Privacy.Consent.Message != "Custom consent message" {
+		t.Fatalf("server.privacy.consent.message = %q, want migrated message", cfg.Privacy.Consent.Message)
 	}
-	if cfg.Server.Privacy.Consent.Policy.URL != "/custom-privacy" {
-		t.Fatalf("server.privacy.consent.policy.url = %q, want migrated URL", cfg.Server.Privacy.Consent.Policy.URL)
+	if cfg.Privacy.Consent.PolicyURL != "/custom-privacy" {
+		t.Fatalf("privacy.consent.policy_url = %q, want migrated URL", cfg.Privacy.Consent.PolicyURL)
+	}
+}
+
+func TestMigrateClearSiteDataCompatibilityAliasToCanonicalKeys(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "server.yml")
+	contents := `server:
+  port: 64580
+  security:
+    headers:
+      clear_site_data:
+        on_token_revocation: false
+        on_consent_withdrawal: false
+        execution_contexts: true
+        removed_option: true
+`
+	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if migrated, err := migrateLegacyConfiguration(configPath); err != nil || !migrated {
+		t.Fatalf("migrateLegacyConfiguration() = %t, %v; want migration", migrated, err)
+	}
+
+	document, err := yamlNodeFromConfig(configPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	for path, want := range map[string]string{
+		"web.headers.clear_site_data_on_token_revocation":   "false",
+		"web.headers.clear_site_data_on_consent_withdrawal": "false",
+		"web.headers.clear_site_data_execution_contexts":    "true",
+	} {
+		if got := migratedScalarText(document, path); got != want {
+			encoded, _ := yaml.Marshal(document)
+			t.Errorf("%s = %q, want %q; migrated config: %s", path, got, want, encoded)
+		}
+	}
+	if configPathValue(document, "server.security.headers.clear_site_data") != nil {
+		t.Fatal("legacy Clear-Site-Data alias remains after migration")
+	}
+	if got := configPathValue(document, "web.headers.clear_site_data_removed_option"); got != nil {
+		t.Fatalf("unsupported legacy option was migrated: %#v", got)
+	}
+
+	config, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if config.Web.Headers.ClearSiteDataOnTokenRevocation || config.Web.Headers.ClearSiteDataOnConsentWithdrawal || !config.Web.Headers.ClearSiteDataExecutionContexts {
+		t.Fatalf("Clear-Site-Data config = %#v, want false, false, true", config.Web.Headers)
+	}
+}
+
+func TestMigrateClearSiteDataAliasDoesNotOverrideCanonicalDropIn(t *testing.T) {
+	dir := t.TempDir()
+	dropInDir := filepath.Join(dir, "server.d")
+	if err := os.MkdirAll(dropInDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(dir, "server.yml")
+	contents := `server:
+  port: 64580
+  security:
+    headers:
+      clear_site_data:
+        on_token_revocation: false
+`
+	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dropInPath := filepath.Join(dropInDir, "20-security.yml")
+	if err := os.WriteFile(dropInPath, []byte("web:\n  headers:\n    clear_site_data_on_token_revocation: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrateLegacyConfiguration(configPath); err != nil {
+		t.Fatalf("migrateLegacyConfiguration() error = %v", err)
+	}
+
+	document, err := yamlNodeFromConfig(configPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	if got := configPathValue(document, "web.headers.clear_site_data_on_token_revocation"); got != nil {
+		t.Fatalf("base config retained a legacy value that conflicts with the drop-in: %#v", got)
+	}
+	config, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if !config.Web.Headers.ClearSiteDataOnTokenRevocation {
+		t.Fatal("higher-precedence canonical drop-in was not preserved")
+	}
+}
+
+func TestMigrateLegacyServerDatabaseToRootDB(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	contents := `server:
+  port: 64580
+  database:
+    driver: libsql
+    url: https://database.example.test
+    pool:
+      max_open: 8
+`
+	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if migrated, err := migrateLegacyConfiguration(configPath); err != nil || !migrated {
+		t.Fatalf("migrateLegacyConfiguration() = %t, %v; want migration", migrated, err)
+	}
+
+	document, err := yamlNodeFromConfig(configPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	if configPathValue(document, "server.database") != nil {
+		t.Fatal("legacy server.database section remains after migration")
+	}
+	if got := configScalarValue(document, "db.driver"); got != "libsql" {
+		t.Fatalf("db.driver = %q, want libsql", got)
+	}
+	if got := configScalarValue(document, "db.url"); got != "https://database.example.test" {
+		t.Fatalf("db.url = %q, want the migrated URL", got)
+	}
+	if got := migratedScalarText(document, "db.pool.max_open"); got != "8" {
+		encoded, _ := yaml.Marshal(document)
+		t.Fatalf("db.pool.max_open = %q, want 8; migrated config: %s", got, encoded)
+	}
+
+	config, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if config.Database.Driver != "libsql" || config.Database.Pool.MaxOpen != 8 {
+		t.Fatalf("root db config = %#v, want libsql with pool max_open 8", config.Database)
+	}
+}
+
+func TestMigrateLegacyDatabaseShapeToRootDB(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	contents := `server:
+  port: 64580
+database:
+  type: libsql
+  primary:
+    url: https://database.example.test
+`
+	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if migrated, err := migrateLegacyConfiguration(configPath); err != nil || !migrated {
+		t.Fatalf("migrateLegacyConfiguration() = %t, %v; want migration", migrated, err)
+	}
+	document, err := yamlNodeFromConfig(configPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	if configPathValue(document, "database") != nil {
+		t.Fatal("legacy database section remains after migration")
+	}
+	if got := configScalarValue(document, "db.driver"); got != "libsql" {
+		t.Fatalf("db.driver = %q, want libsql", got)
+	}
+	if got := configScalarValue(document, "db.url"); got != "https://database.example.test" {
+		t.Fatalf("db.url = %q, want migrated URL", got)
 	}
 }
 

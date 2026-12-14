@@ -109,6 +109,41 @@ func TestGenerateTrackingID(t *testing.T) {
 	}
 }
 
+func TestInsertReportPersistsResearcherLanguage(t *testing.T) {
+	ctx := context.Background()
+	dm, err := database.NewDatabaseManager(&database.DatabaseConfig{Driver: "sqlite", DataDir: filepath.Join(t.TempDir(), "db"), MaxOpen: 1, MaxIdle: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dm.Close()
+	db := dm.ServerDB()
+	_, err = db.Exec(ctx, `CREATE TABLE security_reports (tracking_id TEXT PRIMARY KEY, id_window BIGINT NOT NULL, severity TEXT NOT NULL, component TEXT NOT NULL, body_enc BLOB NOT NULL, body_alg TEXT NOT NULL, contact_enc BLOB, researcher_language TEXT NOT NULL DEFAULT 'en', credit_pref TEXT NOT NULL DEFAULT 'no', credit_name TEXT, researcher_comment TEXT NOT NULL DEFAULT '', disclosure_date DATE, cve_requested BOOLEAN NOT NULL DEFAULT FALSE, token_hash TEXT NOT NULL)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := Report{
+		TrackingID:         "sec_0123456789abcdef",
+		IDWindow:           1,
+		Severity:           "low",
+		Component:          "search",
+		BodyEnc:            []byte("encrypted"),
+		BodyAlg:            EncryptionMethodAESGCM,
+		ResearcherLanguage: "de",
+		CreditPref:         "no",
+		TokenHash:          strings.Repeat("a", 64),
+	}
+	if err := InsertReport(ctx, db, report); err != nil {
+		t.Fatalf("InsertReport(): %v", err)
+	}
+	var got string
+	if err := db.QueryRow(ctx, `SELECT researcher_language FROM security_reports WHERE tracking_id = ?`, report.TrackingID).Scan(&got); err != nil {
+		t.Fatalf("read inserted researcher language: %v", err)
+	}
+	if got != report.ResearcherLanguage {
+		t.Fatalf("researcher_language = %q, want %q", got, report.ResearcherLanguage)
+	}
+}
+
 // TestGenerateReportToken verifies the raw token hashes to the returned hash
 // and that HashReportToken independently reproduces the same value.
 func TestGenerateReportToken(t *testing.T) {

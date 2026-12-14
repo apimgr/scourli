@@ -9,7 +9,7 @@
     {{if .OwnerToken}}
     <p>{{t "preferences.owner_tokens.shown_once"}}</p>
     <code id="created-owner-token-value" class="copy-value">{{.OwnerToken}}</code>
-    <button type="button" class="btn btn-secondary" data-copy-target="created-owner-token-value">{{t "common.copy"}}</button>
+    <button type="button" class="btn btn-secondary" data-js-copy data-copy-target="created-owner-token-value" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
     {{else}}
     <code class="copy-value">{{.OwnerTokenMasked}}</code>
     {{end}}

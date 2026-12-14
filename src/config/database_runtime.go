@@ -22,35 +22,7 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 	if driver == "" {
 		driver = "sqlite"
 	}
-	dsn := urlValue
-	if driver == "libsql" && settings.Token != "" {
-		parsed, err := url.Parse(dsn)
-		if err == nil {
-			query := parsed.Query()
-			if query.Get("authToken") == "" {
-				query.Set("authToken", settings.Token)
-				parsed.RawQuery = query.Encode()
-				dsn = parsed.String()
-			}
-		}
-	}
 	dataDir := defaultDir
-	if driver == "sqlite" && urlValue != "" {
-		if parsed, err := url.Parse(urlValue); err == nil {
-			switch parsed.Scheme {
-			case "file":
-				dsn = parsed.Path
-			case "":
-				dsn = urlValue
-			}
-		}
-		if dsn != "" {
-			if !filepath.IsAbs(dsn) {
-				dsn = filepath.Join(defaultDir, dsn)
-			}
-			dataDir = filepath.Dir(dsn)
-		}
-	}
 	pool := settings.Pool
 	mirrorPath := strings.TrimSpace(settings.Cache.Path)
 	if mirrorPath == "" {
@@ -58,9 +30,19 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 	} else if !filepath.IsAbs(mirrorPath) {
 		mirrorPath = filepath.Join(defaultDir, mirrorPath)
 	}
-	return &database.DatabaseConfig{
+	dbConfig := &database.DatabaseConfig{
 		Driver:             driver,
-		DSN:                dsn,
+		DSN:                urlValue,
+		Host:               strings.TrimSpace(settings.Host),
+		Port:               strings.TrimSpace(settings.Port),
+		Name:               strings.TrimSpace(settings.Name),
+		Username:           settings.Username,
+		Password:           settings.Password,
+		Token:              settings.Token,
+		SSLMode:            strings.TrimSpace(settings.SSLMode),
+		SSLCA:              strings.TrimSpace(settings.SSLCA),
+		SSLCert:            strings.TrimSpace(settings.SSLCert),
+		SSLKey:             strings.TrimSpace(settings.SSLKey),
 		DataDir:            dataDir,
 		MaxOpen:            pool.MaxOpen,
 		MaxIdle:            pool.MaxIdle,
@@ -70,6 +52,45 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 		MirrorSyncInterval: parseDatabasePoolDuration(settings.Cache.SyncInterval, 30*time.Second),
 		MirrorMaxAge:       parseDatabasePoolDuration(settings.Cache.MaxAge, time.Hour),
 	}
+	if urlValue == "" && driver == "sqlite" {
+		dbConfig.Host = filepath.Join(defaultDir, "server.db")
+	}
+	dsn, err := database.BuildDatabaseDSN(dbConfig)
+	if err != nil {
+		// The specification treats rejected connection settings as a recoverable
+		// database connection failure; do not turn them into a startup-fatal error.
+		// Do not disclose credentials from a URL, native string, or password field.
+		dbConfig.ConnectionError = "invalid db.url or separate db.* connection settings; use the URL form or the driver's native form"
+		return dbConfig
+	}
+	dbConfig.DSN = dsn
+	if driver == "libsql" && strings.TrimSpace(settings.Token) != "" {
+		dbConfig.DSN = addLibSQLToken(dbConfig.DSN, strings.TrimSpace(settings.Token))
+	}
+	if driver == "sqlite" && dsn != "" {
+		if !filepath.IsAbs(dsn) {
+			dsn = filepath.Join(defaultDir, dsn)
+			dbConfig.DSN = dsn
+		}
+		dbConfig.DataDir = filepath.Dir(dsn)
+	}
+	return dbConfig
+}
+
+func addLibSQLToken(dsn, token string) string {
+	parsed, err := url.Parse(dsn)
+	if err != nil || parsed.Scheme == "" {
+		return dsn
+	}
+	query := parsed.Query()
+	for _, key := range []string{"authToken", "auth_token", "jwt"} {
+		if _, exists := query[key]; exists {
+			return dsn
+		}
+	}
+	query.Set("authToken", token)
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
 }
 
 func databaseURLDriver(raw string) string {
@@ -80,10 +101,25 @@ func databaseURLDriver(raw string) string {
 	switch strings.ToLower(parsed.Scheme) {
 	case "libsql", "https":
 		return "libsql"
+	case "http":
+		return "libsql"
+	case "postgres", "postgresql":
+		return "postgres"
+	case "mysql", "mariadb":
+		return "mysql"
+	case "sqlserver", "mssql":
+		return "mssql"
 	case "file":
 		return "sqlite"
 	default:
 		if parsed.Scheme == "" {
+			lower := strings.ToLower(strings.TrimSpace(raw))
+			if strings.Contains(lower, "server=") && strings.Contains(lower, ";") {
+				return "mssql"
+			}
+			if strings.Contains(lower, "host=") || strings.Contains(lower, "dbname=") {
+				return "postgres"
+			}
 			if strings.Contains(raw, ";") || strings.Contains(raw, "=") {
 				return "invalid-url"
 			}

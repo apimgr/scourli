@@ -399,6 +399,7 @@ type PrivacyPolicyResult {
   content: PrivacyPolicyResultContent
   cookies: PrivacyPolicyResultCookies
   data: PrivacyPolicyResultData
+  extension: String
   retention: PrivacyPolicyResultRetention
   summary: PrivacyPolicyResultSummary
   thirdParty: PrivacyPolicyResultThirdParty

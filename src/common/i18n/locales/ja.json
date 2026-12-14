@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "モード",
+    "banner_running_as_label": "実行ユーザー",
+    "banner_listening_label": "リッスン先",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "トークン",
+    "banner_shown_once": "一度だけ表示",
+    "banner_started_label": "起動日時",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "ja",
     "name": "Japanese",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "追加",
     "save": "保存",
     "cancel": "キャンセル",
     "delete": "削除",
@@ -109,6 +121,8 @@
     "recovery_code": "リカバリーコード"
   },
   "search": {
+    "more_results_error": "これ以上の検索結果を読み込めませんでした。ページリンクを使って続行してください。",
+    "related_title": "関連する検索",
     "placeholder": "ウェブを検索...",
     "button": "検索",
     "results": "結果",
@@ -233,6 +247,9 @@
     "prev_page": "前へ"
   },
   "preferences": {
+    "custom_bang_storage_failed": "このブラウザーではカスタムバンを保存できませんでした。サイトのストレージ設定を確認して、もう一度お試しください。",
+    "custom_bang_updated": "カスタムバンを更新しました。",
+    "custom_bang_invalid": "{query}を含む有効なHTTPまたはHTTPSのURLテンプレートを入力してください。",
     "title": "設定",
     "general": "一般",
     "interface": "インターフェース",
@@ -337,7 +354,6 @@
     "custom_css_label": "スタイルシート",
     "custom_css_limit": "最大 64 文字。カスタム CSS は設定のエクスポートに含まれます。",
     "engines_help": "カテゴリごとに検索エンジンを選択します。このサーバーで利用できないプロバイダーは選択できません。",
-    "engines_order_help": "エンジンをドラッグして優先順位を変更します。",
     "owner_tokens": {
       "heading": "オーナートークン",
       "never": "期限なし",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "復旧試行回数",
     "last_attempt": "前回の試行",
     "next_attempt": "次回の試行",
-    "degraded_reasons": "性能低下の理由",
+    "degraded_reasons_title": "性能低下の理由",
     "degraded_reason_label": "理由",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "サーバー運営者トークンが無効です。",
-      "secrets_unreadable": "シークレットファイルを読み取れませんでした。"
+      "secrets_unreadable": "シークレットファイルを読み取れませんでした。",
+      "config_conflict": "競合する旧設定キーは保持されました。"
     }
   },
   "widgets_ui": {
+    "unavailable": "このウィジェットは現在利用できません。",
+    "quicklinks_url": "ウェブサイトのURL",
+    "quicklinks_storage_error": "このブラウザーではリンクを保存できませんでした。サイトのストレージ設定を確認して、もう一度お試しください。",
+    "quicklinks_invalid": "有効なHTTPまたはHTTPSのURLを入力してください。",
+    "order_saved": "ウィジェットの順序を保存しました。",
+    "order_error": "ウィジェットの順序を保存できませんでした。現在の順序は変更されていません。",
+    "no_data": "このウィジェットに利用できるデータはありません。",
+    "move_up": "ウィジェットを下へ移動",
+    "move_down": "ウィジェットを上へ移動",
+    "javascript_required": "ウィジェットにはJavaScriptが必要ですが、検索フォームはJavaScriptなしでも利用できます。",
+    "calculator_invalid": "有効な算術式を入力してください。",
+    "calculate": "計算",
     "wikipedia_search_placeholder": "Wikipedia を検索...",
     "wikipedia_enter_topic": "検索するトピックを入力してください",
     "wikipedia_read_more": "続きを読む",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "カリフォルニア州消費者プライバシー法 (CCPA) に基づき、お客様は個人情報の販売をオプトアウトできます。お客様の選択はこのデバイスに記憶されます。",
     "ccpa_opt_out_status_active": "このデバイスで個人情報の販売をオプトアウトしています。",
     "ccpa_opt_out_button": "私の個人情報を販売しないでください",
-    "ccpa_opt_in_button": "私の個人情報の販売を許可する"
+    "ccpa_opt_in_button": "私の個人情報の販売を許可する",
+    "cookies": {
+      "essential": "サイトの動作に必要です。所有者の Cookie、セキュリティトークン、同意の選択が含まれます。",
+      "preferences": "テーマ、言語、単位、文字サイズ、インターフェースの設定を記憶します。",
+      "analytics": "訪問者によるサイトの利用状況を把握するために使用します。",
+      "analytics_suffix_not_sold": "アナリティクスデータは匿名化され、サービスの理解と改善のみに使用され、販売されることはありません。",
+      "analytics_suffix_sold": "アナリティクスデータは、本ポリシーに記載のとおり第三者パートナーと共有または販売される場合があります。"
+    },
+    "consent": {
+      "message": "必須 Cookie は常に有効です。任意の設定用 Cookie と分析用 Cookie は、同意するまで無効のままです。",
+      "policy_label": "プライバシーポリシー",
+      "accept": "承諾",
+      "decline": "拒否",
+      "preferences": "設定"
+    }
   },
   "terms": {
     "last_updated": "最終更新日: {date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "プライバシー請求を送信"
   },
   "pwa": {
+    "offline_message": "オフラインです。サイトから応答がありません。",
     "update_available": "新しいバージョンが利用可能です",
     "update_now": "今すぐ更新",
     "update_later": "後で",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "データベース復旧 - {app_name}",
-        "body": "リモートデータベースに再接続し、ローカルミラーを同期しました。\n\n停止時間: {duration}\n再適用したローカル書き込み: {replayed_writes}\nリモート側を保持した競合: {conflicts}\n\n{app_name}\n{app_url}"
+        "body": "リモートデータベースに再接続し、ローカルミラーを同期しました。\n\n問題が発生しました: {since}\n停止時間: {duration}\n再適用したローカル書き込み: {replayed}\nリモート側を保持した競合: {conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "サーバーが復旧しました - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "SSL 証明書の有効期限が切れます - {app_name}",
-        "body": "SSL証明書の有効期限が切れます\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\n{domain} の SSL 証明書の有効期限がまもなく切れます。\n\nドメイン: {domain}\n有効期限: {expires_in}\n有効期限: {expiry_date}\n\n安全な接続が中断されないようにするには、証明書の有効期限が切れる前に証明書を更新してください。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL証明書の有効期限が切れます\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\n{certificate_domain} の SSL 証明書の有効期限がまもなく切れます。\n\nドメイン: {certificate_domain}\n有効期限: {expires_in}\n有効期限: {expiry_date}\n\n安全な接続が中断されないようにするには、証明書の有効期限が切れる前に証明書を更新してください。\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "SSL 更新に失敗しました - {app_name}",
-        "body": "SSL証明書の更新に失敗しました\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\nSSL 証明書を更新しようとして失敗しました。\n\nドメイン: {domain}\nエラー: {error}\n有効期限までの日数: {days_left}\n次の再試行: {next_retry}\n\nDNS-01 チャレンジの構成と証明書プロバイダーの資格情報を確認してください。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL証明書の更新に失敗しました\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\nSSL 証明書を更新しようとして失敗しました。\n\nドメイン: {certificate_domain}\nエラー: {error}\n有効期限までの日数: {days_left}\n次の再試行: {next_retry}\n\nDNS-01 チャレンジの構成と証明書プロバイダーの資格情報を確認してください。\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "SSL 証明書が更新されました - {app_name}",
-        "body": "SSL証明書が更新されました\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\n{domain} の SSL 証明書が正常に更新されました。\n\nドメイン: {domain}\n有効期限: {valid_until}\n\n安全な接続は中断されることなく継続されます。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL証明書が更新されました\n\n送信者: {app_name} ({fqdn})\n時間: {timestamp}\n\n{certificate_domain} の SSL 証明書が正常に更新されました。\n\nドメイン: {certificate_domain}\n有効期限: {valid_until}\n\n安全な接続は中断されることなく継続されます。\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "サーバーが開始されました - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "この CLI は古すぎます。サーバーには {version} が必要です。更新するには '{binary} --update yes' を実行してください。",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} は最新です（{version}）。",
       "version_compatibility_c524bc70d483": "{version}（{compatibility}）",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}) ビルド日 {date}",
       "failed_to_initialize_client_92c1a0f91f24": "クライアントの初期化に失敗しました",
       "total_total_results_page_page_of_pages_c5da60692f79": "合計: {total} 件 (ページ {page}/{pages})",
@@ -3541,7 +3586,7 @@
       "report_last_backup": "最終バックアップ: {date}",
       "report_open_security_reports": "オープンセキュリティレポート: {count}",
       "report_owners": "所有者: {count}",
-      "report_privacy_heading": "プライバシー ポリシー (server.privacy):",
+      "report_privacy_heading": "プライバシー ポリシー (privacy):",
       "report_privacy_retention": "保存期間: {period}",
       "report_resources": "リソース: {count}",
       "report_standard_retention": "{standard}: {period}",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "OK",
       "backup_check_pgp_keypair_ok": "  PGP キーペア: OK",
       "backup_check_pgp_keypair_missing": "  PGP キーペア: このバックアップには設定されていません",
-      "help_full": "メンテナンスコマンド:\n\nbackup [file] [--include-ssl] [--include-data] - バックアップを作成\n                                        オプション: 設定の SSL ファイルとデータファイルを含める\n                                        既定値: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - 稼働中のデータに触れずにバックアップを検証\n                                        既定: {backup_dir} 内の最新の完全バックアップ。暗号化されている場合はパスワードを要求します\n\nrestore [backup-file]                 - 入力による確認後にバックアップを復元\n                                        サービスを停止しておく必要があります。復元後、CLI は検出した起動コマンドを表示します。\n                                        復元した設定を適用するにはサーバーを再起動してください\n\nupdate [cmd]                          - 更新を管理\n  check                               - 利用可能な更新を確認\n  yes                                 - 更新をダウンロードしてインストール\n  branch <name>                       - 更新ブランチを切り替え (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - アプリケーションモードを設定\n  production                          - 通常運用 (既定)\n  development                         - 詳細ログ (デバッグエンドポイントには debug フラグが必要)\n\nsetup                                 - サーバー設定をリセット (初回起動時または root のみ)\n\npgp <action>                          - PGP キーペアを管理 (詳細は 'pgp help' を実行)\n\nsecurity list|show|export|update       - 協調的脆弱性開示レポートを管理\n\nsecret rotate <name>                  - installation_secret または encryption_key をローテーション\n\ntoken list|revoke <prefix>            - API トークンを一覧表示または失効\ndata export --owner <prefix> [--output FILE] - 1 人の所有者のデータをエクスポート\ndata delete --owner <prefix> [--yes]   - 所有者とそのリソースを削除\n\ncompliance report                     - コンプライアンス概要を表示\nemail test [--to ADDRESS] [--dry-run]  - メールテンプレートを送信またはプレビュー\nscheduler list|show|run|enable|disable|history - スケジュール済みタスクを管理\ntor <action>                           - Tor 隠しサービスを管理\n\n例:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "メンテナンスコマンド:\n\nbackup [file] [--include-ssl] [--include-data] - バックアップを作成\n                                        オプション: 設定の SSL ファイルとデータファイルを含める\n                                        既定値: {backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - 稼働中のデータに触れずにバックアップを検証\n                                        既定: {backup_dir} 内の最新の完全バックアップ。暗号化されている場合はパスワードを要求します\n\nrestore [backup-file]                 - 入力による確認後にバックアップを復元\n                                        サービスを停止しておく必要があります。復元後、CLI は検出した起動コマンドを表示します。\n                                        復元した設定を適用するにはサーバーを再起動してください\n\nupdate [cmd]                          - 更新を管理\n  check                               - 利用可能な更新を確認\n  yes                                 - 更新をダウンロードしてインストール\n  branch <name>                       - 更新ブランチを切り替え (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - アプリケーションモードを設定\n  production                          - 通常運用 (既定)\n  development                         - 詳細ログ (デバッグエンドポイントには debug フラグが必要)\n\nsetup                                 - サーバー設定をリセット (初回起動時または root のみ)\n\npgp <action>                          - PGP キーペアを管理 (詳細は 'pgp help' を実行)\n\nsecurity list|show|export|update       - 協調的脆弱性開示レポートを管理\n\nsecret rotate <name>                  - installation_secret または encryption_key をローテーション\n\ntoken list|revoke <prefix>            - API トークンを一覧表示または失効\ndata export --owner <prefix> [--output FILE] - 1 人の所有者のデータをエクスポート\ndata delete --owner <prefix> [--yes]   - 所有者とそのリソースを削除\n\ncompliance report                     - コンプライアンス概要を表示\nemail test [--to ADDRESS] [--dry-run]  - メールテンプレートを送信またはプレビュー\nscheduler list|show|run|enable|disable|history - スケジュール済みタスクを管理\ntor <action>                           - Tor 隠しサービスを管理\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\n例:\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "所有者トークンのプレフィックスが必要です",
       "owner_prefix_ambiguous": "所有者トークンのプレフィックスが曖昧です",
       "owner_prefix_not_found": "指定されたプレフィックスに一致する所有者トークンがありません",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "システムサービスアカウントの作成に失敗しました"
     },
     "help": {
-      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --i2p I2P Eepsite を有効化します (アプリケーション コンテナーのデフォルト)\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/search --data /var/lib/search カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/search"
+      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/search --data /var/lib/search カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

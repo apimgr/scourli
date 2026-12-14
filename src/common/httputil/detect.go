@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"context"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -120,8 +121,8 @@ func IsBrowser(r *http.Request) bool {
 		}
 	}
 
-	accept := strings.ToLower(r.Header.Get("Accept"))
-	if strings.Contains(accept, "application/json") || strings.Contains(accept, "text/plain") {
+	accept := r.Header.Get("Accept")
+	if acceptsExplicitMediaType(accept, "application/json") || acceptsExplicitMediaType(accept, "text/plain") {
 		return false
 	}
 	return true
@@ -170,13 +171,13 @@ func (c ClientType) String() string {
 // DetectClientType determines the type of client from the request
 // Per AI.md PART 14: Client Type Detection & Response
 func DetectClientType(r *http.Request) ClientType {
-	accept := strings.ToLower(r.Header.Get("Accept"))
+	accept := r.Header.Get("Accept")
 	switch {
-	case strings.Contains(accept, "application/json"):
+	case acceptsExplicitMediaType(accept, "application/json"):
 		return ClientTypeAPI
-	case strings.Contains(accept, "text/html"):
+	case acceptsExplicitMediaType(accept, "text/html"):
 		return ClientTypeBrowser
-	case strings.Contains(accept, "text/plain"):
+	case acceptsExplicitMediaType(accept, "text/plain"):
 		return ClientTypePlainText
 	}
 
@@ -210,29 +211,26 @@ func GetPreferredFormat(r *http.Request) string {
 		return "text/plain"
 	}
 
-	accept := strings.ToLower(r.Header.Get("Accept"))
+	accept := r.Header.Get("Accept")
 	if strings.HasPrefix(r.URL.Path, "/api/") {
-		if strings.Contains(accept, "application/json") {
+		if acceptsExplicitMediaType(accept, "application/json") {
 			return "application/json"
 		}
-		if strings.Contains(accept, "text/plain") {
+		if acceptsExplicitMediaType(accept, "text/plain") {
 			return "text/plain"
 		}
-		if accept != "" {
-			return "application/json"
-		}
-		if IsNonInteractiveClient(r) {
+		if IsNonInteractiveClient(r) || IsTextBrowser(r) {
 			return "text/plain"
 		}
 		return "application/json"
 	}
 
 	switch {
-	case strings.Contains(accept, "application/json"):
+	case acceptsExplicitMediaType(accept, "application/json"):
 		return "application/json"
-	case strings.Contains(accept, "text/html"):
+	case acceptsExplicitMediaType(accept, "text/html"):
 		return "text/html"
-	case strings.Contains(accept, "text/plain"):
+	case acceptsExplicitMediaType(accept, "text/plain"):
 		return "text/plain"
 	}
 
@@ -255,6 +253,23 @@ func GetPreferredFormat(r *http.Request) string {
 		}
 		return "text/html"
 	}
+}
+
+func acceptsExplicitMediaType(accept, mediaType string) bool {
+	for _, part := range strings.Split(accept, ",") {
+		parsedType, params, err := mime.ParseMediaType(strings.TrimSpace(part))
+		if err != nil || !strings.EqualFold(parsedType, mediaType) {
+			continue
+		}
+		if q, ok := params["q"]; ok {
+			quality, err := strconv.ParseFloat(q, 64)
+			if err != nil || quality <= 0 || quality > 1 {
+				continue
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // additionalTrustedProxies holds extra IPs/CIDRs beyond always-trusted private ranges.

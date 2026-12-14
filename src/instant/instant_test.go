@@ -1156,6 +1156,23 @@ func TestPasswordHandlerHandleWithLength(t *testing.T) {
 	}
 }
 
+func TestPasswordHandlerUsesSubmittedOptions(t *testing.T) {
+	ctx := WithPasswordOptions(context.Background(), 32, []string{"lowercase"})
+	answer, err := NewPasswordHandler().HandleInstantQuery(ctx, "password")
+	if err != nil {
+		t.Fatalf("HandleInstantQuery() error = %v", err)
+	}
+	password := answer.Data["password"].(string)
+	if len(password) != 32 || strings.Trim(password, "abcdefghijklmnopqrstuvwxyz") != "" {
+		t.Fatalf("generated password %q does not honor the length and lowercase-only options", password)
+	}
+	emptyOptions := WithPasswordOptions(context.Background(), 16, nil)
+	answer, err = NewPasswordHandler().HandleInstantQuery(emptyOptions, "password")
+	if err != nil || answer == nil || answer.Data["password"] != nil {
+		t.Fatalf("empty character selection result = %#v, %v; want an explanatory answer without a password", answer, err)
+	}
+}
+
 func TestGeneratePassword(t *testing.T) {
 	password, err := generatePassword(16)
 	if err != nil {
@@ -3007,11 +3024,14 @@ func TestPasswordHandlerIncludesCopyControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	if answer == nil || strings.Count(answer.Content, `class="copy-btn"`) != 1 {
-		t.Fatalf("password output should have a copy control: %#v", answer)
+		t.Fatal("password output should have one copy control")
 	}
 	password := answer.Data["password"].(string)
-	if !strings.Contains(answer.Content, `data-copy="`+escapeHTML(password)+`"`) {
-		t.Fatal("copy control does not contain the safely escaped password")
+	if !strings.Contains(answer.Content, `class="password-value copy-value" id="password-value">`+escapeHTML(password)+`</code>`) {
+		t.Fatal("password output does not render the generated value as copyable visible text")
+	}
+	if !strings.Contains(answer.Content, `data-copy-target="password-value"`) || strings.Contains(answer.Content, `data-copy=`) {
+		t.Fatal("password copy control must target visible text without duplicating the secret in an attribute")
 	}
 	for _, fragment := range []string{"password-strength-meter", "data-action=\"regenerate-password\"", "data-password-set=\"symbols\""} {
 		if !strings.Contains(answer.Content, fragment) {

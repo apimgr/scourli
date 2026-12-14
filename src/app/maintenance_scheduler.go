@@ -95,7 +95,7 @@ func runMaintenanceScheduler(action, taskID string) {
 		}
 		if err == nil {
 			var taskConfig *config.TaskConfig
-			taskConfig, err = schedulerTaskConfig(&cfg.Server.Scheduler.Tasks, taskID)
+			taskConfig, err = schedulerTaskConfig(&cfg.Scheduler, taskID)
 			if err == nil {
 				oldEnabled := taskConfig.Enabled
 				newEnabled := action == "enable"
@@ -159,7 +159,7 @@ func yesNoCLI(value bool) string {
 	return serverCLIText("common.no")
 }
 
-func schedulerTaskConfig(tasks *config.SchedulerTasksConfig, id string) (*config.TaskConfig, error) {
+func schedulerTaskConfig(tasks *config.SchedulerConfig, id string) (*config.TaskConfig, error) {
 	if tasks == nil {
 		return nil, fmt.Errorf("scheduler task configuration is unavailable")
 	}
@@ -168,6 +168,8 @@ func schedulerTaskConfig(tasks *config.SchedulerTasksConfig, id string) (*config
 		return &tasks.BackupDaily, nil
 	case "backup_hourly":
 		return &tasks.BackupHourly, nil
+	case "public_ip_refresh":
+		return &tasks.PublicIPRefresh, nil
 	case "geoip_update":
 		return &tasks.GeoIPUpdate, nil
 	case "blocklist_update":

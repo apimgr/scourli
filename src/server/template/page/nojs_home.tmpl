@@ -4,9 +4,12 @@
     <h1 class="page-title">{{.Homepage.Title}}</h1>
     <p class="page-lead">{{.Homepage.Description}}</p>
     <form class="search-form home-search" method="get" action="{{ path "/search" }}" role="search">
-      <label class="visually-hidden" for="home-search-q">{{index .Labels "search.placeholder"}}</label>
-      <input class="search-input input" id="home-search-q" type="search" name="q" placeholder="{{index .Labels "search.placeholder"}}" required autofocus>
-      <button class="search-btn btn btn-primary" type="submit">{{index .Labels "search.button"}}</button>
+      <div class="search-form-row">
+        <label class="visually-hidden" for="home-search-q">{{index .Labels "search.placeholder"}}</label>
+        <input class="search-form-input search-input input" id="home-search-q" type="search" name="q" list="nojs-search-suggestions" placeholder="{{index .Labels "search.placeholder"}}" enterkeyhint="search" required autofocus>
+        <datalist id="nojs-search-suggestions">{{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}</datalist>
+        <button class="search-btn btn btn-primary" type="submit" data-loading-text="{{index .Labels "common.loading"}}">{{index .Labels "search.button"}}</button>
+      </div>
     </form>
     {{if .Homepage.Actions}}
     <div class="cluster">

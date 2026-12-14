@@ -1,6 +1,7 @@
 package email
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -117,6 +118,20 @@ func TestSecurityReportStatusMessageUsesCustomizableTemplateDataOnly(t *testing.
 	}
 }
 
+func TestSecurityReportStatusMessageUsesStoredResearcherLocale(t *testing.T) {
+	mailer := NewMailer(&EmailConfig{Lang: "en"})
+	message, err := mailer.securityReportStatusMessageLocalized("researcher@example.test", "sec_0123456789abcdef", "triaged", "es")
+	if err != nil {
+		t.Fatalf("securityReportStatusMessageLocalized() error = %v", err)
+	}
+	if message.Subject != "Estado del informe de seguridad actualizado" {
+		t.Fatalf("subject = %q, want Spanish status subject", message.Subject)
+	}
+	if message.Body != "El estado del informe de seguridad sec_0123456789abcdef ahora es Evaluado." {
+		t.Fatalf("body = %q, want Spanish status body", message.Body)
+	}
+}
+
 func TestMailerI2PTemplateVariablesFollowAvailableAddress(t *testing.T) {
 	mailer := NewMailer(&EmailConfig{})
 	if vars := mailer.baseVars(); vars["i2p_address"] != "" || vars["i2p_url"] != "" {
@@ -175,6 +190,34 @@ func TestNewMailerNilConfig(t *testing.T) {
 	}
 	if ml.config.SMTP.Port != 587 {
 		t.Errorf("Should use default config, got Port = %d", ml.config.SMTP.Port)
+	}
+}
+
+func TestMailerSendReturnsDeliveryErrorWithoutRetry(t *testing.T) {
+	originalDial := netDialTimeout
+	dialCalls := 0
+	netDialTimeout = func(network, address string, timeout time.Duration) (net.Conn, error) {
+		dialCalls++
+		return nil, errors.New("connection refused")
+	}
+	t.Cleanup(func() { netDialTimeout = originalDial })
+
+	mailer := NewMailer(&EmailConfig{
+		Enabled: true,
+		SMTP: SMTPConfig{
+			Host: "smtp.example.test",
+			Port: 587,
+			TLS:  "none",
+		},
+		From: FromConfig{Email: "sender@example.test"},
+		FQDN: "example.test",
+	})
+	err := mailer.Send(NewMessage([]string{"recipient@example.test"}, "Test", "Body"))
+	if err == nil {
+		t.Fatal("Send() error = nil, want the SMTP connection error")
+	}
+	if dialCalls != 1 {
+		t.Fatalf("SMTP dial attempts = %d, want exactly 1", dialCalls)
 	}
 }
 
@@ -1660,12 +1703,12 @@ func TestEmailTemplateRenderSSLExpiring(t *testing.T) {
 	et := NewEmailTemplate()
 
 	vars := map[string]string{
-		"app_name":    "TestApp",
-		"fqdn":        "https://example.com",
-		"timestamp":   "2026-06-13 12:00:00 UTC",
-		"domain":      "example.com",
-		"expires_in":  "7 days",
-		"expiry_date": "2026-06-20",
+		"app_name":           "TestApp",
+		"fqdn":               "https://example.com",
+		"timestamp":          "2026-06-13 12:00:00 UTC",
+		"certificate_domain": "example.com",
+		"expires_in":         "7 days",
+		"expiry_date":        "2026-06-20",
 	}
 	vars = completeEmailTemplateFixtureVars(vars)
 
@@ -1683,11 +1726,11 @@ func TestEmailTemplateRenderSSLRenewed(t *testing.T) {
 	et := NewEmailTemplate()
 
 	vars := map[string]string{
-		"app_name":    "TestApp",
-		"fqdn":        "https://example.com",
-		"timestamp":   "2026-06-13 12:00:00 UTC",
-		"domain":      "example.com",
-		"valid_until": "2027-06-13",
+		"app_name":           "TestApp",
+		"fqdn":               "https://example.com",
+		"timestamp":          "2026-06-13 12:00:00 UTC",
+		"certificate_domain": "example.com",
+		"valid_until":        "2027-06-13",
 	}
 	vars = completeEmailTemplateFixtureVars(vars)
 

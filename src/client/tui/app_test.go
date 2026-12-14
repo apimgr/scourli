@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,6 +15,18 @@ import (
 	"github.com/apimgr/search/src/common/terminal"
 	"github.com/apimgr/search/src/common/theme"
 )
+
+func TestTUIHeaderShowsSharedClientBannerLines(t *testing.T) {
+	lines := []string{"search-cli: 1.2.3", "server: https://search.example.test"}
+	m := initialModel(&api.Client{}, false, lines...)
+	m.layout.ShowHeader = true
+	view := m.View()
+	for _, line := range lines {
+		if !strings.Contains(view, line) {
+			t.Errorf("TUI header does not contain %q: %s", line, view)
+		}
+	}
+}
 
 // Tests for theme color definitions
 

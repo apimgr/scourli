@@ -158,7 +158,9 @@ func (*testContactSubmitter) ValidateContactReviewToken(_ url.Values, token stri
 }
 
 func newTestHandler() *Handler {
+	defaults := config.DefaultServerConfig()
 	cfg := &config.ServerConfig{
+		Privacy: defaults.Privacy,
 		Server: config.ServerSettings{
 			Title:       "Test Search",
 			Description: "Test Description",
@@ -168,6 +170,16 @@ func newTestHandler() *Handler {
 	registry := engine.NewRegistry()
 	aggregator := search.NewAggregatorSimple(nil, 30*time.Second)
 	return NewHandler(cfg, registry, aggregator)
+}
+
+func TestPreferencesImportHEADDoesNotSetPreferenceCookies(t *testing.T) {
+	handler := newTestHandler()
+	request := httptest.NewRequest(http.MethodHead, APIPrefix+"/server/preferences/sync/import?theme=dark&lang=fr", nil)
+	response := httptest.NewRecorder()
+	handler.handleServerPreferencesImport(response, swagger.AsHeadOnlyGET(request))
+	if cookies := response.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Fatalf("HEAD set preference cookies: %v", cookies)
+	}
 }
 
 func apiTestQueryRow(dm *database.DatabaseManager, query string, args ...any) *database.TimedRow {
@@ -3623,7 +3635,7 @@ func TestHandleServerAbout(t *testing.T) {
 
 func TestHandleServerAboutUsesLocalizedBrandingSource(t *testing.T) {
 	handler := newTestHandler()
-	handler.config.Server.Branding.Content = map[string]config.BrandingPageContent{
+	handler.config.Branding.Content = map[string]config.BrandingPageContent{
 		"about": {Format: "html", Body: map[string]any{"es": "<p>{project_name} {project_version}</p>", "default": "<p>fallback</p>"}},
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/about?lang=es", nil)
@@ -3687,6 +3699,9 @@ func TestHandleServerAboutFallbackTitle(t *testing.T) {
 
 func TestHandleServerPrivacy(t *testing.T) {
 	handler := newTestHandler()
+	handler.SetPrivacyExtensionProvider(func(*http.Request) string {
+		return "<p>Sanitized extension</p>"
+	})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/privacy", nil)
 	w := httptest.NewRecorder()
@@ -3710,10 +3725,13 @@ func TestHandleServerPrivacy(t *testing.T) {
 	if !ok {
 		t.Fatal("data is not a map")
 	}
-	for _, field := range []string{"summary", "cookies", "data", "tracking", "retention", "third_party", "ccpa", "content"} {
+	for _, field := range []string{"summary", "cookies", "data", "tracking", "retention", "third_party", "ccpa", "content", "extension"} {
 		if data[field] == nil {
 			t.Errorf("privacy payload lacks %q", field)
 		}
+	}
+	if data["extension"] != "<p>Sanitized extension</p>" {
+		t.Errorf("privacy extension = %v, want sanitized operator content", data["extension"])
 	}
 	summary := data["summary"].(map[string]interface{})
 	if summary["user_control"] != true {
@@ -3727,32 +3745,42 @@ func TestHandleServerPrivacy(t *testing.T) {
 
 func TestHandleServerPrivacyDynamicFields(t *testing.T) {
 	handler := newTestHandler()
-	handler.config.Server.Privacy.Data.Sold = true
-	handler.config.Server.Privacy.Consent.MessageIfSold = "sold consent"
-	handler.config.Server.Privacy.Content.DataUsageIfSold = "sold usage"
-	handler.config.Server.Privacy.Retention.Period = map[string]any{"es": "retención en español", "default": "default retention"}
+	handler.config.Privacy.Data.Sold = true
+	handler.config.Privacy.Consent.MessageIfSold = "sold consent"
+	handler.config.Privacy.Content.DataUsageIfSold = "sold usage"
+	handler.config.Privacy.Retention.Period = map[string]any{"es": "retención en español", "default": "default retention"}
 	handler.config.Server.Tracking.Type = "plausible"
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/privacy?lang=es", nil)
 	req.AddCookie(&http.Cookie{Name: "ccpa_opt_out", Value: "true"})
 	w := httptest.NewRecorder()
 	handler.handleServerPrivacy(w, req)
 	var payload struct {
-		Data map[string]map[string]any `json:"data"`
+		Data map[string]any `json:"data"`
 	}
 	if err := json.NewDecoder(w.Body).Decode(&payload); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if payload.Data["summary"]["data_sold"] != true || payload.Data["tracking"]["type_name"] != "Plausible" {
+	summary := payload.Data["summary"].(map[string]any)
+	tracking := payload.Data["tracking"].(map[string]any)
+	cookies := payload.Data["cookies"].(map[string]any)
+	analytics := cookies["analytics"].(map[string]any)
+	content := payload.Data["content"].(map[string]any)
+	retention := payload.Data["retention"].(map[string]any)
+	ccpa := payload.Data["ccpa"].(map[string]any)
+	if summary["data_sold"] != true || tracking["type_name"] != "Plausible" {
 		t.Errorf("dynamic privacy fields = %#v", payload.Data)
 	}
-	if payload.Data["content"]["consent_message"] != "sold consent" || payload.Data["content"]["data_usage"] != "sold usage" {
-		t.Errorf("dynamic content = %#v", payload.Data["content"])
+	if analytics["enabled"] != true || analytics["description"] != "Nos ayudan a entender cómo utilizan el sitio los visitantes. Los datos analíticos pueden compartirse o venderse a socios externos según se describe en esta política." {
+		t.Errorf("localized analytics cookie = %#v", analytics)
 	}
-	if payload.Data["retention"]["period"] != "retención en español" {
-		t.Errorf("localized retention period = %v", payload.Data["retention"]["period"])
+	if content["consent_message"] != "sold consent" || content["data_usage"] != "sold usage" {
+		t.Errorf("dynamic content = %#v", content)
 	}
-	if payload.Data["ccpa"]["applicable"] != true || payload.Data["ccpa"]["user_opted_out"] != true {
-		t.Errorf("CCPA fields = %#v", payload.Data["ccpa"])
+	if retention["period"] != "retención en español" {
+		t.Errorf("localized retention period = %v", retention["period"])
+	}
+	if ccpa["applicable"] != true || ccpa["user_opted_out"] != true {
+		t.Errorf("CCPA fields = %#v", ccpa)
 	}
 }
 
@@ -3940,7 +3968,7 @@ func TestHandleServerTerms(t *testing.T) {
 
 func TestHandleServerTermsUsesLocalizedBrandingSource(t *testing.T) {
 	handler := newTestHandler()
-	handler.config.Server.Branding.Content = map[string]config.BrandingPageContent{
+	handler.config.Branding.Content = map[string]config.BrandingPageContent{
 		"terms": {Format: "txt", Body: map[string]any{"fr": "Conditions pour {project_name}", "default": "Fallback"}},
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/terms?lang=fr", nil)

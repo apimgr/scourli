@@ -1303,7 +1303,7 @@ func (l *AuthLogger) Log(entry AuthEntry) {
 }
 
 // MaskTokenID truncates a token or token identifier to its first 8 characters
-// followed by an ellipsis, per AI.md PART 11 lines 15335-15337
+// followed by an ellipsis, per AI.md PART 11 Audit Log Rules token/ID masking.
 // ("Token/ID Masking: Show only first 8 characters: token_abc12345...").
 // Values of 8 characters or fewer are returned unchanged - there is nothing
 // left to hide once the value is that short.
@@ -1814,7 +1814,7 @@ func (l *SecurityLogger) Close() error {
 
 // AuditAction represents an audit event type per AI.md PART 11
 // Uses dot notation: category.action (e.g., config.updated, security.ip_blocked)
-// This project uses two-tier auth with no user accounts or sessions (AI.md line 11398)
+// This project uses two-tier authentication with no user accounts or sessions (AI.md PART 11 Authentication & Identity Rules).
 type AuditAction string
 
 const (
@@ -1901,7 +1901,7 @@ const (
 	AuditCategoryTokens AuditCategory = "tokens"
 )
 
-// AuditSeverity represents audit event severity per AI.md PART 11 lines 11998-12005
+// AuditSeverity represents audit event severity per AI.md PART 11 Severity Levels.
 type AuditSeverity string
 
 const (
@@ -1954,7 +1954,7 @@ type AuditLogger struct {
 	integrityReported     bool
 }
 
-// AuditEntry represents an audit log entry per AI.md PART 11 lines 11947-11997
+// AuditEntry represents an audit log entry per AI.md PART 11 Audit Log Format.
 // Uses ULID format IDs: audit_01HQXYZ123ABC
 type AuditEntry struct {
 	// ULID format: audit_01HQXYZ...
@@ -2152,7 +2152,7 @@ func resultFromBool(success bool) string {
 	return "failure"
 }
 
-// LogConfigChange logs a configuration change per AI.md PART 11 line 11888
+// LogConfigChange logs a configuration change per AI.md PART 11 Audit Log Events.
 func (l *AuditLogger) LogConfigChange(user, ip, resource, details string) {
 	l.Log(AuditEntry{
 		Event:    AuditActionConfigChange,
@@ -2165,7 +2165,7 @@ func (l *AuditLogger) LogConfigChange(user, ip, resource, details string) {
 	})
 }
 
-// LogTokenCreate logs a token creation per AI.md PART 11 line 11916
+// LogTokenCreate logs a token creation per AI.md PART 11 Audit Log Events.
 func (l *AuditLogger) LogTokenCreate(user, ip, tokenName string) {
 	l.Log(AuditEntry{
 		Event:    AuditActionTokenCreate,
@@ -2177,7 +2177,7 @@ func (l *AuditLogger) LogTokenCreate(user, ip, tokenName string) {
 	})
 }
 
-// LogTokenRevoke logs a token revocation per AI.md PART 11 line 11917
+// LogTokenRevoke logs a token revocation per AI.md PART 11 Audit Log Events.
 func (l *AuditLogger) LogTokenRevoke(user, ip, tokenName string) {
 	l.Log(AuditEntry{
 		Event:    AuditActionTokenRevoke,
@@ -2189,7 +2189,7 @@ func (l *AuditLogger) LogTokenRevoke(user, ip, tokenName string) {
 	})
 }
 
-// LogBackupCreate logs a backup creation per AI.md PART 11 line 11925
+// LogBackupCreate logs a backup creation per AI.md PART 11 Audit Log Events.
 func (l *AuditLogger) LogBackupCreate(user, ip, filename string) {
 	l.Log(AuditEntry{
 		Event:    AuditActionBackupCreate,
@@ -2201,7 +2201,7 @@ func (l *AuditLogger) LogBackupCreate(user, ip, filename string) {
 	})
 }
 
-// LogBackupRestore logs a backup restoration per AI.md PART 11 line 11926
+// LogBackupRestore logs a backup restoration per AI.md PART 11 Audit Log Events.
 func (l *AuditLogger) LogBackupRestore(user, ip, filename string, success bool) {
 	severity := AuditSeverityInfo
 	if !success {
@@ -2243,7 +2243,7 @@ func (l *AuditLogger) Rotate() error {
 		return fmt.Errorf("close audit log before rotation: %w", err)
 	}
 
-	// Per AI.md PART 11 line 15389 rotated audit logs are named
+	// Per AI.md PART 11 Audit Log Configuration, rotated audit logs are named
 	// audit.log.2025-01-15 (hyphenated ISO date), not a compact stamp.
 	timestamp := time.Now().Format("2006-01-02")
 	rotatedPath := fmt.Sprintf("%s.%s", l.path, timestamp)
@@ -3060,7 +3060,7 @@ func (l *AuditLogger) LogSchedulerTaskManualRun(actor, ip, taskName string, succ
 // AuditRetentionPolicy defines the retention policy for rotated audit logs per
 // AI.md PART 11 "Audit Log Retention" (keep: none | Nd | forever).
 // Retention only ever deletes ROTATED files - the live audit.log is append-only
-// and is never rewritten or truncated (AI.md PART 11 lines 15360-15366:
+// and is never rewritten or truncated (AI.md PART 11 Audit Log Integrity:
 // "Application can only append, never modify or delete entries",
 // "Only log rotation can remove old entries").
 type AuditRetentionPolicy struct {
@@ -3123,7 +3123,7 @@ func (l *AuditLogger) SetRetention(policy AuditRetentionPolicy) error {
 
 // CleanupAuditLogs deletes rotated audit log files that have outlived the
 // retention policy and returns the number of files removed.
-// Per AI.md PART 11 lines 15360-15366 the live audit.log is append-only: it is
+// Per AI.md PART 11 Audit Log Integrity, the live audit.log is append-only: it is
 // never rewritten, truncated, or pruned entry-by-entry. Only rotated files
 // (audit.log.2025-01-15, optionally .gz) are ever removed.
 func (l *AuditLogger) CleanupAuditLogs(policy AuditRetentionPolicy) (int, error) {

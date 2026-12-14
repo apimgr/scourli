@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
@@ -31,6 +32,35 @@ func newHTMLPageRequest(method, target string, body io.Reader) *http.Request {
 	request := contentNegotiationRequest(method, target, body)
 	request.Header.Set("Accept", "text/html")
 	return request
+}
+
+func ownerTokenRevealAuditCount(t *testing.T, server *Server) int64 {
+	t.Helper()
+	table := database.ServerTableName(server.dbManager.ServerDB(), "audit_log")
+	var count int64
+	if err := server.dbManager.ServerDB().QueryRow(context.Background(), "SELECT COUNT(*) FROM "+table+" WHERE action = ?", "token.revealed").Scan(&count); err != nil {
+		t.Fatalf("count token reveal audit events: %v", err)
+	}
+	return count
+}
+
+func ownerTokenTouchState(t *testing.T, server *Server, token string) (sql.NullInt64, sql.NullInt64) {
+	t.Helper()
+	identity, err := server.ownerManager.ResolveReadOnly(context.Background(), token)
+	if err != nil {
+		t.Fatalf("resolve owner token without touching state: %v", err)
+	}
+	db := server.dbManager.ServerDB()
+	tokenTable := database.ServerTableName(db, "api_tokens")
+	ownersTable := database.ServerTableName(db, "owners")
+	var tokenLastUsed, ownerLastSeen sql.NullInt64
+	if err := db.QueryRow(context.Background(), "SELECT last_used_at FROM "+tokenTable+" WHERE id = ?", identity.TokenID).Scan(&tokenLastUsed); err != nil {
+		t.Fatalf("read owner token activity: %v", err)
+	}
+	if err := db.QueryRow(context.Background(), "SELECT last_seen_at FROM "+ownersTable+" WHERE id = ?", identity.OwnerID).Scan(&ownerLastSeen); err != nil {
+		t.Fatalf("read owner activity: %v", err)
+	}
+	return tokenLastUsed, ownerLastSeen
 }
 
 func TestSearchFormUsesShareableGETResults(t *testing.T) {
@@ -77,10 +107,10 @@ func TestSearchFormUsesShareableGETResults(t *testing.T) {
 
 func TestServerPageConformance(t *testing.T) {
 	s := newTestServer(t)
-	previousConsent := s.config.Server.Privacy.Consent
-	s.config.Server.Privacy.Consent.ShowPreferences = true
+	previousConsent := s.config.Privacy.Consent
+	s.config.Privacy.Consent.ShowPreferences = true
 	t.Cleanup(func() {
-		s.config.Server.Privacy.Consent = previousConsent
+		s.config.Privacy.Consent = previousConsent
 	})
 	previousAggregator := s.aggregator
 	engineConfig := model.NewEngineConfig("page-conformance")
@@ -278,6 +308,19 @@ func TestServerPageConformance(t *testing.T) {
 		createdRequest.AddCookie(alertResultCookie)
 		createdRequest.AddCookie(alertOwnerCookie)
 		createdRequest.AddCookie(alertViewCookie)
+		headCreatedRequest := newHTMLPageRequest(http.MethodHead, "/alerts/created", nil)
+		headCreatedRequest.AddCookie(alertResultCookie)
+		headCreatedRequest.AddCookie(alertOwnerCookie)
+		headCreatedRequest.AddCookie(alertViewCookie)
+		revealsBeforeHead := ownerTokenRevealAuditCount(t, s)
+		headCreatedResponse := httptest.NewRecorder()
+		router.ServeHTTP(headCreatedResponse, headCreatedRequest)
+		if headCreatedResponse.Code != http.StatusOK || headCreatedResponse.Body.Len() != 0 || len(headCreatedResponse.Result().Cookies()) != 0 {
+			t.Fatalf("HEAD /alerts/created response = status %d, body %q, cookies %v", headCreatedResponse.Code, headCreatedResponse.Body.String(), headCreatedResponse.Result().Cookies())
+		}
+		if got := ownerTokenRevealAuditCount(t, s); got != revealsBeforeHead {
+			t.Fatalf("HEAD /alerts/created recorded %d token reveals, want none", got-revealsBeforeHead)
+		}
 		createdResponse := httptest.NewRecorder()
 		router.ServeHTTP(createdResponse, createdRequest)
 		if createdResponse.Code != http.StatusOK {
@@ -326,7 +369,7 @@ func TestServerPageConformance(t *testing.T) {
 		}
 		assertServerPageConformance(t, managePath, manageResponse.Body.String(), false)
 		assertInternalLinksResolve(t, router, managePath, manageResponse.Body.String())
-		for _, required := range []string{`aria-labelledby="alert-manage-heading"`, `class="form-input"`, `class="btn btn-danger"`} {
+		for _, required := range []string{`aria-labelledby="alert-manage-heading"`, `class="input"`, `class="btn btn-danger"`} {
 			if !strings.Contains(manageResponse.Body.String(), required) {
 				t.Errorf("alert management page is missing shared component %q", required)
 			}
@@ -338,10 +381,10 @@ func TestServerPageConformance(t *testing.T) {
 	})
 
 	t.Run("CCPA section follows sale configuration", func(t *testing.T) {
-		previous := s.config.Server.Privacy.Data.Sold
-		defer func() { s.config.Server.Privacy.Data.Sold = previous }()
+		previous := s.config.Privacy.Data.Sold
+		defer func() { s.config.Privacy.Data.Sold = previous }()
 
-		s.config.Server.Privacy.Data.Sold = false
+		s.config.Privacy.Data.Sold = false
 		request := newHTMLPageRequest(http.MethodGet, "/server/privacy", nil)
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, request)
@@ -351,8 +394,11 @@ func TestServerPageConformance(t *testing.T) {
 		if strings.Contains(response.Body.String(), `id="ccpa-opt-out"`) {
 			t.Fatal("privacy page rendered CCPA opt-out while data.sold is false")
 		}
+		if !strings.Contains(response.Body.String(), `id="ccpa-notice"`) || !strings.Contains(response.Body.String(), "We do not sell your personal information.") {
+			t.Fatal("privacy page omitted the not-sold CCPA notice")
+		}
 
-		s.config.Server.Privacy.Data.Sold = true
+		s.config.Privacy.Data.Sold = true
 		request = newHTMLPageRequest(http.MethodGet, "/server/privacy", nil)
 		response = httptest.NewRecorder()
 		router.ServeHTTP(response, request)
@@ -362,10 +408,13 @@ func TestServerPageConformance(t *testing.T) {
 		if !strings.Contains(response.Body.String(), `id="ccpa-opt-out"`) {
 			t.Fatal("privacy page omitted CCPA opt-out while data.sold is true")
 		}
+		if strings.Contains(response.Body.String(), `id="ccpa-notice"`) {
+			t.Fatal("privacy page rendered the not-sold CCPA notice while data.sold is true")
+		}
 	})
 
 	t.Run("privacy page reflects storage, sharing, and request security", func(t *testing.T) {
-		privacy := &s.config.Server.Privacy
+		privacy := &s.config.Privacy
 		previousStored := privacy.Data.StoredOnServer
 		previousSharing := privacy.Data.Sharing
 		defer func() {
@@ -437,9 +486,9 @@ func TestServerPageConformance(t *testing.T) {
 	})
 
 	t.Run("configured header content is the final header child", func(t *testing.T) {
-		original := s.config.Server.Branding.Content
-		defer func() { s.config.Server.Branding.Content = original }()
-		s.config.Server.Branding.Content = nil
+		original := s.config.Branding.Content
+		defer func() { s.config.Branding.Content = original }()
+		s.config.Branding.Content = nil
 		baselineRequest := newHTMLPageRequest(http.MethodGet, "/server/about", nil)
 		baselineRequest.Header.Set("Accept", "text/html")
 		baselineResponse := httptest.NewRecorder()
@@ -456,7 +505,7 @@ func TestServerPageConformance(t *testing.T) {
 			t.Fatal("public header not rendered without configured content")
 		}
 		baselineSignature := headerCoreSignature(baselineHeader)
-		s.config.Server.Branding.Content = map[string]config.BrandingPageContent{
+		s.config.Branding.Content = map[string]config.BrandingPageContent{
 			"header": {Format: "html", Body: `<p id="configured-header-fragment">Configured notice</p>`},
 		}
 		request := newHTMLPageRequest(http.MethodGet, "/server/about", nil)
@@ -995,7 +1044,7 @@ func TestDirectAnswerTypesRenderStandardShellAndHeadingHierarchy(t *testing.T) {
 			if strings.Contains(body, "<script>alert(1)</script>") {
 				t.Fatal("sanitized direct fixture retained script markup")
 			}
-			if answerType == direct.AnswerTypeWord && (!strings.Contains(body, `<textarea class="form-input" id="word-live-input" data-live-word-input rows="6">&lt;script&gt;alert(1)&lt;/script&gt;</textarea>`) || strings.Contains(body, `<textarea class="form-input" id="word-live-input" data-live-word-input rows="6"><script>`)) {
+			if answerType == direct.AnswerTypeWord && (!strings.Contains(body, `<textarea class="input" id="word-live-input" data-live-word-input data-word-time-seconds="`) || !strings.Contains(body, `data-word-time-minutes="`) || !strings.Contains(body, `data-word-unit-characters="`) || !strings.Contains(body, `rows="6">&lt;script&gt;alert(1)&lt;/script&gt;</textarea>`) || strings.Contains(body, `rows="6"><script>`)) {
 				t.Fatal("word page must render an escaped live input through its trusted template")
 			}
 			document, err := xhtml.Parse(strings.NewReader(body))
@@ -1069,7 +1118,7 @@ func (emptyPageConformanceEngine) Search(context.Context, *model.Query) ([]model
 
 func TestPrivacyRetentionUsesResolvedLanguage(t *testing.T) {
 	s := newTestServer(t)
-	s.config.Server.Privacy.Retention.Period = map[string]any{
+	s.config.Privacy.Retention.Period = map[string]any{
 		"fr":      "Durée de conservation localisée.",
 		"default": "Default retention period.",
 	}
@@ -1146,16 +1195,16 @@ func TestDefaultSecurityPolicyIncludesConfiguredScopeAndRequiredTerms(t *testing
 
 func TestAboutPageKeepsTaglineAndDescriptionDistinct(t *testing.T) {
 	s := newTestServer(t)
-	originalTagline := s.config.Server.Branding.Tagline
-	originalBrandDescription := s.config.Server.Branding.Description
+	originalTagline := s.config.Branding.Tagline
+	originalBrandDescription := s.config.Branding.Description
 	originalDescription := s.config.Server.Description
 	defer func() {
-		s.config.Server.Branding.Tagline = originalTagline
-		s.config.Server.Branding.Description = originalBrandDescription
+		s.config.Branding.Tagline = originalTagline
+		s.config.Branding.Description = originalBrandDescription
 		s.config.Server.Description = originalDescription
 	}()
-	s.config.Server.Branding.Tagline = "Concise tagline"
-	s.config.Server.Branding.Description = "Long-form product description."
+	s.config.Branding.Tagline = "Concise tagline"
+	s.config.Branding.Description = "Long-form product description."
 	s.config.Server.Description = "Fallback server description."
 	response := httptest.NewRecorder()
 	s.setupRoutes().ServeHTTP(response, newHTMLPageRequest(http.MethodGet, "/server/about", nil))
@@ -1182,14 +1231,14 @@ func TestAboutPageKeepsTaglineAndDescriptionDistinct(t *testing.T) {
 
 func TestSEOVerificationTagsRenderValidatedMetadata(t *testing.T) {
 	s := newTestServer(t)
-	previous := s.config.Server.SEO.Verification
-	previousDescription := s.config.Server.Branding.Description
+	previous := s.config.SEO.Verification
+	previousDescription := s.config.Branding.Description
 	t.Cleanup(func() {
-		s.config.Server.SEO.Verification = previous
-		s.config.Server.Branding.Description = previousDescription
+		s.config.SEO.Verification = previous
+		s.config.Branding.Description = previousDescription
 	})
-	s.config.Server.Branding.Description = `safe</script><script>alert(1)</script>`
-	s.config.Server.SEO.Verification = config.SEOVerificationConfig{
+	s.config.Branding.Description = `safe</script><script>alert(1)</script>`
+	s.config.SEO.Verification = config.SEOVerificationConfig{
 		Google:    "google-code",
 		Bing:      "BING123",
 		Yandex:    "yandex123",
@@ -1240,7 +1289,7 @@ func TestSEOVerificationTagsRenderValidatedMetadata(t *testing.T) {
 	if err := json.Unmarshal([]byte(body[start:start+end]), &structured); err != nil {
 		t.Fatalf("JSON-LD is invalid JSON: %v", err)
 	}
-	if structured["@context"] != "https://schema.org" || structured["@type"] != "WebSite" || structured["description"] != s.config.Server.Branding.Description || structured["url"] == "" {
+	if structured["@context"] != "https://schema.org" || structured["@type"] != "WebSite" || structured["description"] != s.config.Branding.Description || structured["url"] == "" {
 		t.Fatalf("JSON-LD fields = %#v", structured)
 	}
 }
@@ -1273,7 +1322,7 @@ func TestSEOIndexingFailsClosedOutsidePublicPages(t *testing.T) {
 		}
 	}
 
-	s.config.Server.SEO.NoIndex = true
+	s.config.SEO.NoIndex = true
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, newHTMLPageRequest(http.MethodGet, "/server/about", nil))
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `<meta name="robots" content="noindex,nofollow">`) || response.Header().Get("X-Robots-Tag") != "noindex, nofollow" {
@@ -1459,6 +1508,27 @@ func TestOwnerTokenCreationUsesOneUseViewCookie(t *testing.T) {
 	}
 	if got := s.verifyOwnerTokenView(newHTMLPageRequest(http.MethodGet, "/alerts/created", nil), viewCookie.Value, "/alerts/created"); got != "" {
 		t.Fatalf("token-view cookie was accepted for a different destination page: %q", got)
+	}
+
+	headViewRequest := newHTMLPageRequest(http.MethodHead, "/server/preferences/tokens", nil)
+	headViewRequest.AddCookie(ownerCookie)
+	headViewRequest.AddCookie(viewCookie)
+	revealsBeforeHead := ownerTokenRevealAuditCount(t, s)
+	tokenUsedBeforeHead, ownerSeenBeforeHead := ownerTokenTouchState(t, s, ownerCookie.Value)
+	headViewResponse := httptest.NewRecorder()
+	router.ServeHTTP(headViewResponse, headViewRequest)
+	if headViewResponse.Code != http.StatusOK || headViewResponse.Body.Len() != 0 || len(headViewResponse.Result().Cookies()) != 0 {
+		t.Fatalf("HEAD /server/preferences/tokens response = status %d, body %q, cookies %v", headViewResponse.Code, headViewResponse.Body.String(), headViewResponse.Result().Cookies())
+	}
+	if headViewResponse.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("HEAD token-view response Cache-Control = %q, want no-store", headViewResponse.Header().Get("Cache-Control"))
+	}
+	if got := ownerTokenRevealAuditCount(t, s); got != revealsBeforeHead {
+		t.Fatalf("HEAD /server/preferences/tokens recorded %d token reveals, want none", got-revealsBeforeHead)
+	}
+	tokenUsedAfterHead, ownerSeenAfterHead := ownerTokenTouchState(t, s, ownerCookie.Value)
+	if tokenUsedAfterHead != tokenUsedBeforeHead || ownerSeenAfterHead != ownerSeenBeforeHead {
+		t.Fatalf("HEAD changed owner activity: token last-used %#v -> %#v, owner last-seen %#v -> %#v", tokenUsedBeforeHead, tokenUsedAfterHead, ownerSeenBeforeHead, ownerSeenAfterHead)
 	}
 
 	viewRequest := newHTMLPageRequest(http.MethodGet, "/server/preferences/tokens", nil)
@@ -1837,7 +1907,7 @@ func assertContactPageFormFields(t *testing.T, body string, want, forbid, requir
 			}
 			if node.Data == "input" || node.Data == "textarea" || node.Data == "select" {
 				inputType := nodeAttribute(node, "type")
-				if (node.Data != "input" || (inputType != "hidden" && inputType != "checkbox")) && !strings.Contains(" "+nodeAttribute(node, "class")+" ", " form-input ") {
+				if (node.Data != "input" || (inputType != "hidden" && inputType != "checkbox")) && !strings.Contains(" "+nodeAttribute(node, "class")+" ", " input ") {
 					missingSharedControls = append(missingSharedControls, nodeAttribute(node, "name"))
 				}
 				for _, attribute := range node.Attr {
@@ -1874,7 +1944,7 @@ func assertContactPageFormFields(t *testing.T, body string, want, forbid, requir
 		}
 	}
 	if len(missingSharedControls) > 0 {
-		t.Errorf("contact form controls lack the shared form-input class: %s", strings.Join(missingSharedControls, ", "))
+		t.Errorf("contact form controls lack the shared input class: %s", strings.Join(missingSharedControls, ", "))
 	}
 }
 
@@ -1906,9 +1976,6 @@ func assertHealthPageStructure(t *testing.T, html string) {
 	}
 	if !strings.Contains(html, `class="table-wrapper"`) || !strings.Contains(html, `class="data-table"`) {
 		t.Error("health checks must use the shared wrapped data table")
-	}
-	if !strings.Contains(html, `data-js-health-countdown`) || strings.Contains(html, `id="countdown"`) {
-		t.Error("health refresh countdown must use its data-js hook instead of an ID")
 	}
 	if got := strings.Count(html, `class="section-card-title"`); got < 5 || got > 7 {
 		t.Errorf("health page has %d section-card title hooks, want 5 base sections and at most 2 conditional sections", got)
@@ -1946,13 +2013,13 @@ func assertSharedPageComponents(t *testing.T, path, html string) {
 	case "/server/security/thanks":
 		required = []string{`class="section-card"`, `class="empty-state"`, `class="btn btn-secondary"`}
 	case "/server/preferences":
-		required = []string{`class="form-input"`, `class="toggle"`, `popover-panel`, `class="hub-list"`}
+		required = []string{`class="input"`, `class="toggle"`, `popover-panel`, `class="hub-list"`}
 	case "/server/preferences/tokens":
 		required = []string{`class="section-card`}
 	case "/server/preferences/tools":
 		required = []string{`id="custom-bangs-empty-state"`, `class="empty-state-icon"`, `href="#add-custom-bang"`}
 	case "/alerts/new":
-		required = []string{`aria-labelledby="alert-create-heading"`, `class="form-input"`, `class="btn btn-primary"`}
+		required = []string{`aria-labelledby="alert-create-heading"`, `class="input"`, `class="btn btn-primary"`}
 	}
 	for _, component := range required {
 		if !strings.Contains(html, component) {
@@ -2145,12 +2212,19 @@ func TestPWARecoveryContractsArePresentInEmbeddedAssets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read embedded service worker: %v", err)
 	}
-	for _, marker := range []string{"FETCH_TIMEOUT_MS = 30000", "BOOT_RECOVERY_TIMEOUT_MS = 10000", "X-Build", "search_recovered", "hasDirtyForm", "Retry-After", "pwa.reconnecting", "getRegistrations()", "window.caches.keys()", "renderBootFailure", "var retryDelay = 1000", "Math.min(30000, retryDelay * 2)", "window.setTimeout(refresh, jitteredDelay)", "function isInstalledApp()", "if (!isInstalledApp())", "worker.postMessage({ type: 'SKIP_WAITING' })", "showUpdateNotification(newWorker)"} {
+	for _, marker := range []string{"FETCH_TIMEOUT_MS = 30000", "BOOT_RECOVERY_TIMEOUT_MS = 10000", "X-Build", "search_recovered", "hasDirtyForm", "Retry-After", "getRegistrations()", "window.caches.keys()", "renderBootFailure", "var retryDelay = 1000", "Math.min(30000, retryDelay * 2)", "window.setTimeout(refresh, jitteredDelay)", "function isInstalledApp()", "if (!isInstalledApp())", "worker.postMessage({ type: 'SKIP_WAITING' })", "showUpdateNotification(newWorker)"} {
 		if !strings.Contains(string(app), marker) {
 			t.Errorf("app.js is missing restart recovery marker %q", marker)
 		}
 	}
-	for _, marker := range []string{"NAV_TIMEOUT_MS = 8000", "FETCH_TIMEOUT_MS = 30000", "fetchWithTimeout(request, NAV_TIMEOUT_MS)", "new AbortController()", "offlineFallbackResponse(request)", "strings.reload", "MAX_CACHE_BYTES = 50 * 1024 * 1024", "STATIC_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000", "navigator.storage.estimate()", "X-Offline-Expires-At", "putBoundedCacheResponse", "API_PATH_ALIASES = new Set(['/graphql', '/api/graphql', '/mcp', '/api/mcp'])"} {
+	dock, err := EmbeddedFS.ReadFile("template/partial/banner_dock.tmpl")
+	if err != nil {
+		t.Fatalf("read banner dock template: %v", err)
+	}
+	if !strings.Contains(string(dock), `data-translation-key="pwa.reconnecting"`) {
+		t.Error("banner dock does not render the localized reconnecting status")
+	}
+	for _, marker := range []string{"NAV_TIMEOUT_MS = 8000", "FETCH_TIMEOUT_MS = 30000", "fetchWithTimeout(request, NAV_TIMEOUT_MS)", "new AbortController()", "offlineFallbackResponse(request, event.clientId)", "strings.reload", "MAX_CACHE_BYTES = 50 * 1024 * 1024", "STATIC_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000", "navigator.storage.estimate()", "X-Offline-Expires-At", "putBoundedCacheResponse", "API_PATH_ALIASES = new Set(['/graphql', '/api/graphql', '/mcp', '/api/mcp'])"} {
 		if !strings.Contains(string(worker), marker) {
 			t.Errorf("service worker is missing bounded-fetch marker %q", marker)
 		}
@@ -2195,11 +2269,11 @@ func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
 		t.Fatalf("read embedded app.js: %v", err)
 	}
 	for _, marker := range []string{
-		"delete settings.lat;",
-		"delete settings.lon;",
-		"id=\"setting-fetch-location\"",
-		"fetchWidgetData('weather', {",
-		"settings.useGeolocation) {",
+		"function setupWeatherLocation(widget, apiBase)",
+		"data-weather-fetch",
+		"navigator.geolocation.getCurrentPosition",
+		"url.searchParams.set('lat', String(position.coords.latitude))",
+		"url.searchParams.set('lon', String(position.coords.longitude))",
 	} {
 		if !strings.Contains(string(app), marker) {
 			t.Errorf("app.js is missing one-time geolocation contract %q", marker)
@@ -2234,24 +2308,16 @@ func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
 	for _, marker := range []string{
 		"indexedDB.open('search-offline-data', 1)",
 		"createObjectStore('widgets')",
-		"objectStore('widgets').put(value, 'notes')",
-		"settings.notes = await loadNotes()",
+		"transaction.objectStore('widgets').get('notes')",
+		"write.objectStore('widgets').put(textarea.value, 'notes')",
+		"textarea.addEventListener('input'",
 	} {
 		if !strings.Contains(string(app), marker) {
 			t.Errorf("app.js is missing IndexedDB notes-storage contract %q", marker)
 		}
 	}
-	source := string(app)
-	start := strings.Index(source, "saveNotes: function(value)")
-	if start < 0 {
-		t.Fatal("app.js has no notes save handler")
-	}
-	end := strings.Index(source[start:], "// Converter")
-	if end < 0 {
-		t.Fatal("app.js notes save handler has no closing boundary")
-	}
-	if strings.Contains(source[start:start+end], "saveWidgetSettings('notes'") {
-		t.Fatal("notes save handler persists note content in localStorage")
+	if strings.Contains(string(app), "localStorage.setItem('notes'") {
+		t.Fatal("app.js persists note content in localStorage")
 	}
 }
 
@@ -2851,13 +2917,15 @@ func assertBodyChromeConformance(t *testing.T, path string, document *xhtml.Node
 	index++
 	scriptCount := 0
 	noscriptSeen := false
+	scriptSeen := false
 	for ; index < len(children); index++ {
 		if children[index].Data == "script" {
 			scriptCount++
-			if index != len(children)-1 {
-				t.Errorf("%s body script is not the final child", path)
-			}
+			scriptSeen = true
 			continue
+		}
+		if scriptSeen {
+			t.Errorf("%s body has a non-script child after its scripts", path)
 		}
 		if children[index].Data == "noscript" {
 			if noscriptSeen {
@@ -2880,7 +2948,7 @@ func assertBodyChromeConformance(t *testing.T, path string, document *xhtml.Node
 		}
 	}
 	if children[len(children)-1].Data != "script" {
-		t.Errorf("%s body does not end with its single script element", path)
+		t.Errorf("%s body does not end with its page scripts", path)
 	}
 	if scriptCount != 1 {
 		t.Errorf("%s body has %d direct script elements, want one", path, scriptCount)

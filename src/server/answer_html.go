@@ -33,7 +33,7 @@ var answerDropElements = map[string]struct{}{
 var answerAllowedDataAttributes = map[string]struct{}{
 	"data-action": {}, "data-chmod-calculator": {}, "data-chmod-command": {}, "data-chmod-digit": {},
 	"data-chmod-octal": {}, "data-chmod-symbolic": {}, "data-chmod-warning": {}, "data-color-copy": {},
-	"data-color-names": {}, "data-color-value": {}, "data-copy": {}, "data-count": {}, "data-duration": {},
+	"data-color-names": {}, "data-color-value": {}, "data-copy": {}, "data-copy-target": {}, "data-count": {}, "data-duration": {},
 	"data-js-copy": {}, "data-man-copy": {}, "data-man-search": {}, "data-max": {}, "data-min": {},
 	"data-note": {}, "data-page-direction": {}, "data-password-set": {}, "data-password-widget": {},
 	"data-permission": {}, "data-principal": {}, "data-query": {}, "data-random-kind": {}, "data-type": {},

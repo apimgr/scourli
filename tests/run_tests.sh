@@ -12,5 +12,8 @@ if ! command -v docker &>/dev/null; then
   exit 69
 fi
 
+echo "Running remote database integration tests..."
+./tests/database.sh
+
 echo "Running Docker integration tests..."
 exec ./tests/docker.sh

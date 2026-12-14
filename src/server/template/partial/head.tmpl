@@ -84,5 +84,4 @@
 {{if .SEO.CustomCSSEnabled}}<link rel="stylesheet" href="{{ path "/static/css/custom.css" }}?v={{.SEO.CustomCSSVersion}}">{{end}}
 {{if eq .Page "swagger"}}<link rel="stylesheet" href="{{asset "/static/vendor/swagger-ui/swagger-ui.css"}}"><link rel="stylesheet" href="{{ path "/static/css/swagger-theme.css" }}?v={{.SEO.ThemeCSSVersion}}">{{end}}
 {{if eq .Page "graphql"}}<link rel="stylesheet" href="{{asset "/static/vendor/graphiql/graphiql-style.css"}}"><link rel="stylesheet" href="{{asset "/static/vendor/graphiql/graphiql.css"}}"><link rel="stylesheet" href="{{ path "/static/css/graphql-theme.css" }}?v={{.SEO.ThemeCSSVersion}}">{{end}}
-{{/* Per AI.md PART 16: All JS code is consolidated in app.js, loaded via scripts.tmpl */}}
 {{end}}

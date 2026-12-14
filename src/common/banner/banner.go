@@ -1,226 +1,297 @@
-// Package banner provides responsive startup banner printing
-// Per AI.md PART 7: BINARY REQUIREMENTS - Common Go Modules
+// Package banner renders the shared startup banner used by project binaries.
 package banner
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/apimgr/search/src/common/display"
 	"github.com/apimgr/search/src/common/terminal"
+	"github.com/apimgr/search/src/logging"
+	"github.com/mattn/go-runewidth"
 )
 
-// Per AI.md PART 14 console output format
-const boxWidth = 72
+// Line is one semantic startup-banner line and its optional terminal icon.
+type Line struct {
+	Icon   string
+	Plain  string
+	Fancy  string
+	NoWrap bool
+}
 
-// BannerConfig holds banner configuration
-type BannerConfig struct {
+// Banner contains the ordered lines displayed by the shared startup renderer.
+type Banner struct {
+	Lines   []Line
+	Groups  [][]Line
 	AppName string
-	Version string
-	// production/development
-	Mode  string
-	Debug bool
-	// Listen URLs
-	URLs []string
-	// ShowSetup is true only when the operator token was just created.
-	ShowSetup   bool
-	SetupToken  string
-	Description string
-	// SMTP status (e.g., "Auto-detected (localhost:25)")
-	SMTPStatus string
+	URLs    []string
+	Micro   string
+	After   []string
 }
 
-// Print prints the banner based on terminal size
-// Per AI.md PART 7 and PART 14: Console Output (First Run)
-func PrintStartupBanner(bannerConfig BannerConfig) {
-	size := terminal.GetSize()
-	printWithSize(bannerConfig, size.Mode)
+// Options controls terminal capabilities for Render.
+type Options struct {
+	Width    int
+	TTY      bool
+	Plain    bool
+	Color    bool
+	Emoji    bool
+	TermDumb bool
 }
 
-// printWithSize prints the banner for the given size terminalSizeMode (internal, testable)
-func printWithSize(bannerConfig BannerConfig, terminalSizeMode terminal.SizeMode) {
-	switch {
-	case terminalSizeMode >= terminal.SizeModeStandard:
-		printFull(bannerConfig)
-	case terminalSizeMode >= terminal.SizeModeCompact:
-		printCompact(bannerConfig)
-	case terminalSizeMode >= terminal.SizeModeMinimal:
-		printMinimal(bannerConfig)
-	default:
-		printMicro(bannerConfig)
+// Render returns one complete banner write, including its final newline.
+func Render(b Banner, options Options) string {
+	if options.Width < 1 {
+		options.Width = 80
 	}
-}
-
-// printFull prints full boxed banner per AI.md PART 14
-func printFull(bannerConfig BannerConfig) {
-	// Box characters come from the shared symbol set so terminals without
-	// Unicode support (TERM=dumb, non-UTF-8 locale) get the ASCII fallback
-	// per AI.md PART 7 and PART 32.
-	sym := terminal.GetSymbols()
-	topLeft := sym.BoxTopLeft
-	topRight := sym.BoxTopRight
-	bottomLeft := sym.BoxBottomLeft
-	bottomRight := sym.BoxBottomRight
-	horizontal := sym.BoxHorizontal
-	vertical := sym.BoxVertical
-	midLeft := sym.BoxTopLeft
-	midRight := sym.BoxTopRight
-
-	hLine := strings.Repeat(horizontal, boxWidth-2)
-
-	// Top border
-	fmt.Println(topLeft + hLine + topRight)
-
-	// Empty line
-	printBoxLine(vertical, "", boxWidth)
-
-	// App name and version
-	title := fmt.Sprintf("%s %s", strings.ToUpper(bannerConfig.AppName), bannerConfig.Version)
-	printBoxLine(vertical, "   "+title, boxWidth)
-
-	// Empty line
-	printBoxLine(vertical, "", boxWidth)
-
-	// Status line
-	status := "Status: Running"
-	if bannerConfig.ShowSetup {
-		status = "Status: Running (first run - setup available)"
-	}
-	printBoxLine(vertical, "   "+status, boxWidth)
-
-	// Empty line
-	printBoxLine(vertical, "", boxWidth)
-
-	// Mid separator
-	fmt.Println(midLeft + hLine + midRight)
-
-	// Empty line
-	printBoxLine(vertical, "", boxWidth)
-
-	// Web Interface URLs
-	if len(bannerConfig.URLs) > 0 {
-		printBoxLine(vertical, "   "+display.Emoji("🌐", "[WEB]")+" Web Interface:", boxWidth)
-		for _, url := range bannerConfig.URLs {
-			printBoxLine(vertical, "      "+url, boxWidth)
+	plain := options.Plain || !options.TTY || !options.Emoji || options.TermDumb || os.Getenv("NO_COLOR") != ""
+	semanticLines := b.Lines
+	groupEnds := make(map[int]bool)
+	if len(b.Groups) > 0 {
+		semanticLines = nil
+		for _, group := range b.Groups {
+			semanticLines = append(semanticLines, group...)
+			if len(semanticLines) > 0 {
+				groupEnds[len(semanticLines)] = true
+			}
 		}
-		printBoxLine(vertical, "", boxWidth)
+		b.Lines = semanticLines
 	}
-
-	// SMTP Status
-	if bannerConfig.SMTPStatus != "" {
-		printBoxLine(vertical, "   "+display.Emoji("📧", "[MAIL]")+" SMTP: "+bannerConfig.SMTPStatus, boxWidth)
-		printBoxLine(vertical, "", boxWidth)
-	}
-
-	// Warning for first run
-	if bannerConfig.ShowSetup {
-		printBoxLine(vertical, "   "+display.Emoji("⚠️", "[!]")+"  Save this operator token now:", boxWidth)
-		printBoxLine(vertical, "      "+bannerConfig.SetupToken, boxWidth)
-		printBoxLine(vertical, "", boxWidth)
-	}
-
-	// Bottom border
-	fmt.Println(bottomLeft + hLine + bottomRight)
-	fmt.Println()
-}
-
-// printBoxLine prints a line within the box with padding
-func printBoxLine(border, content string, width int) {
-	// Calculate padding: width - 2 borders - content length
-	contentLen := len(content)
-	// Account for emoji width (emojis are typically 2 chars wide but take 1 rune)
-	// Simple approach: just pad to fill
-	padding := width - 2 - contentLen
-	if padding < 0 {
-		padding = 0
-		content = content[:width-2]
-	}
-	fmt.Printf("%s%s%s%s\n", border, content, strings.Repeat(" ", padding), border)
-}
-
-// printCompact prints compact banner (60-79 cols)
-// Per AI.md PART 8: Uses display.Emoji() for NO_COLOR fallback
-func printCompact(bannerConfig BannerConfig) {
-	fmt.Println()
-	fmt.Printf("%s %s v%s\n", display.Emoji("🚀", "[*]"), bannerConfig.AppName, bannerConfig.Version)
-
-	if bannerConfig.Mode != "" {
-		var icon string
-		if bannerConfig.Mode == "development" {
-			icon = display.Emoji("🔧", "[DEV]")
+	lines := make([]string, 0, len(semanticLines))
+	wrappedLines := make([]string, 0, len(semanticLines))
+	for _, line := range semanticLines {
+		text := line.Plain
+		if !plain && line.Fancy != "" {
+			text = line.Fancy
+		} else if !plain && line.Icon != "" {
+			text = line.Icon + " " + text
+		}
+		if options.Color && options.TTY && (os.Getenv("NO_COLOR") == "" && (!options.TermDumb || display.IsColorOutputEnabled())) {
+			text = "\033[36m" + text + "\033[0m"
+		}
+		lines = append(lines, text)
+		if line.NoWrap {
+			wrappedLines = append(wrappedLines, text)
 		} else {
-			icon = display.Emoji("🔒", "[PROD]")
+			wrappedLines = append(wrappedLines, wrapLines([]string{text}, options.Width)...)
 		}
-		fmt.Printf("%s Running in terminalSizeMode: %s\n", icon, bannerConfig.Mode)
 	}
-
-	for _, url := range bannerConfig.URLs {
-		fmt.Printf("%s %s\n", display.Emoji("🌐", "[WEB]"), url)
+	if plain {
+		return appendAfter(strings.Join(wrappedLines, "\n")+"\n", b.After)
 	}
-
-	if bannerConfig.ShowSetup {
-		fmt.Printf("%s Save this operator token now: %s\n", display.Emoji("⚠️", "[!]"), bannerConfig.SetupToken)
+	if options.Width < 40 {
+		return appendAfter(renderMicro(b, lines, options.Width), b.After)
 	}
-	fmt.Println()
+	if options.Width < 60 {
+		mediumLines := make([]string, 0, len(semanticLines))
+		for _, line := range semanticLines {
+			text := line.Plain
+			if options.Color && options.TTY && os.Getenv("NO_COLOR") == "" {
+				text = "\033[36m" + text + "\033[0m"
+			}
+			if line.NoWrap {
+				mediumLines = append(mediumLines, text)
+			} else {
+				mediumLines = append(mediumLines, wrapLines([]string{text}, options.Width)...)
+			}
+		}
+		return appendAfter(strings.Join(mediumLines, "\n")+"\n", b.After)
+	}
+	if options.Width < 80 {
+		return appendAfter(strings.Join(wrapLines(lines, options.Width), "\n")+"\n", b.After)
+	}
+	boxed := renderBox(lines, groupEnds, options.Width)
+	if boxed != "" {
+		return appendAfter(boxed, b.After)
+	}
+	return appendAfter(strings.Join(wrappedLines, "\n")+"\n", b.After)
 }
 
-// printMinimal prints minimal banner (40-59 cols)
-func printMinimal(bannerConfig BannerConfig) {
-	fmt.Printf("%s %s\n", bannerConfig.AppName, bannerConfig.Version)
-	if len(bannerConfig.URLs) > 0 {
-		// Extract just host:port
-		fmt.Println(extractHostPort(bannerConfig.URLs[0]))
-	}
-	if bannerConfig.ShowSetup {
-		fmt.Printf("Save this operator token now: %s\n", bannerConfig.SetupToken)
-	}
+// Write renders the banner and writes it once to destination.
+func Write(destination io.Writer, b Banner, options Options) error {
+	output := Render(b, options)
+	var err error
+	logging.WithConsoleOutputLock(func() {
+		_, err = io.WriteString(destination, output)
+	})
+	return err
 }
 
-// printMicro prints micro banner (<40 cols)
-func printMicro(bannerConfig BannerConfig) {
-	if len(bannerConfig.URLs) > 0 {
-		fmt.Printf("%s %s\n", bannerConfig.AppName, extractHostPort(bannerConfig.URLs[0]))
+// Print writes a banner to stdout using the current terminal state.
+func Print(b Banner) {
+	size := terminal.GetSize()
+	termDumb := os.Getenv("TERM") == "dumb"
+	tty := terminal.IsTerminal()
+	options := Options{
+		Width: size.Cols, TTY: tty, TermDumb: termDumb,
+		Plain: !tty || os.Getenv("NO_COLOR") != "" || termDumb || !display.IsEmojiOutputEnabled(),
+		Color: display.IsColorOutputEnabled(), Emoji: display.IsEmojiOutputEnabled(),
+	}
+	_ = Write(os.Stdout, b, options)
+}
+
+func renderMicro(b Banner, lines []string, width int) string {
+	firstURL := ""
+	if len(b.URLs) > 0 {
+		firstURL = b.URLs[0]
+	}
+	first := strings.TrimSpace(b.Micro)
+	if first == "" {
+		first = strings.TrimSpace(strings.TrimSpace(b.AppName) + " " + firstURL)
+	}
+	var out strings.Builder
+	if displayWidth(first) <= width {
+		out.WriteString(first)
+		out.WriteByte('\n')
 	} else {
-		fmt.Println(bannerConfig.AppName)
+		if firstURL != "" {
+			if split := strings.LastIndex(first, " "); split > 0 {
+				out.WriteString(strings.Join(wrapLines([]string{first[:split], first[split+1:]}, width), "\n"))
+				out.WriteByte('\n')
+			} else {
+				out.WriteString(strings.Join(wrapLines([]string{first}, width), "\n"))
+				out.WriteByte('\n')
+			}
+		} else {
+			out.WriteString(strings.Join(wrapLines([]string{first}, width), "\n"))
+			out.WriteByte('\n')
+		}
 	}
-	if bannerConfig.ShowSetup {
-		fmt.Printf("Save operator token: %s\n", bannerConfig.SetupToken)
+	for index, line := range lines {
+		if index == 0 || (strings.Contains(line, firstURL) && firstURL != "") {
+			continue
+		}
+		if index < len(b.Lines) && b.Lines[index].NoWrap {
+			out.WriteString(line)
+			out.WriteByte('\n')
+			continue
+		}
+		for _, wrapped := range wrapLines([]string{line}, width) {
+			out.WriteString(wrapped)
+			out.WriteByte('\n')
+		}
 	}
+	return out.String()
 }
 
-// extractHostPort extracts host:port from URL
-func extractHostPort(url string) string {
-	// Remove protocol
-	url = strings.TrimPrefix(url, "http://")
-	url = strings.TrimPrefix(url, "https://")
-	// Remove path
-	if idx := strings.Index(url, "/"); idx != -1 {
-		url = url[:idx]
+func appendAfter(rendered string, after []string) string {
+	if len(after) == 0 {
+		return rendered
 	}
-	return url
+	var out strings.Builder
+	out.WriteString(rendered)
+	for _, line := range after {
+		out.WriteString(line)
+		out.WriteByte('\n')
+	}
+	return out.String()
 }
 
-// PrintShutdown prints shutdown message
-func PrintShutdown(appName string) {
-	fmt.Printf("\n[INFO] %s shutting down...\n", appName)
+func wrapLines(lines []string, width int) []string {
+	var result []string
+	for _, line := range lines {
+		if displayWidth(line) <= width {
+			result = append(result, line)
+			continue
+		}
+		remaining := line
+		for displayWidth(remaining) > width {
+			cut := 0
+			used := 0
+			for index := 0; index < len(remaining); {
+				if remaining[index] == '\033' {
+					end := strings.IndexByte(remaining[index:], 'm')
+					if end >= 0 {
+						index += end + 1
+						cut = index
+						continue
+					}
+				}
+				r, size := utf8.DecodeRuneInString(remaining[index:])
+				rw := runewidth.RuneWidth(r)
+				if used+rw > width {
+					break
+				}
+				used += rw
+				index += size
+				cut = index
+			}
+			if cut == 0 {
+				break
+			}
+			result = append(result, remaining[:cut])
+			remaining = remaining[cut:]
+		}
+		if remaining != "" {
+			result = append(result, remaining)
+		}
+	}
+	return result
 }
 
-// PrintError prints error message
-func PrintError(err error) {
-	fmt.Printf("[ERROR] %v\n", err)
+func renderBox(lines []string, groupEnds map[int]bool, width int) string {
+	max := 0
+	for _, line := range lines {
+		if n := displayWidth(line); n > max {
+			max = n
+		}
+	}
+	for end := range groupEnds {
+		if end > 0 && end < len(lines) {
+			if n := runewidth.StringWidth("├" + strings.Repeat("─", max+2) + "┤"); n > width {
+				return ""
+			}
+		}
+	}
+	boxWidth := max + 4
+	if boxWidth > width {
+		return ""
+	}
+	var out strings.Builder
+	top := "╭" + strings.Repeat("─", boxWidth-2) + "╮"
+	bottom := "╰" + strings.Repeat("─", boxWidth-2) + "╯"
+	if strings.Contains(strings.Join(lines, ""), "\033[") {
+		top = "\033[36m" + top + "\033[0m"
+		bottom = "\033[36m" + bottom + "\033[0m"
+	}
+	out.WriteString(top + "\n")
+	for index, line := range lines {
+		if index > 0 && groupEnds[index] {
+			separator := "├" + strings.Repeat("─", boxWidth-2) + "┤"
+			if strings.Contains(strings.Join(lines, ""), "\033[") {
+				separator = "\033[36m" + separator + "\033[0m"
+			}
+			out.WriteString(separator + "\n")
+		}
+		padding := boxWidth - 4 - displayWidth(line)
+		fmt.Fprintf(&out, "│ %s%s │\n", line, strings.Repeat(" ", padding))
+	}
+	out.WriteString(bottom + "\n")
+	return out.String()
 }
 
-// PrintSuccess prints success message
-func PrintSuccess(msg string) {
-	fmt.Printf("[INFO] %s\n", msg)
+func stripANSI(value string) string {
+	var out strings.Builder
+	inEscape := false
+	for _, r := range value {
+		if r == '\033' {
+			inEscape = true
+			continue
+		}
+		if inEscape {
+			if r == 'm' {
+				inEscape = false
+			}
+			continue
+		}
+		out.WriteRune(r)
+	}
+	return out.String()
 }
 
-// PrintWarning prints warning message
-func PrintWarning(msg string) {
-	fmt.Printf("[WARN] %s\n", msg)
-}
-
-// PrintInfo prints info message
-func PrintInfo(msg string) {
-	fmt.Printf("[INFO] %s\n", msg)
+func displayWidth(value string) int {
+	return runewidth.StringWidth(stripANSI(value))
 }

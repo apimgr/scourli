@@ -148,44 +148,52 @@ func TestBrowserLayoutContract(t *testing.T) {
 		}
 	}
 
-	for _, viewport := range [][2]int{{320, 640}, {768, 1024}, {1280, 800}} {
-		for _, theme := range []string{"dark", "light", "auto"} {
-			for _, language := range []string{"en", "ar"} {
-				for _, path := range paths {
-					t.Run(fmt.Sprintf("%dx%d-%s-%s%s", viewport[0], viewport[1], theme, language, path), func(t *testing.T) {
-						if err := chromedp.Run(ctx,
-							emulation.SetDeviceMetricsOverride(int64(viewport[0]), int64(viewport[1]), 1, false),
-							network.SetCookie("theme", theme).WithURL(site.URL),
-							network.SetCookie("lang", language).WithURL(site.URL),
-						); err != nil {
-							t.Fatalf("set viewport and theme: %v", err)
+	for _, textZoom := range []bool{false, true} {
+		for _, viewport := range [][2]int{{320, 640}, {768, 1024}, {1280, 800}} {
+			for _, theme := range []string{"dark", "light", "auto"} {
+				for _, language := range []string{"en", "ar"} {
+					for _, path := range paths {
+						if textZoom && (viewport[0] != 320 || (path != "/" && !strings.HasPrefix(path, "/search?"))) {
+							continue
 						}
-						url := site.URL + path
-						if language == "ar" {
-							separator := "?"
-							if strings.Contains(url, "?") {
-								separator = "&"
+						zoomLabel := ""
+						if textZoom {
+							zoomLabel = "-text-zoom-200"
+						}
+						t.Run(fmt.Sprintf("%dx%d-%s-%s%s%s", viewport[0], viewport[1], theme, language, zoomLabel, path), func(t *testing.T) {
+							if err := chromedp.Run(ctx,
+								emulation.SetDeviceMetricsOverride(int64(viewport[0]), int64(viewport[1]), 1, false),
+								network.SetCookie("theme", theme).WithURL(site.URL),
+								network.SetCookie("lang", language).WithURL(site.URL),
+							); err != nil {
+								t.Fatalf("set viewport and theme: %v", err)
 							}
-							url += separator + "lang=ar"
-						}
-						var result struct {
-							Width       int      `json:"width"`
-							InnerWidth  int      `json:"innerWidth"`
-							Direction   string   `json:"direction"`
-							Theme       string   `json:"theme"`
-							Overflow    []string `json:"overflow"`
-							RawText     []string `json:"rawText"`
-							SmallHit    []string `json:"smallHit"`
-							Overlaps    []string `json:"overlaps"`
-							BadParts    []string `json:"badParts"`
-							BadGaps     []string `json:"badGaps"`
-							WideBoxes   []string `json:"wideBoxes"`
-							LayoutShift float64  `json:"layoutShift"`
-						}
-						if err := chromedp.Run(ctx,
-							chromedp.Navigate(url),
-							chromedp.Evaluate(`document.activeElement.blur()`, nil),
-							chromedp.Evaluate(`(() => {
+							url := site.URL + path
+							if language == "ar" {
+								separator := "?"
+								if strings.Contains(url, "?") {
+									separator = "&"
+								}
+								url += separator + "lang=ar"
+							}
+							var result struct {
+								Width       int      `json:"width"`
+								InnerWidth  int      `json:"innerWidth"`
+								Direction   string   `json:"direction"`
+								Theme       string   `json:"theme"`
+								Overflow    []string `json:"overflow"`
+								RawText     []string `json:"rawText"`
+								SmallHit    []string `json:"smallHit"`
+								Overlaps    []string `json:"overlaps"`
+								BadParts    []string `json:"badParts"`
+								BadGaps     []string `json:"badGaps"`
+								WideBoxes   []string `json:"wideBoxes"`
+								LayoutShift float64  `json:"layoutShift"`
+							}
+							if err := chromedp.Run(ctx,
+								chromedp.Navigate(url),
+								chromedp.Evaluate(`document.activeElement.blur()`, nil),
+								chromedp.Evaluate(`(() => {
 								const visible = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return !e.matches('.skip-link:not(:focus),.swagger-ui__skip-link:not(:focus)') && !e.closest('details:not([open])') && !e.closest('[aria-hidden="true"],[inert],.monaco-aria-container,.monaco-alert,.monaco-status') && r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0' };
 							const describe = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : '');
 								const visibleElements = Array.from(document.body.querySelectorAll('*')).filter(visible);
@@ -226,43 +234,49 @@ func TestBrowserLayoutContract(t *testing.T) {
 								return {width: document.documentElement.scrollWidth, innerWidth, direction: document.documentElement.dir, theme: document.documentElement.dataset.themeMode,
 								overflow: visibleElements.map(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 ? describe(e) + '@' + Math.round(r.left) + ':' + Math.round(r.right) : '' }).filter(Boolean).slice(0, 12), rawText, smallHit, overlaps, badParts, badGaps: badGaps.slice(0, 12), wideBoxes, layoutShift};
 							})()`, &result),
-						); err != nil {
-							t.Fatalf("load layout variant: %v", err)
-						}
-						if path == "/server/docs/graphql" {
-							var ready bool
-							if err := chromedp.Run(ctx, chromedp.Poll(`window.__graphqlExplorerReady === true`, &ready, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(15*time.Second))); err != nil {
-								t.Fatalf("wait for GraphiQL editor readiness: %v", err)
+							); err != nil {
+								t.Fatalf("load layout variant: %v", err)
 							}
-						}
-						if err := chromedp.Run(ctx, chromedp.Evaluate(string(axeSource)+";true", nil)); err != nil {
-							t.Fatalf("inject pinned axe-core: %v", err)
-						}
-						if err := chromedp.Run(ctx, chromedp.Evaluate(`axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}).then(result => { window.__axeViolations = result.violations.map(violation => violation.id + ': ' + violation.nodes.map(node => node.target.join(' ') + ' ' + (node.any || []).map(check => check.data && check.data.fgColor ? 'fg=' + check.data.fgColor + ' bg=' + check.data.bgColor + ' ratio=' + check.data.contrastRatio : '').filter(Boolean).join(' ')).join(', ')); })`, nil)); err != nil {
-							t.Fatalf("run axe-core accessibility checks: %v", err)
-						}
-						var axeReady bool
-						if err := chromedp.Run(ctx, chromedp.Poll(`window.__axeViolations !== undefined`, &axeReady, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(15*time.Second))); err != nil {
-							t.Fatalf("wait for axe-core accessibility checks: %v", err)
-						}
-						var axeViolations []string
-						if err := chromedp.Run(ctx, chromedp.Evaluate(`window.__axeViolations`, &axeViolations)); err != nil {
-							t.Fatalf("read axe-core accessibility violations: %v", err)
-						}
-						if len(axeViolations) > 0 {
-							t.Errorf("WCAG 2.1 AA violations: %s", strings.Join(axeViolations, "; "))
-						}
-						if len(result.RawText) > 0 || len(result.SmallHit) > 0 || len(result.Overlaps) > 0 || len(result.BadParts) > 0 || len(result.BadGaps) > 0 || result.LayoutShift >= 0.1 {
-							t.Errorf("visual/accessibility criteria failed: raw text=%v small hit areas=%v overlaps=%v malformed parts=%v spacing=%v CLS=%.3f", result.RawText, result.SmallHit, result.Overlaps, result.BadParts, result.BadGaps, result.LayoutShift)
-						}
-						wantDirection := "ltr"
-						if language == "ar" {
-							wantDirection = "rtl"
-						}
-						if result.Width > result.InnerWidth || result.Direction != wantDirection || result.Theme != theme {
-							t.Errorf("layout variant failed: width=%d innerWidth=%d direction=%q theme=%q overflowing elements=%v boxes=%v", result.Width, result.InnerWidth, result.Direction, result.Theme, result.Overflow, result.WideBoxes)
-						}
-					})
+							if textZoom {
+								if err := chromedp.Run(ctx, chromedp.Evaluate(`document.documentElement.style.fontSize = '200%'`, nil)); err != nil {
+									t.Fatalf("set 200%% text zoom: %v", err)
+								}
+							}
+							if path == "/server/docs/graphql" {
+								var ready bool
+								if err := chromedp.Run(ctx, chromedp.Poll(`window.__graphqlExplorerReady === true`, &ready, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(15*time.Second))); err != nil {
+									t.Fatalf("wait for GraphiQL editor readiness: %v", err)
+								}
+							}
+							if err := chromedp.Run(ctx, chromedp.Evaluate(string(axeSource)+";true", nil)); err != nil {
+								t.Fatalf("inject pinned axe-core: %v", err)
+							}
+							if err := chromedp.Run(ctx, chromedp.Evaluate(`axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}).then(result => { window.__axeViolations = result.violations.map(violation => violation.id + ': ' + violation.nodes.map(node => node.target.join(' ') + ' ' + (node.any || []).map(check => check.data && check.data.fgColor ? 'fg=' + check.data.fgColor + ' bg=' + check.data.bgColor + ' ratio=' + check.data.contrastRatio : '').filter(Boolean).join(' ')).join(', ')); })`, nil)); err != nil {
+								t.Fatalf("run axe-core accessibility checks: %v", err)
+							}
+							var axeReady bool
+							if err := chromedp.Run(ctx, chromedp.Poll(`window.__axeViolations !== undefined`, &axeReady, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(15*time.Second))); err != nil {
+								t.Fatalf("wait for axe-core accessibility checks: %v", err)
+							}
+							var axeViolations []string
+							if err := chromedp.Run(ctx, chromedp.Evaluate(`window.__axeViolations`, &axeViolations)); err != nil {
+								t.Fatalf("read axe-core accessibility violations: %v", err)
+							}
+							if len(axeViolations) > 0 {
+								t.Errorf("WCAG 2.1 AA violations: %s", strings.Join(axeViolations, "; "))
+							}
+							if len(result.RawText) > 0 || len(result.SmallHit) > 0 || len(result.Overlaps) > 0 || len(result.BadParts) > 0 || len(result.BadGaps) > 0 || result.LayoutShift >= 0.1 {
+								t.Errorf("visual/accessibility criteria failed: raw text=%v small hit areas=%v overlaps=%v malformed parts=%v spacing=%v CLS=%.3f", result.RawText, result.SmallHit, result.Overlaps, result.BadParts, result.BadGaps, result.LayoutShift)
+							}
+							wantDirection := "ltr"
+							if language == "ar" {
+								wantDirection = "rtl"
+							}
+							if result.Width > result.InnerWidth || result.Direction != wantDirection || result.Theme != theme {
+								t.Errorf("layout variant failed: width=%d innerWidth=%d direction=%q theme=%q overflowing elements=%v boxes=%v", result.Width, result.InnerWidth, result.Direction, result.Theme, result.Overflow, result.WideBoxes)
+							}
+						})
+					}
 				}
 			}
 		}

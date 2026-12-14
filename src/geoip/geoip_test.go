@@ -2,6 +2,7 @@ package geoip
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -102,6 +103,26 @@ func TestValidateGeoIPDatabaseRequiresExactSourceType(t *testing.T) {
 	}
 	if err := validateGeoIPDatabase(invalidPath, countryFile); err == nil {
 		t.Fatal("validateGeoIPDatabase accepted a noncanonical country database type")
+	}
+}
+
+func TestLoadDatabasesRejectsNoncanonicalExistingDatabase(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, countryFile)
+	if err := os.WriteFile(path, buildMMDBWithRecord("Country (compat=Other)", map[string]string{"country.iso_code": "US"}), 0600); err != nil {
+		t.Fatalf("write noncanonical country fixture: %v", err)
+	}
+
+	lookup := NewLookup(&GeoIPConfig{Dir: dir, Country: true})
+	if err := lookup.LoadDatabases(); err != nil {
+		t.Fatalf("LoadDatabases should fail open for noncanonical data: %v", err)
+	}
+	defer lookup.Close()
+	if lookup.IsLoaded() {
+		t.Fatal("lookup loaded a database with a noncanonical source type")
+	}
+	if got := lookup.DatabaseHealth()["country"]; got != "degraded" {
+		t.Fatalf("country health = %q, want degraded", got)
 	}
 }
 
@@ -240,6 +261,50 @@ func TestInstallValidatedDatabasePreservesPreviousFileOnInvalidStage(t *testing.
 	}
 	if string(after) != string(before) {
 		t.Fatal("invalid staged data replaced the last-good database")
+	}
+}
+
+func TestInstallValidatedDatabaseAtomicallyReplacesExistingFile(t *testing.T) {
+	dir := t.TempDir()
+	livePath := writeRecordMMDB(t, dir, countryFile, "country", map[string]string{"country.iso_code": "US"})
+	stagePath := writeRecordMMDB(t, dir, ".geoip-update-new", "country", map[string]string{"country.iso_code": "CA"})
+
+	reader, err := installValidatedDatabase(stagePath, livePath)
+	if err != nil {
+		t.Fatalf("installValidatedDatabase: %v", err)
+	}
+	defer reader.Close()
+	if got := reader.LookupCountry(net.ParseIP("8.8.8.8")); got != "CA" {
+		t.Fatalf("replacement country = %q, want CA", got)
+	}
+	if _, err := os.Stat(stagePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("staged file still exists after replacement: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read replacement directory: %v", err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".geoip-previous-") {
+			t.Fatalf("rollback copy remains after successful replacement: %s", entry.Name())
+		}
+	}
+}
+
+func TestInstallValidatedDatabaseRequiresSameDirectory(t *testing.T) {
+	root := t.TempDir()
+	liveDir := filepath.Join(root, "live")
+	stageDir := filepath.Join(root, "stage")
+	if err := os.MkdirAll(liveDir, 0700); err != nil {
+		t.Fatalf("create live directory: %v", err)
+	}
+	if err := os.MkdirAll(stageDir, 0700); err != nil {
+		t.Fatalf("create stage directory: %v", err)
+	}
+	livePath := writeRecordMMDB(t, liveDir, countryFile, "country", map[string]string{"country.iso_code": "US"})
+	stagePath := writeRecordMMDB(t, stageDir, ".geoip-update-new", "country", map[string]string{"country.iso_code": "CA"})
+	if _, err := installValidatedDatabase(stagePath, livePath); err == nil {
+		t.Fatal("installValidatedDatabase accepted a staging file in another directory")
 	}
 }
 
@@ -549,13 +614,16 @@ func (e mmdbEnc) mapOf(pairs ...[]byte) []byte {
 
 // buildMMDBMeta encodes the metadata section for an MMDB file.
 func buildMMDBMeta(e mmdbEnc, dbType string, nodeCount uint32) []byte {
+	ipVersion := uint16(4)
 	switch dbType {
 	case "asn":
 		dbType = "ASN (compat=GeoLite2-ASN)"
 	case "country":
 		dbType = "Country (compat=GeoLite2-Country)"
 	case "city":
-		dbType = "DBIP-Location (compat=City)"
+		dbType = "city ipv4"
+	case "city ipv6":
+		ipVersion = 6
 	}
 	return e.mapOf(
 		e.str("binary_format_major_version"), e.uint16(2),
@@ -563,7 +631,7 @@ func buildMMDBMeta(e mmdbEnc, dbType string, nodeCount uint32) []byte {
 		e.str("build_epoch"), e.uint64(uint64(time.Now().Unix())),
 		e.str("database_type"), e.str(dbType),
 		e.str("description"), e.emptyMap(),
-		e.str("ip_version"), e.uint16(4),
+		e.str("ip_version"), e.uint16(ipVersion),
 		e.str("languages"), e.emptySlice(),
 		e.str("node_count"), e.uint32(nodeCount),
 		e.str("record_size"), e.uint16(24),
@@ -653,7 +721,18 @@ func buildMMDBWithRecord(dbType string, fields map[string]string) []byte {
 func writeTempMMDB(t *testing.T, dir, name string) string {
 	t.Helper()
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, buildMinimalMMDB(), 0600); err != nil {
+	data := buildMinimalMMDB()
+	switch name {
+	case countryFile:
+		data = buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	case asnFile:
+		data = buildMMDBWithRecord("asn", map[string]string{"autonomous_system_number": "1"})
+	case cityIPv4File:
+		data = buildMMDBWithRecord("city ipv4", map[string]string{"city.names.en": "Test City"})
+	case cityIPv6File:
+		data = buildMMDBWithRecord("city ipv6", map[string]string{"city.names.en": "Test City"})
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatalf("writeTempMMDB: %v", err)
 	}
 	return path
@@ -738,6 +817,9 @@ func TestLookupRecordValidIP(t *testing.T) {
 func TestLookupCountryNilRecord(t *testing.T) {
 	dir := t.TempDir()
 	path := writeTempMMDB(t, dir, "user-country.mmdb")
+	if err := os.WriteFile(path, buildMinimalMMDB(), 0600); err != nil {
+		t.Fatalf("write empty database: %v", err)
+	}
 	db, err := openMMDB(path)
 	if err != nil {
 		t.Fatalf("openMMDB: %v", err)

@@ -13,17 +13,20 @@
   <section class="section-card direct-content{{if .Answer.Error}} has-error{{end}}" aria-labelledby="direct-content-heading"{{if eq (printf "%s" .Answer.Type) "word"}} data-live-word-stats aria-live="polite"{{end}}>
     <h2 class="section-card-title" id="direct-content-heading">{{t "common.details"}}</h2>
     {{if .Answer.Error}}
-    <div class="alert alert-danger direct-error" role="alert">
+    <div class="alert alert-error direct-error" role="alert">
       <span class="error-icon">!</span>
       <span class="error-message">{{.Answer.Error}}</span>
     </div>
     {{end}}
     {{if eq (printf "%s" .Answer.Type) "word"}}
-    <label class="form-label" for="word-live-input">{{t "direct.word_input_label"}}</label>
-    <textarea class="form-input" id="word-live-input" data-live-word-input rows="6">{{.InputText}}</textarea>
+    <label class="form-group-label" for="word-live-input">{{t "direct.word_input_label"}}</label>
+    <textarea class="input" id="word-live-input" data-live-word-input data-word-time-seconds="{{t "direct.word_time_seconds"}}" data-word-time-minutes="{{t "direct.word_time_minutes"}}" data-word-unit-characters="{{t "direct.word_unit_characters"}}" rows="6">{{.InputText}}</textarea>
     {{end}}
     {{/* Content is pre-formatted HTML from handlers */}}
     {{.Answer.Content | safeHTML}}
+    {{if eq (printf "%s" .Answer.Type) "word"}}
+    <template id="word-frequency-item-template"><li><strong data-word-name></strong>: <span data-word-count></span></li></template>
+    {{end}}
   </section>
 
   {{/* Source attribution */}}

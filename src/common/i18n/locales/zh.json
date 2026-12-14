@@ -1,4 +1,15 @@
 {
+  "cli": {
+    "running_in_mode_label": "模式",
+    "banner_running_as_label": "运行用户",
+    "banner_listening_label": "监听地址",
+    "banner_smtp_label": "SMTP",
+    "banner_admin_token_label": "令牌",
+    "banner_shown_once": "仅显示一次",
+    "banner_started_label": "启动时间",
+    "banner_onion_label": "Tor",
+    "banner_i2p_label": "I2P"
+  },
   "meta": {
     "language": "zh",
     "name": "Chinese",
@@ -35,6 +46,7 @@
     }
   },
   "common": {
+    "add": "添加",
     "save": "保存",
     "cancel": "取消",
     "delete": "删除",
@@ -109,6 +121,8 @@
     "recovery_code": "恢复代码"
   },
   "search": {
+    "more_results_error": "无法加载更多结果。请使用分页链接继续。",
+    "related_title": "相关搜索",
     "placeholder": "搜索网络...",
     "button": "搜索",
     "results": "结果",
@@ -233,6 +247,9 @@
     "prev_page": "上一页"
   },
   "preferences": {
+    "custom_bang_storage_failed": "此浏览器无法保存自定义快捷搜索。请检查网站存储设置后重试。",
+    "custom_bang_updated": "自定义快捷搜索已更新。",
+    "custom_bang_invalid": "请输入包含 {query} 的有效 HTTP 或 HTTPS URL 模板。",
     "title": "偏好设置",
     "general": "常规",
     "interface": "界面",
@@ -337,7 +354,6 @@
     "custom_css_label": "样式表",
     "custom_css_limit": "最多 64 个字符。自定义 CSS 会包含在偏好设置导出中。",
     "engines_help": "为每个类别选择搜索引擎。本服务器上不可用的服务提供方无法选择。",
-    "engines_order_help": "拖动引擎以更改其优先顺序。",
     "owner_tokens": {
       "heading": "所有者令牌",
       "never": "永不过期",
@@ -1118,14 +1134,27 @@
     "self_healing_attempts": "恢复尝试次数",
     "last_attempt": "上次尝试",
     "next_attempt": "下次尝试",
-    "degraded_reasons": "性能降级原因",
+    "degraded_reasons_title": "性能降级原因",
     "degraded_reason_label": "原因",
-    "degraded_reason": {
+    "degraded_reasons": {
       "server_token_invalid": "服务器操作员令牌无效。",
-      "secrets_unreadable": "无法读取密钥文件。"
+      "secrets_unreadable": "无法读取密钥文件。",
+      "config_conflict": "冲突的旧版配置键已保留。"
     }
   },
   "widgets_ui": {
+    "unavailable": "此小组件当前不可用。",
+    "quicklinks_url": "网站 URL",
+    "quicklinks_storage_error": "此浏览器无法保存链接。请检查网站存储设置后重试。",
+    "quicklinks_invalid": "请输入有效的 HTTP 或 HTTPS URL。",
+    "order_saved": "小组件顺序已保存。",
+    "order_error": "无法保存小组件顺序。当前顺序未更改。",
+    "no_data": "此小组件没有可用数据。",
+    "move_up": "下移小组件",
+    "move_down": "上移小组件",
+    "javascript_required": "小组件需要 JavaScript；即使禁用 JavaScript，搜索表单仍可使用。",
+    "calculator_invalid": "请输入有效的算术表达式。",
+    "calculate": "计算",
     "wikipedia_search_placeholder": "搜索 Wikipedia...",
     "wikipedia_enter_topic": "输入要搜索的主题",
     "wikipedia_read_more": "阅读更多",
@@ -1728,7 +1757,21 @@
     "ccpa_opt_out_description": "根据《加州消费者隐私法》(CCPA)，您可以选择不出售您的个人信息。您的选择会保存在此设备上。",
     "ccpa_opt_out_status_active": "您已在此设备上选择不出售您的个人信息。",
     "ccpa_opt_out_button": "请勿出售我的个人信息",
-    "ccpa_opt_in_button": "允许出售我的个人信息"
+    "ccpa_opt_in_button": "允许出售我的个人信息",
+    "cookies": {
+      "essential": "网站正常运行所必需，包括所有者 Cookie、安全令牌以及您的同意选择。",
+      "preferences": "它们会记住主题、语言、单位、字体大小和界面偏好等设置。",
+      "analytics": "它们帮助我们了解访客如何使用此网站。",
+      "analytics_suffix_not_sold": "分析数据经过匿名化处理，仅用于了解和改进服务，绝不出售。",
+      "analytics_suffix_sold": "分析数据可能按本政策所述与第三方合作伙伴共享或出售。"
+    },
+    "consent": {
+      "message": "必要 Cookie 始终启用。可选的偏好设置和分析 Cookie 在您接受前保持关闭。",
+      "policy_label": "隐私政策",
+      "accept": "接受",
+      "decline": "拒绝",
+      "preferences": "偏好设置"
+    }
   },
   "terms": {
     "last_updated": "最后更新：{date}",
@@ -2381,6 +2424,7 @@
     "report_privacy_link": "提交隐私请求"
   },
   "pwa": {
+    "offline_message": "您当前处于离线状态。网站没有响应。",
     "update_available": "有新版本可用",
     "update_now": "立即更新",
     "update_later": "稍后",
@@ -2485,7 +2529,7 @@
       },
       "database_recovered": {
         "subject": "数据库已恢复 - {app_name}",
-        "body": "远程数据库已恢复连接，本地镜像已同步。\n\n中断时长：{duration}\n重放的本地写入：{replayed_writes}\n以远程数据库为准的冲突：{conflicts}\n\n{app_name}\n{app_url}"
+        "body": "远程数据库已恢复连接，本地镜像已同步。\n\n问题开始：{since}\n中断时长：{duration}\n重放的本地写入：{replayed}\n以远程数据库为准的冲突：{conflicts}\n\n{app_name}\n{app_url}"
       },
       "maintenance_recovered": {
         "subject": "服务器已恢复 - {app_name}",
@@ -2509,15 +2553,15 @@
       },
       "ssl_expiring": {
         "subject": "SSL 证书到期 - {app_name}",
-        "body": "SSL 证书即将过期\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n您的 {domain} SSL 证书即将到期。\n\n域名：{domain}\n到期时间：{expires_in}\n有效期：{expiry_date}\n\n请在证书过期之前更新您的证书，以确保不间断的安全连接。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL 证书即将过期\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n您的 {certificate_domain} SSL 证书即将到期。\n\n域名：{certificate_domain}\n到期时间：{expires_in}\n有效期：{expiry_date}\n\n请在证书过期之前更新您的证书，以确保不间断的安全连接。\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewal_failed": {
         "subject": "SSL 续订失败 - {app_name}",
-        "body": "SSL 证书续订失败\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n尝试续订 SSL 证书失败。\n\n域名：{domain}\n错误：{error}\n距到期天数：{days_left}\n下次重试：{next_retry}\n\n请检查您的 DNS-01 质询配置和证书提供商凭据。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL 证书续订失败\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n尝试续订 SSL 证书失败。\n\n域名：{certificate_domain}\n错误：{error}\n距到期天数：{days_left}\n下次重试：{next_retry}\n\n请检查您的 DNS-01 质询配置和证书提供商凭据。\n\n--\n{app_name}\n{app_url}"
       },
       "ssl_renewed": {
         "subject": "SSL 证书续订 - {app_name}",
-        "body": "SSL 证书更新\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n您的 {domain} SSL 证书已成功续订。\n\n域名：{domain}\n有效期至：{valid_until}\n\n您的安全连接将继续而不会中断。\n\n--\n{app_name}\n{app_url}"
+        "body": "SSL 证书更新\n\n来自：{app_name} ({fqdn})\n时间：{timestamp}\n\n您的 {certificate_domain} SSL 证书已成功续订。\n\n域名：{certificate_domain}\n有效期至：{valid_until}\n\n您的安全连接将继续而不会中断。\n\n--\n{app_name}\n{app_url}"
       },
       "startup": {
         "subject": "服务器已启动 - {app_name}",
@@ -3090,6 +3134,7 @@
       "this_cli_is_too_old_the_server_requires_version_0bb5a21eb1cb": "此 CLI 版本过旧；服务器要求 {version} — 请运行 '{binary} --update yes' 进行升级。",
       "binary_is_up_to_date_version_07d482b79a6d": "{binary} 已是最新版本（{version}）。",
       "version_compatibility_c524bc70d483": "{version}（{compatibility}）",
+      "binary_version_736f9c821f81": "{binary}: {version}",
       "binary_version_commit_built_date_b4edb6428fc7": "{binary} {version} ({commit}) 构建于 {date}",
       "failed_to_initialize_client_92c1a0f91f24": "客户端初始化失败",
       "total_total_results_page_page_of_pages_c5da60692f79": "总计：{total} 个结果（第 {page} 页，共 {pages} 页）",
@@ -3697,7 +3742,7 @@
       "backup_check_ok": "正常",
       "backup_check_pgp_keypair_ok": "  PGP 密钥对：正常",
       "backup_check_pgp_keypair_missing": "  PGP 密钥对：此备份中未配置",
-      "help_full": "维护命令：\n\nbackup [file] [--include-ssl] [--include-data] - 创建备份\n                                        可选：包含配置 SSL 文件和数据文件\n                                        默认：{backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - 验证备份而不改动正在使用的数据\n                                        默认：{backup_dir} 中最新的完整备份；若备份已加密，则会提示输入密码\n\nrestore [backup-file]                 - 输入确认后恢复备份\n                                        服务必须已停止；恢复后，CLI 会显示检测到的启动命令。\n                                        重启服务器以应用恢复的配置\n\nupdate [cmd]                          - 管理更新\n  check                               - 检查可用更新\n  yes                                 - 下载并安装更新\n  branch <name>                       - 切换更新分支 (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - 设置应用模式\n  production                          - 正常运行（默认）\n  development                         - 详细日志（调试端点需要 debug 标志）\n\nsetup                                 - 重置服务器配置（仅首次启动或 root 用户）\n\npgp <action>                          - 管理 PGP 密钥对（运行 'pgp help' 查看详情）\n\nsecurity list|show|export|update       - 管理协调披露报告\n\nsecret rotate <name>                  - 轮换 installation_secret 或 encryption_key\n\ntoken list|revoke <prefix>            - 列出或撤销 API 令牌\ndata export --owner <prefix> [--output FILE] - 导出一个所有者的数据\ndata delete --owner <prefix> [--yes]   - 删除一个所有者及其资源\n\ncompliance report                     - 打印合规摘要\nemail test [--to ADDRESS] [--dry-run]  - 发送或预览邮件模板\nscheduler list|show|run|enable|disable|history - 管理计划任务\ntor <action>                           - 管理 Tor 隐藏服务\n\n示例：\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
+      "help_full": "维护命令：\n\nbackup [file] [--include-ssl] [--include-data] - 创建备份\n                                        可选：包含配置 SSL 文件和数据文件\n                                        默认：{backup_dir}/{binary}_backup_YYYY-MM-DD_HHMMSS.tar.gz\nbackup test [file]                    - 验证备份而不改动正在使用的数据\n                                        默认：{backup_dir} 中最新的完整备份；若备份已加密，则会提示输入密码\n\nrestore [backup-file]                 - 输入确认后恢复备份\n                                        服务必须已停止；恢复后，CLI 会显示检测到的启动命令。\n                                        重启服务器以应用恢复的配置\n\nupdate [cmd]                          - 管理更新\n  check                               - 检查可用更新\n  yes                                 - 下载并安装更新\n  branch <name>                       - 切换更新分支 (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nmode <mode>                           - 设置应用模式\n  production                          - 正常运行（默认）\n  development                         - 详细日志（调试端点需要 debug 标志）\n\nsetup                                 - 重置服务器配置（仅首次启动或 root 用户）\n\npgp <action>                          - 管理 PGP 密钥对（运行 'pgp help' 查看详情）\n\nsecurity list|show|export|update       - 管理协调披露报告\n\nsecret rotate <name>                  - 轮换 installation_secret 或 encryption_key\n\ntoken list|revoke <prefix>            - 列出或撤销 API 令牌\ndata export --owner <prefix> [--output FILE] - 导出一个所有者的数据\ndata delete --owner <prefix> [--yes]   - 删除一个所有者及其资源\n\ncompliance report                     - 打印合规摘要\nemail test [--to ADDRESS] [--dry-run]  - 发送或预览邮件模板\nscheduler list|show|run|enable|disable|history - 管理计划任务\ntor <action>                           - 管理 Tor 隐藏服务\nconfig show                              - Print the merged configuration with the layer that supplied each key; secret values are shown as ********\n\n示例：\n  {binary} --maintenance backup\n  {binary} --maintenance backup --include-ssl --include-data\n  {binary} --maintenance backup /path/to/backup.tar.gz\n  {binary} --maintenance restore /path/to/backup.tar.gz\n  {binary} --maintenance update check\n  {binary} --maintenance update yes\n  {binary} --maintenance mode development\n  {binary} --maintenance setup\n  {binary} --maintenance backup test",
       "data_owner_prefix_required": "必须提供所有者令牌前缀",
       "owner_prefix_ambiguous": "所有者令牌前缀不明确",
       "owner_prefix_not_found": "没有所有者令牌与提供的前缀匹配",
@@ -3814,7 +3859,7 @@
       "failed_create_system_user": "创建系统服务帐户失败"
     },
     "help": {
-      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --i2p 启用 I2P eepsite（在应用程序容器中默认启用）\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/search --data /var/lib/search 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/search"
+      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/search --data /var/lib/search 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/search"
     },
     "version": {
       "binary": "{binary} {version}",

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/apimgr/search/src/alert"
+	"github.com/apimgr/search/src/common/banner"
 	"github.com/apimgr/search/src/common/display"
 	"github.com/apimgr/search/src/common/httputil"
 	"github.com/apimgr/search/src/common/i18n"
@@ -37,13 +38,13 @@ var (
 func sharedServer() *Server {
 	sharedServerOnce.Do(func() {
 		cfg := config.DefaultServerConfig()
-		cfg.Server.Scheduler.CatchUpWindow = "1ns"
-		cfg.Server.Scheduler.Tasks.GeoIPUpdate.Enabled = false
-		cfg.Server.Scheduler.Tasks.BlocklistUpdate.Enabled = false
-		cfg.Server.Scheduler.Tasks.CVEUpdate.Enabled = false
-		cfg.Server.Scheduler.Tasks.UpdateCheck.Enabled = false
-		cfg.Server.Scheduler.Tasks.DatabaseCheck.Enabled = false
-		cfg.Server.Scheduler.Tasks.DiskCheck.Enabled = false
+		cfg.Scheduler.CatchUpWindow = "1ns"
+		cfg.Scheduler.GeoIPUpdate.Enabled = false
+		cfg.Scheduler.BlocklistUpdate.Enabled = false
+		cfg.Scheduler.CVEUpdate.Enabled = false
+		cfg.Scheduler.UpdateCheck.Enabled = false
+		cfg.Scheduler.DatabaseCheck.Enabled = false
+		cfg.Scheduler.DiskCheck.Enabled = false
 		cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 		sharedServerInst = NewServer(cfg)
 	})
@@ -130,27 +131,31 @@ func TestGetTerminalWidth(t *testing.T) {
 	}
 }
 
-// TestColorNoColor confirms color() returns plain text when color output is disabled.
-// color() delegates to display.IsColorOutputEnabled(), which reads the shared output state.
+// TestColorNoColor confirms the shared banner renderer omits ANSI color when disabled.
 func TestColorNoColor(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	display.InitOutput("off")
 	t.Cleanup(func() { display.InitOutput("auto") })
-	got := color("\033[32m", "hello")
+	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.Options{Width: 80, TTY: true, Emoji: true, Color: display.IsColorOutputEnabled()})
 	if strings.Contains(got, "\033") {
-		t.Errorf("color() kept ANSI code with color disabled: %q", got)
+		t.Errorf("banner renderer kept ANSI code with color disabled: %q", got)
 	}
 	if !strings.Contains(got, "hello") {
-		t.Errorf("color() = %q, must contain text", got)
+		t.Errorf("banner render = %q, must contain app name", got)
 	}
 }
 
-// TestColorEnabled confirms color() includes the text when colors are forced on.
+// TestColorEnabled confirms the shared banner renderer applies ANSI color when enabled.
 func TestColorEnabled(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	display.InitOutput("on")
 	t.Cleanup(func() { display.InitOutput("auto") })
-	got := color("\033[32m", "hello")
+	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.Options{Width: 80, TTY: true, Emoji: true, Color: true})
+	if !strings.Contains(got, "\033") {
+		t.Errorf("banner render = %q, want ANSI color", got)
+	}
 	if !strings.Contains(got, "hello") {
-		t.Errorf("color() = %q, must contain text", got)
+		t.Errorf("banner render = %q, must contain app name", got)
 	}
 }
 
@@ -266,9 +271,35 @@ func newTestServer(t *testing.T) *Server {
 }
 
 func TestMain(m *testing.M) {
+	tempRoot := os.Getenv("TMPDIR")
+	if tempRoot == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "resolve home directory for server test data: %v\n", err)
+			os.Exit(1)
+		}
+		tempRoot = filepath.Join(home, ".local", "tmp")
+	}
+	tempParent := filepath.Join(tempRoot, config.ProjectOrg, config.InternalName, "runs")
+	if err := os.MkdirAll(tempParent, 0o700); err != nil {
+		fmt.Fprintf(os.Stderr, "create server test data parent: %v\n", err)
+		os.Exit(1)
+	}
+	testDatabaseDir, err := os.MkdirTemp(tempParent, config.InternalName+"-server-tests-")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create server test database directory: %v\n", err)
+		os.Exit(1)
+	}
+	config.SetDatabaseDirOverride(testDatabaseDir)
+
 	code := m.Run()
 	if sharedServerInst != nil && sharedServerInst.metrics != nil {
 		sharedServerInst.metrics.StopMetricsCollection()
+	}
+	config.SetDatabaseDirOverride("")
+	if err := os.RemoveAll(testDatabaseDir); err != nil {
+		fmt.Fprintf(os.Stderr, "remove server test database directory: %v\n", err)
+		code = 1
 	}
 	os.Exit(code)
 }

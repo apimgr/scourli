@@ -10,10 +10,10 @@
       {{ if .CookieConsent.Message }}
       {{ .CookieConsent.Message }}
       {{ else }}
-      {{t "cookie_consent.default_message"}}
+      {{t "privacy.consent.message"}}
       {{ end }}
       {{ if .CookieConsent.PolicyURL }}
-      — <a href="{{ .CookieConsent.PolicyURL }}" class="policy-link">{{t "cookie_consent.learn_more"}}</a>
+      — <a href="{{ .CookieConsent.PolicyURL }}" class="policy-link">{{if .CookieConsent.PolicyText}}{{.CookieConsent.PolicyText}}{{else}}{{t "privacy.consent.policy_label"}}{{end}}</a>
       {{ end }}
     </span>
     <div class="cookie-buttons">
@@ -22,17 +22,17 @@
         <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
         <input type="hidden" name="return_to" value="{{ .RequestPath }}">
         <input type="hidden" name="choice" value="decline">
-        <button type="submit" class="btn btn-secondary btn-sm">{{t "common.decline"}}</button>
+        <button type="submit" class="btn btn-secondary btn-sm">{{if .CookieConsent.DeclineText}}{{.CookieConsent.DeclineText}}{{else}}{{t "privacy.consent.decline"}}{{end}}</button>
       </form>
       <form class="cookie-consent-form" method="post" action="{{ path "/server/consent" }}">
         <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
         <input type="hidden" name="return_to" value="{{ .RequestPath }}">
         <input type="hidden" name="choice" value="accept">
-        <button type="submit" class="btn btn-primary btn-sm">{{t "common.accept"}}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{if .CookieConsent.AcceptText}}{{.CookieConsent.AcceptText}}{{else}}{{t "privacy.consent.accept"}}{{end}}</button>
       </form>
       {{end}}
       {{if .CookieConsent.ShowPreferences}}
-      <button type="button" class="btn btn-secondary btn-sm" data-action="cookie-preferences">{{default "Manage Preferences" .CookieConsent.PreferencesText}}</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-action="cookie-preferences">{{if .CookieConsent.PreferencesText}}{{.CookieConsent.PreferencesText}}{{else}}{{t "privacy.consent.preferences"}}{{end}}</button>
       {{end}}
     </div>
   </div>

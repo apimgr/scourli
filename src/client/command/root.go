@@ -31,6 +31,7 @@ import (
 	"github.com/apimgr/search/src/client/surface"
 	"github.com/apimgr/search/src/client/tui"
 	clientupdate "github.com/apimgr/search/src/client/update"
+	"github.com/apimgr/search/src/common/banner"
 	"github.com/apimgr/search/src/common/display"
 	"github.com/apimgr/search/src/config"
 )
@@ -360,7 +361,8 @@ func runGUI() error {
 	if err := initClient(); err != nil {
 		return fmt.Errorf("%s: %w", localizedCLIText("failed to initialize client"), err)
 	}
-	return gui.Launch(apiClient)
+	lines := printClientStartupBanner()
+	return gui.Launch(apiClient, lines...)
 }
 
 // runTUI launches the TUI interface
@@ -370,7 +372,20 @@ func runTUI() error {
 	if err := initClient(); err != nil {
 		return fmt.Errorf("%s: %w", localizedCLIText("failed to initialize client"), err)
 	}
-	return tui.RunTUIApp(apiClient, clicfg.GetString("tui.theme"), debugMode)
+	lines := printClientStartupBanner()
+	return tui.RunTUIApp(apiClient, clicfg.GetString("tui.theme"), debugMode, lines...)
+}
+
+func printClientStartupBanner() []string {
+	lines := []string{
+		localizedCLITextf("{binary}: {version}", "binary", getBinaryName(), "version", Version),
+		localizedCLITextf("Server: {address}", "address", apiClient.BaseURL),
+	}
+	banner.Print(banner.Banner{Lines: []banner.Line{
+		{Icon: "🚀", Plain: lines[0]},
+		{Icon: "📡", Plain: lines[1]},
+	}})
+	return lines
 }
 
 // runSearch performs a search with the given query
@@ -1220,7 +1235,7 @@ func initConfig() error {
 			clicfg.SetConfigFile(resolvedPath)
 		}
 	} else {
-		// Per AI.md PART 32 line 40579: Config at ~/.config/apimgr/search/cli.yml.
+		// Per AI.md PART 32 "Directory Structure": the client config is stored under the user config directory.
 		configDir, err := path.ConfigDir()
 		if err != nil {
 			return localizedFailure{message: surface.Text("client.init.directories_failed"), cause: errors.Join(ErrConfiguration, err)}
@@ -1230,11 +1245,10 @@ func initConfig() error {
 		clicfg.SetConfigType("yaml")
 	}
 
-	// Per AI.md PART 32 lines 42709-42772: Full cli.yml configuration.
+	// Per AI.md PART 32 "cli.yml Configuration": configure the client defaults.
 	// Server connection defaults.
 	clicfg.SetDefault("server.primary", "")
 	clicfg.SetDefault("update.auto", false)
-	clicfg.SetDefault("update.check_interval", "per_invocation")
 	clicfg.SetDefault("server.api_version", "v1")
 	clicfg.SetDefault("server.timeout", 30)
 	clicfg.SetDefault("server.retry", 3)

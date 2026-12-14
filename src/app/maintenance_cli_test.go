@@ -216,13 +216,24 @@ func TestSchedulerTaskStateAuditUsesCanonicalEventsAndTransitionDetails(t *testi
 }
 
 func TestSchedulerTaskConfigIncludesDatabaseCheck(t *testing.T) {
-	tasks := &config.SchedulerTasksConfig{DatabaseCheck: config.TaskConfig{Enabled: true}}
+	tasks := &config.SchedulerConfig{DatabaseCheck: config.TaskConfig{Enabled: true}}
 	got, err := schedulerTaskConfig(tasks, "database_check")
 	if err != nil {
 		t.Fatalf("schedulerTaskConfig(database_check): %v", err)
 	}
 	if got != &tasks.DatabaseCheck || !got.Enabled {
 		t.Fatalf("database_check config = %#v, want configured DatabaseCheck value %#v", got, tasks.DatabaseCheck)
+	}
+}
+
+func TestSchedulerTaskConfigIncludesPublicIPRefresh(t *testing.T) {
+	tasks := &config.SchedulerConfig{PublicIPRefresh: config.TaskConfig{Enabled: true}}
+	got, err := schedulerTaskConfig(tasks, "public_ip_refresh")
+	if err != nil {
+		t.Fatalf("schedulerTaskConfig(public_ip_refresh): %v", err)
+	}
+	if got != &tasks.PublicIPRefresh || !got.Enabled {
+		t.Fatalf("public_ip_refresh config = %#v, want configured PublicIPRefresh value %#v", got, tasks.PublicIPRefresh)
 	}
 }
 

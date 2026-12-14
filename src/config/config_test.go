@@ -171,7 +171,7 @@ func TestPIDFileConfigAcceptsBooleanAndDefaultsInvalidValues(t *testing.T) {
 }
 
 func TestPrivacyRetentionPeriodSupportsLocalizedValues(t *testing.T) {
-	if got := DefaultServerConfig().Server.Privacy.Retention.PeriodForLanguage("en"); got != "" {
+	if got := DefaultServerConfig().Privacy.Retention.PeriodForLanguage("en"); got != "" {
 		t.Fatalf("default retention period = %q, want empty translated fallback", got)
 	}
 	for _, test := range []struct {
@@ -208,16 +208,16 @@ func TestConfigSecretURLPathDetectsCredentialSources(t *testing.T) {
 		value string
 		want  bool
 	}{
-		{name: "userinfo", path: "server.database.url", value: "postgres://user:pass@db/search", want: true},
-		{name: "password query", path: "server.database.url", value: "postgres://db/search?password=secret", want: true},
+		{name: "userinfo", path: "db.url", value: "postgres://user:pass@db/search", want: true},
+		{name: "password query", path: "db.url", value: "postgres://db/search?password=secret", want: true},
 		{name: "pwd query case insensitive", path: "server.cache.url", value: "redis://cache?PWD=secret", want: true},
 		{name: "token query", path: "server.cache.url", value: "redis://cache?token=secret", want: true},
-		{name: "auth token query", path: "server.database.url", value: "libsql://db?authToken=secret", want: true},
+		{name: "auth token query", path: "db.url", value: "libsql://db?authToken=secret", want: true},
 		{name: "unix socket password", path: "server.cache.url", value: "unix://:secret@/run/valkey.sock", want: true},
 		{name: "unix socket reserved password", path: "server.cache.url", value: "unix://:pa/ss?word#secret@/run/valkey.sock", want: true},
-		{name: "empty credential query", path: "server.database.url", value: "postgres://db/search?password=", want: false},
-		{name: "unrelated URL", path: "server.database.url", value: "postgres://db/search?sslmode=require", want: false},
-		{name: "other setting", path: "server.database.name", value: "postgres://user:pass@db/search", want: false},
+		{name: "empty credential query", path: "db.url", value: "postgres://db/search?password=", want: false},
+		{name: "unrelated URL", path: "db.url", value: "postgres://db/search?sslmode=require", want: false},
+		{name: "other setting", path: "db.name", value: "postgres://user:pass@db/search", want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -246,9 +246,6 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.Server.Mode != "production" {
 		t.Errorf("Server.Mode = %q, want %q", cfg.Server.Mode, "production")
 	}
-	if !cfg.Server.Privacy.HashReportIPs {
-		t.Error("Server.Privacy.HashReportIPs = false, want true by default")
-	}
 	if cfg.Web.Reports.RateLimitPerMinute != 60 || cfg.Web.Reports.RateLimitPerIPBurst != 10 {
 		t.Errorf("browser report rate-limit defaults = %#v, want 60/minute with burst 10", cfg.Web.Reports)
 	}
@@ -259,8 +256,8 @@ func TestDefaultConfig(t *testing.T) {
 	if !databaseNotifications.Enabled || databaseNotifications.Failures != 3 || databaseNotifications.Repeat != "24h" {
 		t.Errorf("database error notification defaults = %#v", databaseNotifications)
 	}
-	if !cfg.Server.Scheduler.Tasks.DatabaseCheck.Enabled || cfg.Server.Scheduler.Tasks.DatabaseCheck.Schedule != "@every 1m" {
-		t.Errorf("database check task defaults = %#v", cfg.Server.Scheduler.Tasks.DatabaseCheck)
+	if !cfg.Scheduler.DatabaseCheck.Enabled || cfg.Scheduler.DatabaseCheck.Schedule != "@every 1m" {
+		t.Errorf("database check task defaults = %#v", cfg.Scheduler.DatabaseCheck)
 	}
 	if !strings.HasPrefix(cfg.Server.Token, "adm_") || len(strings.TrimPrefix(cfg.Server.Token, "adm_")) != 32 {
 		t.Errorf("Server.Token format = %q, want adm_ plus 32 characters", cfg.Server.Token)
@@ -274,8 +271,8 @@ func TestDefaultConfig(t *testing.T) {
 			t.Errorf("metrics %s token format = %q, want mtr_ plus 32 characters", name, token)
 		}
 	}
-	if cfg.Server.Title != "Search" || cfg.Server.Branding.Title != "Search" {
-		t.Errorf("default app titles = %q / %q, want IDEA.md app_name Search", cfg.Server.Title, cfg.Server.Branding.Title)
+	if cfg.Server.Title != "Search" || cfg.Branding.Title != "Search" {
+		t.Errorf("default app titles = %q / %q, want IDEA.md app_name Search", cfg.Server.Title, cfg.Branding.Title)
 	}
 	if cfg.Web.CSP.FrameSrcExtra != "" {
 		t.Errorf("Web.CSP.FrameSrcExtra = %q, want empty by default", cfg.Web.CSP.FrameSrcExtra)
@@ -299,8 +296,37 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.Server.Pages.Contact.SuccessMessage != "Thank you for your message. We'll respond soon." {
 		t.Errorf("Contact.SuccessMessage = %q, want the AI.md default", cfg.Server.Pages.Contact.SuccessMessage)
 	}
-	if cfg.Server.Privacy.Consent.Policy.Version != "1" {
-		t.Errorf("Privacy.Consent.Policy.Version = %q, want the AI.md default \"1\"", cfg.Server.Privacy.Consent.Policy.Version)
+	if cfg.Privacy.Consent.PolicyVersion != "1" {
+		t.Errorf("Privacy.Consent.PolicyVersion = %q, want the AI.md default \"1\"", cfg.Privacy.Consent.PolicyVersion)
+	}
+}
+
+func TestLoadCanonicalRootBrandingAndSEO(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	contents := "branding:\n  title: Example Search\n  description: Search example\nseo:\n  canonical: https://search.example/\n  twitter_handle: '@example'\nprivacy:\n  cookies:\n    preferences_enabled: false\n"
+	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	loaded, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if loaded.Branding.Title != "Example Search" || loaded.Server.Title != "Example Search" {
+		t.Fatalf("branding title = %q (server alias %q), want Example Search", loaded.Branding.Title, loaded.Server.Title)
+	}
+	if loaded.SEO.Canonical != "https://search.example/" || loaded.SEO.TwitterHandle != "@example" {
+		t.Fatalf("SEO config = %#v, want canonical root seo values", loaded.SEO)
+	}
+	if loaded.Privacy.Cookies.PreferencesEnabled || loaded.Server.Privacy.Cookies.PreferencesEnabled {
+		t.Fatal("root privacy setting was not loaded and synchronized to the compatibility view")
+	}
+	node, err := configNodeFromServer(loaded)
+	if err != nil {
+		t.Fatalf("configNodeFromServer() error = %v", err)
+	}
+	if configPathValue(node, "privacy.cookies.preferences_enabled") == nil || configPathValue(node, "server.privacy") != nil {
+		t.Fatal("configuration serialization did not use the root privacy schema")
 	}
 }
 
@@ -403,7 +429,7 @@ func TestSafeDirPath(t *testing.T) {
 	}
 }
 
-func TestLoadIgnoresAndPreservesUnknownDefinedSectionKeys(t *testing.T) {
+func TestLoadMigratesLegacySectionBeforeReportingUnknownKey(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "server.yml")
 	contents := []byte("server:\n  port: 64580\n  compliance:\n    enabled: true\n")
 	if err := os.WriteFile(configPath, contents, 0o600); err != nil {
@@ -417,7 +443,7 @@ func TestLoadIgnoresAndPreservesUnknownDefinedSectionKeys(t *testing.T) {
 	if _, err := LoadServerConfigFromFile(configPath); err != nil {
 		t.Fatalf("LoadServerConfigFromFile() error = %v, want unknown key to be ignored", err)
 	}
-	if !strings.Contains(logs.String(), "server.compliance.enabled") {
+	if !strings.Contains(logs.String(), "compliance.enabled") || strings.Contains(logs.String(), "server.compliance.enabled") {
 		t.Fatalf("LoadServerConfigFromFile() did not warn about unknown key: %s", logs.String())
 	}
 	retained, err := os.ReadFile(configPath)
@@ -464,8 +490,8 @@ func TestConfigReloadMarksPIDFileChangeAsRestartRequired(t *testing.T) {
 	if !cfg.PendingRestart() {
 		t.Fatal("PID file change did not mark restart as required")
 	}
-	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "server.pidfile" {
-		t.Fatalf("restart settings = %#v, want [server.pidfile]", settings)
+	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "server.pid" {
+		t.Fatalf("restart settings = %#v, want [server.pid]", settings)
 	}
 }
 
@@ -505,7 +531,7 @@ func TestConfigReloadSeparatesTLSListenerAndACMESettings(t *testing.T) {
 func TestConfigReloadKeepsDatabaseSettingsUntilRestart(t *testing.T) {
 	t.Setenv("PORT", "")
 	configPath := filepath.Join(t.TempDir(), "server.yml")
-	if err := os.WriteFile(configPath, []byte("server:\n  port: 64580\n  database:\n    pool:\n      max_open: 10\n"), 0o600); err != nil {
+	if err := os.WriteFile(configPath, []byte("server:\n  port: 64580\ndb:\n  pool:\n      max_open: 10\n"), 0o600); err != nil {
 		t.Fatalf("write initial config: %v", err)
 	}
 	cfg, err := LoadServerConfigFromFile(configPath)
@@ -513,17 +539,17 @@ func TestConfigReloadKeepsDatabaseSettingsUntilRestart(t *testing.T) {
 		t.Fatalf("load initial config: %v", err)
 	}
 	cfg.SetPath(configPath)
-	if err := os.WriteFile(configPath, []byte("server:\n  port: 64580\n  database:\n    pool:\n      max_open: 20\n"), 0o600); err != nil {
+	if err := os.WriteFile(configPath, []byte("server:\n  port: 64580\ndb:\n  pool:\n    max_open: 20\n"), 0o600); err != nil {
 		t.Fatalf("write changed config: %v", err)
 	}
 	if err := cfg.Reload(); err != nil {
 		t.Fatalf("reload config: %v", err)
 	}
-	if cfg.Server.Database.Pool.MaxOpen != 10 || !cfg.PendingRestart() {
-		t.Fatalf("database settings should remain active until restart: max_open=%d pending=%t", cfg.Server.Database.Pool.MaxOpen, cfg.PendingRestart())
+	if cfg.Database.Pool.MaxOpen != 10 || !cfg.PendingRestart() {
+		t.Fatalf("database settings should remain active until restart: max_open=%d pending=%t", cfg.Database.Pool.MaxOpen, cfg.PendingRestart())
 	}
-	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "database." {
-		t.Fatalf("restart settings = %#v, want [database.]", settings)
+	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "db." {
+		t.Fatalf("restart settings = %#v, want [db.]", settings)
 	}
 }
 
@@ -588,23 +614,23 @@ func TestLoadInvalidScalarMapAndListTypesDefaultIndependently(t *testing.T) {
 		{
 			name:    "scalar type",
 			content: "  title: 123\n",
-			key:     "server.branding.title",
+			key:     "branding.title",
 			check: func(got, defaults *ServerConfig) bool {
-				return got.Server.Title == defaults.Server.Title
+				return got.Branding.Title == defaults.Branding.Title
 			},
 		},
 		{
 			name:    "mapping type",
 			content: "  cache: false\n",
-			key:     "server.cache",
+			key:     "cache",
 			check: func(got, defaults *ServerConfig) bool {
 				return got.Server.Cache == defaults.Server.Cache
 			},
 		},
 		{
 			name:    "list type",
-			content: "  cors:\n    allowed_origins: https://example.test\n",
-			key:     "server.cors.allowed_origins",
+			content: "  cors:\n    - https://example.test\n",
+			key:     "web.cors",
 			check: func(got, defaults *ServerConfig) bool {
 				if len(got.Server.CORS.AllowedOrigins) != len(defaults.Server.CORS.AllowedOrigins) {
 					return false
@@ -645,6 +671,41 @@ func TestLoadInvalidScalarMapAndListTypesDefaultIndependently(t *testing.T) {
 				t.Errorf("invalid value warning lacks key or source provenance: %s", logs.String())
 			}
 		})
+	}
+}
+
+func TestLoadInvalidPrivacyValuesFallBackIndependently(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	contents := []byte("privacy:\n  consent:\n    policy_url: javascript:alert(1)\n    policy_version: \"bad version\"\n    buttons_accept: \"" + strings.Repeat("x", 41) + "\"\n    message: valid message\n")
+	if err := os.WriteFile(configPath, contents, 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	var logs bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+
+	loaded, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	defaults := DefaultServerConfig()
+	if loaded.Privacy.Consent.PolicyURL != defaults.Privacy.Consent.PolicyURL {
+		t.Errorf("invalid policy_url = %q, want default %q", loaded.Privacy.Consent.PolicyURL, defaults.Privacy.Consent.PolicyURL)
+	}
+	if loaded.Privacy.Consent.PolicyVersion != defaults.Privacy.Consent.PolicyVersion {
+		t.Errorf("invalid policy_version = %q, want default %q", loaded.Privacy.Consent.PolicyVersion, defaults.Privacy.Consent.PolicyVersion)
+	}
+	if loaded.Privacy.Consent.ButtonsAccept != defaults.Privacy.Consent.ButtonsAccept {
+		t.Errorf("invalid buttons_accept = %q, want default %q", loaded.Privacy.Consent.ButtonsAccept, defaults.Privacy.Consent.ButtonsAccept)
+	}
+	if loaded.Privacy.Consent.Message != "valid message" {
+		t.Errorf("valid sibling message = %q, want valid message", loaded.Privacy.Consent.Message)
+	}
+	for _, key := range []string{"privacy.consent.policy_url", "privacy.consent.policy_version", "privacy.consent.buttons_accept"} {
+		if !strings.Contains(logs.String(), key) {
+			t.Errorf("missing invalid value warning for %s: %s", key, logs.String())
+		}
 	}
 }
 
@@ -778,7 +839,7 @@ func TestLoadInvalidYAMLBooleanUsesConfiguredDefaultAndWarnsOnce(t *testing.T) {
 	if count := strings.Count(logs.String(), "invalid configuration value; using default"); count != 1 {
 		t.Fatalf("invalid boolean warnings = %d, want one: %s", count, logs.String())
 	}
-	if !strings.Contains(logs.String(), "server.ssl.enabled") || !strings.Contains(logs.String(), configPath) {
+	if !strings.Contains(logs.String(), "ssl.enabled") || !strings.Contains(logs.String(), configPath) {
 		t.Fatalf("invalid boolean warning lacks key or source file provenance: %s", logs.String())
 	}
 }
@@ -849,7 +910,7 @@ func TestConfigSaveAndLoadFile(t *testing.T) {
 	// Create and save config
 	cfg := DefaultServerConfig()
 	cfg.Server.Port = 9999
-	cfg.Server.Branding.Title = "TestInstance"
+	cfg.Branding.Title = "TestInstance"
 
 	err = cfg.SaveServerConfigToFile(configPath)
 	if err != nil {
@@ -955,10 +1016,10 @@ func TestDatabaseTokenEnvironmentSeedIsSavedOnlyInSecretsFile(t *testing.T) {
 		DatabaseHost:  "db.example.test",
 		DatabaseToken: "database-token-test-value",
 	})
-	if cfg.Server.Database.Driver != "libsql" || cfg.Server.Database.URL != "libsql://db.example.test" {
+	if cfg.Database.Driver != "libsql" || cfg.Database.URL != "libsql://db.example.test" {
 		t.Fatal("database first-run connection was not seeded from DB_TYPE and DB_HOST")
 	}
-	if cfg.Server.Database.Token == "" {
+	if cfg.Database.Token == "" {
 		t.Fatal("database token was not seeded from DB_TOKEN")
 	}
 	if err := cfg.SaveServerConfigToFile(configPath); err != nil {
@@ -980,27 +1041,71 @@ func TestDatabaseTokenEnvironmentSeedIsSavedOnlyInSecretsFile(t *testing.T) {
 	}
 }
 
+func TestDatabasePasswordEnvironmentSeedIsSavedOnlyInSecretsFile(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	cfg := DefaultServerConfig()
+	cfg.ApplyEnv(&EnvConfig{
+		DatabaseType: "postgres", DatabaseHost: "db.example.test", DatabasePort: "55432",
+		DatabaseName: "searchdb", DatabaseUser: "searchuser", DatabasePassword: "database-password-test-value",
+	})
+	if err := cfg.SaveServerConfigToFile(configPath); err != nil {
+		t.Fatalf("SaveServerConfigToFile(): %v", err)
+	}
+	mainConfig, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretsConfig, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "secrets.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(mainConfig), "database-password-test-value") {
+		t.Fatal("DB_PASSWORD was written to server.yml")
+	}
+	if !strings.Contains(string(secretsConfig), "database-password-test-value") {
+		t.Fatal("DB_PASSWORD was not written to secrets.yml")
+	}
+}
+
 func TestDatabaseInitEnvironmentPrecedence(t *testing.T) {
 	t.Run("full URL wins while token still applies", func(t *testing.T) {
 		cfg := DefaultServerConfig()
 		cfg.ApplyEnv(&EnvConfig{
-			DatabaseType:  "sqlite",
-			DatabaseHost:  "/ignored/server.db",
-			DatabaseToken: "database-token-test-value",
-			DatabaseURL:   "libsql://url.example.test",
+			DatabaseType:     "sqlite",
+			DatabaseHost:     "/ignored/server.db",
+			DatabasePort:     "55432",
+			DatabaseName:     "ignored",
+			DatabaseUser:     "ignored",
+			DatabasePassword: "ignored-secret",
+			DatabaseToken:    "database-token-test-value",
+			DatabaseURL:      "libsql://url.example.test",
 		})
-		if cfg.Server.Database.Driver != "libsql" || cfg.Server.Database.URL != "libsql://url.example.test" {
+		if cfg.Database.Driver != "libsql" || cfg.Database.URL != "libsql://url.example.test" {
 			t.Fatal("DATABASE_URL did not override DB_TYPE and DB_HOST")
 		}
-		if cfg.Server.Database.Token == "" {
+		if cfg.Database.Token == "" {
 			t.Fatal("DB_TOKEN did not apply alongside DATABASE_URL")
+		}
+		if cfg.Database.Port != "" || cfg.Database.Name != "" || cfg.Database.Username != "" || cfg.Database.Password != "" {
+			t.Fatalf("separate database fields were not ignored when DATABASE_URL is set: %#v", cfg.Database)
+		}
+	})
+
+	t.Run("remote separate fields are preserved", func(t *testing.T) {
+		cfg := DefaultServerConfig()
+		cfg.ApplyEnv(&EnvConfig{
+			DatabaseType: "postgres", DatabaseHost: "db.example.test", DatabasePort: "55432",
+			DatabaseName: "searchdb", DatabaseUser: "searchuser", DatabasePassword: "password-value",
+		})
+		if cfg.Database.Driver != "postgres" || cfg.Database.URL != "" || cfg.Database.Host != "db.example.test" || cfg.Database.Port != "55432" || cfg.Database.Name != "searchdb" || cfg.Database.Username != "searchuser" || cfg.Database.Password != "password-value" {
+			t.Fatalf("separate PostgreSQL settings = %#v", cfg.Database)
 		}
 	})
 
 	t.Run("absolute path infers SQLite", func(t *testing.T) {
 		cfg := DefaultServerConfig()
 		cfg.ApplyEnv(&EnvConfig{DatabaseHost: "/srv/search/server.db"})
-		if cfg.Server.Database.Driver != "sqlite" || cfg.Server.Database.URL != "file:///srv/search/server.db" {
+		if cfg.Database.Driver != "sqlite" || cfg.Database.URL != "file:///srv/search/server.db" {
 			t.Fatal("absolute DB_HOST was not inferred as SQLite")
 		}
 	})
@@ -1008,7 +1113,7 @@ func TestDatabaseInitEnvironmentPrecedence(t *testing.T) {
 	t.Run("hostname requires DB_TYPE", func(t *testing.T) {
 		cfg := DefaultServerConfig()
 		cfg.ApplyEnv(&EnvConfig{DatabaseHost: "db.example.test"})
-		if cfg.Server.Database.Driver != "invalid-url" || cfg.Server.Database.URL != "invalid://database-type-required" {
+		if cfg.Database.Driver != "invalid-url" || cfg.Database.URL != "invalid://database-type-required" {
 			t.Fatal("hostname DB_HOST silently fell back without DB_TYPE")
 		}
 	})
@@ -1039,6 +1144,21 @@ func TestSOCKS5ProxyChainCredentialsAreSavedOnlyInSecretsFile(t *testing.T) {
 	if strings.Contains(string(mainConfig), "hop-user") || strings.Contains(string(mainConfig), "hop-password") {
 		t.Fatal("proxy hop credentials were written to server.yml")
 	}
+	var mainNode, secretNode yaml.Node
+	if err := yaml.Unmarshal(mainConfig, &mainNode); err != nil {
+		t.Fatalf("decode server.yml: %v", err)
+	}
+	if err := yaml.Unmarshal(secretsConfig, &secretNode); err != nil {
+		t.Fatalf("decode secrets.yml: %v", err)
+	}
+	mainHops := configPathValue(&mainNode, "proxy.chains.research.hops")
+	if mainHops == nil || mainHops.Kind != yaml.SequenceNode || mappingValue(mainHops.Content[0], "address") == nil || mappingValue(mainHops.Content[0], "username") != nil || mappingValue(mainHops.Content[0], "password") != nil {
+		t.Fatalf("server.yml did not keep the chain address while excluding credentials: %#v", mainHops)
+	}
+	secretHops := configPathValue(&secretNode, "proxy.chains.research.hops")
+	if secretHops == nil || secretHops.Kind != yaml.SequenceNode || mappingValue(secretHops.Content[0], "username") == nil || mappingValue(secretHops.Content[0], "password") == nil {
+		t.Fatalf("secrets.yml did not keep hop credentials at canonical paths: %#v", secretHops)
+	}
 	if !strings.Contains(string(secretsConfig), "hop-user") || !strings.Contains(string(secretsConfig), "hop-password") {
 		t.Fatal("proxy hop credentials were not written to secrets.yml")
 	}
@@ -1051,6 +1171,30 @@ func TestSOCKS5ProxyChainCredentialsAreSavedOnlyInSecretsFile(t *testing.T) {
 	}
 	if loaded.Engines["google"].ProxyChain != "research" {
 		t.Fatalf("engine proxy chain = %q, want research", loaded.Engines["google"].ProxyChain)
+	}
+	chain := loaded.Server.ProxyChains["research"]
+	chain.Hops[0].Username = "updated-user"
+	loaded.Server.ProxyChains["research"] = chain
+	if err := loaded.SaveServerConfigToFile(configPath); err != nil {
+		t.Fatalf("save updated proxy hop credentials: %v", err)
+	}
+	mainConfig, err = os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretsConfig, err = os.ReadFile(filepath.Join(filepath.Dir(configPath), "secrets.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(mainConfig), "updated-user") || !strings.Contains(string(secretsConfig), "updated-user") {
+		t.Fatal("updated proxy hop username was not persisted only in secrets.yml")
+	}
+	updated, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("reload updated proxy hop credentials: %v", err)
+	}
+	if updated.Server.ProxyChains["research"].Hops[0].Username != "updated-user" || updated.Server.ProxyChains["research"].Hops[0].Address != "proxy.example:1080" {
+		t.Fatalf("updated canonical chain did not merge addresses and secrets: %#v", updated.Server.ProxyChains["research"])
 	}
 }
 
@@ -1206,8 +1350,8 @@ func TestConfigApplyEnv(t *testing.T) {
 	if cfg.Server.Title != "TestApp" {
 		t.Errorf("After ApplyEnv, Server.Title = %q, want TestApp", cfg.Server.Title)
 	}
-	if cfg.Server.Database.Driver != "sqlite" || cfg.Server.Database.URL != "file:/tmp/search-test.db" {
-		t.Errorf("database settings after ApplyEnv = %#v, want sqlite and first-run URL", cfg.Server.Database)
+	if cfg.Database.Driver != "sqlite" || cfg.Database.URL != "file:/tmp/search-test.db" {
+		t.Errorf("database settings after ApplyEnv = %#v, want sqlite and first-run URL", cfg.Database)
 	}
 	if cfg.Server.Cache.Type != "valkey" || cfg.Server.Cache.URL != "valkey://cache.example.com:6379" {
 		t.Errorf("cache settings after ApplyEnv = %#v, want valkey and first-run URL", cfg.Server.Cache)
@@ -1557,6 +1701,7 @@ func TestConfigReload(t *testing.T) {
 
 func TestConfigWatcherReloadsWhenBrandingAssetsChange(t *testing.T) {
 	tmpDir := t.TempDir()
+	t.Setenv("DATA_DIR", tmpDir)
 	configPath := filepath.Join(tmpDir, "server.yml")
 	cfg := DefaultServerConfig()
 	if err := cfg.SaveServerConfigToFile(configPath); err != nil {
@@ -2198,11 +2343,11 @@ func TestApplyEnvComprehensive(t *testing.T) {
 	if cfg.Server.Title != "TestInstance" {
 		t.Errorf("Title not applied, got %q", cfg.Server.Title)
 	}
-	if cfg.Server.Branding.Tagline != "Test tagline" {
-		t.Errorf("Tagline not applied, got %q", cfg.Server.Branding.Tagline)
+	if cfg.Branding.Tagline != "Test tagline" {
+		t.Errorf("Tagline not applied, got %q", cfg.Branding.Tagline)
 	}
-	if cfg.Server.Database.Driver != "sqlite" || cfg.Server.Database.URL != "file:/data/db/server.db" {
-		t.Errorf("Database settings not applied, got %#v", cfg.Server.Database)
+	if cfg.Database.Driver != "sqlite" || cfg.Database.URL != "file:/data/db/server.db" {
+		t.Errorf("Database settings not applied, got %#v", cfg.Database)
 	}
 	if cfg.Server.Cache.Type != "redis" || cfg.Server.Cache.URL != "redis://cache.example.com:6379" {
 		t.Errorf("Cache settings not applied, got %#v", cfg.Server.Cache)
@@ -2274,11 +2419,6 @@ func TestI2PEnabledDefaultsAndOverrides(t *testing.T) {
 	cfg.ApplyEnv(&EnvConfig{I2PEnabled: "true"})
 	if !cfg.I2PEnabled() {
 		t.Fatal("first-run I2P_ENABLED=true must seed the enabled setting")
-	}
-	flagOverride := false
-	cfg.ApplyRuntimeEnv(&EnvConfig{I2PFlagOverride: &flagOverride})
-	if cfg.I2PEnabled() {
-		t.Fatal("--i2p=false must override the saved setting for this start")
 	}
 }
 
@@ -2354,14 +2494,34 @@ func TestI18nConfigDefaults(t *testing.T) {
 func TestSchedulerConfigDefaults(t *testing.T) {
 	cfg := DefaultServerConfig()
 
-	if cfg.Server.Scheduler.Timezone != "America/New_York" {
-		t.Errorf("Scheduler.Timezone = %q, want %q", cfg.Server.Scheduler.Timezone, "America/New_York")
+	if cfg.Scheduler.Timezone != "America/New_York" {
+		t.Errorf("Scheduler.Timezone = %q, want %q", cfg.Scheduler.Timezone, "America/New_York")
 	}
-	if !cfg.Server.Scheduler.Tasks.BackupDaily.Enabled {
-		t.Error("Scheduler.Tasks.BackupDaily.Enabled should be true by default")
+	if !cfg.Scheduler.BackupDaily.Enabled {
+		t.Error("Scheduler.BackupDaily.Enabled should be true by default")
 	}
-	if cfg.Server.Scheduler.Tasks.BackupHourly.Enabled {
-		t.Error("Scheduler.Tasks.BackupHourly.Enabled should be false by default")
+	if cfg.Scheduler.BackupHourly.Enabled {
+		t.Error("Scheduler.BackupHourly.Enabled should be false by default")
+	}
+	if cfg.Scheduler.CVEUpdate.RetryDelay != "5m" {
+		t.Errorf("Scheduler.CVEUpdate.RetryDelay = %q, want 5m", cfg.Scheduler.CVEUpdate.RetryDelay)
+	}
+	if cfg.Scheduler.PublicIPRefresh.Schedule != "@every 12h" || !cfg.Scheduler.PublicIPRefresh.Enabled {
+		t.Errorf("Scheduler.PublicIPRefresh = %#v, want enabled at @every 12h", cfg.Scheduler.PublicIPRefresh)
+	}
+	encoded, err := yaml.Marshal(cfg)
+	if err != nil {
+		t.Fatalf("marshal default config: %v", err)
+	}
+	var node yaml.Node
+	if err := yaml.Unmarshal(encoded, &node); err != nil {
+		t.Fatalf("decode default config YAML: %v", err)
+	}
+	if configPathValue(&node, "scheduler.backup_daily.schedule") == nil {
+		t.Fatal("scheduler task is missing from canonical root scheduler section")
+	}
+	if configPathValue(&node, "server.scheduler") != nil || configPathValue(&node, "scheduler.tasks") != nil {
+		t.Fatal("default config retained legacy scheduler nesting")
 	}
 }
 
@@ -2650,6 +2810,37 @@ func TestInvalidRequestLimitDropInFallsBackToBaseLayer(t *testing.T) {
 	}
 	if got := loaded.Server.Limits.MaxBodySize; got != "20MB" {
 		t.Fatalf("MaxBodySize = %q, want base-layer value %q", got, "20MB")
+	}
+}
+
+func TestInvalidCanonicalRequestLimitDropInFallsBackToBaseLayer(t *testing.T) {
+	directory := t.TempDir()
+	basePath := filepath.Join(directory, "server.yml")
+	if err := os.WriteFile(basePath, []byte("limit:\n  max_body_size: 20MB\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dropInDirectory := filepath.Join(directory, "server.d")
+	if err := os.Mkdir(dropInDirectory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dropInPath := filepath.Join(dropInDirectory, "limits.yml")
+	if err := os.WriteFile(dropInPath, []byte("limit:\n  max_body_size: invalid\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var logs bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	loaded, err := LoadServerConfigFromFile(basePath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if got := loaded.Server.Limits.MaxBodySize; got != "20MB" {
+		t.Fatalf("MaxBodySize = %q, want base-layer value %q", got, "20MB")
+	}
+	if !strings.Contains(logs.String(), "file="+dropInPath) || !strings.Contains(logs.String(), "key=limit.max_body_size") {
+		t.Fatalf("invalid canonical value warning lost source provenance: %s", logs.String())
 	}
 }
 

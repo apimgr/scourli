@@ -47,7 +47,6 @@ func TestEnginePreferenceMaskEncodesCategorySelectionsWithinCookieLimit(t *testi
 		}
 	}
 }
-
 func TestEnginePreferenceMaskPreventsEmptySupportedCategories(t *testing.T) {
 	registry := engine.DefaultRegistry()
 	encoded := encodeEnginePreferenceMask(registry, nil)
@@ -70,34 +69,6 @@ func TestEnginePreferenceMaskPreventsEmptySupportedCategories(t *testing.T) {
 				}
 				break
 			}
-		}
-	}
-}
-
-func TestEnginePreferenceOrderOverridesDefaultPriority(t *testing.T) {
-	registry := engine.DefaultRegistry()
-	defaultOrder := defaultEngineOrder(registry)
-	if len(defaultOrder) < 2 {
-		t.Skip("default registry has fewer than two engines")
-	}
-	wanted := []string{defaultOrder[1].Name(), defaultOrder[0].Name()}
-	for _, item := range defaultOrder[2:] {
-		wanted = append(wanted, item.Name())
-	}
-	encoded := encodeEngineOrder(registry, wanted)
-	if len(encoded) > 64 {
-		t.Fatalf("engine-order cookie is %d bytes, exceeds the 64-byte limit", len(encoded))
-	}
-	order, valid := decodeEngineOrder(encoded, registry)
-	if !valid || len(order) != len(wanted) {
-		t.Fatalf("encoded engine order did not decode: valid=%v order=%v", valid, order)
-	}
-	request := httptest.NewRequest("GET", "/server/preferences", nil)
-	request.AddCookie(&http.Cookie{Name: engineOrderPreferenceCookie, Value: encoded})
-	ordered := orderedPreferenceEngines(registry, request)
-	for index, name := range wanted {
-		if ordered[index].Name() != name {
-			t.Fatalf("engine order[%d]=%q, want %q", index, ordered[index].Name(), name)
 		}
 	}
 }

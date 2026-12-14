@@ -12,7 +12,7 @@
       {{if index .Data "PrimaryRevealed"}}
       <code id="primary-token-value" class="copy-value">{{index .Data "PrimaryRevealedValue"}}</code>
       <p>{{t "preferences.owner_tokens.shown_once"}}</p>
-      <button type="button" class="btn btn-secondary" data-copy-target="primary-token-value">{{t "common.copy"}}</button>
+      <button type="button" class="btn btn-secondary" data-js-copy data-copy-target="primary-token-value" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
       {{else}}
       <code class="copy-value">{{index .Data "ownerPrimaryMasked"}}</code>
       {{end}}
@@ -53,7 +53,7 @@
             {{if .Revealed}}
             <code id="token-value-{{.ID}}" class="copy-value">{{.RevealedValue}}</code>
             <p>{{t "preferences.owner_tokens.shown_once"}}</p>
-            <button type="button" class="btn btn-secondary" data-copy-target="token-value-{{.ID}}">{{t "common.copy"}}</button>
+            <button type="button" class="btn btn-secondary" data-js-copy data-copy-target="token-value-{{.ID}}" data-copied-label="{{t "common.copied"}}" aria-live="polite">{{t "common.copy"}}</button>
             {{else}}
             <code class="copy-value">{{.Masked}}</code>
             {{end}}
@@ -127,22 +127,22 @@
       <h2 class="section-card-title" id="create-token-heading">{{t "preferences.owner_tokens.create_linked"}}</h2>
       <form action="{{ path "/server/preferences/tokens" }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <div class="form-row">
+        <div class="form-grid">
           <div class="form-group">
-            <label for="new-token-name" class="form-label">{{t "preferences.name_label"}}</label>
-            <p class="form-help" id="new-token-name-help">{{t "preferences.owner_tokens.name_help"}}</p>
-            <input id="new-token-name" name="name" maxlength="64" required aria-describedby="new-token-name-help" class="form-input">
+            <label for="new-token-name" class="form-group-label">{{t "preferences.name_label"}}</label>
+            <p class="form-group-help" id="new-token-name-help">{{t "preferences.owner_tokens.name_help"}}</p>
+            <input id="new-token-name" name="name" maxlength="64" required aria-describedby="new-token-name-help" class="input">
           </div>
           <div class="form-group">
-            <label for="new-token-scope" class="form-label">{{t "preferences.owner_tokens.scope_label"}}</label>
-            <select id="new-token-scope" name="scope" class="form-input">
+            <label for="new-token-scope" class="form-group-label">{{t "preferences.owner_tokens.scope_label"}}</label>
+            <select id="new-token-scope" name="scope" class="input">
               <option value="read">{{t "preferences.owner_tokens.scope_read"}}</option>
               <option value="read-write" selected>{{t "preferences.owner_tokens.scope_read_write"}}</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="new-token-expiry" class="form-label">{{t "admin.tokens_page.expires"}}</label>
-            <select id="new-token-expiry" name="expires_at" class="form-input">
+            <label for="new-token-expiry" class="form-group-label">{{t "admin.tokens_page.expires"}}</label>
+            <select id="new-token-expiry" name="expires_at" class="input">
               <option value="never">{{t "admin.tokens_page.never"}}</option>
               <option value="7d">{{t "preferences.owner_tokens.expiry_7d"}}</option>
               <option value="30d">{{t "preferences.owner_tokens.expiry_30d"}}</option>
@@ -211,7 +211,7 @@
       <form action="{{ path "/server/preferences/token/restore" }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <label for="restore-owner-token">{{t "preferences.owner_tokens.primary_token"}}</label>
-        <p class="form-help" id="restore-owner-token-help">{{t "preferences.owner_tokens.restore_description"}}</p>
+        <p class="form-group-help" id="restore-owner-token-help">{{t "preferences.owner_tokens.restore_description"}}</p>
         <input class="input" id="restore-owner-token" name="owner_token" type="password" autocomplete="off" required aria-describedby="restore-owner-token-help">
         <div class="actions"><button class="btn btn-primary" type="submit">{{t "preferences.owner_tokens.restore_owner"}}</button></div>
       </form>

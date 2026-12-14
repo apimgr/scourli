@@ -300,12 +300,12 @@ func TestPrintCompletions(t *testing.T) {
 		},
 		{
 			shell:    "zsh",
-			mustHave: []string{"_arguments", "--service", "--update", "scheduler email tor", "production development debug"},
+			mustHave: []string{"_arguments", "--service", "--update", "scheduler", "email", "tor", "production development debug"},
 		},
 		{
 			// fish uses -l <name> (no leading --) for long option names
 			shell:    "fish",
-			mustHave: []string{"complete", "-l service", "-l update", "scheduler email tor", "production development debug"},
+			mustHave: []string{"complete", "-l service", "-l update", "scheduler", "email", "tor", "production development debug"},
 		},
 		{
 			shell:    "powershell",

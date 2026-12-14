@@ -283,7 +283,7 @@ func TestRenderNoJSSearch_WithResultsAndPagination(t *testing.T) {
 		`name="csrf_token"`,
 		`class="site-header-link theme-button"`,
 		`class="search-form"`,
-		`class="search-input input"`,
+		`class="search-form-input search-input input"`,
 		`class="search-btn btn btn-primary"`,
 		`href="#main-content" class="skip-link"`,
 		`href="#navigation" class="skip-link"`,
@@ -399,7 +399,7 @@ func TestRenderNoJSHome_Basic(t *testing.T) {
 		Lang:      "en",
 		CSRFToken: csrfToken,
 		Homepage: api.HomepageResponse{
-			Title:       "Search home",
+			Title:       "Search",
 			Description: "Homepage description",
 			Actions:     []api.HomepageAction{{ID: "search", Label: "Search now", URL: "/search", Primary: true}},
 			Sections: []api.HomepageSection{{
@@ -431,7 +431,7 @@ func TestRenderNoJSHome_Basic(t *testing.T) {
 	if !strings.Contains(body, `action="/search"`) {
 		t.Error("expected search form action")
 	}
-	for _, value := range []string{"Search home", "Homepage description", "Resources", `id="homepage-action-search" href="/search">Search now</a>`, `id="homepage-item-resources-help" href="/server/help"`} {
+	for _, value := range []string{"Search", "Homepage description", "Resources", `id="homepage-action-search" href="/search">Search now</a>`, `id="homepage-item-resources-help" href="/server/help"`} {
 		if !strings.Contains(body, value) {
 			t.Errorf("no-JS homepage is missing homepage model value %q", value)
 		}
@@ -471,7 +471,7 @@ func TestRenderNoJSHome_TaglineRendered(t *testing.T) {
 	csrfToken := setNoJSTestCSRFSecret(t, s)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
-	s.renderNoJSHome(rec, req, &PageData{Lang: "en", CSRFToken: csrfToken, Homepage: api.HomepageResponse{Title: "search", Description: "Search without JavaScript"}})
+	s.renderNoJSHome(rec, req, &PageData{Lang: "en", CSRFToken: csrfToken, Homepage: api.HomepageResponse{Title: "Search", Description: "Search without JavaScript"}})
 
 	body := rec.Body.String()
 	if !strings.Contains(body, "Search without JavaScript") {

@@ -49,10 +49,22 @@ func SafeDirPath(input string) (string, error) {
 // CLI directory overrides (per AI.md PART 17)
 var (
 	cliOverrides    = make(map[string]string)
+	configDirKeys   = make(map[string]string)
 	cliOverrideMu   sync.RWMutex
 	startedElevated = IsPrivileged()
 	pidFileEnabled  = true
 )
+
+// SetConfigDirectoryValues updates the file-based directory layer. CLI flags
+// and environment variables remain higher precedence in the Get*Dir methods.
+func SetConfigDirectoryValues(data, cache, log, backup string) {
+	cliOverrideMu.Lock()
+	defer cliOverrideMu.Unlock()
+	configDirKeys["data"] = data
+	configDirKeys["cache"] = cache
+	configDirKeys["logs"] = log
+	configDirKeys["backup"] = backup
+}
 
 // StartedElevated reports whether this process began with elevated privileges.
 // This value is captured before any service privilege drop and remains stable
@@ -159,6 +171,12 @@ func getOverride(key string) (string, bool) {
 	defer cliOverrideMu.RUnlock()
 	val, ok := cliOverrides[key]
 	return val, ok
+}
+
+func getConfigDirKey(key string) string {
+	cliOverrideMu.RLock()
+	defer cliOverrideMu.RUnlock()
+	return configDirKeys[key]
 }
 
 // GetOS returns the current operating system
@@ -297,6 +315,9 @@ func GetDataDir() string {
 	if dir := os.Getenv("DATA_DIR"); dir != "" {
 		return dir
 	}
+	if dir := getConfigDirKey("data"); dir != "" {
+		return dir
+	}
 
 	// Container paths (per AI.md PART 4)
 	if IsRunningInContainer() {
@@ -346,6 +367,9 @@ func GetLogDir() string {
 	if dir := os.Getenv("LOG_DIR"); dir != "" {
 		return dir
 	}
+	if dir := getConfigDirKey("logs"); dir != "" {
+		return dir
+	}
 
 	// Container paths (per AI.md PART 4)
 	if IsRunningInContainer() {
@@ -391,6 +415,9 @@ func GetCacheDir() string {
 		return dir
 	}
 	if dir := os.Getenv("CACHE_DIR"); dir != "" {
+		return dir
+	}
+	if dir := getConfigDirKey("cache"); dir != "" {
 		return dir
 	}
 
@@ -439,6 +466,9 @@ func GetBackupDir() string {
 		return dir
 	}
 	if dir := os.Getenv("BACKUP_DIR"); dir != "" {
+		return dir
+	}
+	if dir := getConfigDirKey("backup"); dir != "" {
 		return dir
 	}
 	if IsRunningInContainer() {

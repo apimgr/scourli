@@ -55,6 +55,13 @@ const (
 	certOwnerUser
 )
 
+type certificateCandidate struct {
+	certPath string
+	keyPath  string
+	label    string
+	owner    certOwner
+}
+
 // Manager handles TLS certificate management
 type Manager struct {
 	mu          sync.RWMutex
@@ -70,6 +77,9 @@ type Manager struct {
 	challenge string
 	// Renewal ownership of the active certificate
 	owner certOwner
+	// httpsListenerActive is true when HTTPS is selected by the listener's
+	// port configuration, independently of the ssl.enabled setting.
+	httpsListenerActive bool
 	// For DNS-01 challenges
 	legoClient *lego.Client
 	// For credential decryption
@@ -172,39 +182,7 @@ func validateCertificate(cert tls.Certificate, fqdn string) error {
 // Each candidate must load AND pass validateCertificate before it is accepted.
 // Returns the discovered certificate, its renewal ownership, and whether discovery succeeded.
 func discoverCertificate(sslDir, fqdn string) (tls.Certificate, certOwner, bool) {
-	type candidate struct {
-		certPath string
-		keyPath  string
-		label    string
-		owner    certOwner
-	}
-	candidates := []candidate{
-		{
-			certPath: "/etc/letsencrypt/live/domain/fullchain.pem",
-			keyPath:  "/etc/letsencrypt/live/domain/privkey.pem",
-			label:    "system (certbot literal)",
-			owner:    certOwnerSystem,
-		},
-		{
-			certPath: filepath.Join("/etc/letsencrypt/live", fqdn, "fullchain.pem"),
-			keyPath:  filepath.Join("/etc/letsencrypt/live", fqdn, "privkey.pem"),
-			label:    "system (certbot fqdn)",
-			owner:    certOwnerSystem,
-		},
-		{
-			certPath: filepath.Join(sslDir, "letsencrypt", fqdn, "fullchain.pem"),
-			keyPath:  filepath.Join(sslDir, "letsencrypt", fqdn, "privkey.pem"),
-			label:    "app-managed (letsencrypt)",
-			owner:    certOwnerApp,
-		},
-		{
-			certPath: filepath.Join(sslDir, "local", fqdn, "cert.pem"),
-			keyPath:  filepath.Join(sslDir, "local", fqdn, "key.pem"),
-			label:    "user-managed (local)",
-			owner:    certOwnerUser,
-		},
-	}
-	for _, c := range candidates {
+	for _, c := range certificateCandidates(sslDir, fqdn) {
 		cert, err := tls.LoadX509KeyPair(c.certPath, c.keyPath)
 		if err != nil {
 			continue
@@ -219,6 +197,30 @@ func discoverCertificate(sslDir, fqdn string) (tls.Certificate, certOwner, bool)
 	return tls.Certificate{}, certOwnerApp, false
 }
 
+func certificateCandidates(sslDir, fqdn string) []certificateCandidate {
+	return []certificateCandidate{
+		{certPath: "/etc/letsencrypt/live/domain/fullchain.pem", keyPath: "/etc/letsencrypt/live/domain/privkey.pem", label: "system (certbot literal)", owner: certOwnerSystem},
+		{certPath: filepath.Join("/etc/letsencrypt/live", fqdn, "fullchain.pem"), keyPath: filepath.Join("/etc/letsencrypt/live", fqdn, "privkey.pem"), label: "system (certbot fqdn)", owner: certOwnerSystem},
+		{certPath: filepath.Join(sslDir, "letsencrypt", fqdn, "fullchain.pem"), keyPath: filepath.Join(sslDir, "letsencrypt", fqdn, "privkey.pem"), label: "app-managed (letsencrypt)", owner: certOwnerApp},
+		{certPath: filepath.Join(sslDir, "local", fqdn, "cert.pem"), keyPath: filepath.Join(sslDir, "local", fqdn, "key.pem"), label: "user-managed (local)", owner: certOwnerUser},
+	}
+}
+
+// CertificateSearchPaths returns the certificate/key pairs checked for the current FQDN.
+func (m *Manager) CertificateSearchPaths() []string {
+	if m == nil {
+		return nil
+	}
+	paths := make([]string, 0, 8)
+	if m.config != nil && m.config.CertFile != "" && m.config.KeyFile != "" {
+		paths = append(paths, m.config.CertFile, m.config.KeyFile)
+	}
+	for _, candidate := range certificateCandidates(m.sslDir, m.fqdn) {
+		paths = append(paths, candidate.certPath, candidate.keyPath)
+	}
+	return paths
+}
+
 // NewManagerWithSecret creates a new TLS manager with a secret key for DNS-01 credential decryption
 func NewManagerWithSecret(cfg *config.SSLConfig, dataDir, secretKey string) *Manager {
 	return NewManagerWithSecretAndHost(cfg, dataDir, secretKey, "")
@@ -231,17 +233,28 @@ func NewManagerWithSecretAndHost(cfg *config.SSLConfig, dataDir, secretKey, host
 }
 
 func newManagerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
+	return newManagerWithKeysAndHostAndListener(cfg, dataDir, secretKey, encryptionKey, host, false)
+}
+
+// NewManagerForHTTPSListenerWithKeysAndHost initializes TLS for a listener
+// whose port configuration requires HTTPS even when ssl.enabled is false.
+func NewManagerForHTTPSListenerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
+	return newManagerWithKeysAndHostAndListener(cfg, dataDir, secretKey, encryptionKey, host, true)
+}
+
+func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive bool) *Manager {
 	fqdn := strings.TrimSpace(host)
 	if fqdn == "" {
 		fqdn = GetFQDN(config.ProjectName, mode.IsAppModeDev())
 	}
 	m := &Manager{
-		config:        cfg,
-		dataDir:       dataDir,
-		sslDir:        config.GetSSLDir(),
-		fqdn:          fqdn,
-		secretKey:     secretKey,
-		encryptionKey: encryptionKey,
+		config:              cfg,
+		dataDir:             dataDir,
+		sslDir:              config.GetSSLDir(),
+		fqdn:                fqdn,
+		httpsListenerActive: httpsListenerActive,
+		secretKey:           secretKey,
+		encryptionKey:       encryptionKey,
 	}
 
 	// Normalize the challenge type. AI.md PART 15 supports exactly http-01,
@@ -808,7 +821,7 @@ func (m *Manager) RenewCertificateDNS01(ctx context.Context) error {
 // neither. Certificates monitored but not renewable are logged when expiring so
 // the operator still gets a warning.
 func (m *Manager) RenewIfNeeded(ctx context.Context) error {
-	if m.config == nil || !m.config.Enabled {
+	if m.config == nil || (!m.config.Enabled && !m.httpsListenerActive) {
 		return nil
 	}
 
@@ -907,7 +920,7 @@ func (m *Manager) GetHTTPChallengeHandler(fallback http.Handler) http.Handler {
 
 // IsEnabled returns whether TLS is enabled
 func (m *Manager) IsEnabled() bool {
-	return m.config != nil && m.config.Enabled && m.tlsConfig != nil
+	return m.config != nil && (m.config.Enabled || m.httpsListenerActive) && m.tlsConfig != nil
 }
 
 // ReloadCertificates reloads manual certificates
@@ -1057,7 +1070,7 @@ func (m *Manager) HealthStatus() string {
 		return "disabled"
 	}
 	m.mu.RLock()
-	enabled := m.config != nil && m.config.Enabled
+	enabled := m.config != nil && (m.config.Enabled || m.httpsListenerActive)
 	m.mu.RUnlock()
 	if !enabled {
 		return "disabled"

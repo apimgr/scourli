@@ -319,8 +319,9 @@ func TestRedisCacheStatsStructure(t *testing.T) {
 	}
 }
 
-// Integration tests - these run if REDIS_URL is set
-// Run with: REDIS_URL=redis://localhost:6379 go test -v ./src/cache/
+// Integration tests run when REDIS_URL is set and Redis is reachable.
+// Execute these Go tests inside Docker casjaysdev/go:latest; make test is the
+// standard project gate.
 
 func getTestRedisCache(t *testing.T) *RedisCache {
 	redisURL := strings.TrimSpace(os.Getenv("REDIS_URL"))
