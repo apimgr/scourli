@@ -1365,40 +1365,31 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `server.pages.terms.enabled` | `false` |
 | `server.pidfile` | `true` |
 | `server.port` | `0` |
-| `server.privacy.consent.buttons.accept` | `I Agree` |
-| `server.privacy.consent.buttons.decline` | `Decline` |
-| `server.privacy.consent.default_enabled` | `true` |
-| `server.privacy.consent.message_if_sold` | `In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data may be shared with or sold to third parties as described in our Privacy Policy.` |
-| `server.privacy.consent.message` | `In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data is stored on our servers and is never sold.` |
-| `server.privacy.consent.policy.text` | `Privacy Policy` |
-| `server.privacy.consent.policy.url` | `/server/privacy` |
-| `server.privacy.consent.position` | `bottom` |
-| `server.privacy.consent.preferences_text` | `Manage Preferences` |
-| `server.privacy.consent.show_preferences` | `true` |
-| `server.privacy.consent.show_until_acknowledged` | `true` |
-| `server.privacy.hash_report_ips` | `true` |
-| `server.privacy.cookies.analytics.description_suffix_not_sold` | `Analytics data is anonymized and never sold.` |
-| `server.privacy.cookies.analytics.description_suffix_sold` | `Analytics data may be shared with third parties.` |
-| `server.privacy.cookies.analytics.description` | `Help us understand how visitors use our site to improve the experience.` |
-| `server.privacy.cookies.analytics.enabled` | `true` |
-| `server.privacy.cookies.essential.description` | `Required for the site to function. Includes security tokens (CSRF) and site preferences. These cookies are strictly necessary and cannot be disabled.` |
-| `server.privacy.cookies.essential.enabled` | `true` |
-| `server.privacy.cookies.preferences.description` | `Remember your settings such as theme (dark/light), language, and UI preferences. Disabling will reset to defaults on each visit.` |
-| `server.privacy.cookies.preferences.enabled` | `true` |
-| `server.privacy.data.sharing[0].condition` | `analytics` |
-| `server.privacy.data.sharing[0].data` | `Anonymized: page views, browser type, country` |
-| `server.privacy.data.sharing[0].when` | `Tracking configured (server.tracking.type set) AND user consents` |
-| `server.privacy.data.sharing[1].condition` | `email` |
-| `server.privacy.data.sharing[1].data` | `Email address, message content` |
-| `server.privacy.data.sharing[1].when` | `SMTP configured for sending emails` |
-| `server.privacy.data.sharing[2].condition` | `user_initiated` |
-| `server.privacy.data.sharing[2].data` | `Whatever user chooses to share` |
-| `server.privacy.data.sharing[2].when` | `User explicitly shares content (social buttons, exports)` |
-| `server.privacy.data.sold` | `false` |
-| `server.privacy.data.stored_on_server` | `true` |
-| `server.privacy.retention.deletion_available` | `true` |
-| `server.privacy.retention.export_available` | `true` |
-| `server.privacy.retention.period` | `""` (translated built-in text; may be a scalar or per-language map) |
+| `privacy.consent.buttons_accept` | `I Agree` |
+| `privacy.consent.buttons_decline` | `Decline` |
+| `privacy.consent.message_if_sold` | `In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data may be shared with or sold to third parties as described in our Privacy Policy.` |
+| `privacy.consent.message` | `In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data is stored on our servers and is never sold.` |
+| `privacy.consent.policy_text` | `Privacy Policy` |
+| `privacy.consent.policy_url` | `/server/privacy` |
+| `privacy.consent.preferences_text` | `Manage Preferences` |
+| `privacy.consent.show_preferences` | `true` |
+| `privacy.consent.show_until_acknowledged` | `true` |
+| `privacy.cookies.analytics_enabled` | `true` |
+| `privacy.cookies.preferences_enabled` | `true` |
+| `privacy.data.sharing[0].condition` | `analytics` |
+| `privacy.data.sharing[0].data` | `Anonymized: page views, browser type, country` |
+| `privacy.data.sharing[0].when` | `Tracking configured (tracking.type set) AND user consents` |
+| `privacy.data.sharing[1].condition` | `email` |
+| `privacy.data.sharing[1].data` | `Email address, message content` |
+| `privacy.data.sharing[1].when` | `SMTP configured for sending emails` |
+| `privacy.data.sharing[2].condition` | `user_initiated` |
+| `privacy.data.sharing[2].data` | `Whatever user chooses to share` |
+| `privacy.data.sharing[2].when` | `User explicitly shares content (social buttons, exports)` |
+| `privacy.data.sold` | `false` |
+| `privacy.data.stored_on_server` | `true` |
+| `privacy.retention.deletion_available` | `true` |
+| `privacy.retention.export_available` | `true` |
+| `privacy.retention.period` | `""` (translated built-in text; may be a scalar or per-language map) |
 | `server.rate_limit.global_burst` | `240` |
 | `server.rate_limit.health.requests` | `120` |
 | `server.rate_limit.health.window` | `60` |
@@ -1537,15 +1528,15 @@ Example prompt: Search for recent privacy-preserving search engine projects, the
 | `server.tor.safe_logging` | `true` |
 | `server.tor.use_network` | `false` |
 | `server.tor.virtual_port` | `80` |
-| `server.tracking.id` | `` |
-| `server.tracking.type` | `` |
-| `server.tracking.url` | `` |
+| `tracking.id` | `` |
+| `tracking.type` | `` |
+| `tracking.url` | `` |
 | `server.update.auto_install` | `false` |
 | `server.update.branch` | `stable` |
 | `server.update.defer_days` | `0` |
 | `server.user` | `search` |
-| `server.privacy.consent.message` | default disclosure text |
-| `server.privacy.consent.policy.url` | `/server/privacy` |
+| `privacy.consent.message` | default disclosure text |
+| `privacy.consent.policy_url` | `/server/privacy` |
 | `web.announcements.enabled` | `true` |
 | `web.reports.rate_limit_per_minute` | `60` |
 | `web.reports.rate_limit_per_ip_burst` | `10` |

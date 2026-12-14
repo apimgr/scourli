@@ -249,7 +249,7 @@ results, client addresses, users, or sessions. Queries matching sensitive
 patterns are dropped before they enter the feed. Empty Atom feeds use the
 response-generation time for the required feed-level `updated` element; empty
 RSS feeds omit `lastBuildDate`. Both feeds are always served;
-`server.seo.feed.max_items` controls their entry limit.
+`seo.feed.max_items` controls their entry limit.
 
 Search does not enable WebFinger, OpenID Provider Metadata, Android App Links,
 or Apple app-site-association endpoints. Unknown `/.well-known/*` paths return

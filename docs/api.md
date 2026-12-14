@@ -242,9 +242,9 @@ returned, and each source body is limited to 256 KiB.
 
 The Privacy endpoint mirrors the dynamic policy configuration rather than
 returning rendered page HTML; its API object follows the structured schema
-defined by AI.md PART 12. The HTML page's `branding.content.privacy`
-extension is rendered by the server page renderer, not substituted for this
-structured API object. Its `data` object always contains `summary`
+defined by AI.md PART 12 and includes `extension`, the sanitized,
+language-resolved `branding.content.privacy` HTML or an empty string. Its
+`data` object always contains `summary`
 (`data_stored_on_server`, `data_sold`, `user_control`), `cookies` (`essential`,
 `preferences`, `analytics`, each with `enabled` and `description`), `data`
 (`sold`, `stored_on_server`, `sharing`), `tracking` (`enabled`, `type`,

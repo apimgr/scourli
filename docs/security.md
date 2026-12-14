@@ -240,10 +240,8 @@ handler accepts legacy `application/csp-report` and modern
 `application/reports+json` bodies, returns `204 No Content`, and never echoes
 report fields in its response. CSP security-log entries retain only the
 directive token and a sanitized blocked-URI origin/category; paths, queries,
-fragments, raw bodies, and raw client IP addresses are excluded. By default,
-`server.privacy.hash_report_ips` stores a keyed hash of the client IP in browser
-report log entries; the salt rotates daily so it correlates requests only within
-one UTC day. Setting it to `false` opts into raw client IP logging. All report names
+fragments, and raw bodies are excluded. Security report and audit entries retain
+the full normalized client IP for investigation and abuse prevention. All report names
 share the `web.reports` per-IP token bucket: 60 refill tokens per minute with a
 burst capacity of 10 by default. Bodies larger than 64 KiB are discarded while
 still receiving the required empty 204 response. The limiter uses the shared
