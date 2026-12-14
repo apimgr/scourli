@@ -74,6 +74,7 @@ These endpoints are for clients and operators, not browser navigation:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/v1/server/auth/check` | GET | Validate a bearer token and return its kind; requires `Authorization: Bearer` |
+| `/api/v1/server/healthz.txt` | GET | Health status as flat `key: value` text; also accepts `Accept: text/plain` on the JSON route |
 | `/api/autodiscover` | GET | Machine-readable server metadata (see [Integrations](integrations.md)) |
 
 ## REST API
@@ -422,6 +423,10 @@ endpoint identifies the credential class but does not grant operator access.
 Get server health status. This endpoint is public and also available at
 `/server/healthz`. The root `/healthz` alias is disabled by default and can be
 enabled with `healthz.root.enabled`.
+
+`GET /api/v1/server/healthz.txt` returns the same health data as flat
+`key: value` lines. The JSON route also returns plain text when requested with
+`Accept: text/plain`.
 
 **Response:**
 

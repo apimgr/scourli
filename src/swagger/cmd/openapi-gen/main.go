@@ -23,27 +23,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 	output := flags.String("output", "src/swagger/openapi.json", "path for the generated OpenAPI JSON artifact")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(stdout, "Usage: openapi-gen [-output PATH]")
+			if _, writeErr := fmt.Fprintln(stdout, "Usage: openapi-gen [-output PATH]"); writeErr != nil {
+				return 1
+			}
 			flags.SetOutput(stdout)
 			flags.PrintDefaults()
 			return 0
 		}
-		fmt.Fprintf(stderr, "openapi-gen: %v\nUsage: openapi-gen [-output PATH]\n", err)
+		if _, writeErr := fmt.Fprintf(stderr, "openapi-gen: %v\nUsage: openapi-gen [-output PATH]\n", err); writeErr != nil {
+			return 1
+		}
 		return 2
 	}
 	if flags.NArg() != 0 {
-		fmt.Fprintf(stderr, "openapi-gen: unexpected argument %q\nUsage: openapi-gen [-output PATH]\n", flags.Arg(0))
+		if _, writeErr := fmt.Fprintf(stderr, "openapi-gen: unexpected argument %q\nUsage: openapi-gen [-output PATH]\n", flags.Arg(0)); writeErr != nil {
+			return 1
+		}
 		return 2
 	}
 
 	routes := append(api.CanonicalRouteDefinitions(), server.CanonicalServerRouteDefinitions()...)
 	data, err := swagger.GenerateJSON(config.DefaultServerConfig(), "https://generated.invalid", routes)
 	if err != nil {
-		fmt.Fprintf(stderr, "openapi-gen: generate OpenAPI spec: %v\n", err)
+		if _, writeErr := fmt.Fprintf(stderr, "openapi-gen: generate OpenAPI spec: %v\n", err); writeErr != nil {
+			return 1
+		}
 		return 1
 	}
 	if err := os.WriteFile(*output, data, 0o644); err != nil {
-		fmt.Fprintf(stderr, "openapi-gen: write OpenAPI spec %q: %v\n", *output, err)
+		if _, writeErr := fmt.Fprintf(stderr, "openapi-gen: write OpenAPI spec %q: %v\n", *output, err); writeErr != nil {
+			return 1
+		}
 		return 1
 	}
 	return 0

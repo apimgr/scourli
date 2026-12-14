@@ -64,6 +64,36 @@ func TestRegisteredRoutesAreMountedFromRouteValues(t *testing.T) {
 	}
 }
 
+func TestHealthTextRouteIsIncludedInOpenAPI(t *testing.T) {
+	routes := (&Handler{}).routeDefinitions()
+	spec := swagger.GenerateSpec(config.DefaultServerConfig(), "http://localhost", routes)
+	path := APIPrefix + "/server/healthz.txt"
+	for _, route := range routes {
+		if route.Path != path || route.Method != http.MethodGet {
+			continue
+		}
+		if !route.Listed {
+			t.Fatalf("%s is not marked as an OpenAPI route", path)
+		}
+		operation := spec.Paths[path].Get
+		if operation == nil {
+			t.Fatalf("GET %s is missing from OpenAPI", path)
+		}
+		response, exists := operation.Responses["200"]
+		if !exists {
+			t.Fatalf("GET %s has no 200 response", path)
+		}
+		if _, exists := response.Content["text/plain"]; !exists {
+			t.Fatalf("GET %s has no text/plain response", path)
+		}
+		if _, exists := response.Content["application/json"]; !exists {
+			t.Fatalf("GET %s has no application/json response", path)
+		}
+		return
+	}
+	t.Fatalf("GET %s is missing from the route registry", path)
+}
+
 func TestRegisteredGETRoutesProvideHEADRepresentation(t *testing.T) {
 	handler := NewHandler(config.DefaultServerConfig(), nil, nil)
 	parameter := regexp.MustCompile(`\{[^}]+\}`)
