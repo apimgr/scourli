@@ -201,6 +201,7 @@ their descriptions.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
+| `/api/v1/homepage` | GET | Localized homepage model shared with `/`; returns title, description, badge, lead component, actions, stats, and sections in the standard success envelope |
 | `/api/v1/search/related` | GET | Related searches for a query (`q`) |
 | `/api/v1/instant` | GET | Instant answer for a query (`q`) |
 | `/api/v1/direct/{type}/{term}` | GET | Full-page direct answers (calculator, conversions, etc.) |

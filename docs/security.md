@@ -80,9 +80,13 @@ data-URL images before the template marks the content safe.
 ### Privacy
 
 - **Full client IP retention** — access, security, audit, rate-limit, and abuse records retain the full normalized client IP; IPv6 addresses are never truncated or grouped by prefix
-- **No third-party IP sharing** — client IPs are not sent to third parties; privacy controls and retention policies govern the stored records
+- **Third-party disclosure** — Search does not send the raw client IP in its
+  server-side analytics data. A browser-connected third party may receive the
+  visitor's network address; enabled services and data sent are listed on the
+  privacy page.
 - **Debug logging** — request-body and SQL logging can expose sensitive data and should only be enabled in a controlled environment
-- **No user tracking** — no analytics, no fingerprinting
+- **Consent-based analytics** — analytics runs only when configured and after
+  the visitor opts in; Search does not fingerprint visitors
 - **Consent controls** — visitors can change preference and analytics consent from the privacy page; the granular dialog also submits as a normal form when JavaScript is unavailable
 - **Image proxy** to prevent third-party tracking of search results
 - **Encrypted backups** (AES-256-GCM, Argon2id KDF)
@@ -189,6 +193,8 @@ disclosure and health monitoring:
 | `/server/security` | Human-readable security overview and how to report |
 | `/server/security/policy` | Full security/disclosure policy |
 | `/server/security/thanks` | Publicly credited, completed disclosures |
+| `/server/privacy` | Privacy policy, configured data practices, and the conditional CCPA opt-out form |
+| `/server/ccpa` | Records the CCPA opt-out when data sales are enabled |
 | `/api/v1/server/security` | Ordered `{type, value}` disclosure contacts, expiry, PGP metadata (`url` and `fingerprint` are `null` when unavailable), request-resolved policy/thanks URLs, and `report_url` when the contact form is enabled (JSON) |
 | `/api/v1/server/security/policy` | Configured disclosure policy Markdown (JSON) |
 | `/api/v1/server/security/thanks` | Opt-in credits for disclosed reports (JSON) |
@@ -245,8 +251,8 @@ still receiving the required empty 204 response. The limiter uses the shared
 atomic cache when available and falls back to process-local buckets when it is
 not. CSP violations use `security.csp_violation` with only a directive token
 and sanitized origin/category; other valid reports use
-`security.browser_report` with the route, media type, report count, and client
-IP hash by default, without retaining report payload fields.
+`security.browser_report` with the route, media type, report count, and full
+normalized client IP, without retaining report payload fields.
 
 The default security.txt contact is the project's GitHub private
 vulnerability-reporting page. Operators can set `web.security.report_url`
@@ -259,9 +265,9 @@ policy shown at `/server/security/policy` and returned by its API endpoint.
 ## Security Logs
 
 Rate-limit violations, blocked requests, CSRF violations, and authentication
-events are recorded in security or audit logs. These event logs can include a
-client IP and, for authentication attempts, a user agent. Routine access logs
-omit both the client IP and query string. Debug-only request-body and SQL
+events are recorded in security or audit logs with the full normalized client
+IP; authentication attempts may also include a user agent. Access logs omit
+query strings and retain the full normalized client IP. Debug-only request-body and SQL
 logging can expose sensitive data and should only be enabled in a controlled
 environment.
 
