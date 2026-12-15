@@ -284,6 +284,9 @@ func validateTLSListenerCertificate(manager *ssl.Manager, required bool) error {
 
 func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool) *Server {
 	httputil.ConfigureStartupURLResolver(cfg)
+	if cfg != nil {
+		mode.SetProfilingRates(cfg.Server.Debug.BlockProfileRate, cfg.Server.Debug.MutexProfileFraction)
+	}
 	// Per AI.md PART 21: resolve and cache the backup dir once at startup —
 	// cleanup/retention logic must never re-resolve the path later
 	backup.SetBackupDir(config.GetBackupDir())

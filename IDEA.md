@@ -1826,7 +1826,7 @@ rules:all
 - Search functionality for finding relevant rules
 - Humorous/nostalgic easter egg for internet veterans
 
-**Provenance:** The owner declares the bundled Rules of the Internet records to be original content owned by `apimgr`, written with AI assistance at the owner's direction, and released under the project MIT license. Every record carries `source: "original"`.
+**Provenance:** The owner declares the bundled Rules of the Internet records to be original content owned by `apimgr`, written with AI assistance at the owner's direction, and released under the project MIT license. Every API record carries `source: "original"`; the About page identifies the collection as owner-declared original content under the project license.
 
 ---
 

@@ -1334,6 +1334,7 @@
     "version_info_heading": "バージョン情報",
     "attribution_heading": "データの帰属",
     "original_content_description": "Search のブランド素材はプロジェクト所有者のもので、公開されています。ライセンスまたは著作権は主張されていません。",
+    "rules_original_content_description": "インターネットのルールの各記録は apimgr が所有するオリジナルコンテンツです。所有者の指示のもと AI の支援を受けて作成され、MIT ライセンスで公開されています。",
     "original_content_heading": "オリジナルコンテンツ",
     "version_label": "バージョン",
     "build_date_label": "ビルド日"

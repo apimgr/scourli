@@ -160,7 +160,7 @@ func TestAPIRoutesMatchAIAndIDEAContract(t *testing.T) {
 		}
 	}
 	for operation := range registered {
-		if strings.HasPrefix(operation, "GET /debug/") {
+		if strings.HasPrefix(operation, "GET /debug/") || strings.HasPrefix(operation, "POST /debug/") {
 			if !debugTemplate[operation] {
 				t.Errorf("debug route drift: %s is registered but missing from AI.md", operation)
 			}
@@ -1278,7 +1278,15 @@ func readAITemplateDebugInventory(t *testing.T) map[string]bool {
 			if !strings.HasPrefix(path, "/debug/") {
 				continue
 			}
-			operations[http.MethodGet+" "+path] = true
+			if len(columns) < 3 {
+				continue
+			}
+			for _, method := range strings.Split(columns[2], ",") {
+				method = strings.ToUpper(strings.TrimSpace(method))
+				if method != "" {
+					operations[method+" "+path] = true
+				}
+			}
 		}
 	}
 	return operations
@@ -5383,6 +5391,35 @@ func TestRegisterDebugRoutesDebugFalse(t *testing.T) {
 	router := newTestRouter()
 	s.registerDebugRoutes(router)
 	// If we get here without panic, the test passes
+}
+
+func TestDebugRouteSettingsAndPprofSymbolPost(t *testing.T) {
+	setDebugEnabledForTest(t, true)
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Token = "debug-test-token"
+	cfg.Server.Debug.Pprof = false
+	cfg.Server.Debug.RuntimeEndpoints = false
+	s := &Server{config: cfg}
+	router := chi.NewRouter()
+	s.registerDebugRoutes(router)
+	for _, path := range []string{"/debug/pprof", "/debug/vars", "/debug/memory", "/debug/goroutines"} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusNotFound {
+			t.Errorf("disabled debug endpoint %s returned %d, want 404", path, response.Code)
+		}
+	}
+
+	cfg.Server.Debug.Pprof = true
+	router = chi.NewRouter()
+	s.registerDebugRoutes(router)
+	request := httptest.NewRequest(http.MethodPost, "/debug/pprof/symbol", strings.NewReader("0x1\n"))
+	request.Header.Set("Authorization", "Bearer debug-test-token")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code == http.StatusNotFound || response.Code == http.StatusMethodNotAllowed {
+		t.Fatalf("pprof symbol POST returned %d, want the registered pprof handler", response.Code)
+	}
 }
 
 // Tests for opensearch.go

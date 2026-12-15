@@ -2372,6 +2372,9 @@ func TestRulesHandlerDirect(t *testing.T) {
 			if answer.Error != "" {
 				t.Errorf("unexpected error %q", answer.Error)
 			}
+			if answer.Source != "original" {
+				t.Errorf("source = %q, want original", answer.Source)
+			}
 			mode, _ := answer.Data["mode"].(string)
 			if mode != tt.wantMode {
 				t.Errorf("mode = %q, want %q", mode, tt.wantMode)
@@ -2380,6 +2383,11 @@ func TestRulesHandlerDirect(t *testing.T) {
 				t.Errorf("title = %q, want %q", answer.Title, tt.wantTitle)
 			}
 		})
+	}
+	for _, rule := range rulesOfTheInternet {
+		if rule.Source != "original" {
+			t.Fatalf("rule %d source = %q, want original", rule.Number, rule.Source)
+		}
 	}
 }
 

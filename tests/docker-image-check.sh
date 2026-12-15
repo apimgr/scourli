@@ -84,6 +84,7 @@ if [ -z "$health_port" ]; then
 fi
 health_url="http://127.0.0.1:$health_port/api/v1/server/healthz"
 health_poll_interval=30
+health_response_file="$runtime_dir/health-response.json"
 
 fetch_health() {
   local remaining_wait="$1"
@@ -92,7 +93,9 @@ fetch_health() {
     request_timeout=10
   fi
   [ "$request_timeout" -gt 0 ] || return 1
-  curl -q -LSs --max-time "$request_timeout" -H 'Accept: application/json' "$health_url" 2>/dev/null
+  : >"$health_response_file"
+  curl -q -LSs --max-time "$request_timeout" -H 'Accept: application/json' \
+    -o "$health_response_file" -w '%{http_code}' "$health_url" 2>/dev/null
 }
 
 schedule_next_health_poll() {
@@ -143,7 +146,8 @@ while true; do
   remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
   [ "$remaining_wait" -gt 1 ] || break
   poll_started=$SECONDS
-  health=$(fetch_health "$remaining_wait" || true)
+  health_http_status=$(fetch_health "$remaining_wait" || true)
+  health=$(<"$health_response_file")
   schedule_next_health_poll "$poll_started"
   compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
   status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
@@ -163,7 +167,7 @@ done
 case "$server_status" in
   healthy | degraded | restart_required | unhealthy | maintenance | shutting_down) ;;
   *)
-    echo "FAILED: $IMAGE did not return a usable server health status within ${bootstrap_wait}s (status: ${server_status:-missing})" >&2
+    echo "FAILED: $IMAGE did not return a usable server health status within ${bootstrap_wait}s (HTTP ${health_http_status:-unavailable}, status: ${server_status:-missing})" >&2
     exit 1
     ;;
 esac
@@ -184,7 +188,8 @@ if [ "$status" != healthy ]; then
     remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
     [ "$remaining_wait" -gt 1 ] || break
     poll_started=$SECONDS
-    health=$(fetch_health "$remaining_wait" || true)
+    health_http_status=$(fetch_health "$remaining_wait" || true)
+    health=$(<"$health_response_file")
     schedule_next_health_poll "$poll_started"
     compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
     status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')

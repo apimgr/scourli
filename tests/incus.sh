@@ -151,7 +151,8 @@ CURL_SOURCE_INDEX=0
 curl() {
     CURL_SOURCE_INDEX=$((CURL_SOURCE_INDEX + 1))
     local source_octet=$(((CURL_SOURCE_INDEX + BASHPID) % 253 + 2))
-    command curl --interface "127.0.0.${source_octet}" "$@"
+    if [ "${1:-}" = "-q" ]; then shift; fi
+    command curl -q --interface "127.0.0.${source_octet}" "$@"
 }
 HIDDEN_BINARIES=()
 __hide_binaries() {
@@ -232,9 +233,9 @@ api_route_inventory() {
                 */graphql) request_url="$root$request_path?query=%7Bhealth%7Bstatus%7D%7D" ;;
                 *) request_url="$root$request_path?q=api+inventory&query=api+inventory&term=2%2B2&format=json&category=general" ;;
             esac
-            status=$(curl -q -sS --max-time 20 -H 'Accept: application/json' -o /dev/null -w '%{http_code}' "$request_url" || true)
+            status=$(curl -q -LSs --max-time 20 -H 'Accept: application/json' -o /dev/null -w '%{http_code}' "$request_url" || true)
         else
-            status=$(curl -q -sS --max-time 20 -X "$verb" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            status=$(curl -q -LSs --max-time 20 -X "$verb" -H 'Accept: application/json' -H 'Content-Type: application/json' \
                 -d "$body" -o /dev/null -w '%{http_code}' "$request_url" || true)
         fi
         count=$((count + 1))
@@ -636,7 +637,7 @@ check "health endpoint answers again" wait_for 60 healthz_up
 echo "=== Public API Rate Limit Test ==="
 RATE_LIMIT_HIT=0
 for _ in $(seq 1 300); do
-    RATE_LIMIT_STATUS=$(command curl --interface 127.0.0.1 -q -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(api)" 2>/dev/null || true)
+    RATE_LIMIT_STATUS=$(command curl -q --interface 127.0.0.1 -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(api)" 2>/dev/null || true)
     if [ "$RATE_LIMIT_STATUS" = 429 ]; then
         RATE_LIMIT_HIT=1
         break

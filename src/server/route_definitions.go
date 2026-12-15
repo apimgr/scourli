@@ -109,7 +109,7 @@ func applyServerResponseContract(route *apiroute.Route) {
 
 func applyDebugResponseContract(route *apiroute.Route) {
 	switch route.OperationID {
-	case "pprofIndex", "pprofCmdline", "pprofSymbol", "debugGoroutines":
+	case "pprofIndex", "pprofCmdline", "pprofSymbolGet", "pprofSymbolPost", "debugGoroutines":
 		route.Response = ""
 	case "pprofProfile", "pprofTrace", "pprofHeap", "pprofGoroutine", "pprofAllocs", "pprofBlock", "pprofMutex", "pprofThreadcreate":
 		route.Response = nil
@@ -221,37 +221,49 @@ func CanonicalServerRouteDefinitions() []apiroute.Route {
 }
 
 func (s *Server) debugRouteDefinitions(add func(string, string, string, string, string, bool, bool, bool, http.HandlerFunc) apiroute.Route) []apiroute.Route {
-	definitions := []struct {
+	type definition struct {
 		path    string
 		id      string
+		method  string
 		handler http.Handler
-	}{
-		{"/debug/pprof", "pprofIndex", http.HandlerFunc(pprof.Index)},
-		{"/debug/pprof/cmdline", "pprofCmdline", http.HandlerFunc(s.handleDebugCommandLine)},
-		{"/debug/pprof/profile", "pprofProfile", http.HandlerFunc(pprof.Profile)},
-		{"/debug/pprof/symbol", "pprofSymbol", http.HandlerFunc(pprof.Symbol)},
-		{"/debug/pprof/trace", "pprofTrace", http.HandlerFunc(pprof.Trace)},
-		{"/debug/pprof/heap", "pprofHeap", pprof.Handler("heap")},
-		{"/debug/pprof/goroutine", "pprofGoroutine", pprof.Handler("goroutine")},
-		{"/debug/pprof/allocs", "pprofAllocs", pprof.Handler("allocs")},
-		{"/debug/pprof/block", "pprofBlock", pprof.Handler("block")},
-		{"/debug/pprof/mutex", "pprofMutex", pprof.Handler("mutex")},
-		{"/debug/pprof/threadcreate", "pprofThreadcreate", pprof.Handler("threadcreate")},
-		{"/debug/vars", "debugVars", http.HandlerFunc(s.handleDebugVars)},
-		{"/debug/config", "debugConfig", http.HandlerFunc(s.handleDebugConfig)},
-		{"/debug/routes", "debugRoutes", http.HandlerFunc(s.handleDebugRoutes)},
-		{"/debug/cache", "debugCache", http.HandlerFunc(s.handleDebugCache)},
-		{"/debug/db", "debugDb", http.HandlerFunc(s.handleDebugDB)},
-		{"/debug/scheduler", "debugScheduler", http.HandlerFunc(s.handleDebugScheduler)},
-		{"/debug/memory", "debugMemory", http.HandlerFunc(s.handleDebugMemory)},
-		{"/debug/goroutines", "debugGoroutines", http.HandlerFunc(s.handleDebugGoroutines)},
-		{"/debug/components", "debugComponents", http.HandlerFunc(s.handleDebugComponents)},
-		{"/debug/error500", "debugError500", http.HandlerFunc(s.handleDebugError)},
 	}
+	var definitions []definition
+	if s.config != nil && s.config.Server.Debug.Pprof {
+		definitions = append(definitions,
+			definition{"/debug/pprof", "pprofIndex", http.MethodGet, http.HandlerFunc(pprof.Index)},
+			definition{"/debug/pprof/cmdline", "pprofCmdline", http.MethodGet, http.HandlerFunc(s.handleDebugCommandLine)},
+			definition{"/debug/pprof/profile", "pprofProfile", http.MethodGet, http.HandlerFunc(pprof.Profile)},
+			definition{"/debug/pprof/symbol", "pprofSymbolGet", http.MethodGet, http.HandlerFunc(pprof.Symbol)},
+			definition{"/debug/pprof/symbol", "pprofSymbolPost", http.MethodPost, http.HandlerFunc(pprof.Symbol)},
+			definition{"/debug/pprof/trace", "pprofTrace", http.MethodGet, http.HandlerFunc(pprof.Trace)},
+			definition{"/debug/pprof/heap", "pprofHeap", http.MethodGet, pprof.Handler("heap")},
+			definition{"/debug/pprof/goroutine", "pprofGoroutine", http.MethodGet, pprof.Handler("goroutine")},
+			definition{"/debug/pprof/allocs", "pprofAllocs", http.MethodGet, pprof.Handler("allocs")},
+			definition{"/debug/pprof/block", "pprofBlock", http.MethodGet, pprof.Handler("block")},
+			definition{"/debug/pprof/mutex", "pprofMutex", http.MethodGet, pprof.Handler("mutex")},
+			definition{"/debug/pprof/threadcreate", "pprofThreadcreate", http.MethodGet, pprof.Handler("threadcreate")},
+		)
+	}
+	if s.config != nil && s.config.Server.Debug.RuntimeEndpoints {
+		definitions = append(definitions,
+			definition{"/debug/vars", "debugVars", http.MethodGet, http.HandlerFunc(s.handleDebugVars)},
+			definition{"/debug/memory", "debugMemory", http.MethodGet, http.HandlerFunc(s.handleDebugMemory)},
+			definition{"/debug/goroutines", "debugGoroutines", http.MethodGet, http.HandlerFunc(s.handleDebugGoroutines)},
+		)
+	}
+	definitions = append(definitions,
+		definition{"/debug/config", "debugConfig", http.MethodGet, http.HandlerFunc(s.handleDebugConfig)},
+		definition{"/debug/routes", "debugRoutes", http.MethodGet, http.HandlerFunc(s.handleDebugRoutes)},
+		definition{"/debug/cache", "debugCache", http.MethodGet, http.HandlerFunc(s.handleDebugCache)},
+		definition{"/debug/db", "debugDb", http.MethodGet, http.HandlerFunc(s.handleDebugDB)},
+		definition{"/debug/scheduler", "debugScheduler", http.MethodGet, http.HandlerFunc(s.handleDebugScheduler)},
+		definition{"/debug/components", "debugComponents", http.MethodGet, http.HandlerFunc(s.handleDebugComponents)},
+		definition{"/debug/error500", "debugError500", http.MethodGet, http.HandlerFunc(s.handleDebugError)},
+	)
 	result := make([]apiroute.Route, 0, len(definitions))
 	for _, definition := range definitions {
 		handler := s.RequireOperator(definition.handler.ServeHTTP)
-		result = append(result, add(http.MethodGet, definition.path, definition.id, "Debug diagnostics", "operator", false, true, true, handler))
+		result = append(result, add(definition.method, definition.path, definition.id, "Debug diagnostics", "operator", false, true, true, handler))
 	}
 	return result
 }

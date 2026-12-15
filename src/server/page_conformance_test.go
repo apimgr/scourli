@@ -1227,6 +1227,9 @@ func TestAboutPageKeepsTaglineAndDescriptionDistinct(t *testing.T) {
 	if !strings.Contains(body, `<strong>Original content:</strong> Search branding assets are owned by the project owner and are public. No license or copyright is claimed.`) {
 		t.Fatal("about page omitted the owner-provided branding asset provenance")
 	}
+	if !strings.Contains(body, "The Rules of the Internet records are original content owned by apimgr") {
+		t.Fatal("about page omitted the owner-declared Rules of the Internet attribution")
+	}
 }
 
 func TestSEOVerificationTagsRenderValidatedMetadata(t *testing.T) {

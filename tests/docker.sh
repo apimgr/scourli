@@ -197,7 +197,8 @@ attempt=0
 BASE_URL=http://127.0.0.1:64580
 TEST_CLIENT_IP=2001:db8::1
 curl() {
-    command curl -H "X-Real-IP: $TEST_CLIENT_IP" "$@"
+    if [ "${1:-}" = "-q" ]; then shift; fi
+    command curl -q -H "X-Real-IP: $TEST_CLIENT_IP" "$@"
 }
 while ! curl -q -LSsf --max-time 2 -H 'Accept: application/json' "$BASE_URL/api/v1/server/healthz" -o /dev/null 2>/dev/null; do
     if ! kill -0 "$BOOTSTRAP_PID" 2>/dev/null; then
@@ -427,12 +428,12 @@ while IFS="$(printf '\t')" read -r route_method route_template route_secured; do
         esac
         case "$route_template" in
             */server/auth/check)
-                status=$(curl -q -sS --max-time 20 -H 'Accept: application/json' -H "Authorization: Bearer $API_TOKEN" -o /dev/null -w '%{http_code}' "$BASE_URL$route_template" || true)
+                status=$(curl -q -LSs --max-time 20 -H 'Accept: application/json' -H "Authorization: Bearer $API_TOKEN" -o /dev/null -w '%{http_code}' "$BASE_URL$route_template" || true)
                 ;;
-            *) status=$(curl -q -sS --max-time 20 -H 'Accept: application/json' -o /dev/null -w '%{http_code}' "$route_url" || true) ;;
+            *) status=$(curl -q -LSs --max-time 20 -H 'Accept: application/json' -o /dev/null -w '%{http_code}' "$route_url" || true) ;;
         esac
     else
-        status=$(curl -q -sS --max-time 20 -X "$route_verb" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+        status=$(curl -q -LSs --max-time 20 -X "$route_verb" -H 'Accept: application/json' -H 'Content-Type: application/json' \
             -d "$route_body" -o /dev/null -w '%{http_code}' "$route_url" || true)
     fi
     API_ROUTE_COUNT=$((API_ROUTE_COUNT + 1))

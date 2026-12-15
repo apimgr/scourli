@@ -9,9 +9,11 @@ import (
 )
 
 var (
-	currentMode   = AppModeProduction
-	debugEnabled  = false
-	debugExplicit = false
+	currentMode          = AppModeProduction
+	debugEnabled         = false
+	debugExplicit        = false
+	blockProfileRate     = 1
+	mutexProfileFraction = 1
 )
 
 // AppMode represents the application operational mode
@@ -71,14 +73,25 @@ func setDebugDefault(enabled bool) {
 // updateAppModeProfilingSettings enables/disables profiling based on debug flag
 func updateAppModeProfilingSettings() {
 	if debugEnabled {
-		// Enable profiling when debug is on
-		runtime.SetBlockProfileRate(1)
-		runtime.SetMutexProfileFraction(1)
+		runtime.SetBlockProfileRate(blockProfileRate)
+		runtime.SetMutexProfileFraction(mutexProfileFraction)
 	} else {
-		// Disable profiling when debug is off
 		runtime.SetBlockProfileRate(0)
 		runtime.SetMutexProfileFraction(0)
 	}
+}
+
+// SetProfilingRates applies the configured sampling rates while debugging is enabled.
+func SetProfilingRates(blockRate, mutexFraction int) {
+	if blockRate < 0 {
+		blockRate = 1
+	}
+	if mutexFraction < 0 {
+		mutexFraction = 1
+	}
+	blockProfileRate = blockRate
+	mutexProfileFraction = mutexFraction
+	updateAppModeProfilingSettings()
 }
 
 // GetCurrentAppMode returns the current application mode

@@ -142,9 +142,16 @@ docker run --detach --rm --name "$libsql_container" --network "$NETWORK" --netwo
 libsql_ip=$(container_ip "$libsql_container")
 probe_container="${PROJECT_NAME}-$(random_suffix)"
 CONTAINERS+=("$probe_container")
-docker run --rm --name "$probe_container" --network "$NETWORK" \
-  curlimages/curl:8.12.1 --retry 120 --retry-connrefused --retry-delay 1 --max-time 2 \
-  --silent --show-error --output /dev/null "http://$libsql_ip:8080/"
+probe_http_status=$(docker run --rm --name "$probe_container" --network "$NETWORK" \
+  curlimages/curl:8.12.1 -q -LSs --retry 120 --retry-connrefused --retry-delay 1 --max-time 2 \
+  --output /dev/null -w '%{http_code}' "http://$libsql_ip:8080/")
+case "$probe_http_status" in
+  [1-5][0-9][0-9]) ;;
+  *)
+    printf 'ERROR: libSQL readiness probe returned invalid HTTP status %s\n' "$probe_http_status" >&2
+    exit 1
+    ;;
+esac
 run_integration_test libsql "http://$libsql_ip:8080"
 
 echo '=== PostgreSQL remote database integration ==='

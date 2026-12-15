@@ -169,7 +169,6 @@ docker:
 		--label "org.opencontainers.image.title=$(PROJECT_NAME)" \
 		--label "org.opencontainers.image.base.name=$(PROJECT_NAME)" \
 		--label "org.opencontainers.image.description=$(PROJECT_NAME) - Privacy-respecting self-hosted metasearch engine" \
-		--label "org.opencontainers.image.licenses=MIT" \
 		--label "org.opencontainers.image.created=$(BUILD_DATE)" \
 		--label "org.opencontainers.image.version=$(VERSION)" \
 		--label "org.opencontainers.image.schema-version=$(VERSION)" \

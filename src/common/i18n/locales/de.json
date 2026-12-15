@@ -1334,6 +1334,7 @@
     "version_info_heading": "Versionsinformationen",
     "attribution_heading": "Datenzuordnung",
     "original_content_description": "Die Markenassets von Search gehören dem Projektinhaber und sind öffentlich. Es wird weder eine Lizenz noch ein Urheberrecht beansprucht.",
+    "rules_original_content_description": "Die Datensätze der Internetregeln sind Originalinhalte von apimgr, mit KI-Unterstützung auf Anweisung des Eigentümers verfasst und unter der MIT-Lizenz veröffentlicht.",
     "original_content_heading": "Originalinhalt",
     "version_label": "Version",
     "build_date_label": "Build-Datum"

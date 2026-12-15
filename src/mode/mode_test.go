@@ -2,8 +2,47 @@ package mode
 
 import (
 	"os"
+	"runtime"
 	"testing"
 )
+
+func TestSetProfilingRates(t *testing.T) {
+	previousMode := currentMode
+	previousDebug := debugEnabled
+	previousExplicit := debugExplicit
+	previousBlockRate := blockProfileRate
+	previousMutexFraction := mutexProfileFraction
+	t.Cleanup(func() {
+		currentMode = previousMode
+		debugEnabled = previousDebug
+		debugExplicit = previousExplicit
+		blockProfileRate = previousBlockRate
+		mutexProfileFraction = previousMutexFraction
+		updateAppModeProfilingSettings()
+	})
+
+	SetDebugEnabled(false)
+	SetProfilingRates(3, 4)
+	if blockProfileRate != 3 || mutexProfileFraction != 4 {
+		t.Fatalf("configured profile rates = %d/%d, want 3/4", blockProfileRate, mutexProfileFraction)
+	}
+	if got := runtime.SetMutexProfileFraction(-1); got != 0 {
+		t.Fatalf("mutex profiling fraction while debug is off = %d, want 0", got)
+	}
+
+	SetDebugEnabled(true)
+	if got := runtime.SetMutexProfileFraction(-1); got != 4 {
+		t.Fatalf("mutex profiling fraction while debug is on = %d, want 4", got)
+	}
+	SetDebugEnabled(false)
+	if got := runtime.SetMutexProfileFraction(-1); got != 0 {
+		t.Fatalf("mutex profiling fraction after disabling debug = %d, want 0", got)
+	}
+	SetProfilingRates(-1, -1)
+	if blockProfileRate != 1 || mutexProfileFraction != 1 {
+		t.Fatalf("negative profile rates did not use defaults: %d/%d", blockProfileRate, mutexProfileFraction)
+	}
+}
 
 func TestAppModeString(t *testing.T) {
 	tests := []struct {
