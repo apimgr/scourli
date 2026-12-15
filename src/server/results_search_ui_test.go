@@ -1,15 +1,88 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apimgr/search/src/api"
 	"github.com/apimgr/search/src/model"
 	xhtml "golang.org/x/net/html"
 )
+
+func TestSearchResultsRenderRelatedSuggestionsFromServerData(t *testing.T) {
+	server := newTestServer(t)
+	results := model.NewSearchResults("cats", model.CategoryGeneral)
+	request := newHTMLPageRequest(http.MethodGet, "/search?q=cats", nil)
+	suggestions := make(chan []string, 1)
+	suggestions <- []string{"dogs & cats"}
+	request = request.WithContext(context.WithValue(request.Context(), relatedSearchSuggestionsContextKey{}, (<-chan []string)(suggestions)))
+	data := server.buildSearchPageData(httptest.NewRecorder(), request, "cats", results, "general", nil)
+	if len(data.RelatedSearches) != 1 || data.RelatedSearches[0] != "dogs & cats" {
+		t.Fatalf("related suggestions = %#v, want server-provided suggestion", data.RelatedSearches)
+	}
+
+	var rendered strings.Builder
+	if err := server.renderer.RenderContext(request.Context(), &rendered, "search", data); err != nil {
+		t.Fatalf("render search page: %v", err)
+	}
+	document, err := xhtml.Parse(strings.NewReader(rendered.String()))
+	if err != nil {
+		t.Fatalf("parse search page: %v", err)
+	}
+	section := findHTMLClassNode(document, "related-searches")
+	if section == nil {
+		t.Fatalf("search page is missing server-rendered related searches (label=%t, suggestion=%t)", strings.Contains(rendered.String(), "Related searches"), strings.Contains(rendered.String(), "dogs"))
+	}
+	link := findHTMLNode(section, "a", "class", "hub-link related-item")
+	if link == nil || !strings.Contains(htmlNodeAttributeValue(link, "href"), "q=dogs+%26+cats") {
+		t.Fatalf("related search link = %#v, want a query-encoded server-rendered link", link)
+	}
+}
+
+func TestNoJSSearchRendersRelatedSuggestionsFromServerData(t *testing.T) {
+	server := newTestServer(t)
+	response := httptest.NewRecorder()
+	request := newHTMLPageRequest(http.MethodGet, "/search?q=cats", nil)
+	server.renderNoJSSearch(response, request, &SearchPageData{
+		PageData:        PageData{Lang: "en"},
+		Query:           "cats",
+		Category:        "general",
+		Results:         []model.SearchResult{},
+		RelatedSearches: []string{"dogs & cats"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("render no-JavaScript search page: status = %d", response.Code)
+	}
+	document, err := xhtml.Parse(response.Body)
+	if err != nil {
+		t.Fatalf("parse no-JavaScript search page: %v", err)
+	}
+	section := findHTMLClassNode(document, "related-searches")
+	if section == nil {
+		t.Fatal("no-JavaScript search page is missing related searches")
+	}
+	link := findHTMLNode(section, "a", "class", "hub-link related-item")
+	if link == nil || !strings.Contains(htmlNodeAttributeValue(link, "href"), "q=dogs+%26+cats") {
+		t.Fatalf("no-JavaScript related search link = %#v, want a query-encoded link", link)
+	}
+}
+
+func TestSearchResultsDoNotWaitPastRelatedSuggestionDeadline(t *testing.T) {
+	server := newTestServer(t)
+	results := model.NewSearchResults("cats", model.CategoryGeneral)
+	request := newHTMLPageRequest(http.MethodGet, "/search?q=cats", nil)
+	suggestions := make(chan []string)
+	request = request.WithContext(context.WithValue(request.Context(), relatedSearchSuggestionsContextKey{}, (<-chan []string)(suggestions)))
+	started := time.Now()
+	server.buildSearchPageData(httptest.NewRecorder(), request, "cats", results, "general", nil)
+	if elapsed := time.Since(started); elapsed > 750*time.Millisecond {
+		t.Fatalf("search page waited %s for related suggestions, want at most 750ms", elapsed)
+	}
+}
 
 func TestSearchResultsExposeEditableSearchToolbar(t *testing.T) {
 	server := newTestServer(t)
@@ -112,7 +185,7 @@ func TestNoJSSearchFormsRenderInstantAnswerCompletions(t *testing.T) {
 		Lang:                     "en",
 		CSRFToken:                csrfToken,
 		InstantAnswerCompletions: completions,
-		Homepage:                api.HomepageResponse{Title: "Search", Description: "Search"},
+		Homepage:                 api.HomepageResponse{Title: "Search", Description: "Search"},
 	})
 	searchResponse := httptest.NewRecorder()
 	server.renderNoJSSearch(searchResponse, httptest.NewRequest(http.MethodGet, "/search?q=fixture", nil), &SearchPageData{

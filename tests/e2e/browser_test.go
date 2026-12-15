@@ -1334,27 +1334,29 @@ func TestBrowserImagePreviewAndDownloadActions(t *testing.T) {
 	requireNoFailures(t, pf, "image preview, metadata, source link, download, and close")
 }
 
-// TestBrowserThemeToggleChangesComputedStyle exercises PART 16's native
-// theme form and verifies that the server-rendered theme changes computed
-// styles after the POST navigation.
+// TestBrowserThemeToggleChangesComputedStyle verifies that the theme form's
+// server response changes the rendered theme without racing its submission.
 func TestBrowserThemeToggleChangesComputedStyle(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	pf := watchForFailures(ctx)
 
-	var before, after, expectedTheme string
+	var before, after string
 	if err := chromedp.Run(ctx,
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`.theme-toggle-form button.theme-button`, chromedp.ByQuery),
 		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &before),
-		chromedp.Evaluate(`document.querySelector('.theme-toggle-form input[name="theme"]').value`, &expectedTheme),
+		chromedp.Evaluate(`window.__e2eInitialThemeBackground = getComputedStyle(document.body).backgroundColor`, nil),
+	); err != nil {
+		t.Fatalf("load initial theme: %v", err)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Click(`.theme-toggle-form button.theme-button`, chromedp.ByQuery),
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`.theme-toggle-form button.theme-button`, chromedp.ByQuery),
+		chromedp.Poll(`document.readyState === 'complete' && (!window.__e2eInitialThemeBackground || getComputedStyle(document.body).backgroundColor !== window.__e2eInitialThemeBackground)`, nil, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &after),
 	); err != nil {
-		t.Fatalf("chromedp run: %v", err)
+		t.Fatalf("theme form did not apply the server-rendered theme: %v", err)
 	}
 
 	if before == after {

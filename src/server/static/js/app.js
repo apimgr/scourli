@@ -887,41 +887,6 @@ function setupVideoPreviews() {
   });
 }
 
-function setupRelatedSearches() {
-  const root = document.querySelector('[data-search-results]');
-  const template = document.getElementById('related-searches-template');
-  const itemTemplate = document.getElementById('related-search-item-template');
-  const target = root?.querySelector('.pagination') || root?.querySelector('#results-container');
-  const query = root?.dataset.query?.trim();
-  if (!root || !template || !itemTemplate || !target || !query) return;
-  const apiBase = (document.documentElement.dataset.apiBase || '').replace(/\/+$/u, '');
-  if (!apiBase) return;
-  const url = new URL(`${apiBase}/search/related`, window.location.origin);
-  url.searchParams.set('q', query);
-  url.searchParams.set('limit', '8');
-  fetchWithTimeout(url, { credentials: 'same-origin' }).then(async (response) => {
-    if (!response.ok) return;
-    const result = await response.json();
-    const suggestions = result?.ok && Array.isArray(result.data?.suggestions) ? result.data.suggestions : [];
-    if (!suggestions.length) return;
-    const section = template.content.firstElementChild.cloneNode(true);
-    section.querySelector('[data-related-heading]').textContent = root.dataset.relatedLabel || '';
-    const list = section.querySelector('.related-list');
-    list.replaceChildren(...suggestions.slice(0, 8).filter((value) => typeof value === 'string').map((suggestion) => {
-      const item = itemTemplate.content.firstElementChild.cloneNode(true);
-      const link = item.querySelector('a');
-      const queryText = item.querySelector('[data-related-query]');
-      const search = new URL(`${applicationBasePath()}/search`, window.location.origin);
-      search.searchParams.set('q', suggestion);
-      search.searchParams.set('category', root.dataset.category || 'general');
-      link.href = search.pathname + search.search;
-      queryText.textContent = suggestion;
-      return item;
-    }));
-    target.before(section);
-  }).catch(() => {});
-}
-
 function evaluateArithmetic(source) {
   const input = source.replace(/\s+/gu, '');
   const tokens = input.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/]/gu) || [];
@@ -1456,7 +1421,6 @@ setupCustomBangs();
 setupCustomBangSearch();
 setupSearchHistory();
 setupVideoPreviews();
-setupRelatedSearches();
 setupHomepageWidgets();
 setupBootRecovery();
 setupManPageSearch(); setupChmodCalculator(); setupStopwatchTimers();

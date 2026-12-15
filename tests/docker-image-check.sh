@@ -83,51 +83,119 @@ if [ -z "$health_port" ]; then
   exit 1
 fi
 health_url="http://127.0.0.1:$health_port/api/v1/server/healthz"
+health_poll_interval=30
 
 fetch_health() {
-  curl -q -LSsf --max-time 10 -H 'Accept: application/json' "$health_url" 2>/dev/null
+  local remaining_wait="$1"
+  local request_timeout=$((remaining_wait - 1))
+  if [ "$request_timeout" -gt 10 ]; then
+    request_timeout=10
+  fi
+  [ "$request_timeout" -gt 0 ] || return 1
+  curl -q -LSs --max-time "$request_timeout" -H 'Accept: application/json' "$health_url" 2>/dev/null
 }
 
-health=''
-status=''
-for _ in $(seq 1 "$bootstrap_wait"); do
-  health=$(fetch_health || true)
-  if [ -n "$health" ]; then
-    compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
-    status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
-    if [ -n "$status" ]; then
-      break
-    fi
+schedule_next_health_poll() {
+  local poll_started="$1"
+  local final_poll_start=$((bootstrap_started + bootstrap_wait - 10))
+  next_health_poll=$((poll_started + health_poll_interval))
+  if [ "$next_health_poll" -gt "$final_poll_start" ]; then
+    next_health_poll="$final_poll_start"
   fi
+}
+
+sleep_for_health_retry() {
+  local deadline=$((bootstrap_started + bootstrap_wait))
+  local remaining_wait=$((deadline - SECONDS))
+  local sleep_duration=$((next_health_poll - SECONDS))
+  [ "$remaining_wait" -gt 0 ] || return 1
+  [ "$sleep_duration" -gt 0 ] || return 0
+  if [ "$sleep_duration" -ge "$remaining_wait" ]; then
+    sleep_duration=$((remaining_wait - 1))
+  fi
+  [ "$sleep_duration" -gt 0 ] || return 0
+  sleep "$sleep_duration"
+}
+
+server_started=false
+for _ in $(seq 1 "$bootstrap_wait"); do
   if ! docker inspect --format '{{.State.Running}}' "$app_container" 2>/dev/null | grep -q true; then
-    docker logs "$app_container" >&2 2>/dev/null || true
+    docker logs "$app_container" 2>&1 | sed -E 's/(Admin token \(shown once\): ).*/\1xxxxx/; s/(Operator Token: ).*/\1xxxxx/; s/(token: ).*(shown once)/\1xxxxx (shown once)/' >&2 || true
     echo "FAILED: $IMAGE exited before /api/v1/server/healthz became available" >&2
     exit 1
+  fi
+  if docker logs --tail 10 "$app_container" 2>/dev/null | grep -q '^started on '; then
+    server_started=true
+    break
   fi
   sleep 1
 done
 
-if [ -z "$status" ]; then
-  echo "FAILED: $IMAGE did not serve a Tor status at /api/v1/server/healthz within ${bootstrap_wait}s" >&2
+if [ "$server_started" != true ]; then
+  echo "FAILED: $IMAGE did not finish server startup within ${bootstrap_wait}s" >&2
   exit 1
 fi
+
+status=''
+server_status=''
+next_health_poll=$SECONDS
+while true; do
+  remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
+  [ "$remaining_wait" -gt 1 ] || break
+  poll_started=$SECONDS
+  health=$(fetch_health "$remaining_wait" || true)
+  schedule_next_health_poll "$poll_started"
+  compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
+  status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
+  server_status=$(printf '%s' "$health" | jq -r '.status // empty' 2>/dev/null || true)
+  case "$server_status" in
+    healthy | degraded | restart_required | unhealthy | maintenance | shutting_down)
+      case "$status" in
+        healthy | starting | unavailable) break ;;
+      esac
+      ;;
+  esac
+  if ! sleep_for_health_retry; then
+    break
+  fi
+done
+
+case "$server_status" in
+  healthy | degraded | restart_required | unhealthy | maintenance | shutting_down) ;;
+  *)
+    echo "FAILED: $IMAGE did not return a usable server health status within ${bootstrap_wait}s (status: ${server_status:-missing})" >&2
+    exit 1
+    ;;
+esac
 
 case "$status" in
   healthy | starting | unavailable) ;;
   *)
-    echo "FAILED: $IMAGE reported invalid Tor status '$status'" >&2
+    echo "FAILED: $IMAGE did not serve a valid Tor status at /api/v1/server/healthz within ${bootstrap_wait}s" >&2
     exit 1
     ;;
 esac
 
 if [ "$status" != healthy ]; then
-  elapsed=$((SECONDS - bootstrap_started))
-  remaining_wait=$((bootstrap_wait - elapsed))
-  for _ in $(seq 1 "$remaining_wait"); do
-    sleep 1
-    health=$(fetch_health || true)
+  while true; do
+    if ! sleep_for_health_retry; then
+      break
+    fi
+    remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
+    [ "$remaining_wait" -gt 1 ] || break
+    poll_started=$SECONDS
+    health=$(fetch_health "$remaining_wait" || true)
+    schedule_next_health_poll "$poll_started"
     compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
     status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
+    server_status=$(printf '%s' "$health" | jq -r '.status // empty' 2>/dev/null || true)
+    case "$server_status" in
+      healthy | degraded | restart_required | unhealthy | maintenance | shutting_down) ;;
+      *)
+        echo "FAILED: $IMAGE reported invalid server health status '${server_status:-missing}'" >&2
+        exit 1
+        ;;
+    esac
     case "$status" in
       healthy) break ;;
       starting | unavailable) ;;

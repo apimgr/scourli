@@ -19,42 +19,44 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
 type report struct {
-	StartedAt             time.Time        `json:"started_at"`
-	FinishedAt            time.Time        `json:"finished_at"`
-	TargetConnections     int              `json:"target_connections"`
-	BaselineConnections   int              `json:"baseline_connections"`
-	RampPerSecond         int              `json:"ramp_per_second"`
-	RequestInterval       float64          `json:"request_interval_seconds"`
-	MinimumInterval       float64          `json:"minimum_request_interval_seconds"`
-	MaximumInterval       float64          `json:"maximum_request_interval_seconds"`
-	EstimatedRequestRate  float64          `json:"estimated_health_requests_per_second"`
-	WarmupDuration        float64          `json:"warmup_duration_seconds"`
-	ResourceSampleSeconds int              `json:"resource_sample_interval_seconds"`
-	Attempts              int64            `json:"connection_attempts"`
-	SuccessfulConnections int64            `json:"successful_connections"`
-	ActiveAtEnd           int64            `json:"active_connections_at_end"`
-	DroppedConnections    int64            `json:"dropped_connections"`
-	ValidResponses        uint64           `json:"valid_responses"`
-	FailedResponses       uint64           `json:"failed_responses"`
-	BaselineSamples       int              `json:"baseline_samples"`
-	BaselineP99Millis     float64          `json:"baseline_p99_ms"`
-	HoldSamples           int              `json:"hold_samples"`
-	HoldP99Millis         float64          `json:"hold_p99_ms"`
-	HoldDurationSeconds   float64          `json:"hold_duration_seconds"`
-	PeakRSSBytes          uint64           `json:"peak_rss_bytes"`
-	OpenFilesAtEnd        uint64           `json:"open_files_at_end"`
-	GoroutinesAtEnd       int              `json:"goroutines_at_end"`
-	SourceAddresses       []string         `json:"source_addresses"`
-	Host                  hostSnapshot     `json:"shared_host"`
-	SameHost              bool             `json:"server_and_generator_share_host"`
-	ResourceSamples       []resourceSample `json:"resource_samples"`
-	ResourcesStable       bool             `json:"resources_stable"`
-	ResourceFailure       string           `json:"resource_failure,omitempty"`
-	FirstFailure          string           `json:"first_failure,omitempty"`
+	StartedAt             time.Time         `json:"started_at"`
+	FinishedAt            time.Time         `json:"finished_at"`
+	TargetConnections     int               `json:"target_connections"`
+	BaselineConnections   int               `json:"baseline_connections"`
+	RampPerSecond         int               `json:"ramp_per_second"`
+	RequestInterval       float64           `json:"request_interval_seconds"`
+	MinimumInterval       float64           `json:"minimum_request_interval_seconds"`
+	MaximumInterval       float64           `json:"maximum_request_interval_seconds"`
+	EstimatedRequestRate  float64           `json:"estimated_health_requests_per_second"`
+	WarmupDuration        float64           `json:"warmup_duration_seconds"`
+	ResourceSampleSeconds int               `json:"resource_sample_interval_seconds"`
+	Attempts              int64             `json:"connection_attempts"`
+	SuccessfulConnections int64             `json:"successful_connections"`
+	ActiveAtEnd           int64             `json:"active_connections_at_end"`
+	DroppedConnections    int64             `json:"dropped_connections"`
+	ValidResponses        uint64            `json:"valid_responses"`
+	FailedResponses       uint64            `json:"failed_responses"`
+	FailureKinds          map[string]uint64 `json:"failure_kinds,omitempty"`
+	BaselineSamples       int               `json:"baseline_samples"`
+	BaselineP99Millis     float64           `json:"baseline_p99_ms"`
+	HoldSamples           int               `json:"hold_samples"`
+	HoldP99Millis         float64           `json:"hold_p99_ms"`
+	HoldDurationSeconds   float64           `json:"hold_duration_seconds"`
+	PeakRSSBytes          uint64            `json:"peak_rss_bytes"`
+	OpenFilesAtEnd        uint64            `json:"open_files_at_end"`
+	GoroutinesAtEnd       int               `json:"goroutines_at_end"`
+	SourceAddresses       []string          `json:"source_addresses"`
+	Host                  hostSnapshot      `json:"shared_host"`
+	SameHost              bool              `json:"server_and_generator_share_host"`
+	ResourceSamples       []resourceSample  `json:"resource_samples"`
+	ResourcesStable       bool              `json:"resources_stable"`
+	ResourceFailure       string            `json:"resource_failure,omitempty"`
+	FirstFailure          string            `json:"first_failure,omitempty"`
 }
 
 type hostSnapshot struct {
@@ -115,6 +117,57 @@ type counters struct {
 	valid      atomic.Uint64
 	failed     atomic.Uint64
 	attempts   atomic.Int64
+	failureMu  sync.Mutex
+	failureMap map[string]uint64
+}
+
+func (counts *counters) recordFailure(stage string, err error) {
+	counts.failureMu.Lock()
+	if counts.failureMap == nil {
+		counts.failureMap = make(map[string]uint64)
+	}
+	counts.failureMap[stage+"."+classifyFailure(err)]++
+	counts.failureMu.Unlock()
+}
+
+func (counts *counters) failureKinds() map[string]uint64 {
+	counts.failureMu.Lock()
+	defer counts.failureMu.Unlock()
+	kinds := make(map[string]uint64, len(counts.failureMap))
+	for kind, count := range counts.failureMap {
+		kinds[kind] = count
+	}
+	return kinds
+}
+
+func classifyFailure(err error) string {
+	if err == nil {
+		return "unknown"
+	}
+	var networkError net.Error
+	if errors.As(err, &networkError) && networkError.Timeout() {
+		return "timeout"
+	}
+	switch {
+	case errors.Is(err, syscall.EADDRNOTAVAIL):
+		return "source_port_exhaustion"
+	case errors.Is(err, syscall.EMFILE), errors.Is(err, syscall.ENFILE):
+		return "file_descriptor_exhaustion"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "connection_refused"
+	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
+		return "connection_reset"
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "unexpected_eof"
+	case strings.HasPrefix(err.Error(), "health endpoint returned HTTP "):
+		return "http_status"
+	case strings.HasPrefix(err.Error(), "decode health response:"):
+		return "invalid_json"
+	case strings.Contains(err.Error(), "did not preserve HTTP/1.1 keep-alive"):
+		return "keep_alive_rejected"
+	default:
+		return "other"
+	}
 }
 
 func main() {
@@ -244,12 +297,14 @@ func main() {
 		connection, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {
 			counts.failed.Add(1)
+			counts.recordFailure("dial", err)
 			opened <- struct{}{}
 			return
 		}
 		reader := bufio.NewReaderSize(connection, 4096)
 		if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &baselineEnd, &measurementStart, 1); err != nil {
 			counts.failed.Add(1)
+			counts.recordFailure("initial", err)
 			opened <- struct{}{}
 			_ = connection.Close()
 			return
@@ -278,6 +333,7 @@ func main() {
 			requestNumber++
 			if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &baselineEnd, &measurementStart, requestNumber); err != nil {
 				counts.dropped.Add(1)
+				counts.recordFailure("keepalive", err)
 				counts.active.Add(-1)
 				_ = connection.Close()
 				return
@@ -392,6 +448,7 @@ func main() {
 		DroppedConnections:    counts.dropped.Load(),
 		ValidResponses:        counts.valid.Load(),
 		FailedResponses:       counts.failed.Load(),
+		FailureKinds:          counts.failureKinds(),
 		BaselineSamples:       baseCount,
 		BaselineP99Millis:     baseP99,
 		HoldSamples:           holdCount,

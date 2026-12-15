@@ -844,24 +844,25 @@ type ErrorPageData struct {
 // SearchPageData extends PageData with search-specific fields
 type SearchPageData struct {
 	PageData
-	Query         string
-	Category      string
-	Results       interface{}
-	TotalResults  int
-	SearchTime    float64
-	Engines       []string
-	PerPage       int
-	SafeSearch    int
-	Language      string
-	Region        string
-	TimeRange     string
-	TimeFrom      string
-	TimeTo        string
-	FilterQuery   string
-	FilterFields  []SearchFilterField
-	Pagination    *Pagination
-	Error         string
-	InstantAnswer interface{}
+	Query           string
+	Category        string
+	Results         interface{}
+	TotalResults    int
+	SearchTime      float64
+	Engines         []string
+	PerPage         int
+	SafeSearch      int
+	Language        string
+	Region          string
+	TimeRange       string
+	TimeFrom        string
+	TimeTo          string
+	FilterQuery     string
+	FilterFields    []SearchFilterField
+	Pagination      *Pagination
+	RelatedSearches []string
+	Error           string
+	InstantAnswer   interface{}
 }
 
 // SearchFilterField is one repeated or scalar filter preserved by a new query.

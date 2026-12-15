@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -1704,8 +1705,12 @@ func (s *Server) refreshHealthResponseSnapshot() {
 
 func (s *Server) storeHealthResponseSnapshot() {
 	snapshot := s.buildHealthInfoSnapshot()
+	encodedSnapshot := *snapshot
+	encodedSnapshot.Stats.ActiveConns = 0
+	snapshotJSON, _ := jsonMarshal(&encodedSnapshot)
 	s.healthResponseSnapshotMu.Lock()
 	s.healthResponseSnapshot = snapshot
+	s.healthResponseSnapshotJSON = snapshotJSON
 	s.healthResponseSnapshotMu.Unlock()
 }
 
@@ -1990,6 +1995,17 @@ func (s *Server) detectResponseFormat(r *http.Request) string {
 // respondHealthJSON responds with JSON health info per AI.md PART 14
 func (s *Server) respondHealthJSON(w http.ResponseWriter, health *HealthResponse) {
 	w.Header().Set("Content-Type", "application/json")
+	var data []byte
+	if s != nil {
+		s.healthResponseSnapshotMu.RLock()
+		snapshot := s.healthResponseSnapshot
+		snapshotJSON := s.healthResponseSnapshotJSON
+		s.healthResponseSnapshotMu.RUnlock()
+		if snapshot != nil {
+			health = s.cloneHealthResponse(snapshot)
+			data, _ = replaceJSONInteger(snapshotJSON, "active_connections", health.Stats.ActiveConns)
+		}
+	}
 
 	statusCode := http.StatusOK
 	if health.Status == "unhealthy" || health.Status == "maintenance" || health.Status == "shutting_down" {
@@ -1997,10 +2013,39 @@ func (s *Server) respondHealthJSON(w http.ResponseWriter, health *HealthResponse
 	}
 	w.WriteHeader(statusCode)
 
-	data, _ := jsonMarshal(health)
+	if data == nil {
+		data, _ = jsonMarshal(health)
+	}
 	writeResponseBytes(w, data)
 	// Per AI.md PART 14: Single trailing newline
 	writeResponseText(w, "\n")
+}
+
+func replaceJSONInteger(data []byte, field string, value int) ([]byte, bool) {
+	marker := []byte(`"` + field + `":`)
+	index := bytes.Index(data, marker)
+	if index < 0 {
+		return nil, false
+	}
+	start := index + len(marker)
+	for start < len(data) && (data[start] == ' ' || data[start] == '\t') {
+		start++
+	}
+	end := start
+	if end < len(data) && data[end] == '-' {
+		end++
+	}
+	for end < len(data) && data[end] >= '0' && data[end] <= '9' {
+		end++
+	}
+	if end == start || (data[start] == '-' && end == start+1) {
+		return nil, false
+	}
+	result := make([]byte, 0, len(data)+12)
+	result = append(result, data[:start]...)
+	result = strconv.AppendInt(result, int64(value), 10)
+	result = append(result, data[end:]...)
+	return result, true
 }
 
 // respondHealthText responds with plain text health info per AI.md PART 13.

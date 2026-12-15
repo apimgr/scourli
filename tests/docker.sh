@@ -564,7 +564,8 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
     fi
     printf '%s' "$LINKED_TOKEN" >"$TEST_TMP/cli-token"
     chmod 600 "$TEST_TMP/cli-token"
-    expected_health=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' "$BASE_URL/api/v1/server/healthz" | jq -r '.status')
+    TEST_CLIENT_IP=2001:db8::4
+    expected_health=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' -H "Authorization: Bearer $LINKED_TOKEN" "$BASE_URL/api/v1/server/healthz" | jq -er '.status | select(type == "string" and length > 0)')
     set +e
     cli_status_output=$("/app/$PROJECTNAME-cli" --server "$BASE_URL" --token-file "$TEST_TMP/cli-token" status 2>&1)
     cli_status_code=$?

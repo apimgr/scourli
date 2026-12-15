@@ -79,66 +79,67 @@ type Server struct {
 	httpServer                    *http.Server
 	httpServerReload              *reloadableHTTPServer
 	// For dual port mode
-	httpsServer              *http.Server
-	httpsServerReload        *reloadableHTTPServer
-	preboundListeners        map[int]net.Listener
-	preboundRedirect         net.Listener
-	redirectServer           *http.Server
-	pidFile                  string
-	registry                 *engine.Registry
-	healthRegistry           *health.Registry
-	healthRegistryMu         sync.RWMutex
-	healthResponseSnapshot   *HealthResponse
-	healthResponseSnapshotMu sync.RWMutex
-	healthRefreshMu          sync.Mutex
-	aggregator               *search.Aggregator
-	cacheBackend             cache.Cache
-	rateLimitBackend         cache.Cache
-	cacheProbeBackend        *search.ResultCache
-	cacheProbeStore          cache.Cache
-	cacheProbeBackendOwned   bool
-	startTime                time.Time
-	middleware               *Middleware
-	rateLimiter              *RateLimiter
-	csrf                     *CSRFMiddleware
-	renderer                 *TemplateRenderer
-	brandingAssets           *brandingAssetStore
-	apiHandler               *api.Handler
-	torService               *service.TorService
-	bangManager              *bang.Manager
-	widgetManager            *widget.Manager
-	relatedSearches          *search.RelatedSearches
-	logManager               *logging.Manager
-	tlsManager               *ssl.Manager
-	instantManager           *instant.Manager
-	directManager            *direct.Manager
-	geoipLookup              *geoip.Lookup
-	mailerMu                 sync.RWMutex
-	mailer                   *email.Mailer
-	notifyManager            *notify.Manager
-	notifyCancel             context.CancelFunc
-	scheduler                *scheduler.Scheduler
-	metrics                  *Metrics
-	dbManager                *database.DatabaseManager
-	alertManager             *alert.Manager
-	alertManagerMu           sync.RWMutex
-	ownerManager             *owner.Manager
-	ownerManagerMu           sync.RWMutex
-	diskLowMu                sync.Mutex
-	diskLowState             map[string]diskLowState
-	databaseFailureMu        sync.Mutex
-	databaseFailureSince     time.Time
-	databaseFailureCount     int
-	databaseFailureNotified  time.Time
-	databaseMirrorSince      time.Time
-	contactSpamMu            sync.Mutex
-	contactSpamState         *contactSpamState
-	submitOnceMu             sync.Mutex
-	submitOnceEntries        map[string]*submitOnceEntry
-	feedQueriesMu            sync.RWMutex
-	feedQueries              []feedQuery
-	blocklistManager         *security.BlocklistManager
-	cveManager               *security.CVEManager
+	httpsServer                *http.Server
+	httpsServerReload          *reloadableHTTPServer
+	preboundListeners          map[int]net.Listener
+	preboundRedirect           net.Listener
+	redirectServer             *http.Server
+	pidFile                    string
+	registry                   *engine.Registry
+	healthRegistry             *health.Registry
+	healthRegistryMu           sync.RWMutex
+	healthResponseSnapshot     *HealthResponse
+	healthResponseSnapshotJSON []byte
+	healthResponseSnapshotMu   sync.RWMutex
+	healthRefreshMu            sync.Mutex
+	aggregator                 *search.Aggregator
+	cacheBackend               cache.Cache
+	rateLimitBackend           cache.Cache
+	cacheProbeBackend          *search.ResultCache
+	cacheProbeStore            cache.Cache
+	cacheProbeBackendOwned     bool
+	startTime                  time.Time
+	middleware                 *Middleware
+	rateLimiter                *RateLimiter
+	csrf                       *CSRFMiddleware
+	renderer                   *TemplateRenderer
+	brandingAssets             *brandingAssetStore
+	apiHandler                 *api.Handler
+	torService                 *service.TorService
+	bangManager                *bang.Manager
+	widgetManager              *widget.Manager
+	relatedSearches            *search.RelatedSearches
+	logManager                 *logging.Manager
+	tlsManager                 *ssl.Manager
+	instantManager             *instant.Manager
+	directManager              *direct.Manager
+	geoipLookup                *geoip.Lookup
+	mailerMu                   sync.RWMutex
+	mailer                     *email.Mailer
+	notifyManager              *notify.Manager
+	notifyCancel               context.CancelFunc
+	scheduler                  *scheduler.Scheduler
+	metrics                    *Metrics
+	dbManager                  *database.DatabaseManager
+	alertManager               *alert.Manager
+	alertManagerMu             sync.RWMutex
+	ownerManager               *owner.Manager
+	ownerManagerMu             sync.RWMutex
+	diskLowMu                  sync.Mutex
+	diskLowState               map[string]diskLowState
+	databaseFailureMu          sync.Mutex
+	databaseFailureSince       time.Time
+	databaseFailureCount       int
+	databaseFailureNotified    time.Time
+	databaseMirrorSince        time.Time
+	contactSpamMu              sync.Mutex
+	contactSpamState           *contactSpamState
+	submitOnceMu               sync.Mutex
+	submitOnceEntries          map[string]*submitOnceEntry
+	feedQueriesMu              sync.RWMutex
+	feedQueries                []feedQuery
+	blocklistManager           *security.BlocklistManager
+	cveManager                 *security.CVEManager
 
 	// Internationalization per AI.md PART 32
 	i18nManager *i18n.Manager
@@ -3102,6 +3103,24 @@ func (s *Server) resolveWeatherUnits(r *http.Request) string {
 	return "auto"
 }
 
+type relatedSearchSuggestionsContextKey struct{}
+
+func (s *Server) prefetchRelatedSearches(ctx context.Context, query, responseFormat string) context.Context {
+	if s.relatedSearches == nil || strings.TrimSpace(query) == "" || (responseFormat != "text/html" && responseFormat != "text/plain") {
+		return ctx
+	}
+
+	relatedContext, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	suggestions := make(chan []string, 1)
+	go func() {
+		defer cancel()
+		values, _ := s.relatedSearches.GetRelated(relatedContext, query, 8)
+		suggestions <- values
+	}()
+
+	return context.WithValue(ctx, relatedSearchSuggestionsContextKey{}, (<-chan []string)(suggestions))
+}
+
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	responseFormat := httputil.GetPreferredFormat(r)
 	requestedFormat := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
@@ -3224,6 +3243,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		length, _ := strconv.Atoi(r.URL.Query().Get("password_length"))
 		ctx = instant.WithPasswordOptions(ctx, length, r.URL.Query()["password_charset"])
 	}
+	ctx = s.prefetchRelatedSearches(ctx, queryStr, responseFormat)
+	r = r.WithContext(ctx)
 
 	// Check for instant answers before searching in every requested category.
 	var instantAnswer *instant.Answer
@@ -3947,6 +3968,19 @@ func (s *Server) buildSearchPageData(w http.ResponseWriter, r *http.Request, que
 		FilterQuery:   filters.Encode(),
 		FilterFields:  filterFields,
 		InstantAnswer: instantAnswer,
+	}
+	if suggestions, ok := r.Context().Value(relatedSearchSuggestionsContextKey{}).(<-chan []string); ok {
+		select {
+		case data.RelatedSearches = <-suggestions:
+		default:
+			timeout := time.NewTimer(500 * time.Millisecond)
+			defer timeout.Stop()
+			select {
+			case data.RelatedSearches = <-suggestions:
+			case <-r.Context().Done():
+			case <-timeout.C:
+			}
+		}
 	}
 
 	pageLinks := make([]int, 0, results.TotalPages)

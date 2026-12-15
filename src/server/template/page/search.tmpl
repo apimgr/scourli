@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-related-label="{{t "search.related_title"}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
+<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
   <header class="page-header">
     <h1 class="page-title">{{t "search.results_for"}} <q>{{.Query}}</q></h1>
   </header>
@@ -221,9 +221,6 @@
   </div>
   {{end}}
 
-  <template id="related-searches-template"><section class="section-card related-searches" aria-labelledby="related-searches-heading"><h2 class="section-card-title" id="related-searches-heading" data-related-heading></h2><ul class="hub-list related-list"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></ul></section></template>
-  <template id="related-search-item-template"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></template>
-
   {{if and .Pagination (gt .Pagination.TotalPages 1)}}
   <nav class="pagination" aria-label="{{t "search.pagination_label"}}">
     {{if .Pagination.HasPrev}}
@@ -246,6 +243,16 @@
     <p class="empty-state-message">{{t "search.no_results_hint"}}</p>
     <a class="btn btn-secondary" href="{{ path "/search" }}?q={{urlquery .Query}}">{{t "common.clear"}}</a>
   </div>
+  {{end}}
+  {{if .RelatedSearches}}
+  <section class="section-card related-searches" aria-labelledby="related-searches-heading">
+    <h2 class="section-card-title" id="related-searches-heading">{{t "search.related_title"}}</h2>
+    <ul class="hub-list related-list">
+      {{range .RelatedSearches}}
+      <li><a class="hub-link related-item" href="{{path "/search"}}?q={{urlquery .}}&amp;category={{urlquery $.Category}}"><span class="hub-title">{{.}}</span></a></li>
+      {{end}}
+    </ul>
+  </section>
   {{end}}
 </div>
 {{/* Per AI.md PART 16: NO inline JS - all scripts in app.js */}}

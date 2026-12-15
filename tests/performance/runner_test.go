@@ -3,6 +3,8 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,9 +13,38 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
+
+type timeoutFailure struct{}
+
+func (timeoutFailure) Error() string   { return "network deadline exceeded" }
+func (timeoutFailure) Timeout() bool   { return true }
+func (timeoutFailure) Temporary() bool { return true }
+
+func TestClassifyFailure(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "source port exhaustion", err: &net.OpError{Op: "dial", Net: "tcp", Err: syscall.EADDRNOTAVAIL}, want: "source_port_exhaustion"},
+		{name: "file descriptor exhaustion", err: syscall.EMFILE, want: "file_descriptor_exhaustion"},
+		{name: "timeout", err: timeoutFailure{}, want: "timeout"},
+		{name: "http status", err: errors.New("health endpoint returned HTTP 503"), want: "http_status"},
+		{name: "unexpected eof", err: io.EOF, want: "unexpected_eof"},
+		{name: "other", err: errors.New("unexpected failure"), want: "other"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := classifyFailure(test.err); got != test.want {
+				t.Fatalf("classifyFailure() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
 
 func TestMakeRequestUsesExistingHealthPathAndCountsValidResponses(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

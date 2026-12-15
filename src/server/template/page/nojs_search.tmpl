@@ -112,5 +112,15 @@
     </ul>
   </nav>
   {{end}}
+  {{if .Search.RelatedSearches}}
+  <section class="section-card related-searches" aria-labelledby="nojs-related-searches-heading">
+    <h2 class="section-card-title" id="nojs-related-searches-heading">{{index .Labels "search.related_title"}}</h2>
+    <ul class="hub-list related-list">
+      {{range .Search.RelatedSearches}}
+      <li><a class="hub-link related-item" href="{{path "/search"}}?q={{urlquery .}}&amp;category={{urlquery $.Search.Category}}"><span class="hub-title">{{.}}</span></a></li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
 </div>
 {{end}}

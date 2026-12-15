@@ -4375,6 +4375,39 @@ func TestRespondHealthJSONHealthy(t *testing.T) {
 	}
 }
 
+func TestRespondHealthJSONUsesMatchingCachedSnapshot(t *testing.T) {
+	metrics := &Metrics{}
+	metrics.activeConnections.Store(42)
+	s := &Server{
+		metrics:                    metrics,
+		healthResponseSnapshot:     &HealthResponse{Status: "healthy", Version: "snapshot", Stats: StatsInfo{}},
+		healthResponseSnapshotJSON: []byte("{\n  \"status\": \"healthy\",\n  \"version\": \"snapshot\",\n  \"stats\": {\n    \"active_connections\": 0,\n    \"requests_total\": 0,\n    \"requests_24h\": 0\n  }\n}\n"),
+	}
+	w := httptest.NewRecorder()
+
+	s.respondHealthJSON(w, &HealthResponse{Status: "unhealthy", Version: "stale"})
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("respondHealthJSON() status = %d, want %d from the cached snapshot", w.Code, http.StatusOK)
+	}
+	var got struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
+		Stats   struct {
+			ActiveConnections int `json:"active_connections"`
+		} `json:"stats"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.Status != "healthy" || got.Version != "snapshot" || got.Stats.ActiveConnections != 42 {
+		t.Fatalf("response = %#v, want matching snapshot and 42 live connections", got)
+	}
+	if !strings.HasSuffix(w.Body.String(), "\n") {
+		t.Fatal("health JSON response is missing its trailing newline")
+	}
+}
+
 func TestRespondHealthJSONUnhealthy(t *testing.T) {
 	s := &Server{config: &config.ServerConfig{}, i18nManager: i18n.NewManager("en", []string{"en"})}
 	health := &HealthResponse{Status: "unhealthy"}
@@ -4503,6 +4536,21 @@ func TestBuildHealthInfoReadsCachedCoreChecks(t *testing.T) {
 	}
 	if second.Checks.Database != "ok" || second.Checks.Cache != "ok" || second.Checks.Disk != "ok" || second.Checks.Scheduler != "ok" {
 		t.Fatalf("health request did not expose refreshed core snapshot: %#v", second.Checks)
+	}
+	s.healthResponseSnapshotMu.RLock()
+	cachedJSON := append([]byte(nil), s.healthResponseSnapshotJSON...)
+	s.healthResponseSnapshotMu.RUnlock()
+	var cached struct {
+		Status string `json:"status"`
+		Stats  struct {
+			ActiveConnections int `json:"active_connections"`
+		} `json:"stats"`
+	}
+	if err := json.Unmarshal(cachedJSON, &cached); err != nil {
+		t.Fatalf("decode cached health response: %v", err)
+	}
+	if cached.Status != second.Status || cached.Stats.ActiveConnections != 0 {
+		t.Fatalf("cached health snapshot = %#v, want status %q and a live-count placeholder", cached, second.Status)
 	}
 	s.config.Server.Mode = "debug"
 	third := s.buildHealthInfo()

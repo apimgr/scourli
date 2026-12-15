@@ -190,8 +190,9 @@ samples both processes at warm-up completion and every 30 seconds through the
 hold. It fails if RSS, open descriptors, threads, or generator goroutines leave
 the 10% warm-up band, show a rising trend, or either process restarts. The
 report also records the connection target and baseline, ramp, request interval
-and estimated request rate, source addresses, valid/failed responses, p99
-values, hold duration, and the first failed criterion. Reports are written
+and estimated request rate, source addresses, valid/failed responses, categorized
+dial/initial-request/keep-alive failures, p99 values, hold duration, and the first
+failed criterion. Reports are written
 with mode 0600 to a unique `runs/search-XXXXXX` directory under the
 project-scoped OS temporary root.
 
