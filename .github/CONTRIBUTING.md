@@ -38,7 +38,6 @@ This project adheres to the [Code of Conduct](CODE_OF_CONDUCT.md). By participat
 ### Prerequisites
 
 - Docker (recommended for consistent build environment)
-- Go 1.21+ (if building locally)
 - Git
 
 ### Building
