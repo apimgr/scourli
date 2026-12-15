@@ -1822,9 +1822,11 @@ rules:all
 - `rules:{term}` - Search rules containing the term
 - Invalid number falls back to showing all rules
 **Features**:
-- Complete rules 1-100+ from internet folklore
+- Complete rules 1-100+ as owner-declared original content
 - Search functionality for finding relevant rules
 - Humorous/nostalgic easter egg for internet veterans
+
+**Provenance:** The owner declares the bundled Rules of the Internet records to be original content owned by `apimgr`, written with AI assistance at the owner's direction, and released under the project MIT license. Every record carries `source: "original"`.
 
 ---
 
