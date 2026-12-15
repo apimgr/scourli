@@ -811,6 +811,15 @@ report content and is sent once without queue retries. The
 available data is limited to the tracking ID and status and never includes
 submitted report content.
 
+Maintenance notifications use the `maintenance_entered`,
+`self_healing_exhausted`, and `maintenance_recovered` templates. The first is
+controlled by `maintenance.notify.on_enter`; recovery is controlled by
+`maintenance.notify.on_exit`; the exhaustion notice is sent once when the
+self-healing attempt limit is reached. These three messages require no
+database and are sent only to `contact.admin.email`; there is no sender or
+public-contact fallback. If the admin email is empty at exhaustion, the server
+records that no message was sent in its error log and audit event.
+
 `PID_FILE` is read on each startup. Containers never create or check a server
 PID file, and `server.pid: false` disables PID-file handling outside
 containers. The `--pid` flag takes precedence over `PID_FILE`.
