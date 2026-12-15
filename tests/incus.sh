@@ -28,14 +28,14 @@ case "$MODE" in
 esac
 
 # Resolve project identity from IDEA.md first, with the documented repository/path fallbacks.
-read_idea_value() {
+__read_idea_value() {
   [ -r IDEA.md ] || return 0
   sed -n "/^$1:[[:space:]]*/ { s/^$1:[[:space:]]*//; p; q; }" IDEA.md | tr -d '[:space:]'
 }
 
 ORIGIN_URL=$(git remote get-url origin 2>/dev/null || true)
-PROJECT_NAME=$(read_idea_value project_name)
-PROJECT_ORG=$(read_idea_value project_org)
+PROJECT_NAME=$(__read_idea_value project_name)
+PROJECT_ORG=$(__read_idea_value project_org)
 if [ -z "$PROJECT_NAME" ]; then
   PROJECT_NAME=$(printf '%s\n' "$ORIGIN_URL" | sed -E 's|.*/([^/]+)$|\1|; s/\.git$//')
 fi
@@ -44,11 +44,11 @@ if [ -z "$PROJECT_ORG" ]; then
 fi
 PROJECT_NAME=${PROJECT_NAME:-$(basename "$PWD")}
 PROJECT_ORG=${PROJECT_ORG:-$(basename "$(dirname "$PWD")")}
-IDEA_INTERNAL_NAME=$(read_idea_value internal_name)
-IDEA_INTERNAL_ORG=$(read_idea_value internal_org)
+IDEA_INTERNAL_NAME=$(__read_idea_value internal_name)
+IDEA_INTERNAL_ORG=$(__read_idea_value internal_org)
 INTERNAL_NAME=${IDEA_INTERNAL_NAME:-${INTERNAL_NAME:-$PROJECT_NAME}}
 INTERNAL_ORG=${IDEA_INTERNAL_ORG:-${INTERNAL_ORG:-$PROJECT_ORG}}
-random_suffix() {
+__random_suffix() {
   od -An -N4 -tx1 /dev/urandom | tr -d ' \n'
 }
 
@@ -82,7 +82,7 @@ INCUS_OP_TIMEOUT="${INCUS_OP_TIMEOUT:-60}"
 INCUS_INSTALL_TIMEOUT="${INCUS_INSTALL_TIMEOUT:-900}"
 INCUS_RUN_TIMEOUT="${INCUS_RUN_TIMEOUT:-3600}"
 
-cleanup() {
+__cleanup() {
   local c
   for c in "${CONTAINERS[@]}"; do incus delete "$c" --force 2>/dev/null || true; done
   case "$INCUS_TMP" in
@@ -93,7 +93,7 @@ cleanup() {
       ;;
   esac
 }
-trap cleanup EXIT INT TERM
+trap __cleanup EXIT INT TERM
 
 echo "Building host-platform debug binaries in the toolchain container into $BIN_DIR..."
 BUILD_VERSION=$(if [ -r release.txt ]; then tr -d '[:space:]' <release.txt; fi)
@@ -103,7 +103,7 @@ BUILD_EPOCH=$(date -u +%s)
 BUILD_SITE=$(if [ -r site.txt ]; then tr -d '\r\n' <site.txt; fi)
 # shellcheck disable=SC2016
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
-  --name "${PROJECT_NAME}-$(random_suffix)" \
+  --name "${PROJECT_NAME}-$(__random_suffix)" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
   -v "$PWD:/app" -v "$BIN_DIR:/out" \
@@ -126,7 +126,7 @@ case "$BIN_DIR" in
 esac
 echo "Building the Tor owner SIGKILL integration test into $BIN_DIR..."
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
-  --name "${PROJECT_NAME}-$(random_suffix)" \
+  --name "${PROJECT_NAME}-$(__random_suffix)" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
   -v "$PWD:/app" \
@@ -141,11 +141,11 @@ REMOTE_LIB=$(
 INTERNAL_NAME="${INTERNAL_NAME:-$PROJECT_NAME}"
 INTERNAL_ORG="${INTERNAL_ORG:-$PROJECT_ORG}"
 FAILURES=0
-fail() { echo "✗ FAILED: $*" >&2; FAILURES=$((FAILURES + 1)); }
-pass() { echo "✓ $*"; }
-check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-check_not() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
-wait_for() { local n="$1" i; shift; for i in $(seq 1 "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+__fail() { echo "✗ FAILED: $*" >&2; FAILURES=$((FAILURES + 1)); }
+__pass() { echo "✓ $*"; }
+__check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then __pass "$d"; else __fail "$d"; fi; }
+__check_not() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then __fail "$d"; else __pass "$d"; fi; }
+__wait_for() { local n="$1" i; shift; for i in $(seq 1 "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 # Use distinct loopback client identities for broad route coverage; the rate-limit test uses one stable address.
 CURL_SOURCE_INDEX=0
 curl() {
@@ -176,13 +176,13 @@ RUNS_DIR="$TMP_ROOT/runs"
 mkdir -p "$RUNS_DIR"
 TEST_TMP=$(mktemp -d "$RUNS_DIR/${INTERNAL_NAME}-XXXXXX")
 chmod 0700 "$TEST_TMP"
-cleanup_test_tmp() {
+__cleanup_test_tmp() {
     case "$TEST_TMP" in
         "$RUNS_DIR/$INTERNAL_NAME-"*) rm -r -- "$TEST_TMP" ;;
         *) echo "Refusing to remove unexpected test directory: $TEST_TMP" >&2; return 1 ;;
     esac
 }
-trap cleanup_test_tmp EXIT INT TERM
+trap __cleanup_test_tmp EXIT INT TERM
 
 # A configured service port is authoritative; first-run services may choose a runtime port and log it instead.
 CONFIG_FILE="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}/server.yml"
@@ -197,16 +197,16 @@ __port() {
     fi
     awk '/Listening on / {v=$NF; sub(/^.*:/, "", v); if (v ~ /^[0-9]+$/ && v > 0 && v <= 65535) active=v} END {if (active != "") print active}' "$SERVER_LOG" 2>/dev/null
 }
-api() { echo "http://localhost:$(__port)/api/v1/server/healthz"; }
-api_base() { echo "http://localhost:$(__port)/api/v1"; }
-api_route_inventory() {
+__api() { echo "http://localhost:$(__port)/api/v1/server/healthz"; }
+__api_base() { echo "http://localhost:$(__port)/api/v1"; }
+__api_route_inventory() {
     local base root spec_file route_file count=0 method path secured verb request_url request_path has_parameter body status
-    base=$(api_base)
+    base=$(__api_base)
     root="http://localhost:$(__port)"
     spec_file="$TEST_TMP/openapi.json"
     route_file="$TEST_TMP/api-routes.tsv"
     if ! curl -q -LSsf --max-time 20 -H 'Accept: application/json' "$base/server/swagger" -o "$spec_file"; then
-        fail "running binary OpenAPI route inventory is unavailable"
+        __fail "running binary OpenAPI route inventory is unavailable"
         return 1
     fi
     jq -r '
@@ -240,7 +240,7 @@ api_route_inventory() {
         fi
         count=$((count + 1))
         if [ "$secured" = true ]; then
-            [ "$status" = 401 ] || fail "protected route $verb $path returned HTTP $status without credentials, expected 401"
+            [ "$status" = 401 ] || __fail "protected route $verb $path returned HTTP $status without credentials, expected 401"
             continue
         fi
         case "$status" in
@@ -249,33 +249,33 @@ api_route_inventory() {
                 if [ "$has_parameter" -eq 1 ] || { [ "$method" = post ] && [ "$path" = /api/v1/server/contact ]; }; then
                     :
                 else
-                    fail "public route $verb $path returned 404"
+                    __fail "public route $verb $path returned 404"
                 fi
                 ;;
-            *) fail "public route $verb $path returned HTTP $status" ;;
+            *) __fail "public route $verb $path returned HTTP $status" ;;
         esac
     done < "$route_file"
-    [ "$count" -gt 0 ] || fail "running binary OpenAPI route inventory was empty"
-    pass "exercised $count canonical API routes from the running binary"
+    [ "$count" -gt 0 ] || __fail "running binary OpenAPI route inventory was empty"
+    __pass "exercised $count canonical API routes from the running binary"
 }
 # The health helper asks for JSON: without an Accept header a curl client gets plain text and every jq check below would fail
-healthz() { curl -q -LSsf --max-time 10 -H 'Accept: application/json' "$(api)"; }
-healthz_up() { healthz | jq -e '.status' >/dev/null; }
-overlay() { healthz | jq -r ".features.$1.$2"; }
+__healthz() { curl -q -LSsf --max-time 10 -H 'Accept: application/json' "$(__api)"; }
+__healthz_up() { __healthz | jq -e '.status' >/dev/null; }
+__overlay() { __healthz | jq -r ".features.$1.$2"; }
 
 # One set of service helpers per init system; the test steps are identical for both
 if [ "$INIT_MODE" = "systemd" ]; then
     UNIT_FILE="/etc/systemd/system/${INTERNAL_NAME}.service"
-    svc_active()  { systemctl is-active --quiet "$INTERNAL_NAME"; }
-    svc_enabled() { systemctl is-enabled --quiet "$INTERNAL_NAME"; }
-    svc_pid()     { systemctl show -p MainPID --value "$INTERNAL_NAME"; }
+    __svc_active()  { systemctl is-active --quiet "$INTERNAL_NAME"; }
+    __svc_enabled() { systemctl is-enabled --quiet "$INTERNAL_NAME"; }
+    __svc_pid()     { systemctl show -p MainPID --value "$INTERNAL_NAME"; }
 else
     UNIT_FILE="/etc/init.d/${INTERNAL_NAME}"
-    svc_active()  { local service_status; service_status=$(rc-service "$INTERNAL_NAME" status 2>&1) || return 1; [[ "$service_status" == *started* ]]; }
-    svc_enabled() { local enabled_services; enabled_services=$(rc-update show default) || return 1; [[ "$enabled_services" == *"$INTERNAL_NAME"* ]]; }
-    svc_pid()     { cat "/var/run/${INTERNAL_ORG}/${INTERNAL_NAME}/${INTERNAL_NAME}.pid"; }
+    __svc_active()  { local service_status; service_status=$(rc-service "$INTERNAL_NAME" status 2>&1) || return 1; [[ "$service_status" == *started* ]]; }
+    __svc_enabled() { local enabled_services; enabled_services=$(rc-update show default) || return 1; [[ "$enabled_services" == *"$INTERNAL_NAME"* ]]; }
+    __svc_pid()     { cat "/var/run/${INTERNAL_ORG}/${INTERNAL_NAME}/${INTERNAL_NAME}.pid"; }
 fi
-svc_stopped() { ! svc_active; }
+__svc_stopped() { ! __svc_active; }
 REMOTE_LIB_EOF
 )
 
@@ -283,10 +283,10 @@ REMOTE_MAIN=$(
   cat <<'REMOTE_MAIN_EOF'
 echo "=== [$INIT_MODE] Init system identity ==="
 if [ "$INIT_MODE" = "systemd" ]; then
-    check "PID 1 is systemd" test "$(cat /proc/1/comm)" = "systemd"
+    __check "PID 1 is systemd" test "$(cat /proc/1/comm)" = "systemd"
 else
-    check "OpenRC is running" test -d /run/openrc
-    check "no systemd in this container" test ! -d /run/systemd/system
+    __check "OpenRC is running" test -d /run/openrc
+    __check "no systemd in this container" test ! -d /run/systemd/system
 fi
 
 echo "=== Version Check ==="
@@ -301,48 +301,48 @@ file /usr/local/bin/${PROJECT_NAME}
 
 echo "=== [$INIT_MODE] Service install (--service --install also enables and starts) ==="
 ${PROJECT_NAME} --service --install
-check "service file installed at ${UNIT_FILE}" test -f "$UNIT_FILE"
+__check "service file installed at ${UNIT_FILE}" test -f "$UNIT_FILE"
 if [ "$INIT_MODE" = "openrc" ]; then
-    check "init script starts with #!/sbin/openrc-run" awk 'NR == 1 { if ($0 == "#!/sbin/openrc-run") exit 0; exit 1 }' "$UNIT_FILE"
-    check "init script is executable" test -x "$UNIT_FILE"
-    check_not "init script is not a SysV script" grep -q -- 'BEGIN INIT INFO' "$UNIT_FILE"
+    __check "init script starts with #!/sbin/openrc-run" awk 'NR == 1 { if ($0 == "#!/sbin/openrc-run") exit 0; exit 1 }' "$UNIT_FILE"
+    __check "init script is executable" test -x "$UNIT_FILE"
+    __check_not "init script is not a SysV script" grep -q -- 'BEGIN INIT INFO' "$UNIT_FILE"
 fi
-check "service enabled at boot" svc_enabled
-check "service active after install" wait_for 30 svc_active
-check "health endpoint answers after install" wait_for 60 healthz_up
-check "service account exists" getent passwd "$INTERNAL_NAME"
-check "server runs as the service account after the privilege drop" test "$(stat -c %U /proc/$(svc_pid))" = "$INTERNAL_NAME"
+__check "service enabled at boot" __svc_enabled
+__check "service active after install" __wait_for 30 __svc_active
+__check "health endpoint answers after install" __wait_for 60 __healthz_up
+__check "service account exists" getent passwd "$INTERNAL_NAME"
+__check "server runs as the service account after the privilege drop" test "$(stat -c %U /proc/$(__svc_pid))" = "$INTERNAL_NAME"
 
 echo "=== [$INIT_MODE] Service restart ==="
-OLD_PID=$(svc_pid)
+OLD_PID=$(__svc_pid)
 ${PROJECT_NAME} --service restart
-check "service active after restart" wait_for 30 svc_active
-check "health endpoint answers after restart" wait_for 60 healthz_up
-check "restart replaced the process" test "$(svc_pid)" != "$OLD_PID"
+__check "service active after restart" __wait_for 30 __svc_active
+__check "health endpoint answers after restart" __wait_for 60 __healthz_up
+__check "restart replaced the process" test "$(__svc_pid)" != "$OLD_PID"
 
 echo "=== [$INIT_MODE] Service stop and start ==="
 ${PROJECT_NAME} --service stop
-check "service stopped" wait_for 30 svc_stopped
-check_not "health endpoint is down while stopped" curl -q -LSsf --max-time 3 "$(api)"
+__check "service stopped" __wait_for 30 __svc_stopped
+__check_not "health endpoint is down while stopped" curl -q -LSsf --max-time 3 "$(__api)"
 ${PROJECT_NAME} --service start
-check "service active after start" wait_for 30 svc_active
-check "health endpoint answers after start" wait_for 60 healthz_up
+__check "service active after start" __wait_for 30 __svc_active
+__check "health endpoint answers after start" __wait_for 60 __healthz_up
 
 echo "=== API Endpoint Tests ==="
 # JSON response (default)
-curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz || fail "/api/v1/server/healthz"
+curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz || __fail "/api/v1/server/healthz"
 # .txt extension (plain text)
-curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz.txt || fail "/api/v1/server/healthz.txt"
+curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz.txt || __fail "/api/v1/server/healthz.txt"
 # Accept: application/json
-curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz || fail "Accept JSON"
+curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz || __fail "Accept JSON"
 # Accept: text/plain
-curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/server/healthz || fail "Accept text/plain"
+curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/server/healthz || __fail "Accept text/plain"
 
 echo "=== Operator-token Authentication Tests ==="
 SECRETS_FILE="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}/secrets.yml"
 OPERATOR_TOKEN=$(awk '/^server:/ {s=1; next} /^[^[:space:]#]/ {s=0} s && /^[[:space:]]+token:/ {sub(/^[[:space:]]+token:[[:space:]]*/, ""); gsub(/^\047|\047$|^\042|\042$/, ""); print; exit}' "$SECRETS_FILE")
-OPERATOR_ROUTE="$(api_base)/alerts"
-http_status() {
+OPERATOR_ROUTE="$(__api_base)/alerts"
+__http_status() {
     local label="$1" want="$2" url="$3" token="${4:-}" status
     if [ -n "$token" ]; then
         status=$(curl -q -LSsf --max-time 10 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url" 2>/dev/null || true)
@@ -350,83 +350,83 @@ http_status() {
         status=$(curl -q -LSsf --max-time 10 -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || true)
     fi
     printf '%s\n' "$status"
-    if [ "$status" = "$want" ]; then pass "$label ($status)"; else fail "$label returned HTTP $status, expected $want"; fi
+    if [ "$status" = "$want" ]; then __pass "$label ($status)"; else __fail "$label returned HTTP $status, expected $want"; fi
 }
-check "operator token was loaded from secrets.yml" test -n "$OPERATOR_TOKEN"
-http_status "missing operator token rejected" 401 "$OPERATOR_ROUTE" >/dev/null
-http_status "wrong operator token rejected" 401 "$OPERATOR_ROUTE" "adm_invalid_test_token" >/dev/null
-http_status "operator token accepted" 200 "$OPERATOR_ROUTE" "$OPERATOR_TOKEN" >/dev/null
-PRIMARY_STATUS=$(curl -q -LSsf --max-time 15 -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"query":"incus operator auth test","email":"incus-test@example.invalid","frequency":"daily","deliver_rss":"true"}' -o "$TEST_TMP/primary-alert.json" -w '%{http_code}' "$(api_base)/alerts" 2>/dev/null || true)
+__check "operator token was loaded from secrets.yml" test -n "$OPERATOR_TOKEN"
+__http_status "missing operator token rejected" 401 "$OPERATOR_ROUTE" >/dev/null
+__http_status "wrong operator token rejected" 401 "$OPERATOR_ROUTE" "adm_invalid_test_token" >/dev/null
+__http_status "operator token accepted" 200 "$OPERATOR_ROUTE" "$OPERATOR_TOKEN" >/dev/null
+PRIMARY_STATUS=$(curl -q -LSsf --max-time 15 -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"query":"incus operator auth test","email":"incus-test@example.invalid","frequency":"daily","deliver_rss":"true"}' -o "$TEST_TMP/primary-alert.json" -w '%{http_code}' "$(__api_base)/alerts" 2>/dev/null || true)
 OWNER_TOKEN=$(jq -r '.data.owner_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
 if [ "$PRIMARY_STATUS" = "201" ] && [ -n "$OWNER_TOKEN" ]; then
-    pass "owner token issued by the test alert for authorization coverage (201)"
-    http_status "valid owner token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$OWNER_TOKEN" >/dev/null
-    LINKED_STATUS=$(curl -q -LSsf --max-time 15 -X POST -H 'Accept: application/json' -H "Authorization: Bearer $OWNER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"incus-test","expires":"never"}' -o "$TEST_TMP/linked-token.json" -w '%{http_code}' "$(api_base)/server/preferences/tokens" 2>/dev/null || true)
+    __pass "owner token issued by the test alert for authorization coverage (201)"
+    __http_status "valid owner token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$OWNER_TOKEN" >/dev/null
+    LINKED_STATUS=$(curl -q -LSsf --max-time 15 -X POST -H 'Accept: application/json' -H "Authorization: Bearer $OWNER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"incus-test","expires":"never"}' -o "$TEST_TMP/linked-token.json" -w '%{http_code}' "$(__api_base)/server/preferences/tokens" 2>/dev/null || true)
     LINKED_TOKEN=$(jq -r '.data.linked_token // empty' "$TEST_TMP/linked-token.json" 2>/dev/null || true)
     if [ "$LINKED_STATUS" = "201" ] && [ -n "$LINKED_TOKEN" ]; then
-        pass "linked token issued for authorization coverage (201)"
-        http_status "valid linked token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$LINKED_TOKEN" >/dev/null
+        __pass "linked token issued for authorization coverage (201)"
+        __http_status "valid linked token forbidden on operator route" 403 "$OPERATOR_ROUTE" "$LINKED_TOKEN" >/dev/null
     else
-        fail "linked token creation returned HTTP $LINKED_STATUS"
+        __fail "linked token creation returned HTTP $LINKED_STATUS"
     fi
 else
     PRIMARY_BODY_BYTES=$(wc -c <"$TEST_TMP/primary-alert.json" 2>/dev/null || printf '0')
     PRIMARY_BODY_PREFIX=$(od -An -tx1 -N16 "$TEST_TMP/primary-alert.json" 2>/dev/null | tr -d '\n' | tr -s ' ')
     PRIMARY_JSON_ERROR=$(jq -c '{ok, error, message, data_type: (.data | type), data_keys: ((.data // {}) | if type == "object" then keys else [] end)}' "$TEST_TMP/primary-alert.json" 2>&1 >/dev/null | head -c 160 || true)
-    fail "primary owner token creation returned HTTP $PRIMARY_STATUS (body_bytes=$PRIMARY_BODY_BYTES, prefix_hex=$PRIMARY_BODY_PREFIX, json_error=$PRIMARY_JSON_ERROR)"
+    __fail "primary owner token creation returned HTTP $PRIMARY_STATUS (body_bytes=$PRIMARY_BODY_BYTES, prefix_hex=$PRIMARY_BODY_PREFIX, json_error=$PRIMARY_JSON_ERROR)"
 fi
 ALERT_MANAGE_TOKEN=$(jq -r '.data.manage_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
 ALERT_RSS_TOKEN=$(jq -r '.data.rss_token // empty' "$TEST_TMP/primary-alert.json" 2>/dev/null || true)
 if [ -z "$ALERT_MANAGE_TOKEN" ] || [ -z "$ALERT_RSS_TOKEN" ]; then
     ALERT_DIAGNOSTIC=$(jq -c '{ok, error, message, data_type: (.data | type), data_keys: ((.data // {}) | if type == "object" then keys else [] end)}' "$TEST_TMP/primary-alert.json" 2>/dev/null || printf 'invalid-or-empty-json')
-    fail "alert creation did not return management and RSS tokens ($ALERT_DIAGNOSTIC)"
+    __fail "alert creation did not return management and RSS tokens ($ALERT_DIAGNOSTIC)"
 else
     curl -q -LSsf --max-time 20 "http://localhost:$(__port)/alerts/manage/$ALERT_MANAGE_TOKEN" -o /dev/null \
-        && pass "Alert management page renders" \
-        || fail "Alert management page"
+        && __pass "Alert management page renders" \
+        || __fail "Alert management page"
     RSS_STATUS=$(curl -q -LSsf --max-time 15 -o "$TEST_TMP/alert.rss" -w '%{http_code}' \
         "http://localhost:$(__port)/api/v1/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
     if [ "$RSS_STATUS" = "200" ] && grep -q -- '<rss' "$TEST_TMP/alert.rss"; then
-        pass "private alert RSS feed returns XML"
+        __pass "private alert RSS feed returns XML"
     else
-        fail "private alert RSS feed returned HTTP $RSS_STATUS or invalid XML"
+        __fail "private alert RSS feed returned HTTP $RSS_STATUS or invalid XML"
     fi
-    http_status "read alert by management token" 200 "$(api_base)/alerts/$ALERT_MANAGE_TOKEN" >/dev/null
+    __http_status "read alert by management token" 200 "$(__api_base)/alerts/$ALERT_MANAGE_TOKEN" >/dev/null
     PATCH_STATUS=$(curl -q -LSsf --max-time 10 -X PATCH -H 'Content-Type: application/json' \
-        -d '{"paused":"true"}' -o /dev/null -w '%{http_code}' "$(api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
-    if [ "$PATCH_STATUS" = "200" ]; then pass "pause alert"; else fail "pause alert returned HTTP $PATCH_STATUS"; fi
+        -d '{"paused":"true"}' -o /dev/null -w '%{http_code}' "$(__api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
+    if [ "$PATCH_STATUS" = "200" ]; then __pass "pause alert"; else __fail "pause alert returned HTTP $PATCH_STATUS"; fi
     PATCH_STATUS=$(curl -q -LSsf --max-time 10 -X PATCH -H 'Content-Type: application/json' \
-        -d '{"paused":"false"}' -o /dev/null -w '%{http_code}' "$(api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
-    if [ "$PATCH_STATUS" = "200" ]; then pass "resume alert"; else fail "resume alert returned HTTP $PATCH_STATUS"; fi
+        -d '{"paused":"false"}' -o /dev/null -w '%{http_code}' "$(__api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
+    if [ "$PATCH_STATUS" = "200" ]; then __pass "resume alert"; else __fail "resume alert returned HTTP $PATCH_STATUS"; fi
     DELETE_STATUS=$(curl -q -LSsf --max-time 10 -X DELETE -o /dev/null -w '%{http_code}' \
-        "$(api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
-    if [ "$DELETE_STATUS" = "204" ]; then pass "delete alert"; else fail "delete alert returned HTTP $DELETE_STATUS"; fi
-    http_status "deleted alert token is rejected" 404 "$(api_base)/alerts/$ALERT_MANAGE_TOKEN" >/dev/null
+        "$(__api_base)/alerts/$ALERT_MANAGE_TOKEN" 2>/dev/null || true)
+    if [ "$DELETE_STATUS" = "204" ]; then __pass "delete alert"; else __fail "delete alert returned HTTP $DELETE_STATUS"; fi
+    __http_status "deleted alert token is rejected" 404 "$(__api_base)/alerts/$ALERT_MANAGE_TOKEN" >/dev/null
 fi
 QUERY_STATUS=$(curl -q -LSsf --max-time 10 -o /dev/null -w '%{http_code}' "${OPERATOR_ROUTE}?token=${OPERATOR_TOKEN}" 2>/dev/null || true)
-if [ "$QUERY_STATUS" = "401" ]; then pass "query-string operator token rejected (401)"; else fail "query-string operator token returned HTTP $QUERY_STATUS"; fi
+if [ "$QUERY_STATUS" = "401" ]; then __pass "query-string operator token rejected (401)"; else __fail "query-string operator token returned HTTP $QUERY_STATUS"; fi
 
 echo "=== Project-Specific Endpoint Tests ==="
 # The project's public search features are part of the required integration suite.
-curl -q -LSsf --max-time 30 "$(api_base)/search?q=test" -o /dev/null || fail "Search API"
-curl -q -LSsf --max-time 20 "$(api_base)/autocomplete?q=test" -o /dev/null || fail "Autocomplete API"
-curl -q -LSsf --max-time 20 "$(api_base)/engines" -o /dev/null || fail "Engine catalog API"
-curl -q -LSsf --max-time 20 "$(api_base)/search/related?q=test" -o /dev/null || fail "Related search API"
-curl -q -LSsf --max-time 20 "$(api_base)/categories" -o /dev/null || fail "Category catalog API"
-curl -q -LSsf --max-time 20 "$(api_base)/bangs" -o /dev/null || fail "Bang catalog API"
-curl -q -LSsf --max-time 20 "$(api_base)/instant?q=2+2" -o /dev/null || fail "Instant answer API"
-api_route_inventory || true
+curl -q -LSsf --max-time 30 "$(__api_base)/search?q=test" -o /dev/null || __fail "Search API"
+curl -q -LSsf --max-time 20 "$(__api_base)/autocomplete?q=test" -o /dev/null || __fail "Autocomplete API"
+curl -q -LSsf --max-time 20 "$(__api_base)/engines" -o /dev/null || __fail "Engine catalog API"
+curl -q -LSsf --max-time 20 "$(__api_base)/search/related?q=test" -o /dev/null || __fail "Related search API"
+curl -q -LSsf --max-time 20 "$(__api_base)/categories" -o /dev/null || __fail "Category catalog API"
+curl -q -LSsf --max-time 20 "$(__api_base)/bangs" -o /dev/null || __fail "Bang catalog API"
+curl -q -LSsf --max-time 20 "$(__api_base)/instant?q=2+2" -o /dev/null || __fail "Instant answer API"
+__api_route_inventory || true
 
 echo "=== Frontend Content Negotiation Tests ==="
 HTML_HEADERS=$(curl -q -LSsf --max-time 20 -H 'Accept: text/html' -D - -o /dev/null "http://localhost:$(__port)/")
 if printf '%s\n' "$HTML_HEADERS" | grep -i -- '^Content-Type: text/html' >/dev/null; then
-  pass "browser Accept header receives HTML"
+  __pass "browser Accept header receives HTML"
 else
-  fail "browser Accept header did not receive HTML"
+  __fail "browser Accept header did not receive HTML"
 fi
-curl -q -LSsf --max-time 20 "http://localhost:$(__port)/search?q=test" -o /dev/null || fail "Search page"
-curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/preferences" -o /dev/null || fail "Preferences page"
-curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/null || fail "About page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/search?q=test" -o /dev/null || __fail "Search page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/preferences" -o /dev/null || __fail "Preferences page"
+curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/null || __fail "About page"
 # MUST test ALL endpoints from IDEA.md - both API and frontend
 # Test FULL CRUD if project has CRUD operations
 #
@@ -451,26 +451,26 @@ curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/nu
 
 echo "=== Open API Smoke Test ==="
 # No token needed for the public endpoints; MCP, metrics and token routes are checked separately (a missing token answers 401)
-if curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz | grep -- '"status"' >/dev/null; then pass "Health endpoint works"; else fail "Health endpoint"; fi
+if curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz | grep -- '"status"' >/dev/null; then __pass "Health endpoint works"; else __fail "Health endpoint"; fi
 
 echo "=== Binary Rename Tests ==="
 # Binaries show the ACTUAL name in --help/--version (not hardcoded)
 cp "/usr/local/bin/${PROJECT_NAME}" "$TEST_TMP/renamed-server"
 chmod +x "$TEST_TMP/renamed-server"
 if "$TEST_TMP/renamed-server" --help 2>&1 | grep -- 'renamed-server' >/dev/null; then
-  pass "Server binary rename works (--help shows actual name)"
+  __pass "Server binary rename works (--help shows actual name)"
 else
-  fail "Server --help does not show renamed binary name"
+  __fail "Server --help does not show renamed binary name"
 fi
 
 echo "=== Client Tests (if exists) ==="
 if [ -f /usr/local/bin/${PROJECT_NAME}-cli ]; then
-    ${PROJECT_NAME}-cli --version || fail "CLI --version"
-    ${PROJECT_NAME}-cli --help || fail "CLI --help"
+    ${PROJECT_NAME}-cli --version || __fail "CLI --version"
+    ${PROJECT_NAME}-cli --help || __fail "CLI --help"
 
     cp "/usr/local/bin/${PROJECT_NAME}-cli" "$TEST_TMP/renamed-cli"
     chmod +x "$TEST_TMP/renamed-cli"
-    if "$TEST_TMP/renamed-cli" --help 2>&1 | grep -- 'renamed-cli' >/dev/null; then pass "CLI binary rename works"; else fail "CLI --help does not show renamed binary name"; fi
+    if "$TEST_TMP/renamed-cli" --help 2>&1 | grep -- 'renamed-cli' >/dev/null; then __pass "CLI binary rename works"; else __fail "CLI --help does not show renamed binary name"; fi
 
     echo '--- CLI Full Functionality Tests ---'
     if [ -n "${LINKED_TOKEN:-}" ]; then
@@ -481,24 +481,24 @@ if [ -f /usr/local/bin/${PROJECT_NAME}-cli ]; then
         chmod 0600 "$CLI_TMP/linked-token"
         cli_args=(--server "http://localhost:$(__port)" --token-file "$CLI_TMP/linked-token")
         if ${PROJECT_NAME}-cli "${cli_args[@]}" status > "$CLI_TMP/status" 2>&1; then
-            pass "CLI status command succeeds with linked token"
-        elif grep -Eq '^status[[:space:]]+degraded$' "$CLI_TMP/status" && grep -Fq 'Error: server is unhealthy' "$CLI_TMP/status"; then
-            pass "CLI status reports degraded health with linked token"
+            __pass "CLI status command succeeds with linked token"
+        elif grep -Eq -- '^status[[:space:]]+degraded$' "$CLI_TMP/status" && grep -Fq -- 'Error: server is unhealthy' "$CLI_TMP/status"; then
+            __pass "CLI status reports degraded health with linked token"
         else
-            fail "CLI status command returned neither healthy nor documented degraded output"
+            __fail "CLI status command returned neither healthy nor documented degraded output"
         fi
         if ${PROJECT_NAME}-cli "${cli_args[@]}" engines > "$CLI_TMP/read" 2>&1 && [ -s "$CLI_TMP/read" ]; then
-            pass "CLI read command returns engine data with linked token"
+            __pass "CLI read command returns engine data with linked token"
         else
-            fail "CLI read command failed with linked token"
+            __fail "CLI read command failed with linked token"
         fi
         if ${PROJECT_NAME}-cli "${cli_args[@]}" alerts create query="incus-cli-auth-test" email="incus-cli@example.invalid" deliver_rss=true > "$CLI_TMP/write" 2>&1; then
-            pass "CLI write command creates an RSS alert with linked token"
+            __pass "CLI write command creates an RSS alert with linked token"
         else
-            fail "CLI write command failed with linked token"
+            __fail "CLI write command failed with linked token"
         fi
     else
-        fail "CLI functional checks require the linked token created by the operator-auth test"
+        __fail "CLI functional checks require the linked token created by the operator-auth test"
     fi
 else
     echo 'client not installed - skipping'
@@ -509,55 +509,55 @@ echo "=== Agent Tests (if exists) ==="
 echo "=== [$INIT_MODE] Tor hidden service (tor is installed in this container) ==="
 DATA_ROOT="/var/lib/${INTERNAL_ORG}/${INTERNAL_NAME}"
 CONF_ROOT="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}"
-check "tor binary is installed" command -v tor
-check "features.tor.enabled is true" test "$(overlay tor enabled)" = "true"
-case "$(overlay tor status)" in
-    disabled|starting|healthy|unavailable) pass "features.tor.status is one of the four contract words" ;;
-    *) fail "features.tor.status is not one of the four contract words" ;;
+__check "tor binary is installed" command -v tor
+__check "features.tor.enabled is true" test "$(__overlay tor enabled)" = "true"
+case "$(__overlay tor status)" in
+    disabled|starting|healthy|unavailable) __pass "features.tor.status is one of the four contract words" ;;
+    *) __fail "features.tor.status is not one of the four contract words" ;;
 esac
 # Bootstrap needs outbound network. REQUIRE_OVERLAY=1 makes a missing network a failure instead of a SKIP.
-for _ in $(seq 1 "${TOR_WAIT:-300}"); do [ "$(overlay tor status)" = "healthy" ] && break; sleep 1; done
-if [ "$(overlay tor status)" = "healthy" ]; then
-    if [[ "$(overlay tor hostname)" =~ ^[a-z2-7]{56}\.onion$ ]]; then pass "tor hostname is a v3 onion address"; else fail "tor hostname is not a v3 onion address"; fi
-    check "features.tor.running is true" test "$(overlay tor running)" = "true"
-    check "checks.tor is ok" test "$(healthz | jq -r '.checks.tor')" = "ok"
-    check "onion hostname file persisted" test -s "${DATA_ROOT}/tor/site/hostname"
+for _ in $(seq 1 "${TOR_WAIT:-300}"); do [ "$(__overlay tor status)" = "healthy" ] && break; sleep 1; done
+if [ "$(__overlay tor status)" = "healthy" ]; then
+    if [[ "$(__overlay tor hostname)" =~ ^[a-z2-7]{56}\.onion$ ]]; then __pass "tor hostname is a v3 onion address"; else __fail "tor hostname is not a v3 onion address"; fi
+    __check "features.tor.running is true" test "$(__overlay tor running)" = "true"
+    __check "checks.tor is ok" test "$(__healthz | jq -r '.checks.tor')" = "ok"
+    __check "onion hostname file persisted" test -s "${DATA_ROOT}/tor/site/hostname"
     for d in "${CONF_ROOT}/tor" "${DATA_ROOT}/tor" "${DATA_ROOT}/tor/site"; do
-        check "$d is mode 700" test "$(stat -c %a "$d")" = "700"
+        __check "$d is mode 700" test "$(stat -c %a "$d")" = "700"
     done
 elif [ "${REQUIRE_OVERLAY:-0}" = "1" ]; then
-    fail "Tor did not become healthy within ${TOR_WAIT:-300}s"
+    __fail "Tor did not become healthy within ${TOR_WAIT:-300}s"
 else
     echo "SKIP: Tor did not bootstrap within ${TOR_WAIT:-300}s (no outbound network?). The contract is still checked." >&2
-    case "$(overlay tor status)" in
-        starting) check "starting maps to checks.tor ok" test "$(healthz | jq -r '.checks.tor')" = "ok" ;;
-        unavailable) check "unavailable maps to checks.tor degraded" test "$(healthz | jq -r '.checks.tor')" = "degraded" ;;
-        *) fail "Tor is neither starting nor unavailable while not healthy" ;;
+    case "$(__overlay tor status)" in
+        starting) __check "starting maps to checks.tor ok" test "$(__healthz | jq -r '.checks.tor')" = "ok" ;;
+        unavailable) __check "unavailable maps to checks.tor degraded" test "$(__healthz | jq -r '.checks.tor')" = "degraded" ;;
+        *) __fail "Tor is neither starting nor unavailable while not healthy" ;;
     esac
 fi
-if healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then fail "health response leaks a filesystem path"; else pass "health response carries no filesystem path"; fi
+if __healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then __fail "health response leaks a filesystem path"; else __pass "health response carries no filesystem path"; fi
 
 echo "=== [$INIT_MODE] Tor missing binary (must be disabled, never an error) ==="
 mapfile -t TOR_BINARIES < <(type -a -p tor 2>/dev/null || true)
 TOR_BINARIES+=(/usr/bin/tor /usr/sbin/tor /usr/local/bin/tor /opt/local/bin/tor /opt/homebrew/bin/tor /usr/local/opt/tor/bin/tor /snap/bin/tor)
 __hide_binaries "${TOR_BINARIES[@]}"
 ${PROJECT_NAME} --service restart
-wait_for 60 healthz_up
-check "enabled is false without the binary" test "$(overlay tor enabled)" = "false"
-check "running is false" test "$(overlay tor running)" = "false"
-check "status is disabled" test "$(overlay tor status)" = "disabled"
-check "hostname is empty" test -z "$(overlay tor hostname)"
-check "checks.tor is omitted" test "$(healthz | jq '(.checks | has("tor"))')" = "false"
+__wait_for 60 __healthz_up
+__check "enabled is false without the binary" test "$(__overlay tor enabled)" = "false"
+__check "running is false" test "$(__overlay tor running)" = "false"
+__check "status is disabled" test "$(__overlay tor status)" = "disabled"
+__check "hostname is empty" test -z "$(__overlay tor hostname)"
+__check "checks.tor is omitted" test "$(__healthz | jq '(.checks | has("tor"))')" = "false"
 __restore_binaries
 ${PROJECT_NAME} --service restart
-wait_for 60 healthz_up
+__wait_for 60 __healthz_up
 
 echo "=== [$INIT_MODE] I2P (off by default in a system container, i2pd is installed) ==="
-check "i2pd binary is installed" command -v i2pd
-check "server.yml is 0600 after start" test "$(stat -c %a "${CONF_ROOT}/server.yml")" = "600"
-check "features.i2p.enabled is false by default in a system container" test "$(overlay i2p enabled)" = "false"
-check "status is disabled by default" test "$(overlay i2p status)" = "disabled"
-check "checks.i2p is omitted by default" test "$(healthz | jq '(.checks | has("i2p"))')" = "false"
+__check "i2pd binary is installed" command -v i2pd
+__check "server.yml is 0600 after start" test "$(stat -c %a "${CONF_ROOT}/server.yml")" = "600"
+__check "features.i2p.enabled is false by default in a system container" test "$(__overlay i2p enabled)" = "false"
+__check "status is disabled by default" test "$(__overlay i2p status)" = "disabled"
+__check "checks.i2p is omitted by default" test "$(__healthz | jq '(.checks | has("i2p"))')" = "false"
 
 echo "=== [$INIT_MODE] I2P enabled by a drop-in (opt-in, i2pd is installed) ==="
 mkdir -p "${CONF_ROOT}/server.d"
@@ -566,48 +566,48 @@ chown "${INTERNAL_NAME}:${INTERNAL_NAME}" "${CONF_ROOT}/server.d" "${CONF_ROOT}/
 chmod 0700 "${CONF_ROOT}/server.d"
 chmod 0600 "${CONF_ROOT}/server.d/50-i2p.yml"
 ${PROJECT_NAME} --service restart
-wait_for 60 healthz_up
-check "features.i2p.enabled is true after opting in" test "$(overlay i2p enabled)" = "true"
-case "$(overlay i2p status)" in
-    starting|healthy|unavailable) pass "features.i2p.status is a contract word for an enabled network" ;;
-    *) fail "features.i2p.status is not valid for an enabled network" ;;
+__wait_for 60 __healthz_up
+__check "features.i2p.enabled is true after opting in" test "$(__overlay i2p enabled)" = "true"
+case "$(__overlay i2p status)" in
+    starting|healthy|unavailable) __pass "features.i2p.status is a contract word for an enabled network" ;;
+    *) __fail "features.i2p.status is not valid for an enabled network" ;;
 esac
-for _ in $(seq 1 "${I2P_WAIT:-600}"); do [ "$(overlay i2p status)" = "healthy" ] && break; sleep 1; done
-check "features.i2p.provider is i2pd after provider resolution" test "$(overlay i2p provider)" = "i2pd"
-if [ "$(overlay i2p status)" = "healthy" ]; then
-    if [[ "$(overlay i2p hostname)" =~ ^[a-z2-7]{52}\.b32\.i2p$ ]]; then pass "i2p hostname is a .b32.i2p address"; else fail "i2p hostname is not a .b32.i2p address"; fi
-    check "features.i2p.running is true" test "$(overlay i2p running)" = "true"
-    check "checks.i2p is ok" test "$(healthz | jq -r '.checks.i2p')" = "ok"
-    check "destination key persisted" sh -c "find '${DATA_ROOT}/i2p/site' -type f -size +0 | grep -- . >/dev/null"
+for _ in $(seq 1 "${I2P_WAIT:-600}"); do [ "$(__overlay i2p status)" = "healthy" ] && break; sleep 1; done
+__check "features.i2p.provider is i2pd after provider resolution" test "$(__overlay i2p provider)" = "i2pd"
+if [ "$(__overlay i2p status)" = "healthy" ]; then
+    if [[ "$(__overlay i2p hostname)" =~ ^[a-z2-7]{52}\.b32\.i2p$ ]]; then __pass "i2p hostname is a .b32.i2p address"; else __fail "i2p hostname is not a .b32.i2p address"; fi
+    __check "features.i2p.running is true" test "$(__overlay i2p running)" = "true"
+    __check "checks.i2p is ok" test "$(__healthz | jq -r '.checks.i2p')" = "ok"
+    __check "destination key persisted" sh -c "find '${DATA_ROOT}/i2p/site' -type f -size +0 | grep -- . >/dev/null"
 elif [ "${REQUIRE_OVERLAY:-0}" = "1" ]; then
-    fail "I2P did not become healthy within ${I2P_WAIT:-600}s"
+    __fail "I2P did not become healthy within ${I2P_WAIT:-600}s"
 else
     echo "SKIP: I2P did not build tunnels within ${I2P_WAIT:-600}s (no outbound network?). The contract is still checked." >&2
 fi
-if healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then fail "health response leaks a filesystem path"; else pass "health response carries no filesystem path"; fi
+if __healthz | grep -Eq -- '/(etc|var|home|config|data)/'; then __fail "health response leaks a filesystem path"; else __pass "health response carries no filesystem path"; fi
 
 echo "=== [$INIT_MODE] I2P missing provider (enabled by the drop-in, no i2pd: disabled, never an error) ==="
 mapfile -t I2PD_BINARIES < <(type -a -p i2pd 2>/dev/null || true)
 I2PD_BINARIES+=(/usr/bin/i2pd /usr/sbin/i2pd /usr/local/bin/i2pd)
 ${PROJECT_NAME} --service stop
-check "server stopped before provider removal" wait_for 30 svc_stopped
+__check "server stopped before provider removal" __wait_for 30 __svc_stopped
 __hide_binaries "${I2PD_BINARIES[@]}"
 ${PROJECT_NAME} --service start
-check "server active without the I2P provider" wait_for 30 svc_active
+__check "server active without the I2P provider" __wait_for 30 __svc_active
 __i2p_disabled_without_provider() {
-    healthz | jq -e '.features.i2p.enabled == false and .features.i2p.status == "disabled" and .features.i2p.provider == "none" and (.checks | has("i2p") | not)' >/dev/null
+    __healthz | jq -e '.features.i2p.enabled == false and .features.i2p.status == "disabled" and .features.i2p.provider == "none" and (.checks | has("i2p") | not)' >/dev/null
 }
-if ! wait_for 60 __i2p_disabled_without_provider; then
-    printf 'Observed I2P state without provider: %s\n' "$(healthz | jq -c '.features.i2p')" >&2
+if ! __wait_for 60 __i2p_disabled_without_provider; then
+    printf 'Observed I2P state without provider: %s\n' "$(__healthz | jq -c '.features.i2p')" >&2
 fi
-check "enabled is false without a provider" test "$(overlay i2p enabled)" = "false"
-check "status is disabled" test "$(overlay i2p status)" = "disabled"
-check "provider is none" test "$(overlay i2p provider)" = "none"
-check "checks.i2p is omitted" test "$(healthz | jq '(.checks | has("i2p"))')" = "false"
+__check "enabled is false without a provider" test "$(__overlay i2p enabled)" = "false"
+__check "status is disabled" test "$(__overlay i2p status)" = "disabled"
+__check "provider is none" test "$(__overlay i2p provider)" = "none"
+__check "checks.i2p is omitted" test "$(__healthz | jq '(.checks | has("i2p"))')" = "false"
 __restore_binaries
 rm -f "${CONF_ROOT}/server.d/50-i2p.yml"
 ${PROJECT_NAME} --service restart
-wait_for 60 healthz_up
+__wait_for 60 __healthz_up
 
 [ "$FAILURES" -eq 0 ] || { echo "$FAILURES check(s) failed" >&2; exit 1; }
 echo "=== [$INIT_MODE] Main tests passed ==="
@@ -617,44 +617,44 @@ REMOTE_MAIN_EOF
 REMOTE_AFTER=$(
   cat <<'REMOTE_AFTER_EOF'
 echo "=== [$INIT_MODE] Boot persistence (container was restarted) ==="
-check "service still enabled after reboot" svc_enabled
-check "service came back after reboot" wait_for 120 svc_active
-check "health endpoint answers after reboot" wait_for 120 healthz_up
+__check "service still enabled after reboot" __svc_enabled
+__check "service came back after reboot" __wait_for 120 __svc_active
+__check "health endpoint answers after reboot" __wait_for 120 __healthz_up
 
 echo "=== [$INIT_MODE] Service disable (keeps the service file) ==="
 ${PROJECT_NAME} --service --disable
-check_not "service not enabled after --disable" svc_enabled
-check "service not active after --disable" wait_for 30 svc_stopped
-check "service file kept after --disable" test -f "$UNIT_FILE"
+__check_not "service not enabled after --disable" __svc_enabled
+__check "service not active after --disable" __wait_for 30 __svc_stopped
+__check "service file kept after --disable" test -f "$UNIT_FILE"
 
 echo "=== [$INIT_MODE] Service re-install ==="
 ${PROJECT_NAME} --service --install
-check "service enabled again" svc_enabled
-check "service active again" wait_for 30 svc_active
-check "health endpoint answers again" wait_for 60 healthz_up
+__check "service enabled again" __svc_enabled
+__check "service active again" __wait_for 30 __svc_active
+__check "health endpoint answers again" __wait_for 60 __healthz_up
 
 # Keep the burst check last among active-server requests so it does not throttle earlier endpoint coverage.
 echo "=== Public API Rate Limit Test ==="
 RATE_LIMIT_HIT=0
 for _ in $(seq 1 300); do
-    RATE_LIMIT_STATUS=$(command curl -q --interface 127.0.0.1 -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(api)" 2>/dev/null || true)
+    RATE_LIMIT_STATUS=$(command curl -q --interface 127.0.0.1 -LSs --max-time 2 -o /dev/null -w '%{http_code}' "$(__api)" 2>/dev/null || true)
     if [ "$RATE_LIMIT_STATUS" = 429 ]; then
         RATE_LIMIT_HIT=1
         break
     fi
 done
 if [ "$RATE_LIMIT_HIT" -eq 1 ]; then
-    pass "Public health endpoint returns 429 after the configured burst"
+    __pass "Public health endpoint returns 429 after the configured burst"
 else
-    fail "Public health endpoint did not enforce its request limit"
+    __fail "Public health endpoint did not enforce its request limit"
 fi
 
 echo "=== [$INIT_MODE] Service uninstall (confirmation prompt answered with y) ==="
 printf 'y\n' | ${PROJECT_NAME} --service --uninstall
-check_not "service file removed" test -e "$UNIT_FILE"
-check_not "service not enabled" svc_enabled
-check "service not active" wait_for 30 svc_stopped
-check_not "data directory removed" test -d "/var/lib/${INTERNAL_ORG}/${INTERNAL_NAME}"
+__check_not "service file removed" test -e "$UNIT_FILE"
+__check_not "service not enabled" __svc_enabled
+__check "service not active" __wait_for 30 __svc_stopped
+__check_not "data directory removed" test -d "/var/lib/${INTERNAL_ORG}/${INTERNAL_NAME}"
 
 [ "$FAILURES" -eq 0 ] || { echo "$FAILURES check(s) failed" >&2; exit 1; }
 echo "=== [$INIT_MODE] All tests passed ==="
@@ -662,7 +662,7 @@ REMOTE_AFTER_EOF
 )
 
 # Every exec step has a ceiling: iexec SECONDS CONTAINER COMMAND...
-iexec() {
+__iexec() {
   local secs="$1" container="$2"
   shift 2
   timeout "$secs" incus exec "$container" -- "$@"
@@ -670,7 +670,7 @@ iexec() {
 
 # Run a script inside the container with the init mode and project names
 # Every script fragment is its own argument: printf puts a newline after each one, because $(cat <<EOF) strips the trailing newline of a heredoc
-remote() {
+__remote() {
   local container="$1" init="$2"
   shift 2
   printf '%s\n' "$@" | timeout "$INCUS_RUN_TIMEOUT" incus exec "$container" -- env INIT_MODE="$init" PROJECT_NAME="$PROJECT_NAME" PROJECT_ORG="$PROJECT_ORG" \
@@ -679,79 +679,79 @@ remote() {
 }
 
 # Wait until the container accepts commands, its init system finished booting and the network is up
-wait_boot() {
+__wait_boot() {
   local container="$1" init="$2" state
   for _ in $(seq 1 60); do
-    iexec "$INCUS_OP_TIMEOUT" "$container" true 2>/dev/null && break
+    __iexec "$INCUS_OP_TIMEOUT" "$container" true 2>/dev/null && break
     sleep 1
   done
   if [ "$init" = "systemd" ]; then
     # "degraded" is normal in a container; only "starting" means boot is unfinished
     for _ in $(seq 1 90); do
-      state=$(iexec "$INCUS_OP_TIMEOUT" "$container" systemctl is-system-running 2>/dev/null || true)
+      state=$(__iexec "$INCUS_OP_TIMEOUT" "$container" systemctl is-system-running 2>/dev/null || true)
       [ -n "$state" ] && [ "$state" != "starting" ] && break
       sleep 1
     done
   else
     for _ in $(seq 1 60); do
-      iexec "$INCUS_OP_TIMEOUT" "$container" test -d /run/openrc 2>/dev/null && break
+      __iexec "$INCUS_OP_TIMEOUT" "$container" test -d /run/openrc 2>/dev/null && break
       sleep 1
     done
   fi
   for _ in $(seq 1 60); do
-    iexec "$INCUS_OP_TIMEOUT" "$container" sh -c 'ip route | grep -- "^default" >/dev/null' 2>/dev/null && break
+    __iexec "$INCUS_OP_TIMEOUT" "$container" sh -c 'ip route | grep -- "^default" >/dev/null' 2>/dev/null && break
     sleep 1
   done
 }
 
-run_mode() {
+__run_mode() {
   local init="$1" image container
   if [ "$init" = "systemd" ]; then image="$INCUS_IMAGE_SYSTEMD"; else image="$INCUS_IMAGE_OPENRC"; fi
-  container="${PROJECT_NAME}-$(random_suffix)"
+  container="${PROJECT_NAME}-$(__random_suffix)"
   CONTAINERS+=("$container")
 
   echo "=== [$init] Launching Incus container ($image) ==="
   incus launch "$image" "$container" -c limits.cpu="$INCUS_CPUS" -c limits.memory="$INCUS_MEM" -c limits.cpu.priority="$INCUS_CPU_PRIORITY"
-  wait_boot "$container" "$init"
+  __wait_boot "$container" "$init"
 
   echo "=== [$init] Installing test tools, tor and i2pd ==="
   if [ "$init" = "systemd" ]; then
-    iexec "$INCUS_INSTALL_TIMEOUT" "$container" bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl jq file tor i2pd' >/dev/null
+    __iexec "$INCUS_INSTALL_TIMEOUT" "$container" bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl jq file tor i2pd' >/dev/null
     # The distro tor/i2pd services are NOT what is tested: the server runs its own dedicated, isolated instances (PART 31)
-    iexec "$INCUS_OP_TIMEOUT" "$container" systemctl disable --now tor.service tor@default.service i2pd.service 2>/dev/null || true
+    __iexec "$INCUS_OP_TIMEOUT" "$container" systemctl disable --now tor.service tor@default.service i2pd.service 2>/dev/null || true
   else
-    iexec "$INCUS_INSTALL_TIMEOUT" "$container" sh -c 'apk add --no-cache bash curl jq file tor i2pd tzdata ca-certificates' >/dev/null
-    iexec "$INCUS_OP_TIMEOUT" "$container" sh -c 'rc-service tor stop; rc-service i2pd stop; rc-update del tor; rc-update del i2pd' 2>/dev/null || true
+    __iexec "$INCUS_INSTALL_TIMEOUT" "$container" sh -c 'apk add --no-cache bash curl jq file tor i2pd tzdata ca-certificates' >/dev/null
+    __iexec "$INCUS_OP_TIMEOUT" "$container" sh -c 'rc-service tor stop; rc-service i2pd stop; rc-update del tor; rc-update del i2pd' 2>/dev/null || true
   fi
 
   echo "=== [$init] Copying binaries to container ==="
   incus file push "${BIN_DIR}/${PROJECT_NAME}" "$container/usr/local/bin/"
-  iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x "/usr/local/bin/${PROJECT_NAME}"
+  __iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x "/usr/local/bin/${PROJECT_NAME}"
   if [ -f "${BIN_DIR}/${PROJECT_NAME}-cli" ]; then
     incus file push "${BIN_DIR}/${PROJECT_NAME}-cli" "$container/usr/local/bin/"
-    iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x "/usr/local/bin/${PROJECT_NAME}-cli"
+    __iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x "/usr/local/bin/${PROJECT_NAME}-cli"
   fi
   incus file push "${BIN_DIR}/tor-owner.test" "$container/usr/local/bin/"
-  iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x /usr/local/bin/tor-owner.test
+  __iexec "$INCUS_OP_TIMEOUT" "$container" chmod +x /usr/local/bin/tor-owner.test
 
   echo "=== [$init] Running tests in Incus ==="
-  iexec "$INCUS_RUN_TIMEOUT" "$container" /usr/local/bin/tor-owner.test -test.run '^TestTorProcessExitsWhenOwnerReceivesSIGKILL$' -test.timeout 90s
-  remote "$container" "$init" "$REMOTE_LIB" "$REMOTE_MAIN"
+  __iexec "$INCUS_RUN_TIMEOUT" "$container" /usr/local/bin/tor-owner.test -test.run '^TestTorProcessExitsWhenOwnerReceivesSIGKILL$' -test.timeout 90s
+  __remote "$container" "$init" "$REMOTE_LIB" "$REMOTE_MAIN"
 
   echo "=== [$init] Restarting the container (boot persistence) ==="
   incus restart "$container"
-  wait_boot "$container" "$init"
-  remote "$container" "$init" "$REMOTE_LIB" "$REMOTE_AFTER"
+  __wait_boot "$container" "$init"
+  __remote "$container" "$init" "$REMOTE_LIB" "$REMOTE_AFTER"
   incus delete "$container" --force
 }
 
 # One container per init system, run one after the other (never in parallel)
-run_mode_list() {
+__run_mode_list() {
   local init
   for init in $MODES; do
-    run_mode "$init"
+    __run_mode "$init"
   done
 }
-run_mode_list
+__run_mode_list
 
 echo "Incus tests completed successfully ($MODES)"

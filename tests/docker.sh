@@ -6,14 +6,14 @@ set -eo pipefail
 PROJECT_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd -- "$PROJECT_ROOT"
 
-read_idea_value() {
+__read_idea_value() {
   [ -r IDEA.md ] || return 0
   sed -n "/^$1:[[:space:]]*/ { s/^$1:[[:space:]]*//; p; q; }" IDEA.md | tr -d '[:space:]'
 }
 
 ORIGIN_URL=$(git remote get-url origin 2>/dev/null || true)
-PROJECTNAME=$(read_idea_value project_name)
-PROJECTORG=$(read_idea_value project_org)
+PROJECTNAME=$(__read_idea_value project_name)
+PROJECTORG=$(__read_idea_value project_org)
 if [ -z "$PROJECTNAME" ]; then
   PROJECTNAME=$(printf '%s\n' "$ORIGIN_URL" | sed -E 's|.*/([^/]+)$|\1|; s/\.git$//')
 fi
@@ -22,8 +22,8 @@ if [ -z "$PROJECTORG" ]; then
 fi
 PROJECTNAME=${PROJECTNAME:-$(basename "$PWD")}
 PROJECTORG=${PROJECTORG:-$(basename "$(dirname "$PWD")")}
-IDEA_INTERNAL_NAME=$(read_idea_value internal_name)
-IDEA_INTERNAL_ORG=$(read_idea_value internal_org)
+IDEA_INTERNAL_NAME=$(__read_idea_value internal_name)
+IDEA_INTERNAL_ORG=$(__read_idea_value internal_org)
 INTERNAL_NAME=${IDEA_INTERNAL_NAME:-${INTERNAL_NAME:-$PROJECTNAME}}
 INTERNAL_ORG=${IDEA_INTERNAL_ORG:-${INTERNAL_ORG:-$PROJECTORG}}
 if ! command -v docker >/dev/null 2>&1; then
@@ -36,17 +36,17 @@ RUNS_DIR="$PROJECT_TMP_DIR/runs"
 GO_CACHE="${GO_CACHE:-$PROJECT_TMP_DIR/go/mod}"
 GO_BUILD="${GO_BUILD:-$PROJECT_TMP_DIR/go/build}"
 
-random_suffix() {
+__random_suffix() {
   od -An -N4 -tx1 /dev/urandom | tr -d ' \n'
 }
 
-TEST_SUFFIX=$(random_suffix)
+TEST_SUFFIX=$(__random_suffix)
 CONTAINER_NAME="$PROJECTNAME-$TEST_SUFFIX"
 NETWORK_NAME="$PROJECTNAME-$TEST_SUFFIX"
 RUNTIME_DIR=""
 NETWORK_CREATED=0
 
-cleanup() {
+__cleanup() {
   trap - EXIT INT TERM
   local cleanup_status=0 cleanup_container
   if [ "$NETWORK_CREATED" -eq 1 ]; then
@@ -54,7 +54,7 @@ cleanup() {
     docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
   fi
   if [ -d "$RUNTIME_DIR" ] && [ "$(id -u)" -ne 0 ]; then
-    cleanup_container="$PROJECTNAME-$(random_suffix)"
+    cleanup_container="$PROJECTNAME-$(__random_suffix)"
     # The container shell expands these positional arguments at runtime.
     # shellcheck disable=SC2016
     timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
@@ -74,7 +74,7 @@ cleanup() {
   fi
   return "$cleanup_status"
 }
-trap cleanup EXIT
+trap __cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -96,7 +96,7 @@ BUILD_EPOCH=$(date -u +%s)
 BUILD_SITE=$(if [ -r site.txt ]; then tr -d '\r\n' <site.txt; fi)
 # shellcheck disable=SC2016
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
-  --name "$PROJECTNAME-$(random_suffix)" \
+  --name "$PROJECTNAME-$(__random_suffix)" \
   -v "$PWD:/app" -v "$BIN_PATH:/out" \
   -v "$GO_CACHE:/usr/local/share/go/pkg/mod" -v "$GO_BUILD:/usr/local/share/go/cache" \
   -w /app -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
@@ -115,7 +115,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
 
 echo "Building the Tor owner SIGKILL integration test into $BIN_DIR..."
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
-  --name "$PROJECTNAME-$(random_suffix)" \
+  --name "$PROJECTNAME-$(__random_suffix)" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
   -v "$PWD:/app" \
@@ -163,14 +163,14 @@ TEST_TMP=$(mktemp -d "/test-runs/$INTERNAL_NAME-XXXXXX")
 CONFIG_DIR=/config/$INTERNAL_NAME
 SERVER_LOG="$TEST_TMP/server.log"
 BOOTSTRAP_LOG="$TEST_TMP/bootstrap.log"
-cleanup_test() {
+__cleanup_test() {
     kill "${SERVER_PID:-}" "${BOOTSTRAP_PID:-}" 2>/dev/null || true
     case "$TEST_TMP" in
         "/test-runs/$INTERNAL_NAME-"*) rm -r -- "$TEST_TMP" ;;
         *) printf 'Refusing to remove unexpected test directory: %s\n' "$TEST_TMP" >&2; return 1 ;;
     esac
 }
-trap cleanup_test EXIT INT TERM
+trap __cleanup_test EXIT INT TERM
 
 chmod +x "/app/$PROJECTNAME"
 if [ -f "/app/$PROJECTNAME-cli" ]; then
@@ -260,7 +260,7 @@ if [ "$ready" != true ]; then
     exit 1
 fi
 
-check_http() {
+__check_http() {
     label=$1
     url=$2
     shift 2
@@ -271,7 +271,7 @@ check_http() {
     esac
 }
 
-check_status() {
+__check_status() {
     label=$1
     expected=$2
     url=$3
@@ -284,7 +284,7 @@ check_status() {
     printf '✓ %s (%s)\n' "$label" "$status"
 }
 
-check_overlay() {
+__check_overlay() {
     feature=$1
     timeout_seconds=$2
     suffix=$3
@@ -359,10 +359,10 @@ check_overlay() {
 }
 
 echo '=== API Endpoint Tests ==='
-check_http 'API health JSON' "$BASE_URL/api/v1/server/healthz"
-check_http 'API health plain text' "$BASE_URL/api/v1/server/healthz.txt"
-check_http 'Frontend health JSON negotiation' "$BASE_URL/server/healthz" -H 'Accept: application/json'
-check_http 'Frontend health text negotiation' "$BASE_URL/server/healthz" -H 'Accept: text/plain'
+__check_http 'API health JSON' "$BASE_URL/api/v1/server/healthz"
+__check_http 'API health plain text' "$BASE_URL/api/v1/server/healthz.txt"
+__check_http 'Frontend health JSON negotiation' "$BASE_URL/server/healthz" -H 'Accept: application/json'
+__check_http 'Frontend health text negotiation' "$BASE_URL/server/healthz" -H 'Accept: text/plain'
 HTML_HEADERS=$(curl -q -LSsf --max-time 20 -H 'Accept: text/html' -D - -o /dev/null -w '\nHTTP status: %{http_code}\n' "$BASE_URL/" 2>&1) || HTML_CURL_STATUS=$?
 if [[ "$HTML_HEADERS" =~ [Cc]ontent-[Tt]ype:[[:space:]]*text/html ]]; then
     echo '✓ Browser Accept header receives HTML'
@@ -386,13 +386,13 @@ else
 fi
 
 echo '=== Project-Specific Endpoint Tests ==='
-check_http 'Search API' "$BASE_URL/api/v1/search?q=test"
-check_http 'Autocomplete API' "$BASE_URL/api/v1/autocomplete?q=test"
-check_http 'Engine catalog API' "$BASE_URL/api/v1/engines"
-check_http 'Related search API' "$BASE_URL/api/v1/search/related?q=test"
-check_http 'Category catalog API' "$BASE_URL/api/v1/categories"
-check_http 'Bang catalog API' "$BASE_URL/api/v1/bangs"
-check_http 'Instant answer API' "$BASE_URL/api/v1/instant?q=2+2"
+__check_http 'Search API' "$BASE_URL/api/v1/search?q=test"
+__check_http 'Autocomplete API' "$BASE_URL/api/v1/autocomplete?q=test"
+__check_http 'Engine catalog API' "$BASE_URL/api/v1/engines"
+__check_http 'Related search API' "$BASE_URL/api/v1/search/related?q=test"
+__check_http 'Category catalog API' "$BASE_URL/api/v1/categories"
+__check_http 'Bang catalog API' "$BASE_URL/api/v1/bangs"
+__check_http 'Instant answer API' "$BASE_URL/api/v1/instant?q=2+2"
 
 echo '=== Canonical API Route Inventory Integration Test ==='
 API_SPEC="$TEST_TMP/openapi.json"
@@ -478,37 +478,37 @@ printf '✓ Exercised %s canonical API routes from the running binary\n' "$API_R
 TEST_CLIENT_IP=2001:db8::2
 
 echo '=== Frontend Endpoint Tests ==='
-check_http 'Home page' "$BASE_URL/"
-check_http 'Search page' "$BASE_URL/search?q=test"
-check_http 'Preferences page' "$BASE_URL/server/preferences"
-check_http 'About page' "$BASE_URL/server/about"
-check_http 'robots.txt' "$BASE_URL/robots.txt"
-check_http 'CSS asset' "$BASE_URL/static/css/public.css"
-check_http 'JavaScript asset' "$BASE_URL/static/js/app.js"
+__check_http 'Home page' "$BASE_URL/"
+__check_http 'Search page' "$BASE_URL/search?q=test"
+__check_http 'Preferences page' "$BASE_URL/server/preferences"
+__check_http 'About page' "$BASE_URL/server/about"
+__check_http 'robots.txt' "$BASE_URL/robots.txt"
+__check_http 'CSS asset' "$BASE_URL/static/css/public.css"
+__check_http 'JavaScript asset' "$BASE_URL/static/js/app.js"
 
 echo '=== Overlay Tests ==='
-check_overlay tor "$TOR_WAIT" '*.onion'
-check_overlay i2p "$I2P_WAIT" '*.b32.i2p'
+__check_overlay tor "$TOR_WAIT" '*.onion'
+__check_overlay i2p "$I2P_WAIT" '*.b32.i2p'
 
 echo '=== Operator Token Tests ==='
 OPERATOR_ROUTE="$BASE_URL/api/v1/alerts"
-check_status 'Operator route without token' 401 "$OPERATOR_ROUTE"
-check_status 'Operator route with wrong token' 401 "$OPERATOR_ROUTE" -H 'Authorization: Bearer adm_invalid_test_token'
-check_status 'Operator route with server token' 200 "$OPERATOR_ROUTE" -H "Authorization: Bearer $API_TOKEN"
+__check_status 'Operator route without token' 401 "$OPERATOR_ROUTE"
+__check_status 'Operator route with wrong token' 401 "$OPERATOR_ROUTE" -H 'Authorization: Bearer adm_invalid_test_token'
+__check_status 'Operator route with server token' 200 "$OPERATOR_ROUTE" -H "Authorization: Bearer $API_TOKEN"
 PRIMARY_RESULT=$(curl -q -LSsf --max-time 15 -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"query":"docker operator auth test","email":"docker-test@example.invalid","frequency":"daily","deliver_rss":"true"}' -w '\n%{http_code}' "$BASE_URL/api/v1/alerts" 2>/dev/null || true)
 PRIMARY_STATUS=$(printf '%s\n' "$PRIMARY_RESULT" | tail -n 1)
 PRIMARY_BODY=$(printf '%s\n' "$PRIMARY_RESULT" | sed '$d')
 OWNER_TOKEN=$(printf '%s' "$PRIMARY_BODY" | jq -r '.data.owner_token // empty' 2>/dev/null || true)
 if [ "$PRIMARY_STATUS" = 201 ] && [ -n "$OWNER_TOKEN" ]; then
     printf '✓ Owner token issued for operator-auth coverage (%s)\n' "$PRIMARY_STATUS"
-    check_status 'Operator route with valid owner token' 403 "$OPERATOR_ROUTE" -H "Authorization: Bearer $OWNER_TOKEN"
+    __check_status 'Operator route with valid owner token' 403 "$OPERATOR_ROUTE" -H "Authorization: Bearer $OWNER_TOKEN"
     LINKED_RESULT=$(curl -q -LSsf --max-time 15 -X POST -H 'Accept: application/json' -H "Authorization: Bearer $OWNER_TOKEN" -H 'Content-Type: application/json' -d '{"name":"docker-test","expires":"never"}' -w '\n%{http_code}' "$BASE_URL/api/v1/server/preferences/tokens" 2>/dev/null || true)
     LINKED_STATUS=$(printf '%s\n' "$LINKED_RESULT" | tail -n 1)
     LINKED_BODY=$(printf '%s\n' "$LINKED_RESULT" | sed '$d')
     LINKED_TOKEN=$(printf '%s' "$LINKED_BODY" | jq -r '.data.linked_token // empty' 2>/dev/null || true)
     if [ "$LINKED_STATUS" = 201 ] && [ -n "$LINKED_TOKEN" ]; then
         printf '✓ Linked token issued for operator-auth coverage (%s)\n' "$LINKED_STATUS"
-        check_status 'Operator route with valid linked token' 403 "$OPERATOR_ROUTE" -H "Authorization: Bearer $LINKED_TOKEN"
+        __check_status 'Operator route with valid linked token' 403 "$OPERATOR_ROUTE" -H "Authorization: Bearer $LINKED_TOKEN"
     else
         printf 'FAILED: linked token creation returned HTTP %s\n' "$LINKED_STATUS" >&2
         exit 1
@@ -523,7 +523,7 @@ if [ -z "$ALERT_MANAGE_TOKEN" ] || [ -z "$ALERT_RSS_TOKEN" ]; then
     echo 'FAILED: alert creation did not return management and RSS tokens' >&2
     exit 1
 fi
-check_http 'Alert management page' "$BASE_URL/alerts/manage/$ALERT_MANAGE_TOKEN"
+__check_http 'Alert management page' "$BASE_URL/alerts/manage/$ALERT_MANAGE_TOKEN"
 RSS_STATUS=$(curl -q -LSsf --max-time 15 -o "$TEST_TMP/alert.rss" -w '%{http_code}' "$BASE_URL/api/v1/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
 if [ "$RSS_STATUS" = 200 ] && grep -q -- '<rss' "$TEST_TMP/alert.rss"; then
     echo '✓ Private alert RSS feed returns XML'
@@ -531,11 +531,11 @@ else
     printf 'FAILED: private alert RSS feed returned HTTP %s or invalid XML\n' "$RSS_STATUS" >&2
     exit 1
 fi
-check_status 'Read alert by management token' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN"
-check_status 'Pause alert' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X PATCH -H 'Content-Type: application/json' -d '{"paused":"true"}'
-check_status 'Resume alert' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X PATCH -H 'Content-Type: application/json' -d '{"paused":"false"}'
-check_status 'Delete alert' 204 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X DELETE
-check_status 'Deleted alert token is rejected' 404 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN"
+__check_status 'Read alert by management token' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN"
+__check_status 'Pause alert' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X PATCH -H 'Content-Type: application/json' -d '{"paused":"true"}'
+__check_status 'Resume alert' 200 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X PATCH -H 'Content-Type: application/json' -d '{"paused":"false"}'
+__check_status 'Delete alert' 204 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN" -X DELETE
+__check_status 'Deleted alert token is rejected' 404 "$BASE_URL/api/v1/alerts/$ALERT_MANAGE_TOKEN"
 QUERY_STATUS=$(curl -q -LSsf --max-time 10 -o /dev/null -w '%{http_code}' "${OPERATOR_ROUTE}?token=${API_TOKEN}" 2>/dev/null || true)
 if [ "$QUERY_STATUS" = 401 ]; then
     echo '✓ Query-string operator token rejected (401)'

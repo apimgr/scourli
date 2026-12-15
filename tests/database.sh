@@ -9,19 +9,19 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 69
 fi
 
-read_idea_value() {
+__read_idea_value() {
   [ -r IDEA.md ] || return 0
   sed -n "/^$1:[[:space:]]*/ { s/^$1:[[:space:]]*//; p; q; }" IDEA.md | tr -d '[:space:]'
 }
 
-PROJECT_NAME=$(read_idea_value project_name)
-PROJECT_ORG=$(read_idea_value project_org)
-INTERNAL_NAME=$(read_idea_value internal_name)
+PROJECT_NAME=$(__read_idea_value project_name)
+PROJECT_ORG=$(__read_idea_value project_org)
+INTERNAL_NAME=$(__read_idea_value internal_name)
 : "${PROJECT_NAME:=${PWD##*/}}"
 : "${PROJECT_ORG:=$(basename "$(dirname "$PWD")")}"
 : "${INTERNAL_NAME:=$PROJECT_NAME}"
 
-random_suffix() {
+__random_suffix() {
   od -An -N4 -tx1 /dev/urandom | tr -d ' \n'
 }
 
@@ -33,13 +33,13 @@ chmod 700 "$RUNS_DIR"
 TEST_TMP=$(mktemp -d "$RUNS_DIR/${INTERNAL_NAME}-database-XXXXXX")
 chmod 700 "$TEST_TMP"
 
-RUN_NAME="${PROJECT_NAME}-$(random_suffix)"
+RUN_NAME="${PROJECT_NAME}-$(__random_suffix)"
 NETWORK="$RUN_NAME"
 CONTAINERS=()
 NETWORK_CREATED=0
-TEST_DB_PASSWORD="Aa9_$(random_suffix)Zx"
+TEST_DB_PASSWORD="Aa9_$(__random_suffix)Zx"
 
-cleanup() {
+__cleanup() {
   local status=$?
   trap - EXIT INT TERM
   for container in "${CONTAINERS[@]}"; do
@@ -66,7 +66,7 @@ cleanup() {
   esac
   exit "$status"
 }
-trap cleanup EXIT INT TERM
+trap __cleanup EXIT INT TERM
 
 if ! docker network create --internal "$NETWORK" >/dev/null; then
   echo "ERROR: could not create isolated database test network $NETWORK" >&2
@@ -74,11 +74,11 @@ if ! docker network create --internal "$NETWORK" >/dev/null; then
 fi
 NETWORK_CREATED=1
 
-container_ip() {
+__container_ip() {
   docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1"
 }
 
-wait_for_service() {
+__wait_for_service() {
   local kind="$1" container="$2" ready=0
   for _ in $(seq 1 120); do
     case "$kind" in
@@ -110,9 +110,9 @@ wait_for_service() {
   fi
 }
 
-run_integration_test() {
+__run_integration_test() {
   local driver="$1" dsn="$2" test_container
-  test_container="${PROJECT_NAME}-$(random_suffix)"
+  test_container="${PROJECT_NAME}-$(__random_suffix)"
   CONTAINERS+=("$test_container")
   timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
     --name "$test_container" \
@@ -139,8 +139,8 @@ CONTAINERS+=("$libsql_container")
 docker run --detach --rm --name "$libsql_container" --network "$NETWORK" --network-alias libsql \
   --memory="${LIBSQL_MEM:-2g}" --cpus="${DATABASE_CPUS:-2}" \
   ghcr.io/tursodatabase/libsql-server:latest >/dev/null
-libsql_ip=$(container_ip "$libsql_container")
-probe_container="${PROJECT_NAME}-$(random_suffix)"
+libsql_ip=$(__container_ip "$libsql_container")
+probe_container="${PROJECT_NAME}-$(__random_suffix)"
 CONTAINERS+=("$probe_container")
 probe_http_status=$(docker run --rm --name "$probe_container" --network "$NETWORK" \
   curlimages/curl:8.12.1 -q -LSs --retry 120 --retry-connrefused --retry-delay 1 --max-time 2 \
@@ -152,7 +152,7 @@ case "$probe_http_status" in
     exit 1
     ;;
 esac
-run_integration_test libsql "http://$libsql_ip:8080"
+__run_integration_test libsql "http://$libsql_ip:8080"
 
 echo '=== PostgreSQL remote database integration ==='
 postgres_container="$RUN_NAME-postgres"
@@ -161,14 +161,14 @@ docker run --detach --rm --name "$postgres_container" --network "$NETWORK" --net
   --memory="${DATABASE_MEM:-2g}" --cpus="${DATABASE_CPUS:-2}" \
   -e POSTGRES_USER=search_test -e POSTGRES_PASSWORD="$TEST_DB_PASSWORD" -e POSTGRES_DB=search_test \
   postgres:17-alpine >/dev/null
-wait_for_service postgres "$postgres_container"
-postgres_ip=$(container_ip "$postgres_container")
+__wait_for_service postgres "$postgres_container"
+postgres_ip=$(__container_ip "$postgres_container")
 postgres_scheme='postgres'
 postgres_protocol="${postgres_scheme}://"
 postgres_user='search_test'
 postgres_credentials="${postgres_user}:${TEST_DB_PASSWORD}"
 postgres_authority="${postgres_credentials}@${postgres_ip}:5432"
-run_integration_test postgres "${postgres_protocol}${postgres_authority}/search_test?sslmode=disable"
+__run_integration_test postgres "${postgres_protocol}${postgres_authority}/search_test?sslmode=disable"
 
 echo '=== MySQL remote database integration ==='
 mysql_container="$RUN_NAME-mysql"
@@ -178,9 +178,9 @@ docker run --detach --rm --name "$mysql_container" --network "$NETWORK" --networ
   -e MYSQL_ROOT_PASSWORD="$TEST_DB_PASSWORD" -e MYSQL_DATABASE=search_test \
   -e MYSQL_USER=search_test -e MYSQL_PASSWORD="$TEST_DB_PASSWORD" \
   mysql:8.4 >/dev/null
-wait_for_service mysql "$mysql_container"
-mysql_ip=$(container_ip "$mysql_container")
-run_integration_test mysql "mysql://search_test:$TEST_DB_PASSWORD@$mysql_ip:3306/search_test?ssl=false"
+__wait_for_service mysql "$mysql_container"
+mysql_ip=$(__container_ip "$mysql_container")
+__run_integration_test mysql "mysql://search_test:$TEST_DB_PASSWORD@$mysql_ip:3306/search_test?ssl=false"
 
 echo '=== SQL Server remote database integration ==='
 mssql_container="$RUN_NAME-mssql"
@@ -189,14 +189,14 @@ docker run --detach --rm --name "$mssql_container" --network "$NETWORK" --networ
   --memory="${MSSQL_MEM:-4g}" --cpus="${DATABASE_CPUS:-2}" \
   -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$TEST_DB_PASSWORD" \
   mcr.microsoft.com/mssql/server:2022-latest >/dev/null
-wait_for_service mssql "$mssql_container"
+__wait_for_service mssql "$mssql_container"
 sqlcmd=/opt/mssql-tools18/bin/sqlcmd
 if ! docker exec "$mssql_container" test -x "$sqlcmd" >/dev/null 2>&1; then
   sqlcmd=/opt/mssql-tools/bin/sqlcmd
 fi
 docker exec "$mssql_container" "$sqlcmd" -S localhost -U sa -P "$TEST_DB_PASSWORD" -C \
   -Q "IF DB_ID(N'search_test') IS NULL CREATE DATABASE [search_test];" >/dev/null
-mssql_ip=$(container_ip "$mssql_container")
-run_integration_test mssql "sqlserver://sa:$TEST_DB_PASSWORD@$mssql_ip:1433?database=search_test&encrypt=disable"
+mssql_ip=$(__container_ip "$mssql_container")
+__run_integration_test mssql "sqlserver://sa:$TEST_DB_PASSWORD@$mssql_ip:1433?database=search_test&encrypt=disable"
 
 echo 'All remote database integration tests passed.'

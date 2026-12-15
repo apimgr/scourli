@@ -18,12 +18,12 @@ if [ -z "$IMAGE" ]; then
   exit 64
 fi
 
-random_suffix() {
+__random_suffix() {
   printf '%08x' "$(((RANDOM << 15) | RANDOM))"
 }
 
-command_check="${PROJECT_NAME}-$(random_suffix)"
-app_container="${PROJECT_NAME}-$(random_suffix)"
+command_check="${PROJECT_NAME}-$(__random_suffix)"
+app_container="${PROJECT_NAME}-$(__random_suffix)"
 TMP_ROOT="${TMPDIR:-$HOME/.local/tmp}"
 PROJECT_TMP_DIR="$TMP_ROOT/$PROJECT_ORG/$INTERNAL_NAME"
 mkdir -p "$PROJECT_TMP_DIR/runs"
@@ -33,7 +33,7 @@ mkdir -p "$runtime_dir/config" "$runtime_dir/data" "$runtime_dir/database"
 chmod 700 "$runtime_dir/config" "$runtime_dir/data"
 # Keep the mounted database root traversable; the service owns /data/db/sqlite.
 chmod 755 "$runtime_dir/database"
-cleanup() {
+__cleanup() {
   local status=$?
   local cleanup_container
   trap - EXIT INT TERM
@@ -41,7 +41,7 @@ cleanup() {
   docker rm "$app_container" >/dev/null 2>&1 || true
   case "$runtime_dir" in
     "$PROJECT_TMP_DIR/runs/$INTERNAL_NAME-"*)
-      cleanup_container="$PROJECT_NAME-$(random_suffix)"
+      cleanup_container="$PROJECT_NAME-$(__random_suffix)"
       if timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
         --name "$cleanup_container" --user 0:0 --memory="${DOCKER_MEM:-4g}" \
         --cpus="${DOCKER_CPUS:-2}" --cpu-shares="${DOCKER_CPU_SHARES:-256}" --network none \
@@ -60,7 +60,7 @@ cleanup() {
   esac
   exit "$status"
 }
-trap cleanup EXIT INT TERM
+trap __cleanup EXIT INT TERM
 
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   --name "$command_check" --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
@@ -86,7 +86,7 @@ health_url="http://127.0.0.1:$health_port/api/v1/server/healthz"
 health_poll_interval=30
 health_response_file="$runtime_dir/health-response.json"
 
-fetch_health() {
+__fetch_health() {
   local remaining_wait="$1"
   local request_timeout=$((remaining_wait - 1))
   if [ "$request_timeout" -gt 10 ]; then
@@ -98,7 +98,7 @@ fetch_health() {
     -o "$health_response_file" -w '%{http_code}' "$health_url" 2>/dev/null
 }
 
-schedule_next_health_poll() {
+__schedule_next_health_poll() {
   local poll_started="$1"
   local final_poll_start=$((bootstrap_started + bootstrap_wait - 10))
   next_health_poll=$((poll_started + health_poll_interval))
@@ -107,7 +107,7 @@ schedule_next_health_poll() {
   fi
 }
 
-sleep_for_health_retry() {
+__sleep_for_health_retry() {
   local deadline=$((bootstrap_started + bootstrap_wait))
   local remaining_wait=$((deadline - SECONDS))
   local sleep_duration=$((next_health_poll - SECONDS))
@@ -122,12 +122,12 @@ sleep_for_health_retry() {
 
 server_started=false
 for _ in $(seq 1 "$bootstrap_wait"); do
-  if ! docker inspect --format '{{.State.Running}}' "$app_container" 2>/dev/null | grep -q true; then
+  if ! docker inspect --format '{{.State.Running}}' "$app_container" 2>/dev/null | grep -q -- true; then
     docker logs "$app_container" 2>&1 | sed -E 's/(Admin token \(shown once\): ).*/\1xxxxx/; s/(Operator Token: ).*/\1xxxxx/; s/(token: ).*(shown once)/\1xxxxx (shown once)/' >&2 || true
     echo "FAILED: $IMAGE exited before /api/v1/server/healthz became available" >&2
     exit 1
   fi
-  if docker logs --tail 10 "$app_container" 2>/dev/null | grep -q '^started on '; then
+  if docker logs --tail 10 "$app_container" 2>/dev/null | grep -q -- '^started on '; then
     server_started=true
     break
   fi
@@ -146,9 +146,9 @@ while true; do
   remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
   [ "$remaining_wait" -gt 1 ] || break
   poll_started=$SECONDS
-  health_http_status=$(fetch_health "$remaining_wait" || true)
+  health_http_status=$(__fetch_health "$remaining_wait" || true)
   health=$(<"$health_response_file")
-  schedule_next_health_poll "$poll_started"
+  __schedule_next_health_poll "$poll_started"
   compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
   status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
   server_status=$(printf '%s' "$health" | jq -r '.status // empty' 2>/dev/null || true)
@@ -159,7 +159,7 @@ while true; do
       esac
       ;;
   esac
-  if ! sleep_for_health_retry; then
+  if ! __sleep_for_health_retry; then
     break
   fi
 done
@@ -182,15 +182,15 @@ esac
 
 if [ "$status" != healthy ]; then
   while true; do
-    if ! sleep_for_health_retry; then
+    if ! __sleep_for_health_retry; then
       break
     fi
     remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
     [ "$remaining_wait" -gt 1 ] || break
     poll_started=$SECONDS
-    health_http_status=$(fetch_health "$remaining_wait" || true)
+    health_http_status=$(__fetch_health "$remaining_wait" || true)
     health=$(<"$health_response_file")
-    schedule_next_health_poll "$poll_started"
+    __schedule_next_health_poll "$poll_started"
     compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
     status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
     server_status=$(printf '%s' "$health" | jq -r '.status // empty' 2>/dev/null || true)
