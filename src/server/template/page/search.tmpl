@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-infinite-scroll="{{.Prefs.InfiniteScroll}}" data-related-label="{{t "search.related_title"}}" data-more-error="{{t "search.more_results_error"}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
+<div class="container container-lg" data-search-results data-query="{{.Query}}" data-category="{{.Category}}" data-page="{{if .Pagination}}{{.Pagination.CurrentPage}}{{else}}1{{end}}" data-per-page="{{.PerPage}}" data-safe-search="{{.SafeSearch}}" data-related-label="{{t "search.related_title"}}" data-lang="{{.Language}}" data-region="{{.Region}}" data-time-range="{{.TimeRange}}" data-time-from="{{.TimeFrom}}" data-time-to="{{.TimeTo}}"{{if .PrefsQuery}} data-prefs="{{.PrefsQuery}}"{{end}}>
   <header class="page-header">
     <h1 class="page-title">{{t "search.results_for"}} <q>{{.Query}}</q></h1>
   </header>
@@ -223,16 +223,6 @@
 
   <template id="related-searches-template"><section class="section-card related-searches" aria-labelledby="related-searches-heading"><h2 class="section-card-title" id="related-searches-heading" data-related-heading></h2><ul class="hub-list related-list"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></ul></section></template>
   <template id="related-search-item-template"><li><a class="hub-link related-item"><span class="hub-title" data-related-query></span></a></li></template>
-
-  {{/* Infinite Scroll Trigger */}}
-  <div class="infinite-scroll-trigger" id="scroll-trigger"></div>
-  <div class="loading-more hidden" id="loading-indicator">
-    <div class="loading-spinner"></div>
-    <span>{{t "search.loading_more_results"}}</span>
-  </div>
-  <div class="end-of-results hidden" id="end-indicator">
-    {{t "search.no_more_results"}}
-  </div>
 
   {{if and .Pagination (gt .Pagination.TotalPages 1)}}
   <nav class="pagination" aria-label="{{t "search.pagination_label"}}">

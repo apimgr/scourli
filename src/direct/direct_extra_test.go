@@ -1352,7 +1352,7 @@ func TestArchiveSnapshotIdentityDistinguishesSourcesAtSameTimestamp(t *testing.T
 		name string
 		url  string
 	}{}
-	content := formatCacheContent("https://example.test/page", archives, []archiveSnapshot{wayback, commonCrawl}, wayback.Timestamp, commonCrawlID, 1, "", "")
+	content := formatCacheContent("https://example.test/page", archives, []archiveSnapshot{wayback, commonCrawl}, wayback.Timestamp, commonCrawlID, "", "")
 	if strings.Count(content, " selected>") != 1 || !strings.Contains(content, "value=\""+commonCrawlID+"\" selected>") {
 		t.Fatalf("same-timestamp selection did not identify exactly the requested source: %s", content)
 	}
@@ -1374,7 +1374,7 @@ func TestCacheHandlerRendersSanitizedArchivedPreview(t *testing.T) {
 	}
 }
 
-func TestFormatCacheContentProvidesTimelineAndDownloadLinks(t *testing.T) {
+func TestFormatCacheContentProvidesSnapshotSelectorAndDownloadLinks(t *testing.T) {
 	archives := []struct {
 		name string
 		url  string
@@ -1384,14 +1384,17 @@ func TestFormatCacheContentProvidesTimelineAndDownloadLinks(t *testing.T) {
 		{Timestamp: "20230102030405", Original: "https://example.com/page", URL: "https://web.archive.org/web/20230102030405/https://example.com/page", Source: "Wayback Machine"},
 		{Timestamp: "20220102030405", Original: "https://example.com/page", URL: "https://archive.md/20220102030405/https://example.com/page", Source: "Archive.today"},
 	}
-	content := formatCacheContent("https://example.com/page", archives, snapshots, snapshots[0].Timestamp, archiveSnapshotID(snapshots[0]), 0, "", "")
-	for _, expected := range []string{`method="get" class="archive-timeline"`, `name="snapshot_id"`, `type="range"`, `max="2"`, `2024-01-02T03:04:05Z`, `type="submit">View archived snapshot`, "Download archived response", "20240102030405id_/https://example.com/page?a=1&amp;b=2", "https://archive.md/20220102030405/https://example.com/page", `href="/direct/cache-download-archive-today?`, "https://web.archive.org/save/https%3A%2F%2Fexample.com%2Fpage"} {
+	content := formatCacheContent("https://example.com/page", archives, snapshots, snapshots[0].Timestamp, archiveSnapshotID(snapshots[0]), "", "")
+	for _, expected := range []string{`method="get" class="archive-snapshot-selector"`, `name="q" value="cache:https://example.com/page"`, `name="snapshot_id"`, `2024-01-02T03:04:05Z · Wayback Machine`, `type="submit">View archived snapshot`, "Download archived response", "20240102030405id_/https://example.com/page?a=1&amp;b=2", "https://archive.md/20220102030405/https://example.com/page", `href="/direct/cache-download-archive-today?`, "https://web.archive.org/save/https%3A%2F%2Fexample.com%2Fpage"} {
 		if !strings.Contains(content, expected) {
 			t.Errorf("cache content missing %q", expected)
 		}
 	}
+	if strings.Contains(content, `type="range"`) || strings.Contains(content, `archive-snapshot-range`) {
+		t.Error("archive snapshot selector contains a redundant JavaScript-dependent timeline control")
+	}
 	if strings.Contains(content, "onchange=") {
-		t.Error("archive timeline requires JavaScript instead of native form submission")
+		t.Error("archive snapshot selector requires JavaScript instead of native form submission")
 	}
 	if strings.Contains(content, "webcache.googleusercontent.com") {
 		t.Error("cache content advertises the unavailable Google cache")

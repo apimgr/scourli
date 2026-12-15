@@ -332,7 +332,7 @@ func resolvePublicReadRoute(params graphql.ResolveParams, route apiroute.Route, 
 }
 
 func isHealthRoute(route apiroute.Route) bool {
-	return route.Method == "GET" && strings.HasSuffix(route.Path, "/healthz")
+	return route.Method == "GET" && (strings.HasSuffix(route.Path, "/healthz") || strings.HasSuffix(route.Path, "/healthz.txt"))
 }
 
 func healthGraphQLResponseSchema(schema swagger.Schema) swagger.Schema {

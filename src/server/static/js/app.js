@@ -721,57 +721,6 @@ function setupCustomBangSearch() {
   });
 }
 
-function setupInfiniteScroll() {
-  const root = document.querySelector('[data-search-results][data-infinite-scroll="true"]');
-  const list = root?.querySelector('#results-container');
-  const navigation = root?.querySelector('.pagination');
-  const trigger = root?.querySelector('#scroll-trigger');
-  const loading = root?.querySelector('#loading-indicator');
-  const end = root?.querySelector('#end-indicator');
-  if (!root || !list || !navigation || !trigger || !('IntersectionObserver' in window)) return;
-
-  let next = navigation.querySelector('.pagination-next');
-  if (!next) return;
-  let busy = false;
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) loadNextPage();
-  }, { rootMargin: '240px 0px' });
-
-  async function loadNextPage() {
-    if (busy || !next) return;
-    busy = true;
-    navigation.hidden = true;
-    loading?.classList.remove('hidden');
-    try {
-      const response = await fetchWithTimeout(next.href, { credentials: 'same-origin' });
-      if (!response.ok || response.redirected) throw new Error('Unable to load another page');
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const newResults = page.querySelector('#results-container')?.children || [];
-      if (!newResults.length) throw new Error('No results were returned');
-      Array.from(newResults).forEach((result) => list.appendChild(document.importNode(result, true)));
-      const updatedNavigation = page.querySelector('.pagination');
-      const nextPage = updatedNavigation?.querySelector('.pagination-next');
-      if (nextPage) {
-        next.href = nextPage.href;
-        navigation.hidden = false;
-      } else {
-        next = null;
-        observer.unobserve(trigger);
-        if (end) end.classList.remove('hidden');
-      }
-    } catch {
-      navigation.hidden = false;
-      showToast(root.dataset.moreError || '', 'error');
-      observer.unobserve(trigger);
-    } finally {
-      loading?.classList.add('hidden');
-      busy = false;
-    }
-  }
-
-  observer.observe(trigger);
-}
-
 function setupVideoPreviews() {
   const previewPreferenceDisabled = () => document.cookie.split(';').some((cookie) => {
     const [name, ...parts] = cookie.trim().split('=');
@@ -942,7 +891,7 @@ function setupRelatedSearches() {
   const root = document.querySelector('[data-search-results]');
   const template = document.getElementById('related-searches-template');
   const itemTemplate = document.getElementById('related-search-item-template');
-  const target = root?.querySelector('.pagination') || root?.querySelector('#scroll-trigger') || root?.querySelector('#results-container');
+  const target = root?.querySelector('.pagination') || root?.querySelector('#results-container');
   const query = root?.dataset.query?.trim();
   if (!root || !template || !itemTemplate || !target || !query) return;
   const apiBase = (document.documentElement.dataset.apiBase || '').replace(/\/+$/u, '');
@@ -1391,15 +1340,6 @@ function setupChmodCalculator() {
   }));
 }
 
-function setupArchiveTimeline() {
-  document.querySelectorAll('.archive-timeline').forEach((form) => {
-    const range = form.querySelector('input[type="range"]'); const select = form.querySelector('select[name="snapshot_id"]'); const output = form.querySelector('output');
-    if (!range || !select || !output) return;
-    const sync = (index) => { select.selectedIndex = Number(index); range.value = String(select.selectedIndex); output.textContent = select.selectedOptions[0]?.textContent || ''; };
-    range.addEventListener('input', () => sync(range.value)); select.addEventListener('change', () => sync(select.selectedIndex));
-  });
-}
-
 function setupStopwatchTimers() {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('.stopwatch-start, .stopwatch-stop, .stopwatch-reset, .stopwatch-lap, .timer-start, .timer-pause, .timer-reset'); const widget = button?.closest('.stopwatch-widget, .timer-widget');
@@ -1558,9 +1498,8 @@ setupSearchSuggestions();
 setupCustomBangs();
 setupCustomBangSearch();
 setupSearchHistory();
-setupInfiniteScroll();
 setupVideoPreviews();
 setupRelatedSearches();
 setupHomepageWidgets();
 setupBootRecovery();
-setupManPageSearch(); setupChmodCalculator(); setupArchiveTimeline(); setupStopwatchTimers();
+setupManPageSearch(); setupChmodCalculator(); setupStopwatchTimers();

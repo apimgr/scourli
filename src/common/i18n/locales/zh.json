@@ -121,7 +121,6 @@
     "recovery_code": "恢复代码"
   },
   "search": {
-    "more_results_error": "无法加载更多结果。请使用分页链接继续。",
     "related_title": "相关搜索",
     "placeholder": "搜索网络...",
     "button": "搜索",
@@ -179,8 +178,6 @@
     "file_size_label": "文件大小",
     "image_format_label": "图像格式",
     "video_duration": "时长",
-    "loading_more_results": "正在加载更多结果...",
-    "no_more_results": "没有更多结果",
     "pagination_label": "搜索结果分页",
     "no_results_for": "未找到与“{query}”相关的结果",
     "no_results_hint": "请尝试其他关键词或检查拼写。",
@@ -293,7 +290,6 @@
     "default_category_general": "网页",
     "default_category_music": "音乐",
     "open_results_new_tab": "在新标签页中打开结果",
-    "infinite_scroll": "无限滚动",
     "search_bangs_heading": "搜索 bang",
     "search_bangs_help_prefix": "bang 可让您直接搜索其他站点。输入",
     "search_bangs_help_google": "即可使用 Google",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "查询美国邮政编码",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "从已配置的提供方搜索替代软件"
       }
     },
     "more_title": "更多帮助"

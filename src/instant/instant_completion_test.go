@@ -15,8 +15,11 @@ func TestNormalizeCompletionPrefix(t *testing.T) {
 		{name: "prefixed query", query: "#2 + 2", want: "2 + 2"},
 		{name: "leading whitespace", query: "  #2 + 2  ", want: "2 + 2"},
 		{name: "unprefixed query", query: "2 + 2", want: "2 + 2"},
+		{name: "unprefixed alternative phrase remains a query", query: "alt mailman", want: "alt mailman"},
 		{name: "marker only", query: "#", want: ""},
 		{name: "single marker only", query: "##2 + 2", want: "#2 + 2"},
+		{name: "alternative software shortcut", query: "#alt mailman", want: "alternatives to mailman software"},
+		{name: "case-insensitive alternative shortcut", query: "#ALT Mailman", want: "alternatives to Mailman software"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -44,6 +47,12 @@ func TestCompletionSuggestionsCoverWidgetAnswers(t *testing.T) {
 		}
 		seen[suggestion] = true
 		query := NormalizeCompletionPrefix(suggestion)
+		if strings.HasPrefix(strings.ToLower(suggestion), "#alt ") {
+			if !strings.HasPrefix(strings.ToLower(query), "alternatives to ") {
+				t.Errorf("search shortcut %q normalized to %q", suggestion, query)
+			}
+			continue
+		}
 		matched := false
 		for _, handler := range manager.GetHandlers() {
 			if handler.CanHandle(query) {
@@ -55,7 +64,7 @@ func TestCompletionSuggestionsCoverWidgetAnswers(t *testing.T) {
 			t.Errorf("completion %q does not match a registered instant-answer handler", suggestion)
 		}
 	}
-	for _, prefix := range []string{"#we", "#cal"} {
+	for _, prefix := range []string{"#we", "#cal", "#alt"} {
 		filtered := manager.CompletionSuggestions(prefix)
 		if len(filtered) == 0 {
 			t.Errorf("CompletionSuggestions(%q) returned no matching entries", prefix)

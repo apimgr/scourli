@@ -1293,6 +1293,7 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		req.TimeTo = query.TimeTo
 		req.Engines = query.Engines
 	}
+	req.Query = instant.NormalizeCompletionPrefix(req.Query)
 
 	// Validate all request fields per AI.md PART 3 using go-playground/validator
 	if err := h.validate.Struct(req); err != nil {

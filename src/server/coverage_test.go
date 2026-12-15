@@ -2015,79 +2015,34 @@ func TestHandleInternalError_JSONResponse(t *testing.T) {
 	}
 }
 
-// ---------- locales.go ----------
+// ---------- runtime locale catalog route ----------
 
-// TestHandleLocale_ValidLocale returns 200 with JSON for known locales served under /locales/{lang}.json.
-func TestHandleLocale_ValidLocale(t *testing.T) {
+// TestLocaleCatalogRouteUnavailable confirms the server renders UI strings instead of exposing locale files.
+func TestLocaleCatalogRouteUnavailable(t *testing.T) {
 	s := newTestServer(t)
+	router := s.setupRoutes()
+	tests := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{name: "default locale", method: http.MethodGet, path: "/locales/en.json"},
+		{name: "supported locale", method: http.MethodGet, path: "/locales/de.json"},
+		{name: "unknown locale", method: http.MethodGet, path: "/locales/zz.json"},
+		{name: "missing extension", method: http.MethodGet, path: "/locales/en"},
+		{name: "head request", method: http.MethodHead, path: "/locales/en.json"},
+		{name: "post request", method: http.MethodPost, path: "/locales/en.json"},
+	}
 
-	tests := []string{"en"}
-
-	for _, lang := range tests {
-		t.Run(lang, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/locales/"+lang+".json", nil)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			req := httptest.NewRequest(test.method, test.path, nil)
 			rec := httptest.NewRecorder()
-			s.handleLocale(rec, req)
-
-			if rec.Code != http.StatusOK {
-				t.Errorf("handleLocale(%q) status = %d, want 200", lang, rec.Code)
-			}
-			ct := rec.Header().Get("Content-Type")
-			if !strings.Contains(ct, "application/json") {
-				t.Errorf("Content-Type = %q, want application/json", ct)
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("%s %s status = %d, want 404", test.method, test.path, rec.Code)
 			}
 		})
-	}
-}
-
-// TestHandleLocale_MissingDotJson returns 404 when path has no .json suffix.
-func TestHandleLocale_MissingDotJson(t *testing.T) {
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/locales/en", nil)
-	rec := httptest.NewRecorder()
-	s.handleLocale(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("handleLocale without .json status = %d, want 404", rec.Code)
-	}
-}
-
-// TestHandleLocale_UnknownLangFallsBackToEn serves en.json for unknown lang.
-func TestHandleLocale_UnknownLangFallsBackToEn(t *testing.T) {
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/locales/zz.json", nil)
-	rec := httptest.NewRecorder()
-	s.handleLocale(rec, req)
-
-	// Unknown lang may return 200 (fallback to en) or 404
-	t.Logf("handleLocale(zz.json) returned %d", rec.Code)
-}
-
-// TestHandleLocale_HEAD returns 200 with no body for HEAD requests.
-func TestHandleLocale_HEAD(t *testing.T) {
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodHead, "/locales/en.json", nil)
-	rec := httptest.NewRecorder()
-	s.handleLocale(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Errorf("handleLocale HEAD status = %d, want 200", rec.Code)
-	}
-}
-
-// TestHandleLocale_POST returns 404 for non-GET methods.
-func TestHandleLocale_POST(t *testing.T) {
-	s := newTestServer(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/locales/en.json", nil)
-	rec := httptest.NewRecorder()
-	s.handleLocale(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("handleLocale POST status = %d, want 404", rec.Code)
 	}
 }
 
@@ -2811,19 +2766,16 @@ func TestRespondHealthText_AllFields(t *testing.T) {
 	}
 }
 
-// ---------- locales.go: handleLocale ----------
-
-// TestHandleLocale_GETWithBody confirms response body is non-empty for valid locale.
-func TestHandleLocale_GETBody(t *testing.T) {
+// TestLocaleCatalogRouteReturnsNoBody confirms a locale request cannot expose embedded catalog content.
+func TestLocaleCatalogRouteReturnsNoBody(t *testing.T) {
 	s := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/locales/en.json", nil)
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("lang", "en.json")
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 	rec := httptest.NewRecorder()
-	s.handleLocale(rec, req)
-	if rec.Code == http.StatusOK && rec.Body.Len() == 0 {
-		t.Error("handleLocale GET returned 200 but empty body")
+	s.setupRoutes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/locales/en.json", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("locale route status = %d, want 404", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), `"language": "en"`) {
+		t.Fatal("locale request exposed embedded translation data")
 	}
 }
 

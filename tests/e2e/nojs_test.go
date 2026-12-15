@@ -1105,9 +1105,8 @@ func TestNoJSMobilePreferencesLinkNavigatesToFullSettings(t *testing.T) {
 func TestNoJSCrossDevicePreferenceSyncUsesNativeForm(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
-	code := base64.RawURLEncoding.EncodeToString([]byte("theme=light&lang=de&search_pref_category=images&search_pref_infinite_scroll=0&search_pref_font_size=large&search_pref_results_density=compact&search_pref_accent_color=%23123abc&search_pref_custom_css=html%7B--custom-css-sync-fixture%3Ablue%7D"))
+	code := base64.RawURLEncoding.EncodeToString([]byte("theme=light&lang=de&search_pref_category=images&search_pref_font_size=large&search_pref_results_density=compact&search_pref_accent_color=%23123abc&search_pref_custom_css=html%7B--custom-css-sync-fixture%3Ablue%7D"))
 	var homepage, preferencePage string
-	var infiniteScrollEnabled bool
 	if err := chromedp.Run(ctx,
 		emulation.SetScriptExecutionDisabled(true),
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
@@ -1123,7 +1122,6 @@ func TestNoJSCrossDevicePreferenceSyncUsesNativeForm(t *testing.T) {
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.OuterHTML("html", &homepage),
 		chromedp.Navigate(site.URL+"/server/preferences"),
-		chromedp.Evaluate(`document.querySelector('#infinite-scroll').checked`, &infiniteScrollEnabled),
 		chromedp.OuterHTML("html", &preferencePage),
 	); err != nil {
 		t.Fatalf("no-JS cross-device preference import: %v", err)
@@ -1136,8 +1134,8 @@ func TestNoJSCrossDevicePreferenceSyncUsesNativeForm(t *testing.T) {
 			t.Errorf("no-JS sync did not apply visual preference %q: %s", marker, snippet(homepage, `<html`))
 		}
 	}
-	if infiniteScrollEnabled || !strings.Contains(preferencePage, `value="images" selected`) {
-		t.Fatalf("imported search settings did not persist: infinite_scroll=%v", infiniteScrollEnabled)
+	if !strings.Contains(preferencePage, `value="images" selected`) {
+		t.Fatal("imported search category did not persist")
 	}
 }
 

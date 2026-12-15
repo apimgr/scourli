@@ -32,7 +32,6 @@ var preferenceEnums = map[string]map[string]bool{
 	"units":              {"metric": true, "imperial": true},
 	"weather_units":      {"auto": true, "metric": true, "imperial": true},
 	"new_tab":            {"0": true, "1": true},
-	"infinite_scroll":    {"0": true, "1": true},
 	"keyboard_shortcuts": {"0": true, "1": true},
 	"save_history":       {"0": true, "1": true},
 	"font_size":          {"small": true, "medium": true, "large": true},

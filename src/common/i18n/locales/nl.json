@@ -121,7 +121,6 @@
     "recovery_code": "Herstelcode"
   },
   "search": {
-    "more_results_error": "Meer resultaten konden niet worden geladen. Gebruik de paginalinks om verder te gaan.",
     "related_title": "Gerelateerde zoekopdrachten",
     "placeholder": "Zoeken op het web...",
     "button": "Zoeken",
@@ -179,8 +178,6 @@
     "file_size_label": "Bestandsgrootte",
     "image_format_label": "Afbeeldingsformaat",
     "video_duration": "Duur",
-    "loading_more_results": "Meer resultaten laden...",
-    "no_more_results": "Geen resultaten meer",
     "pagination_label": "Paginering van zoekresultaten",
     "no_results_for": "Geen resultaten gevonden voor \"{query}\"",
     "no_results_hint": "Probeer andere zoekwoorden of controleer je spelling.",
@@ -293,7 +290,6 @@
     "default_category_general": "Web",
     "default_category_music": "Muziek",
     "open_results_new_tab": "Resultaten openen in nieuw tabblad",
-    "infinite_scroll": "Oneindig scrollen",
     "search_bangs_heading": "Zoek-bangs",
     "search_bangs_help_prefix": "Met bangs kunt u rechtstreeks op andere sites zoeken. Typ",
     "search_bangs_help_google": "voor uw zoekopdracht om Google te gebruiken",
@@ -2214,7 +2210,8 @@
         "time": "Huidige tijd en tijdzone-opzoeking",
         "ip": "Uw huidige IP-adres",
         "zip": "Een Amerikaanse postcode opzoeken",
-        "color": "Kleurvoorbeeld en -conversie"
+        "color": "Kleurvoorbeeld en -conversie",
+        "alt": "Zoek softwarealternatieven bij de ingestelde providers"
       }
     },
     "more_title": "Meer hulp"

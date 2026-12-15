@@ -367,9 +367,6 @@ func resolveGeneralPrefs(r *http.Request) GeneralPrefs {
 	if c, err := r.Cookie("search_pref_new_tab"); err == nil {
 		prefs.NewTab = c.Value == "1"
 	}
-	if c, err := r.Cookie("search_pref_infinite_scroll"); err == nil {
-		prefs.InfiniteScroll = c.Value == "1"
-	}
 	if c, err := r.Cookie("search_pref_keyboard_shortcuts"); err == nil {
 		prefs.KeyboardShortcuts = c.Value == "1"
 	}
@@ -399,7 +396,6 @@ func defaultGeneralPrefs() GeneralPrefs {
 		WeatherUnits:      "auto",
 		ResultsPerPage:    "100",
 		NewTab:            true,
-		InfiniteScroll:    true,
 		KeyboardShortcuts: true,
 		SaveHistory:       true,
 		VideoPreviews:     true,
@@ -480,7 +476,7 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 			Name: "search_pref_weather_units", Value: weatherUnits, Path: "/",
 			MaxAge: generalPrefCookieMaxAge, SameSite: http.SameSiteLaxMode,
 		})
-		for _, key := range []string{"new_tab", "infinite_scroll", "keyboard_shortcuts", "save_history"} {
+		for _, key := range []string{"new_tab", "keyboard_shortcuts", "save_history"} {
 			name := "search_pref_" + key
 			if values.Has(name + "_present") {
 				if values.Get(name) == "1" {

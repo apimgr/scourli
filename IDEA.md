@@ -224,7 +224,8 @@ This inventory records the search, alert, and project-specific preferences pages
 - **Multi-Category Search**: Web, images, videos, news, maps, files, music, science, IT, social media
 - **Search Operators**: AND, OR, NOT, quotes, site:, filetype:, intitle:, inurl:, daterange:. Boolean operators are case-insensitive; adjacency means AND; NOT binds before AND, and AND binds before OR; parentheses group expressions. Quoted phrases are single terms. Negation applies to one term, phrase, or parenthesized expression. Queries are normalized to equivalent common syntax before they reach each upstream search engine.
 - **Advanced Search Form**: GUI for building complex queries without knowing operators
-- **Infinite Scroll / Pagination**: User choice between continuous loading or page-based navigation
+- **Alternative software search**: Submit `#alt {software}` to search configured providers for software that can replace it. Results depend on provider coverage and are not guaranteed to be exhaustive.
+- **Search Pagination**: Navigate result pages through server-rendered, query-preserving links that work without JavaScript
 - **Related Searches**: Suggestions for similar or refined queries
 
 ### JavaScript features
@@ -235,7 +236,6 @@ This inventory records the search, alert, and project-specific preferences pages
 | Search suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
 | Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
 | Custom bangs | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
-| Infinite scroll | Scroll through additional search result pages when the visitor enables continuous loading. | The next server-rendered page must be fetched and appended while preserving the current reading position. |
 | Related searches | View API-provided suggestions after a search and select one to search again. | Suggestions arrive asynchronously from the related-search API. |
 | Homepage widgets | View enabled widget data and update local tools. | Widget data is asynchronous, while time, calculations, quick links, and notes use browser capabilities and browser-local storage. |
 | OpenSearch URL preview | Enter an optional display name and copy the matching OpenSearch installation URL. | The preview changes as the name field is edited; HTML and CSS cannot interpolate the input value into the server-rendered URL. |
@@ -288,7 +288,7 @@ Per AI.md PART 16, `theme`, `lang`, and the validated search preferences below c
 | Results per page | `10`, `20`, `30`, `50`, `100` |
 | Measurement units | `metric`, `imperial` |
 | Weather units | `auto`, `metric`, `imperial` |
-| `new_tab`, `infinite_scroll`, `keyboard_shortcuts` | `0`, `1` |
+| `new_tab`, `keyboard_shortcuts` | `0`, `1` |
 | `save_history` | `0`, `1` |
 | `font_size` | `small`, `medium`, `large` |
 | `results_density` | `compact`, `comfortable`, `spacious` |
@@ -2130,7 +2130,7 @@ used by these features.
 | Results search toolbar | `.search-results-toolbar`, `.search-results-search` | Search and alert actions | `:focus-visible` |
 | Search categories and controls | `.search-categories`, `.search-engines`, `.category-tabs`, `.filter-btn`, `.category-tab`, `.category-link`, `.cat-icon`, `.tab-icon`, `.tab-text`, `.header-search`, `.header-search-input`, `.header-search-btn`, `.subheader`, `.subheader-form`, `.subheader-input`, `.subheader-btn`, `.subheader-adv-btn`, `.advanced-search-trigger`, `.advanced-search-modal`, `.advanced-search-header`, `.advanced-search-title`, `.advanced-search-content`, `.advanced-search-group`, `.advanced-search-group--half`, `.advanced-search-label`, `.advanced-search-control`, `.advanced-search-row`, `.advanced-search-preview`, `.advanced-search-preview-label`, `.advanced-search-preview-value`, `.advanced-search-footer`, `.advanced-search-fallback`, `.advanced-search-fallback-title`, `.advanced-search-fallback-label`, `.advanced-search-fallback-control`, `.search-history`, `.search-history-heading`, `.search-history-title`, `.search-history-list`, `.search-history-link`, `.results-density-compact`, `.results-density-spacious` | Current category | `[aria-current="page"]`, `[aria-selected="true"]`, expanded, collapsed, `.filter-btn[aria-pressed="true"]` |
 | Search history | `.search-history`, `.search-history-heading`, `.search-history-title`, `.search-history-list`, `.search-history-link` | None | Hidden until local history exists |
-| Search results and pagination | `.results-list`, `.result`, `.result-item`, `.result-body`, `.result-title`, `.result-url`, `.result-url-text`, `.result-description`, `.result-date`, `.result-meta`, `.result-engine`, `.result-favicon`, `.result-favicon-image`, `.result-favicon-placeholder`, `.result-link`, `.result-details`, `.result-details-summary`, `.result-details-more`, `.result-details-less`, `.result-details-list`, `.result-detail`, `.result-detail-url`, `.result-detail-label`, `.result-detail-value`, `.search-info`, `.search-info-sep`, `.pagination`, `.end-of-results`, `.loading-more`, `.infinite-scroll-trigger`, `.create-alert-link` | Result density | Loading, empty, end-of-results, `.is-keyboard-selected`, `.result-details[open]` |
+| Search results and pagination | `.results-list`, `.result`, `.result-item`, `.result-body`, `.result-title`, `.result-url`, `.result-url-text`, `.result-description`, `.result-date`, `.result-meta`, `.result-engine`, `.result-favicon`, `.result-favicon-image`, `.result-favicon-placeholder`, `.result-link`, `.result-details`, `.result-details-summary`, `.result-details-more`, `.result-details-less`, `.result-details-list`, `.result-detail`, `.result-detail-url`, `.result-detail-label`, `.result-detail-value`, `.search-info`, `.search-info-sep`, `.pagination`, `.create-alert-link` | Result density | Loading, empty, `.is-keyboard-selected`, `.result-details[open]` |
 | Shared section-card heading | `.section-card-title` | None | None |
 | Related answers and knowledge results | `.instant-answer-box`, `.instant-answer-header`, `.instant-answer-title`, `.instant-answer-content`, `.instant-answer-source`, `.instant-answer-emphasis`, `.instant-answer-emphasis-muted`, `.people-also-ask`, `.paa-title`, `.paa-item`, `.paa-question`, `.paa-answer`, `.paa-link`, `.paa-arrow`, `.related-searches`, `.related-list`, `.related-item`, `.related-title`, `.related-icon`, `.wiki-result`, `.wiki-title`, `.wiki-content`, `.wiki-extract`, `.wiki-section`, `.wiki-link`, `.wiki-thumb`, `.wiki-infobox`, `.wiki-field-name`, `.wiki-field-value`, `.wiki-toc`, `.wiki-toc-title`, `.wiki-toc-list`, `.wiki-section-summary`, `.wiki-section-content`, `.wiki-language`, `.wiki-language-label`, `.wiki-language-select`, `.wiki-placeholder` | None | Expanded, collapsed, unavailable |
 | Image results and preview | `.image-results`, `.image-result`, `.image-result-link`, `.image-result-image`, `.image-result-info`, `.image-source`, `.image-title`, `.image-thumb-wrap`, `.image-placeholder`, `.image-preview-dialog`, `.image-preview-header`, `.image-preview-title`, `.image-preview-figure`, `.image-preview-image`, `.image-preview-caption`, `.image-preview-actions`, `.image-preview-link` | None | Open, closed, loading, unavailable |
@@ -2208,7 +2208,6 @@ used by these features.
 - results_per_page: int - 10, 20, 30, 50, 100
 - new_tab: bool - Open results in new tab
 - keyboard_shortcuts: bool - Enable keyboard navigation
-- infinite_scroll: bool - Use infinite scroll vs pagination
 - custom_bangs: map[string]string - Custom bang shortcuts
 - homepage_widgets: []string - Enabled homepage widget types
 

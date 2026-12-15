@@ -47,12 +47,13 @@ RUNTIME_DIR=""
 NETWORK_CREATED=0
 
 cleanup() {
+  trap - EXIT INT TERM
   local cleanup_status=0 cleanup_container
   if [ "$NETWORK_CREATED" -eq 1 ]; then
     docker stop "$CONTAINER_NAME" >/dev/null 2>&1 || true
     docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
   fi
-  if [ -d "$RUNTIME_DIR" ]; then
+  if [ -d "$RUNTIME_DIR" ] && [ "$(id -u)" -ne 0 ]; then
     cleanup_container="$PROJECTNAME-$(random_suffix)"
     # The container shell expands these positional arguments at runtime.
     # shellcheck disable=SC2016
@@ -73,7 +74,9 @@ cleanup() {
   fi
   return "$cleanup_status"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mkdir -p "$RUNS_DIR" "$GO_CACHE" "$GO_BUILD"
 chmod 700 "$RUNS_DIR"

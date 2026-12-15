@@ -90,7 +90,7 @@ func TestAPIRoutesMatchAIAndIDEAContract(t *testing.T) {
 				continue
 			}
 			path := normalizeRoutePath(fullPath)
-			if strings.HasPrefix(path, "/api/") && strings.HasSuffix(path, ".txt") {
+			if strings.HasPrefix(path, "/api/") && strings.HasSuffix(path, ".txt") && !strings.HasSuffix(path, "/server/healthz.txt") {
 				path = strings.TrimSuffix(path, ".txt")
 			}
 			if !strings.HasPrefix(path, "/api/") && path != "/mcp" && !strings.HasPrefix(path, "/debug/") {
@@ -126,7 +126,7 @@ func TestAPIRoutesMatchAIAndIDEAContract(t *testing.T) {
 		if !strings.HasPrefix(path, "/api/") && path != "/mcp" {
 			continue
 		}
-		if strings.HasSuffix(path, ".txt") && want[http.MethodGet+" "+strings.TrimSuffix(path, ".txt")] {
+		if strings.HasSuffix(path, ".txt") && want[http.MethodGet+" "+strings.TrimSuffix(path, ".txt")] && !want[http.MethodGet+" "+path] {
 			t.Errorf("API text representation %s must not be a separate OpenAPI route", path)
 			continue
 		}
@@ -1429,9 +1429,6 @@ func readAITemplateRouteTables(t *testing.T, lines []string) map[string]bool {
 				continue
 			}
 			path = strings.ReplaceAll(path, "/api/{api_version}", "/api/v1")
-			if path == "/api/v1/server/healthz.txt" {
-				path = "/api/v1/server/healthz"
-			}
 			if path == "/api/v1/" || strings.HasSuffix(path, "/{resource}") {
 				continue
 			}
@@ -1479,9 +1476,6 @@ func parseRouteTable(lines []string, methodColumn, pathColumn int) map[string]bo
 					continue
 				}
 				path = strings.ReplaceAll(path, "/api/{api_version}", "/api/v1")
-				if path == "/api/v1/server/healthz.txt" {
-					path = "/api/v1/server/healthz"
-				}
 				path = normalizeRoutePath(path)
 				if path == "/api/v1" || path == "/api/v1/" || strings.HasSuffix(path, "/{resource}") {
 					continue
@@ -1539,6 +1533,27 @@ func TestHandleSearchForwardsAdvancedFilters(t *testing.T) {
 	query := <-queries
 	if query.Language != "de" || query.Region != "fr" || query.TimeRange != "custom" || query.DateAfter != "2025-01-01" || query.DateBefore != "2025-01-31" {
 		t.Fatalf("search filters = language %q, region %q, range %q, from %q, to %q", query.Language, query.Region, query.TimeRange, query.DateAfter, query.DateBefore)
+	}
+}
+
+func TestHandleSearchExpandsAlternativeSoftwareShortcut(t *testing.T) {
+	s := newTestServer(t)
+	previous := s.aggregator
+	queries := make(chan model.Query, 1)
+	engineConfig := model.NewEngineConfig("alternative-fixture")
+	engineConfig.Categories = []string{"general"}
+	capture := &queryCaptureEngine{BaseEngine: search.NewBaseEngine(engineConfig), queries: queries}
+	s.aggregator = search.NewAggregator([]search.Engine{capture}, search.AggregatorConfig{})
+	t.Cleanup(func() { s.aggregator = previous })
+
+	request := httptest.NewRequest(http.MethodGet, "/search?q=%23alt+mailman", nil)
+	recorder := httptest.NewRecorder()
+	s.handleSearch(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("handleSearch status = %d, want %d; body: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if query := <-queries; query.Text != "alternatives to mailman software" {
+		t.Fatalf("search query = %q, want alternatives query", query.Text)
 	}
 }
 
@@ -3394,60 +3409,36 @@ func TestNewPageDataInvalidLanguageQueryFallsBackToDefault(t *testing.T) {
 	}
 }
 
-func TestHandleLocaleServesRequestedLanguage(t *testing.T) {
-	s := &Server{
-		config:      &config.ServerConfig{},
-		i18nManager: i18n.NewManager("en", []string{"en", "de"}),
-	}
-
+func TestLocaleRouteDoesNotServeRequestedLanguage(t *testing.T) {
+	s := newTestServer(t)
+	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/locales/de.json", nil)
-	rec := httptest.NewRecorder()
-
-	s.handleLocale(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Status = %d, want %d", rec.Code, http.StatusOK)
-	}
-	if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "application/json") {
-		t.Fatalf("Content-Type = %q, want application/json", got)
-	}
-	if !strings.Contains(rec.Body.String(), `"language": "de"`) {
-		t.Fatalf("Body did not contain German locale metadata: %s", rec.Body.String())
-	}
-}
-
-func TestHandleLocaleFallsBackToDefaultLanguage(t *testing.T) {
-	s := &Server{
-		config:      &config.ServerConfig{},
-		i18nManager: i18n.NewManager("en", []string{"en", "de"}),
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/locales/zz.json", nil)
-	rec := httptest.NewRecorder()
-
-	s.handleLocale(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Status = %d, want %d", rec.Code, http.StatusOK)
-	}
-	if !strings.Contains(rec.Body.String(), `"language": "en"`) {
-		t.Fatalf("Body did not fall back to English locale metadata: %s", rec.Body.String())
-	}
-}
-
-func TestHandleLocaleRejectsInvalidPath(t *testing.T) {
-	s := &Server{
-		config:      &config.ServerConfig{},
-		i18nManager: i18n.NewManager("en", []string{"en", "de"}),
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/locales/de", nil)
-	rec := httptest.NewRecorder()
-
-	s.handleLocale(rec, req)
-
+	req.RemoteAddr = "198.51.100.101:1234"
+	s.setupRoutes().ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
-		t.Fatalf("Status = %d, want %d", rec.Code, http.StatusNotFound)
+		t.Fatalf("locale route status = %d, want 404", rec.Code)
+	}
+}
+
+func TestLocaleRouteDoesNotFallbackToDefaultLanguage(t *testing.T) {
+	s := newTestServer(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/locales/zz.json", nil)
+	req.RemoteAddr = "198.51.100.102:1234"
+	s.setupRoutes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown locale route status = %d, want 404", rec.Code)
+	}
+}
+
+func TestLocaleRouteRejectsInvalidPath(t *testing.T) {
+	s := newTestServer(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/locales/de", nil)
+	req.RemoteAddr = "198.51.100.103:1234"
+	s.setupRoutes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("locale route status = %d, want 404", rec.Code)
 	}
 }
 

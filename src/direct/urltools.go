@@ -2047,7 +2047,7 @@ func (h *CacheHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 		Term:        term,
 		Title:       fmt.Sprintf("Cached: %s", term),
 		Description: fmt.Sprintf("%d archived snapshots found", len(snapshots)),
-		Content:     formatCacheContent(targetURL, archives, snapshots, selected, selectedID, selectedIndex, archivedContent, liveContent),
+		Content:     formatCacheContent(targetURL, archives, snapshots, selected, selectedID, archivedContent, liveContent),
 		Source:      "Web Archives",
 		Data:        data,
 	}, nil
@@ -2584,7 +2584,7 @@ func (h *CacheHandler) lookupCommonCrawl(ctx context.Context, targetURL string) 
 func formatCacheContent(targetURL string, archives []struct {
 	name string
 	url  string
-}, snapshots []archiveSnapshot, selected, selectedID string, selectedIndex int, archivedContent, liveContent string) string {
+}, snapshots []archiveSnapshot, selected, selectedID, archivedContent, liveContent string) string {
 	var html strings.Builder
 	html.WriteString("<div class=\"cache-content\">")
 	html.WriteString("<h1>Web Cache/Archive</h1>")
@@ -2600,20 +2600,9 @@ func formatCacheContent(targetURL string, archives []struct {
 
 	html.WriteString("</ul>")
 	if len(snapshots) > 0 {
-		if selectedIndex < 0 || selectedIndex >= len(snapshots) {
-			selectedIndex = 0
-		}
-		selectedLabel := snapshots[0].Timestamp
-		if parsed, err := time.Parse("20060102150405", selectedLabel); err == nil {
-			selectedLabel = parsed.UTC().Format(time.RFC3339)
-		}
-		if selectedID != "" && selectedIndex < len(snapshots) {
-			selectedLabel = snapshots[selectedIndex].Timestamp
-			if parsed, err := time.Parse("20060102150405", selectedLabel); err == nil {
-				selectedLabel = parsed.UTC().Format(time.RFC3339)
-			}
-		}
-		html.WriteString("<h2>Archived snapshots</h2><form method=\"get\" class=\"archive-timeline\"><label for=\"archive-timeline\">Choose an archived date</label><select id=\"archive-timeline\" name=\"snapshot_id\">")
+		html.WriteString("<h2>Archived snapshots</h2><form method=\"get\" class=\"archive-snapshot-selector\">")
+		fmt.Fprintf(&html, "<input type=\"hidden\" name=\"q\" value=\"%s\">", escapeHTML("cache:"+targetURL))
+		html.WriteString("<label for=\"archive-snapshot-selector\">Choose an archived date</label><select id=\"archive-snapshot-selector\" name=\"snapshot_id\">")
 		for _, snapshot := range snapshots {
 			date := snapshot.Timestamp
 			if parsed, err := time.Parse("20060102150405", snapshot.Timestamp); err == nil {
@@ -2625,7 +2614,7 @@ func formatCacheContent(targetURL string, archives []struct {
 			}
 			fmt.Fprintf(&html, "<option value=\"%s\"%s>%s · %s</option>", archiveSnapshotID(snapshot), selectedAttribute, escapeHTML(date), escapeHTML(snapshot.Source))
 		}
-		fmt.Fprintf(&html, "</select><label for=\"archive-snapshot-range\">Timeline position</label><input class=\"archive-timeline-range\" id=\"archive-snapshot-range\" type=\"range\" min=\"0\" max=\"%d\" value=\"%d\" aria-valuetext=\"%s\"><output class=\"archive-timeline-output\" for=\"archive-snapshot-range\">%s</output><button type=\"submit\">View archived snapshot</button></form>", len(snapshots)-1, selectedIndex, escapeHTML(selectedLabel), escapeHTML(selectedLabel))
+		html.WriteString("</select><button type=\"submit\">View archived snapshot</button></form>")
 		for _, snapshot := range snapshots {
 			date := snapshot.Timestamp
 			if parsed, err := time.Parse("20060102150405", snapshot.Timestamp); err == nil {

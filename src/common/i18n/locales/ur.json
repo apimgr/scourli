@@ -121,7 +121,6 @@
     "recovery_code": "بازیابی کوڈ"
   },
   "search": {
-    "more_results_error": "مزید نتائج لوڈ نہیں ہو سکے۔ جاری رکھنے کے لیے صفحہ روابط استعمال کریں۔",
     "related_title": "متعلقہ تلاشیں",
     "placeholder": "ویب پر تلاش کریں...",
     "button": "تلاش",
@@ -179,8 +178,6 @@
     "file_size_label": "فائل کا سائز",
     "image_format_label": "تصویر کا فارمیٹ",
     "video_duration": "دورانیہ",
-    "loading_more_results": "مزید نتائج لوڈ ہو رہے ہیں...",
-    "no_more_results": "مزید نتائج نہیں ہیں",
     "pagination_label": "تلاش کے نتائج کی صفحہ بندی",
     "no_results_for": "\"{query}\" کے لیے کوئی نتیجہ نہیں ملا",
     "no_results_hint": "مختلف کلیدی الفاظ آزمائیں یا املا چیک کریں۔",
@@ -293,7 +290,6 @@
     "default_category_general": "ويب",
     "default_category_music": "موسيقی",
     "open_results_new_tab": "نتائج نئی ٹيب ميں کھوليں",
-    "infinite_scroll": "لامحدود اسکرول",
     "search_bangs_heading": "تلاش bang",
     "search_bangs_help_prefix": "bang آپ کو دوسرے سائٹس پر براہ راست تلاش کرنے ديتے ہيں۔ لکھيں",
     "search_bangs_help_google": "تلاش سے پہلے Google استعمال کرنے کے لئے",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "امریکی زپ کوڈ تلاش کریں",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "ترتیب دیے گئے فراہم کنندگان میں سافٹ ویئر کے متبادل تلاش کریں"
       }
     },
     "more_title": "مزید مدد"

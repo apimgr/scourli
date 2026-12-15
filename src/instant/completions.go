@@ -30,18 +30,22 @@ var answerCompletionQueries = []string{
 	"#wiki moon",
 	"#Premier League scores",
 	"#calories in banana",
+	"#alt mailman",
 }
 
-// NormalizeCompletionPrefix removes the optional instant-answer completion marker.
+// NormalizeCompletionPrefix removes the optional answer marker and expands search shortcuts.
 func NormalizeCompletionPrefix(query string) string {
 	query = strings.TrimSpace(query)
 	if strings.HasPrefix(query, "#") {
 		query = strings.TrimSpace(strings.TrimPrefix(query, "#"))
+		if strings.HasPrefix(strings.ToLower(query), "alt ") {
+			return "alternatives to " + strings.TrimSpace(query[len("alt "):]) + " software"
+		}
 	}
 	return query
 }
 
-// CompletionSuggestions returns the server-owned instant-answer examples
+// CompletionSuggestions returns server-owned instant-answer and search-shortcut examples
 // matching an optional # completion prefix.
 func (m *Manager) CompletionSuggestions(query string) []string {
 	if m == nil {

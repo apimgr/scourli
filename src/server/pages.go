@@ -2431,7 +2431,7 @@ func (s *Server) clearPreferenceCookies(w http.ResponseWriter, r *http.Request) 
 	for _, name := range []string{
 		"theme", "lang", widgetCookieName, "search_pref_weather_units", "search_widget_weather_units",
 		"search_pref_category", "search_pref_safe_search", "search_pref_results_per_page",
-		"search_pref_units", "search_pref_new_tab", "search_pref_infinite_scroll",
+		"search_pref_units", "search_pref_new_tab",
 		"search_pref_keyboard_shortcuts", "search_pref_save_history", "search_pref_video_previews",
 		"search_pref_font_size", "search_pref_results_density", "search_pref_accent_color",
 		"search_pref_custom_css",

@@ -824,7 +824,6 @@ type GeneralPrefs struct {
 	WeatherUnits      string
 	ResultsPerPage    string
 	NewTab            bool
-	InfiniteScroll    bool
 	KeyboardShortcuts bool
 	SaveHistory       bool
 	VideoPreviews     bool

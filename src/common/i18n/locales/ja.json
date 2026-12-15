@@ -121,7 +121,6 @@
     "recovery_code": "リカバリーコード"
   },
   "search": {
-    "more_results_error": "これ以上の検索結果を読み込めませんでした。ページリンクを使って続行してください。",
     "related_title": "関連する検索",
     "placeholder": "ウェブを検索...",
     "button": "検索",
@@ -179,8 +178,6 @@
     "file_size_label": "ファイルサイズ",
     "image_format_label": "画像形式",
     "video_duration": "再生時間",
-    "loading_more_results": "結果をさらに読み込み中...",
-    "no_more_results": "これ以上の結果はありません",
     "pagination_label": "検索結果のページネーション",
     "no_results_for": "\"{query}\" の結果は見つかりませんでした",
     "no_results_hint": "別のキーワードを試すか、スペルを確認してください。",
@@ -293,7 +290,6 @@
     "default_category_general": "ウェブ",
     "default_category_music": "音楽",
     "open_results_new_tab": "結果を新しいタブで開く",
-    "infinite_scroll": "無限スクロール",
     "search_bangs_heading": "検索 bang",
     "search_bangs_help_prefix": "bang を使うと他のサイトを直接検索できます。",
     "search_bangs_help_google": "を検索前に入力すると Google を使えます",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "米国の郵便番号を検索",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "設定済みのプロバイダーからソフトウェアの代替を検索"
       }
     },
     "more_title": "その他のヘルプ"

@@ -1392,6 +1392,22 @@ func TestSearchEndpointPassesFiltersToEngine(t *testing.T) {
 	}
 }
 
+func TestSearchEndpointExpandsAlternativeSoftwareShortcut(t *testing.T) {
+	engine := &captureAPISearchEngine{}
+	handler := newTestHandler()
+	handler.aggregator = search.NewAggregatorSimple([]search.Engine{engine}, time.Second)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/search?q=%23alt+mailman", nil)
+	w := httptest.NewRecorder()
+	handler.handleSearch(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("search status = %d, body %s", w.Code, w.Body.String())
+	}
+	if engine.query == nil || engine.query.Text != "alternatives to mailman software" {
+		t.Fatalf("search query = %#v, want alternatives query", engine.query)
+	}
+}
+
 func TestValidateSearchDateRange(t *testing.T) {
 	tests := []struct {
 		name string

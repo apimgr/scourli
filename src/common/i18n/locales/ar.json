@@ -121,7 +121,6 @@
     "recovery_code": "رمز الاسترداد"
   },
   "search": {
-    "more_results_error": "تعذر تحميل المزيد من النتائج. استخدم روابط الصفحات للمتابعة.",
     "related_title": "عمليات بحث ذات صلة",
     "placeholder": "ابحث في الويب...",
     "button": "بحث",
@@ -179,8 +178,6 @@
     "file_size_label": "حجم الملف",
     "image_format_label": "تنسيق الصورة",
     "video_duration": "المدة",
-    "loading_more_results": "جارٍ تحميل المزيد من النتائج...",
-    "no_more_results": "لا توجد نتائج أخرى",
     "pagination_label": "ترقيم صفحات نتائج البحث",
     "no_results_for": "لم يتم العثور على نتائج لـ \"{query}\"",
     "no_results_hint": "جرّب كلمات مفتاحية مختلفة أو تحقّق من الهجاء.",
@@ -293,7 +290,6 @@
     "default_category_general": "ويب",
     "default_category_music": "موسيقى",
     "open_results_new_tab": "فتح النتائج في علامة تبويب جديدة",
-    "infinite_scroll": "تمرير لا نهائي",
     "search_bangs_heading": "بانات البحث",
     "search_bangs_help_prefix": "تتيح لك البانات البحث مباشرة في مواقع اخرى. اكتب",
     "search_bangs_help_google": "قبل البحث لاستخدام Google",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "بحث عن رمز بريدي أمريكي",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "ابحث عن بدائل البرامج لدى المزوّدين المُعدّين"
       }
     },
     "more_title": "مزيد من المساعدة"

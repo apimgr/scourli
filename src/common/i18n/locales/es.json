@@ -121,7 +121,6 @@
     "recovery_code": "Código de recuperación"
   },
   "search": {
-    "more_results_error": "No se pudieron cargar más resultados. Usa los enlaces de página para continuar.",
     "related_title": "Búsquedas relacionadas",
     "placeholder": "Buscar en la web...",
     "button": "Buscar",
@@ -179,8 +178,6 @@
     "file_size_label": "Tamaño del archivo",
     "image_format_label": "Formato de imagen",
     "video_duration": "Duración",
-    "loading_more_results": "Cargando más resultados...",
-    "no_more_results": "No hay más resultados",
     "pagination_label": "Paginación de resultados de búsqueda",
     "no_results_for": "No se encontraron resultados para \"{query}\"",
     "no_results_hint": "Prueba con otras palabras clave o revisa la ortografía.",
@@ -293,7 +290,6 @@
     "default_category_general": "Web",
     "default_category_music": "Musica",
     "open_results_new_tab": "Abrir resultados en una nueva pestana",
-    "infinite_scroll": "Desplazamiento infinito",
     "search_bangs_heading": "Bangs de busqueda",
     "search_bangs_help_prefix": "Los bangs le permiten buscar directamente en otros sitios. Escriba",
     "search_bangs_help_google": "antes de su busqueda para usar Google",
@@ -2214,7 +2210,8 @@
         "time": "Hora actual y búsqueda de zona horaria",
         "ip": "Su dirección IP actual",
         "zip": "Buscar un código postal de EE. UU.",
-        "color": "Vista previa y conversión de color"
+        "color": "Vista previa y conversión de color",
+        "alt": "Buscar alternativas de software en los proveedores configurados"
       }
     },
     "more_title": "Más ayuda"

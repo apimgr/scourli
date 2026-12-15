@@ -245,8 +245,8 @@ func TestSSRSearchPageRendersQueryAndCategories(t *testing.T) {
 	requireStatus(t, resp, http.StatusOK)
 	requireHTMLShell(t, body, "/search?q=core+search+fixture+filters")
 
-	// The query is echoed into the results container's data attributes, which
-	// is what the client-side infinite scroll reads.
+	// The query is echoed into the results container's data attributes alongside
+	// the active filters.
 	requireContains(t, body, `data-query="core search fixture filters"`, "search page")
 	requireContains(t, body, `data-category="general"`, "search page")
 	requireContains(t, body, `<meta name="referrer" content="no-referrer">`, "search page query privacy")
@@ -467,7 +467,6 @@ func TestSSRPreferenceSyncExportAndImport(t *testing.T) {
 			{Name: "theme", Value: "light"},
 			{Name: "lang", Value: "de"},
 			{Name: "search_pref_category", Value: "images"},
-			{Name: "search_pref_infinite_scroll", Value: "0"},
 			{Name: "search_pref_font_size", Value: "large"},
 			{Name: "search_pref_results_density", Value: "compact"},
 			{Name: "search_pref_accent_color", Value: "#123abc"},
@@ -488,7 +487,7 @@ func TestSSRPreferenceSyncExportAndImport(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &envelope); err != nil {
 		t.Fatalf("decode preference export: %v", err)
 	}
-	if envelope.Data.Theme != "light" || envelope.Data.Lang != "de" || envelope.Data.Prefs["category"] != "images" || envelope.Data.Prefs["infinite_scroll"] != "0" || envelope.Data.Prefs["font_size"] != "large" || envelope.Data.Prefs["results_density"] != "compact" || envelope.Data.Prefs["accent_color"] != "#123abc" {
+	if envelope.Data.Theme != "light" || envelope.Data.Lang != "de" || envelope.Data.Prefs["category"] != "images" || envelope.Data.Prefs["font_size"] != "large" || envelope.Data.Prefs["results_density"] != "compact" || envelope.Data.Prefs["accent_color"] != "#123abc" {
 		t.Fatalf("preference export omitted allowed values: %#v", envelope.Data)
 	}
 	if envelope.Data.URL != "" || envelope.Data.Code == "" {

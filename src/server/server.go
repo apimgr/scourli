@@ -2865,7 +2865,6 @@ func (s *Server) setupRoutes() http.Handler {
 	r.Get("/static/css/swagger-theme.css", s.handleSwaggerThemeCSS)
 	r.Get("/static/css/graphql-theme.css", s.handleGraphQLThemeCSS)
 	r.Handle("/static/*", http.StripPrefix("/static/", StaticFileServer()))
-	r.HandleFunc("/locales/*", s.handleLocale)
 
 	// No admin web UI, no login routes — per AI.md, configuration is via
 	// server.yml only and the only API privilege check is the operator

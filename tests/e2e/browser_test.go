@@ -953,7 +953,6 @@ func TestBrowserCrossDevicePreferenceSync(t *testing.T) {
 				{"theme", "light"},
 				{"lang", "de"},
 				{"search_pref_category", "images"},
-				{"search_pref_infinite_scroll", "0"},
 				{"search_pref_font_size", "large"},
 				{"search_pref_results_density", "compact"},
 				{"search_pref_accent_color", "#456def"},
@@ -981,7 +980,6 @@ func TestBrowserCrossDevicePreferenceSync(t *testing.T) {
 	receiver := newBrowserContext(t)
 	pf := watchForFailures(receiver)
 	var homepage string
-	var infiniteScrollEnabled bool
 	if err := chromedp.Run(receiver,
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
 		chromedp.Navigate(site.URL+"/server/preferences/sync"),
@@ -996,8 +994,6 @@ func TestBrowserCrossDevicePreferenceSync(t *testing.T) {
 		chromedp.WaitVisible(`#sync-code`, chromedp.ByQuery),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.OuterHTML("html", &homepage),
-		chromedp.Navigate(site.URL+"/server/preferences"),
-		chromedp.Evaluate(`document.querySelector('#infinite-scroll').checked`, &infiniteScrollEnabled),
 	); err != nil {
 		t.Fatalf("import preferences on receiver device: %v", err)
 	}
@@ -1009,105 +1005,7 @@ func TestBrowserCrossDevicePreferenceSync(t *testing.T) {
 			t.Errorf("receiver did not apply imported visual preference %q: %s", marker, snippet(homepage, `<html`))
 		}
 	}
-	if infiniteScrollEnabled {
-		t.Error("receiver did not apply disabled infinite-scroll preference")
-	}
 	requireNoFailures(t, pf, "cross-device preference import")
-}
-
-func TestBrowserInfiniteScrollPreservesSearchFilters(t *testing.T) {
-	site := newTestSite(t)
-	ctx := newBrowserContext(t)
-	pf := watchForFailures(ctx)
-	requests := make(chan url.Values, 1)
-	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Search fixture</title></head><body><main data-search-results data-infinite-scroll="true" data-query="filter fixture" data-category="general" data-page="1" data-per-page="1" data-safe-search="1" data-lang="de" data-region="fr" data-time-range="week" data-time-from="2025-01-01" data-time-to="2025-01-31" data-more-error="More results unavailable"><div class="results-list" id="results-container"><article class="result-item">First page</article></div><nav class="pagination"><a class="pagination-next" href="/search?q=filter+fixture&amp;category=general&amp;page=2&amp;lang=de&amp;region=fr&amp;time_range=week&amp;time_from=2025-01-01&amp;time_to=2025-01-31">Next</a></nav><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div></main><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
-	fixture := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		switch {
-		case request.URL.Path == "/":
-			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = fmt.Fprintln(writer, document)
-		case request.URL.Path == "/search" && request.URL.Query().Get("page") == "2":
-			select {
-			case requests <- request.URL.Query():
-			default:
-			}
-			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = fmt.Fprintf(writer, `<!doctype html><main><div class="results-list" id="results-container"><article class="result-item">Loaded fixture result</article></div><nav class="pagination"></nav></main>`)
-		case strings.HasPrefix(request.URL.Path, "/locales/"):
-			writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-			_, _ = fmt.Fprintln(writer, `{}`)
-		default:
-			http.NotFound(writer, request)
-		}
-	}))
-	t.Cleanup(fixture.Close)
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(fixture.URL),
-		chromedp.WaitVisible(`#scroll-trigger`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('#scroll-trigger').scrollIntoView()`, nil),
-		chromedp.WaitVisible(`.result-item`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("trigger infinite-scroll request: %v", err)
-	}
-	var params url.Values
-	select {
-	case params = <-requests:
-	case <-time.After(5 * time.Second):
-		t.Fatal("infinite scroll did not request the next result page")
-	}
-	for name, want := range map[string]string{
-		"lang":       "de",
-		"region":     "fr",
-		"time_range": "week",
-		"time_from":  "2025-01-01",
-		"time_to":    "2025-01-31",
-	} {
-		if got := params.Get(name); got != want {
-			t.Errorf("infinite-scroll parameter %s = %q, want %q", name, got, want)
-		}
-	}
-	requireNoFailures(t, pf, "infinite-scroll filter preservation")
-}
-
-func TestBrowserInfiniteScrollVideoResultsRetainPreviewMetadata(t *testing.T) {
-	site := newTestSite(t)
-	ctx := newBrowserContext(t)
-	pf := watchForFailures(ctx)
-	document := fmt.Sprintf(`<!doctype html><html lang="en" data-api-base="/api/v1"><head><meta charset="utf-8"><title>Video search fixture</title></head><body><main data-search-results data-infinite-scroll="true" data-query="video fixture" data-category="videos" data-page="1" data-per-page="1" data-safe-search="1" data-more-error="More results unavailable"><div class="results-list" id="results-container"><article class="video-result">First page video</article></div><nav class="pagination"><a class="pagination-next" href="/search?q=video+fixture&amp;category=videos&amp;page=2">Next</a></nav><div id="scroll-trigger"></div><div id="loading-indicator" class="hidden"></div><div id="end-indicator" class="hidden"></div></main><script type="module" src="%s/static/js/app.js"></script></body></html>`, site.URL)
-	fixture := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path == "/" {
-			writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = fmt.Fprintln(writer, document)
-			return
-		}
-		if request.URL.Path != "/search" || request.URL.Query().Get("page") != "2" {
-			http.NotFound(writer, request)
-			return
-		}
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = fmt.Fprintln(writer, `<!doctype html><main><div class="results-list" id="results-container"><article class="video-result" data-video-embed="https://www.youtube-nocookie.com/embed/abc123XYZ_9" data-video-duration="120" data-video-preview-url="/media/preview.webm"><a href="https://youtube.com/watch?v=abc123XYZ_9">Loaded fixture video</a></article></div><nav class="pagination"></nav></main>`)
-	}))
-	t.Cleanup(fixture.Close)
-	var embedURL, duration string
-	steps := []struct {
-		name   string
-		action chromedp.Action
-	}{
-		{name: "navigate to video fixture", action: chromedp.Navigate(fixture.URL)},
-		{name: "trigger infinite scroll", action: chromedp.Evaluate(`document.querySelector('#scroll-trigger').scrollIntoView()`, nil)},
-		{name: "wait for paginated video card", action: chromedp.WaitVisible(`.video-result[data-video-embed]`, chromedp.ByQuery)},
-		{name: "read video embed", action: chromedp.Evaluate(`document.querySelector('.video-result[data-video-embed]').dataset.videoEmbed`, &embedURL)},
-		{name: "read video duration", action: chromedp.Evaluate(`document.querySelector('.video-result[data-video-duration]').dataset.videoDuration`, &duration)},
-	}
-	for _, step := range steps {
-		if err := chromedp.Run(ctx, step.action); err != nil {
-			t.Fatalf("%s: %v", step.name, err)
-		}
-	}
-	if embedURL != "https://www.youtube-nocookie.com/embed/abc123XYZ_9" || duration != "120" {
-		t.Errorf("paginated video metadata embed=%q duration=%q", embedURL, duration)
-	}
-	requireNoFailures(t, pf, "infinite-scroll video metadata")
 }
 
 func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {

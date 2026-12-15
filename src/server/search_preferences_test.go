@@ -10,7 +10,7 @@ import (
 )
 
 func TestParseSearchPreferencesCompactString(t *testing.T) {
-	prefs := parseSearchPreferences("t=l;c=web;s=s;r=50;n=1;p=i;k=0")
+	prefs := parseSearchPreferences("t=l;c=web;s=s;r=50;n=1;k=0")
 
 	if prefs.Theme != ThemeLight {
 		t.Fatalf("Theme = %q, want %q", prefs.Theme, ThemeLight)
@@ -26,9 +26,6 @@ func TestParseSearchPreferencesCompactString(t *testing.T) {
 	}
 	if !prefs.NewTab {
 		t.Fatal("NewTab = false, want true")
-	}
-	if !prefs.InfiniteScroll {
-		t.Fatal("InfiniteScroll = false, want true")
 	}
 	if prefs.KeyboardShortcuts {
 		t.Fatal("KeyboardShortcuts = true, want false")
@@ -81,7 +78,7 @@ func TestBuildAdvancedSearchQueryFromNativeForm(t *testing.T) {
 }
 
 func TestParseSearchPreferencesBase64JSON(t *testing.T) {
-	raw := `{"theme":"auto","default_category":"news","safe_search":0,"results_per_page":30,"new_tab":true,"infinite_scroll":true,"keyboard_shortcuts":false}`
+	raw := `{"theme":"auto","default_category":"news","safe_search":0,"results_per_page":30,"new_tab":true,"keyboard_shortcuts":false}`
 	encoded := base64.RawURLEncoding.EncodeToString([]byte(raw))
 	prefs := parseSearchPreferences(encoded)
 
@@ -99,9 +96,6 @@ func TestParseSearchPreferencesBase64JSON(t *testing.T) {
 	}
 	if !prefs.NewTab {
 		t.Fatal("NewTab = false, want true")
-	}
-	if !prefs.InfiniteScroll {
-		t.Fatal("InfiniteScroll = false, want true")
 	}
 	if prefs.KeyboardShortcuts {
 		t.Fatal("KeyboardShortcuts = true, want false")
@@ -125,9 +119,6 @@ func TestParseSearchPreferencesInvalidValuesUseDefaults(t *testing.T) {
 	}
 	if !prefs.NewTab {
 		t.Fatal("NewTab = false, want true")
-	}
-	if !prefs.InfiniteScroll {
-		t.Fatal("InfiniteScroll = false, want true")
 	}
 	if !prefs.KeyboardShortcuts {
 		t.Fatal("KeyboardShortcuts = false, want true")

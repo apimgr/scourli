@@ -121,7 +121,6 @@
     "recovery_code": "קוד שחזור"
   },
   "search": {
-    "more_results_error": "לא ניתן לטעון תוצאות נוספות. יש להשתמש בקישורי העמודים כדי להמשיך.",
     "related_title": "חיפושים קשורים",
     "placeholder": "חפש באינטרנט...",
     "button": "חפש",
@@ -179,8 +178,6 @@
     "file_size_label": "גודל קובץ",
     "image_format_label": "פורמט תמונה",
     "video_duration": "משך",
-    "loading_more_results": "טוען תוצאות נוספות...",
-    "no_more_results": "אין עוד תוצאות",
     "pagination_label": "חלוקת תוצאות החיפוש לדפים",
     "no_results_for": "לא נמצאו תוצאות עבור \"{query}\"",
     "no_results_hint": "נסו מילות מפתח אחרות או בדקו את האיות.",
@@ -293,7 +290,6 @@
     "default_category_general": "רשת",
     "default_category_music": "מוזיקה",
     "open_results_new_tab": "פתח תוצאות בלשונית חדשה",
-    "infinite_scroll": "גלילה אינסופית",
     "search_bangs_heading": "באנגים לחיפוש",
     "search_bangs_help_prefix": "באנגים מאפשרים לחפש ישירות באתרים אחרים. הקלד",
     "search_bangs_help_google": "לפני החיפוש כדי להשתמש ב-Google",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "חיפוש מיקוד בארה״ב",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "חיפוש חלופות תוכנה אצל הספקים שהוגדרו"
       }
     },
     "more_title": "עזרה נוספת"

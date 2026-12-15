@@ -121,7 +121,6 @@
     "recovery_code": "کد بازیابی"
   },
   "search": {
-    "more_results_error": "نتایج بیشتر بارگیری نشد. برای ادامه از پیوندهای صفحه استفاده کنید.",
     "related_title": "جستجوهای مرتبط",
     "placeholder": "جستجو در وب...",
     "button": "جستجو",
@@ -179,8 +178,6 @@
     "file_size_label": "اندازه فایل",
     "image_format_label": "قالب تصویر",
     "video_duration": "مدت‌زمان",
-    "loading_more_results": "در حال بارگذاری نتایج بیشتر...",
-    "no_more_results": "نتیجه بیشتری وجود ندارد",
     "pagination_label": "صفحه‌بندی نتایج جستجو",
     "no_results_for": "برای \"{query}\" نتیجه‌ای یافت نشد",
     "no_results_hint": "کلمات کلیدی دیگری را امتحان کنید یا املای خود را بررسی کنید.",
@@ -293,7 +290,6 @@
     "default_category_general": "وب",
     "default_category_music": "موسيقي",
     "open_results_new_tab": "باز کردن نتايج در زبانه جديد",
-    "infinite_scroll": "اسکرول بي پايان",
     "search_bangs_heading": "bang هاي جستجو",
     "search_bangs_help_prefix": "bang ها به شما اجازه مي دهند مستقيما در سايت هاي ديگر جستجو کنيد. بنويسيد",
     "search_bangs_help_google": "پيش از جستجو براي استفاده از Google",
@@ -2214,7 +2210,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "جست‌وجوی کد پستی آمریکا",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "جایگزین\u200cهای نرم\u200cافزاری را در ارائه\u200cدهندگان پیکربندی\u200cشده جست\u200cوجو کنید"
       }
     },
     "more_title": "راهنمای بیشتر"

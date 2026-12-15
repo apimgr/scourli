@@ -68,7 +68,7 @@ func (s *Server) handlePreferencesSync(w http.ResponseWriter, r *http.Request) {
 		}
 		prefs := output.AllowFields(preferenceValues,
 			"category", "safe_search", "results_per_page", "units", "weather_units", "new_tab",
-			"infinite_scroll", "keyboard_shortcuts", "save_history", "font_size", "results_density")
+			"keyboard_shortcuts", "save_history", "font_size", "results_density")
 		data := output.AllowFields(map[string]any{"theme": state.Theme, "lang": state.Lang, "prefs": prefs, "url": fullURL, "code": code}, "theme", "lang", "prefs", "url", "code")
 		respondJSON(w, http.StatusOK, output.AllowFields(map[string]any{"ok": true, "data": data}, "ok", "data"))
 		return

@@ -121,7 +121,6 @@
     "recovery_code": "Wiederherstellungscode"
   },
   "search": {
-    "more_results_error": "Weitere Ergebnisse konnten nicht geladen werden. Verwende die Seitenlinks, um fortzufahren.",
     "related_title": "Ähnliche Suchanfragen",
     "placeholder": "Im Web suchen...",
     "button": "Suchen",
@@ -179,8 +178,6 @@
     "file_size_label": "Dateigröße",
     "image_format_label": "Bildformat",
     "video_duration": "Dauer",
-    "loading_more_results": "Weitere Ergebnisse werden geladen...",
-    "no_more_results": "Keine weiteren Ergebnisse",
     "pagination_label": "Suchergebnisse-Paginierung",
     "no_results_for": "Keine Ergebnisse für \"{query}\" gefunden",
     "no_results_hint": "Versuche es mit anderen Suchbegriffen oder überprüfe deine Rechtschreibung.",
@@ -293,7 +290,6 @@
     "default_category_general": "Web",
     "default_category_music": "Musik",
     "open_results_new_tab": "Ergebnisse in neuem Tab offnen",
-    "infinite_scroll": "Endloses Scrollen",
     "search_bangs_heading": "Such-Bangs",
     "search_bangs_help_prefix": "Mit Bangs konnen Sie andere Websites direkt durchsuchen. Geben Sie",
     "search_bangs_help_google": "vor Ihrer Suche ein, um Google zu verwenden",
@@ -2214,7 +2210,8 @@
         "time": "Aktuelle Uhrzeit und Zeitzonen-Abfrage",
         "ip": "Ihre aktuelle IP-Adresse",
         "zip": "US-Postleitzahl nachschlagen",
-        "color": "Farb-Vorschau und -Konvertierung"
+        "color": "Farb-Vorschau und -Konvertierung",
+        "alt": "Bei konfigurierten Anbietern nach Software-Alternativen suchen"
       }
     },
     "more_title": "Weitere Hilfe"

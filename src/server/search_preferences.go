@@ -15,7 +15,6 @@ type searchPreferences struct {
 	SafeSearch        int
 	ResultsPerPage    int
 	NewTab            bool
-	InfiniteScroll    bool
 	KeyboardShortcuts bool
 }
 
@@ -26,7 +25,6 @@ func parseSearchPreferences(raw string) searchPreferences {
 		SafeSearch:        1,
 		ResultsPerPage:    100,
 		NewTab:            true,
-		InfiniteScroll:    true,
 		KeyboardShortcuts: true,
 	}
 
@@ -56,9 +54,6 @@ func parseSearchPreferences(raw string) searchPreferences {
 			}
 			if newTab, ok := payload["new_tab"].(bool); ok {
 				prefs.NewTab = newTab
-			}
-			if infiniteScroll, ok := payload["infinite_scroll"].(bool); ok {
-				prefs.InfiniteScroll = infiniteScroll
 			}
 			if keyboardShortcuts, ok := payload["keyboard_shortcuts"].(bool); ok {
 				prefs.KeyboardShortcuts = keyboardShortcuts
@@ -94,8 +89,6 @@ func parseSearchPreferences(raw string) searchPreferences {
 			}
 		case "n":
 			prefs.NewTab = value == "1"
-		case "p":
-			prefs.InfiniteScroll = strings.EqualFold(value, "i")
 		case "k":
 			prefs.KeyboardShortcuts = value != "0"
 		}

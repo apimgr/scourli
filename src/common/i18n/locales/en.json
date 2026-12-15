@@ -177,10 +177,7 @@
     "file_size_label": "File size",
     "image_format_label": "Image format",
     "video_duration": "Duration",
-    "loading_more_results": "Loading more results...",
-    "no_more_results": "No more results",
     "related_title": "Related searches",
-    "more_results_error": "More results could not be loaded. Use the page links to continue.",
     "pagination_label": "Search results pagination",
     "no_results_for": "No results found for \"{query}\"",
     "no_results_hint": "Try different keywords or check your spelling.",
@@ -293,7 +290,6 @@
     "default_category_general": "Web",
     "default_category_music": "Music",
     "open_results_new_tab": "Open Results in New Tab",
-    "infinite_scroll": "Infinite Scroll",
     "search_bangs_heading": "Search Bangs",
     "search_bangs_help_prefix": "Bangs let you search other sites directly. Type",
     "search_bangs_help_google": "before your search to use Google",
@@ -2216,7 +2212,8 @@
         "time": "Current time and timezone lookups",
         "ip": "Your current IP address",
         "zip": "Look up a US ZIP code",
-        "color": "Color preview and conversion"
+        "color": "Color preview and conversion",
+        "alt": "Search configured providers for software alternatives"
       }
     },
     "more_title": "More help"
