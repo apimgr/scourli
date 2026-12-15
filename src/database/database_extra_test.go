@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -346,10 +347,13 @@ func TestNewDB_UnsupportedDriverExtra(t *testing.T) {
 // PingContext both succeed even for an unreachable DSN because the driver defers the
 // actual network connection until the first real query. NewDB therefore returns no error.
 func TestNewDB_LibSQLBadDSN(t *testing.T) {
+	dataDir := t.TempDir()
 	cfg := &DatabaseConfig{
-		Driver:   "libsql",
-		DSN:      "libsql://nonexistent.invalid/db",
-		Lifetime: 60,
+		Driver:     "libsql",
+		DSN:        "libsql://nonexistent.invalid/db",
+		DataDir:    dataDir,
+		MirrorPath: filepath.Join(dataDir, "cache.db"),
+		Lifetime:   60,
 	}
 	db, err := NewDB(cfg)
 	if err != nil {
@@ -357,6 +361,43 @@ func TestNewDB_LibSQLBadDSN(t *testing.T) {
 	}
 	if db == nil {
 		t.Error("NewDB() returned nil db with no error")
+		return
+	}
+	t.Cleanup(func() { _ = db.Close() })
+}
+
+func TestNewDBRemoteRequiresSafeMirrorPath(t *testing.T) {
+	_, err := NewDB(&DatabaseConfig{Driver: "libsql", DSN: "libsql://example.invalid/db"})
+	if err == nil || !strings.Contains(err.Error(), "local mirror path or data directory") {
+		t.Fatalf("NewDB() error = %v, want missing mirror path error", err)
+	}
+}
+
+func TestResolveRemoteMirrorPath(t *testing.T) {
+	dataDir := t.TempDir()
+	tests := []struct {
+		name    string
+		config  *DatabaseConfig
+		want    string
+		wantErr bool
+	}{
+		{name: "missing directory", config: &DatabaseConfig{}, wantErr: true},
+		{name: "relative path without directory", config: &DatabaseConfig{MirrorPath: "mirror/cache.db"}, wantErr: true},
+		{name: "default mirror", config: &DatabaseConfig{DataDir: dataDir}, want: filepath.Join(dataDir, "cache.db")},
+		{name: "relative mirror under data directory", config: &DatabaseConfig{DataDir: dataDir, MirrorPath: "mirror/cache.db"}, want: filepath.Join(dataDir, "mirror/cache.db")},
+		{name: "absolute mirror", config: &DatabaseConfig{MirrorPath: filepath.Join(dataDir, "custom.db")}, want: filepath.Join(dataDir, "custom.db")},
+		{name: "relative data directory", config: &DatabaseConfig{DataDir: "relative"}, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := resolveRemoteMirrorPath(test.config)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("resolveRemoteMirrorPath() error = %v, want error %t", err, test.wantErr)
+			}
+			if err == nil && got != test.want {
+				t.Fatalf("resolveRemoteMirrorPath() = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 

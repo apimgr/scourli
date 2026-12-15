@@ -164,6 +164,88 @@ tests/incus.sh [systemd|openrc|all]  # Incus service integration suite; default:
 tests/e2e.sh         # browser end-to-end, on demand
 ```
 
+### Manual connection-capacity and soak acceptance
+
+The connection-capacity check and 24-hour soak are explicit manual runs; they
+are never part of `make test`. `tests/performance` opens real HTTP/1.1
+connections to the existing `/server/healthz` endpoint, asks for JSON, and
+requires a successful health response on every connection. It also measures
+the p99 at 1% of the selected target, caps connection creation at 5,000 per
+second, and writes a mode-0600 JSON result outside the checkout.
+
+Run the generator in a container separate from the server container on the
+same Docker host. Give it the allowlisted source IPs, a `nofile` limit adequate
+for its sockets, `--pid=host`, and read-only mounts of host `/proc` and
+`/sys/fs/cgroup`; pass the server process host PID from `docker top`. The
+runner rejects more than 28,000 connections per source address, a ramp above
+5,000 per second, non-HTTP/1.1 keep-alive responses, and any URL other than
+the existing `/server/healthz` path. It does not change server or per-IP
+limits.
+
+The report captures the shared host CPU count, total and available memory,
+kernel connection settings from the host network namespace, and the generator
+network namespace settings. It also captures each process's RSS, open
+descriptors, thread count, `nofile` limits, and cgroup CPU/memory limits. It
+samples both processes at warm-up completion and every 30 seconds through the
+hold. It fails if RSS, open descriptors, threads, or generator goroutines leave
+the 10% warm-up band, show a rising trend, or either process restarts. The
+report also records the connection target and baseline, ramp, request interval
+and estimated request rate, source addresses, valid/failed responses, p99
+values, hold duration, and the first failed criterion. Reports are written
+with mode 0600 to a unique `runs/search-XXXXXX` directory under the
+project-scoped OS temporary root.
+
+Before each run, create its report directory and a mode-0600 snapshot of the
+server host's kernel settings. The generator container's `/proc/sys/net` view
+belongs to its bridge network namespace, so this sidecar keeps the host values
+distinct from the generator settings in the JSON report:
+
+```bash
+PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/search"
+mkdir -p "$PROJECT_TMP_DIR/runs"
+RUN_DIR="$(mktemp -d "$PROJECT_TMP_DIR/runs/search-XXXXXX")"
+python3 - "$RUN_DIR/host-kernel-settings.json" <<'PY'
+import json
+import pathlib
+import sys
+
+settings = {
+    "nf_conntrack_count": "/proc/sys/net/netfilter/nf_conntrack_count",
+    "nf_conntrack_max": "/proc/sys/net/netfilter/nf_conntrack_max",
+    "ip_local_port_range": "/proc/sys/net/ipv4/ip_local_port_range",
+    "tcp_max_syn_backlog": "/proc/sys/net/ipv4/tcp_max_syn_backlog",
+    "somaxconn": "/proc/sys/net/core/somaxconn",
+    "netdev_max_backlog": "/proc/sys/net/core/netdev_max_backlog",
+    "file_max": "/proc/sys/fs/file-max",
+    "nr_open": "/proc/sys/fs/nr_open",
+}
+snapshot = {name: pathlib.Path(path).read_text().strip() for name, path in settings.items()}
+output = pathlib.Path(sys.argv[1])
+output.write_text(json.dumps(snapshot, sort_keys=True) + "\n")
+output.chmod(0o600)
+PY
+```
+
+The generator accepts the following run-specific flags: `-connections`,
+`-baseline`, `-ramp-per-second`, `-hold`, `-baseline-hold`, `-warmup`,
+`-request-interval`, `-idle-timeout`, `-server-pid`, `-url`, `-source-ips`,
+`-host-kernel-settings`, and `-report`. Point the kernel-settings flag at the
+sidecar created in the run directory. The 500,000-connection run uses 500,000
+connections, a 5,000 connection baseline, a 30-minute hold, a 3-minute
+warm-up, and the default
+5,000-per-second ramp. The separate 24-hour soak uses 50,000 connections, a
+500 connection baseline, a 24-hour hold, a 2-hour-24-minute warm-up, and the
+same capped ramp. With a 120-second idle timeout, set the request interval to
+30 seconds; its 15–45 second jitter stays below half the idle timeout.
+
+Keep build artifacts, logs, and each JSON result under
+`${TMPDIR:-$HOME/.local/tmp}/apimgr/search/`, outside the checkout. Focused
+runner tests use `go test ./tests/performance`. The opt-in
+`TestManualPerformanceAcceptance` entry point runs the same binary under a
+bounded Go test timeout when `RUN_MANUAL_PERFORMANCE=1`,
+`PERF_RUNNER_BINARY`, and `PERF_RUNNER_ARGS` are set; never set those variables
+for routine tests.
+
 The Docker and Incus binary suites read the running server's OpenAPI document.
 They request every declared API method/path, check public dispatch, and verify
 protected-route behavior. The token-check endpoint is called with the configured

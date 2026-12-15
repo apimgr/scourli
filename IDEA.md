@@ -206,7 +206,7 @@ This inventory records the search, alert, and project-specific preferences pages
 - `sections`, in order:
   - `id: history`, `title: Recent searches`, `component: Search history`
   - `id: widgets`, `title: Homepage Widgets`, `description: Choose the widgets shown on the home page.`, `component: Homepage widget shell`
-- Search history and widgets are optional browser-facing enhancements. The text-browser homepage omits those JavaScript-only components and retains the search form.
+- Search history and widgets are optional browser-facing enhancements. Data-backed widgets other than weather load through a native form that the server handles and renders; JavaScript never fetches their initial page data. Weather uses browser geolocation only after an explicit user action, then requests its forecast with the selected coordinates. The text-browser homepage omits the optional history and widget components and retains the search form.
 
 ---
 
@@ -237,7 +237,7 @@ This inventory records the search, alert, and project-specific preferences pages
 | Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
 | Custom bangs | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
 | Related searches | View API-provided suggestions after a search and select one to search again. | Suggestions arrive asynchronously from the related-search API. |
-| Homepage widgets | View enabled widget data and update local tools. | Widget data is asynchronous, while time, calculations, quick links, and notes use browser capabilities and browser-local storage. |
+| Homepage widgets | Use local tools, manage browser-local quick links and notes, and request data-backed widget updates. | Time, timers, calculations, and browser-local data need browser APIs; non-location data widgets are fetched and rendered by the server after a native form submission. Weather requires browser geolocation after a user action, then uses the selected coordinates to request its forecast. |
 | OpenSearch URL preview | Enter an optional display name and copy the matching OpenSearch installation URL. | The preview changes as the name field is edited; HTML and CSS cannot interpolate the input value into the server-rendered URL. |
 | Keyboard shortcuts | Use configured keyboard keys to focus search, open settings or help, navigate results, and toggle the theme through its form when available. | HTML and CSS cannot bind single-key and sequence shortcuts to document-level keyboard events. |
 | Image preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |

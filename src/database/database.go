@@ -1437,6 +1437,13 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 	db.driver = normalizedDriver
 
 	var err error
+	var mirrorPath string
+	if normalizedDriver == "libsql" || normalizedDriver == "pgx" || normalizedDriver == "mysql" || normalizedDriver == "sqlserver" {
+		mirrorPath, err = resolveRemoteMirrorPath(cfg)
+		if err != nil {
+			return err
+		}
+	}
 
 	switch normalizedDriver {
 	case "sqlite":
@@ -1493,10 +1500,6 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 		return fmt.Errorf("failed to ping database: %s", sanitizeMirrorError(errors.Join(err, closeErr)))
 	}
 	if db.driver != "sqlite" {
-		mirrorPath := cfg.MirrorPath
-		if mirrorPath == "" {
-			mirrorPath = filepath.Join(cfg.DataDir, "cache.db")
-		}
 		db.remoteDB = db.db
 		db.mirror, err = openLocalMirror(mirrorPath, cfg.MaxOpen, cfg.MirrorSyncInterval, cfg.MirrorMaxAge)
 		if err != nil {
@@ -1515,6 +1518,27 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 
 	db.ready = true
 	return nil
+}
+
+// resolveRemoteMirrorPath keeps remote SQLite mirror files out of the process working directory.
+func resolveRemoteMirrorPath(cfg *DatabaseConfig) (string, error) {
+	path := strings.TrimSpace(cfg.MirrorPath)
+	dataDir := strings.TrimSpace(cfg.DataDir)
+	if path == "" {
+		if dataDir == "" {
+			return "", errors.New("remote database requires a local mirror path or data directory")
+		}
+		path = filepath.Join(dataDir, "cache.db")
+	} else if !filepath.IsAbs(path) {
+		if dataDir == "" {
+			return "", errors.New("relative remote mirror path requires a data directory")
+		}
+		path = filepath.Join(dataDir, path)
+	}
+	if !filepath.IsAbs(path) {
+		return "", errors.New("remote database mirror path must be absolute")
+	}
+	return filepath.Clean(path), nil
 }
 
 // Close closes the database connection

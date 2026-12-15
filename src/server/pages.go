@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,8 +35,24 @@ import (
 	"github.com/apimgr/search/src/mode"
 	"github.com/apimgr/search/src/notify"
 	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/search/src/widget"
 	"github.com/go-chi/chi/v5"
 )
+
+const homepageWidgetFetchTimeout = 10 * time.Second
+
+// HomepageWidgetEntry is one escaped label/value pair rendered for a widget.
+type HomepageWidgetEntry struct {
+	Key   string
+	Value string
+}
+
+// HomepageWidgetData contains one user-requested server-rendered widget result.
+type HomepageWidgetData struct {
+	Requested bool
+	Available bool
+	Entries   []HomepageWidgetEntry
+}
 
 func (s *Server) homepageWidgetOrder(r *http.Request) []string {
 	if enabled := parseWidgetCookie(r); enabled != nil {
@@ -85,9 +102,136 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	enabled := s.homepageWidgetOrder(r)
 	data.WidgetsEnabled = len(enabled) > 0
 	data.EnabledWidgets = enabled
+	data.HomepageDataWidgets = make(map[string]bool)
+	if s.widgetManager != nil {
+		for _, widgetType := range s.widgetManager.GetWidgetsByCategory(widget.CategoryData) {
+			if widgetType.Type == widget.WidgetWeather {
+				continue
+			}
+			for _, enabledType := range enabled {
+				if enabledType == string(widgetType.Type) {
+					data.HomepageDataWidgets[enabledType] = true
+					break
+				}
+			}
+		}
+	}
+	data.HomepageWidgetData = s.loadHomepageWidgetData(r, enabled)
 
 	if err := s.renderer.RenderContext(r.Context(), w, "index", data); err != nil {
 		s.handleInternalError(w, r, "template render", err)
+	}
+}
+
+func (s *Server) loadHomepageWidgetData(r *http.Request, enabled []string) map[string]HomepageWidgetData {
+	result := make(map[string]HomepageWidgetData)
+	if s.widgetManager == nil {
+		return result
+	}
+	requested := strings.TrimSpace(r.URL.Query().Get("load_widget"))
+	if requested == "" {
+		return result
+	}
+	allowed := false
+	for _, widgetType := range enabled {
+		if widgetType == requested {
+			allowed = true
+			break
+		}
+	}
+	if !allowed || !s.widgetManager.IsWidgetEnabled(widget.WidgetType(requested)) {
+		return result
+	}
+	definition := s.widgetManager.GetWidget(widget.WidgetType(requested))
+	if definition == nil || definition.Category != widget.CategoryData || definition.Type == widget.WidgetWeather {
+		return result
+	}
+
+	params := make(map[string]string)
+	if cookie, err := r.Cookie("units"); err == nil && (cookie.Value == "metric" || cookie.Value == "imperial") {
+		params["units"] = cookie.Value
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), homepageWidgetFetchTimeout)
+	defer cancel()
+	fetched, err := s.widgetManager.FetchWidgetData(ctx, widget.WidgetType(requested), params)
+	view := HomepageWidgetData{Requested: true}
+	if err == nil && fetched != nil && fetched.Error == "" {
+		view.Available = true
+		view.Entries = homepageWidgetEntries(fetched.Data)
+	}
+	result[requested] = view
+	return result
+}
+
+func homepageWidgetEntries(value any) []HomepageWidgetEntry {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil
+	}
+	var normalized any
+	if err := json.Unmarshal(encoded, &normalized); err != nil {
+		return nil
+	}
+	entries := make([]HomepageWidgetEntry, 0, 20)
+	appendHomepageWidgetEntries(&entries, normalized, "", 0)
+	return entries
+}
+
+func appendHomepageWidgetEntries(entries *[]HomepageWidgetEntry, value any, path string, depth int) {
+	if value == nil || len(*entries) >= 20 {
+		return
+	}
+	if depth >= 3 {
+		appendHomepageWidgetEntry(entries, path, value)
+		return
+	}
+	switch nested := value.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(nested))
+		for key := range nested {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			nextPath := key
+			if path != "" {
+				nextPath = path + " · " + key
+			}
+			appendHomepageWidgetEntries(entries, nested[key], nextPath, depth+1)
+		}
+	case []any:
+		for index, item := range nested {
+			nextPath := strconv.Itoa(index + 1)
+			if path != "" {
+				nextPath = path + " · " + nextPath
+			}
+			appendHomepageWidgetEntries(entries, item, nextPath, depth+1)
+		}
+	default:
+		appendHomepageWidgetEntry(entries, path, value)
+	}
+}
+
+func appendHomepageWidgetEntry(entries *[]HomepageWidgetEntry, path string, value any) {
+	if path == "" || value == nil || len(*entries) >= 20 {
+		return
+	}
+	key := strings.NewReplacer("_", " ", "-", " ").Replace(path)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return
+	}
+	var normalized any
+	if err := json.Unmarshal(encoded, &normalized); err != nil {
+		return
+	}
+	if text, ok := normalized.(string); ok {
+		*entries = append(*entries, HomepageWidgetEntry{Key: key, Value: text})
+		return
+	}
+	text, err := json.Marshal(normalized)
+	if err == nil {
+		*entries = append(*entries, HomepageWidgetEntry{Key: key, Value: string(text)})
 	}
 }
 

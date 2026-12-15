@@ -1129,36 +1129,6 @@ function setupWidgetCalculator(widget) {
   return true;
 }
 
-function renderWidgetData(widget, data) {
-  const list = widget.querySelector('[data-widget-data]');
-  const template = document.getElementById('widget-data-item-template');
-  const empty = widget.querySelector('[data-widget-empty]');
-  if (!list || !template || !data || typeof data !== 'object') return false;
-  const visibleEntries = [];
-  const flatten = (value, path, depth) => {
-    if (value === null || value === undefined) return;
-    if (typeof value !== 'object' || depth >= 3) {
-      visibleEntries.push([path, typeof value === 'object' ? JSON.stringify(value) : String(value)]);
-      return;
-    }
-    const entries = Array.isArray(value) ? value.map((item, index) => [String(index + 1), item]) : Object.entries(value);
-    entries.forEach(([key, nested]) => flatten(nested, path ? `${path} · ${key}` : key, depth + 1));
-  };
-  flatten(data, '', 0);
-  if (!visibleEntries.length) {
-    if (empty) empty.hidden = false;
-    return true;
-  }
-  list.replaceChildren(...visibleEntries.slice(0, 20).map(([key, value]) => {
-    const item = template.content.firstElementChild.cloneNode(true);
-    item.querySelector('[data-widget-key]').textContent = key.replace(/[_-]+/gu, ' ');
-    item.querySelector('[data-widget-value]').textContent = value;
-    return item;
-  }));
-  list.hidden = false;
-  return true;
-}
-
 function setupWeatherLocation(widget, apiBase) {
   const controls = widget.querySelector('template[data-weather-controls]');
   if (controls) widget.querySelector('.widget-content').appendChild(controls.content.cloneNode(true));
@@ -1211,6 +1181,7 @@ function setupHomepageWidgets() {
   if (!widgets?.length) return;
   const apiBase = (document.documentElement.dataset.apiBase || '').replace(/\/+$/u, '');
   widgets.forEach(async (widget) => {
+    if (widget.dataset.serverRendered === 'true') return;
     const type = widget.dataset.widget;
     const status = widget.querySelector('[data-widget-status]');
     if (type === 'weather') setupWeatherLocation(widget, apiBase);
@@ -1234,20 +1205,6 @@ function setupHomepageWidgets() {
       rendered = setupWidgetQuicklinks(widget);
     } else if (type === 'calculator') {
       rendered = setupWidgetCalculator(widget);
-    } else if (apiBase) {
-      try {
-        const url = new URL(`${apiBase}/widgets/${encodeURIComponent(type)}`, window.location.origin);
-        const response = await fetchWithTimeout(url, { credentials: 'same-origin' });
-        if (!response.ok) throw new Error('Widget data request failed');
-        const result = await response.json();
-        if (!result?.ok || result.data?.error) throw new Error('Widget is unavailable');
-        rendered = renderWidgetData(widget, result.data?.data);
-      } catch {
-        status.textContent = status.dataset.unavailableLabel;
-        status.hidden = false;
-        widget.dataset.loaded = 'true';
-        return;
-      }
     }
     status.hidden = true;
     if (!rendered) {

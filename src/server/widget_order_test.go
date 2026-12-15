@@ -1,13 +1,16 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/apimgr/search/src/widget"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -289,4 +292,69 @@ func widgetOrderTestHasClass(node *xhtml.Node, class string) bool {
 		}
 	}
 	return false
+}
+
+type homepageWidgetTestFetcher struct {
+	calls int
+}
+
+func (fetcher *homepageWidgetTestFetcher) Fetch(context.Context, map[string]string) (*widget.WidgetData, error) {
+	fetcher.calls++
+	return &widget.WidgetData{
+		Type: widget.WidgetNews,
+		Data: map[string]any{"items": []any{map[string]any{"title": "Headline"}}},
+	}, nil
+}
+
+func (*homepageWidgetTestFetcher) CacheDuration() time.Duration {
+	return time.Minute
+}
+
+func (*homepageWidgetTestFetcher) WidgetType() widget.WidgetType {
+	return widget.WidgetNews
+}
+
+func TestHomepageWidgetDataUsesNativeServerRequest(t *testing.T) {
+	server := newTestServer(t)
+	previousManager := server.widgetManager
+	manager := widget.NewManager(nil)
+	t.Cleanup(func() {
+		server.widgetManager = previousManager
+		manager.Close()
+	})
+	fetcher := &homepageWidgetTestFetcher{}
+	manager.RegisterFetcher(fetcher)
+	server.widgetManager = manager
+	widgetCookie := &http.Cookie{Name: widgetCookieName, Value: "news,weather"}
+
+	initialRequest := newHTMLPageRequest(http.MethodGet, "/", nil)
+	initialRequest.AddCookie(widgetCookie)
+	initialResponse := httptest.NewRecorder()
+	server.handleHome(initialResponse, initialRequest)
+	if initialResponse.Code != http.StatusOK {
+		t.Fatalf("initial homepage status = %d, want %d", initialResponse.Code, http.StatusOK)
+	}
+	if fetcher.calls != 0 || strings.Contains(initialResponse.Body.String(), "Headline") {
+		t.Fatal("initial homepage fetched or rendered widget data before a user request")
+	}
+	if !strings.Contains(initialResponse.Body.String(), `name="load_widget" value="news"`) {
+		t.Fatal("initial homepage did not render the native widget data form")
+	}
+	if strings.Contains(initialResponse.Body.String(), `name="load_widget" value="weather"`) || !strings.Contains(initialResponse.Body.String(), "data-weather-controls") {
+		t.Fatal("weather should retain its explicit browser geolocation controls")
+	}
+
+	loadRequest := newHTMLPageRequest(http.MethodGet, "/?load_widget=news", nil)
+	loadRequest.AddCookie(widgetCookie)
+	loadResponse := httptest.NewRecorder()
+	server.handleHome(loadResponse, loadRequest)
+	if loadResponse.Code != http.StatusOK {
+		t.Fatalf("widget load status = %d, want %d", loadResponse.Code, http.StatusOK)
+	}
+	if fetcher.calls != 1 || !strings.Contains(loadResponse.Body.String(), "Headline") {
+		t.Fatal("server did not render the requested widget data")
+	}
+	if !strings.Contains(loadResponse.Body.String(), `data-server-rendered="true"`) {
+		t.Fatal("data-backed widget is not marked as server-rendered")
+	}
 }

@@ -714,6 +714,8 @@ type PageData struct {
 	WidgetsEnabled           bool
 	MCPEnabled               bool
 	EnabledWidgets           []string
+	HomepageDataWidgets      map[string]bool
+	HomepageWidgetData       map[string]HomepageWidgetData
 	CookieConsent            *CookieConsentData
 	// DataSold reflects privacy.data.sold — drives dynamic privacy
 	// messaging and gates the CCPA "Do Not Sell" opt-out toggle on the privacy

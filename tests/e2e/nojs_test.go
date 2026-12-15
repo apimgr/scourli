@@ -1409,7 +1409,7 @@ func TestNoJSChmodPermissionFormSubmits(t *testing.T) {
 	}
 }
 
-func TestNoJSArchiveTimelineFormSelectsIndexedCapture(t *testing.T) {
+func TestNoJSArchiveSnapshotFormSelectsCapture(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
 	if err := chromedp.Run(ctx, emulation.SetScriptExecutionDisabled(true)); err != nil {
@@ -1418,12 +1418,12 @@ func TestNoJSArchiveTimelineFormSelectsIndexedCapture(t *testing.T) {
 	var content string
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/direct/cache/8.8.8.8"),
-		chromedp.Evaluate(`document.querySelector('.archive-timeline select[name="snapshot_id"]').selectedIndex = 1`, nil),
+		chromedp.Evaluate(`document.querySelector('.archive-snapshot-selector select[name="snapshot_id"]').selectedIndex = 1`, nil),
 	); err != nil {
-		t.Fatalf("prepare no-JS archive timeline: %v", err)
+		t.Fatalf("prepare no-JS archive snapshot: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.archive-timeline button[type="submit"]`); err != nil {
-		t.Fatalf("submit no-JS archive timeline: %v", err)
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.archive-snapshot-selector button[type="submit"]`); err != nil {
+		t.Fatalf("submit no-JS archive snapshot: %v", err)
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Poll(`document.querySelector('.direct-content')?.innerText.includes('Archived fixture page older capture') === true`, nil,
@@ -1433,7 +1433,7 @@ func TestNoJSArchiveTimelineFormSelectsIndexedCapture(t *testing.T) {
 		t.Fatalf("read no-JS archive timeline result: %v", err)
 	}
 	if !strings.Contains(content, "Archived fixture page older capture") {
-		t.Fatalf("no-JS timeline did not select the older capture: %q", content)
+		t.Fatalf("no-JS archive form did not select the older capture: %q", content)
 	}
 }
 

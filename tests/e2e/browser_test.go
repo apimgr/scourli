@@ -2196,26 +2196,22 @@ func TestBrowserChmodPermissionGridUpdatesOutput(t *testing.T) {
 	requireNoFailures(t, pf, "interactive chmod calculator")
 }
 
-func TestBrowserArchiveTimelineSliderUpdatesSelection(t *testing.T) {
+func TestBrowserArchiveSnapshotFormSelectsCapture(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContext(t)
-	var initial, updated, content string
+	var content string
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/direct/cache/8.8.8.8"),
-		chromedp.WaitVisible(`.archive-timeline input[type="range"]`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('.archive-timeline output').textContent`, &initial),
-		chromedp.Evaluate(`(() => { const range = document.querySelector('.archive-timeline input[type="range"]'); range.value = '1'; range.dispatchEvent(new Event('input', {bubbles: true})); return document.querySelector('.archive-timeline output').textContent + '|' + document.querySelector('.archive-timeline select[name="snapshot_id"]').selectedIndex; })()`, &updated),
+		chromedp.WaitVisible(`.archive-snapshot-selector select[name="snapshot_id"]`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('.archive-snapshot-selector select[name="snapshot_id"]').selectedIndex = 1`, nil),
 	); err != nil {
-		t.Fatalf("archive timeline interaction: %v", err)
+		t.Fatalf("select archived snapshot: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.archive-timeline button[type="submit"]`); err != nil {
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.archive-snapshot-selector button[type="submit"]`); err != nil {
 		t.Fatalf("submit selected archive capture: %v", err)
 	}
 	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.querySelector('.direct-content')?.innerText || ''`, &content)); err != nil {
 		t.Fatalf("read selected archive capture: %v", err)
-	}
-	if initial == updated || !strings.Contains(updated, "2020-01-01T00:00:00Z · Wayback Machine|1") {
-		t.Errorf("timeline label did not update to the selected capture: initial=%q updated=%q", initial, updated)
 	}
 	if !strings.Contains(content, "Archived fixture page older capture") {
 		t.Errorf("submitted timeline did not render the selected capture: %q", content)
