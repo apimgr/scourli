@@ -132,12 +132,12 @@ func LoadRuntimeFromEnv() *EnvConfig {
 	cfg.Listen = os.Getenv("LISTEN")
 
 	// Directory Variables (Every Startup) - per AI.md PART 5
-	cfg.ConfigDir = os.Getenv("CONFIG_DIR")
-	cfg.DataDir = os.Getenv("DATA_DIR")
-	cfg.CacheDir = os.Getenv("CACHE_DIR")
-	cfg.LogDir = os.Getenv("LOG_DIR")
-	cfg.DatabaseDir = os.Getenv("DATABASE_DIR")
-	cfg.BackupDir = os.Getenv("BACKUP_DIR")
+	cfg.ConfigDir = directoryFromEnv("CONFIG_DIR")
+	cfg.DataDir = directoryFromEnv("DATA_DIR")
+	cfg.CacheDir = directoryFromEnv("CACHE_DIR")
+	cfg.LogDir = directoryFromEnv("LOG_DIR")
+	cfg.DatabaseDir = directoryFromEnv("DATABASE_DIR")
+	cfg.BackupDir = directoryFromEnv("BACKUP_DIR")
 	return cfg
 }
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -15,22 +16,33 @@ func TestValidateRuntimeDirectoryEnvironmentPaths(t *testing.T) {
 	if err := validateCLIPathOverrides(); err != nil {
 		t.Fatalf("validateCLIPathOverrides() error = %v", err)
 	}
-	if got := os.Getenv("CACHE_DIR"); got != "relative/store" {
-		t.Errorf("CACHE_DIR = %q, want relative/store", got)
+	cacheDir, err := filepath.Abs("relative/store")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := os.Getenv("PID_FILE"); got != "relative/search.pid" {
-		t.Errorf("PID_FILE = %q, want relative/search.pid", got)
+	if got := os.Getenv("CACHE_DIR"); got != cacheDir {
+		t.Errorf("CACHE_DIR = %q, want %q", got, cacheDir)
+	}
+	pidFile, err := filepath.Abs("relative/search.pid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("PID_FILE"); got != pidFile {
+		t.Errorf("PID_FILE = %q, want %q", got, pidFile)
 	}
 }
 
-func TestValidateRuntimeDirectoryEnvironmentRejectsTraversal(t *testing.T) {
+func TestValidateRuntimeDirectoryEnvironmentIgnoresTraversal(t *testing.T) {
 	originalCache, originalPID := flagCache, flagPID
 	flagCache, flagPID = "", ""
 	t.Cleanup(func() { flagCache, flagPID = originalCache, originalPID })
 	t.Setenv("CACHE_DIR", "../outside")
 	t.Setenv("PID_FILE", "")
 
-	if err := validateCLIPathOverrides(); err == nil {
-		t.Fatal("validateCLIPathOverrides() error = nil, want unsafe CACHE_DIR rejection")
+	if err := validateCLIPathOverrides(); err != nil {
+		t.Fatalf("validateCLIPathOverrides() error = %v, want invalid environment path ignored", err)
+	}
+	if value := os.Getenv("CACHE_DIR"); value != "" {
+		t.Fatalf("invalid CACHE_DIR remains set to %q", value)
 	}
 }

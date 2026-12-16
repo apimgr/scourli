@@ -3606,7 +3606,14 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 		if err := recordConfigSources(secretNode, "", secretsPath, secretWinners, false); err != nil {
 			return nil, err
 		}
-		if err := sanitizeCanonicalConfigLayer(&secretNode, secretWinners, runtimePaths); err != nil {
+		secretShadowed := make(map[string]struct{}, len(runtimePaths)+4)
+		for key := range runtimePaths {
+			secretShadowed[key] = struct{}{}
+		}
+		for _, key := range []string{"data.dir", "log.dir", "cache.dir", "backup.dir"} {
+			secretShadowed[key] = struct{}{}
+		}
+		if err := sanitizeCanonicalConfigLayer(&secretNode, secretWinners, secretShadowed); err != nil {
 			return nil, fmt.Errorf("sanitize secrets file: %w", err)
 		}
 		privacyWarnings = append(privacyWarnings, sanitizeInvalidPrivacyConfigValues(secretNode, secretWinners, secretsPath)...)
@@ -3992,26 +3999,35 @@ func normalizeConfigBooleanNodes(node *yaml.Node, defaults reflect.Value, path s
 
 func runtimeConfigOverridePaths(env *EnvConfig) map[string]struct{} {
 	paths := make(map[string]struct{})
-	if env == nil {
-		return paths
+	if env != nil {
+		if port, _, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && port > 0 {
+			paths["server.port"] = struct{}{}
+		}
+		if strings.TrimSpace(env.Listen) != "" {
+			paths["server.address"] = struct{}{}
+		}
+		if strings.TrimSpace(env.Domain) != "" {
+			paths["server.fqdn"] = struct{}{}
+		}
+		if strings.TrimSpace(env.Mode) != "" {
+			paths["server.mode"] = struct{}{}
+		}
+		for _, override := range []struct{ value, path string }{
+			{env.ConfigDir, "config.dir"},
+			{env.DataDir, "data.dir"},
+			{env.CacheDir, "cache.dir"},
+			{env.LogDir, "log.dir"},
+			{env.BackupDir, "backup.dir"},
+		} {
+			if override.value != "" {
+				paths[override.path] = struct{}{}
+			}
+		}
 	}
-	if port, _, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && port > 0 {
-		paths["server.port"] = struct{}{}
-	}
-	if strings.TrimSpace(env.Listen) != "" {
-		paths["server.address"] = struct{}{}
-	}
-	if strings.TrimSpace(env.Domain) != "" {
-		paths["server.fqdn"] = struct{}{}
-	}
-	if strings.TrimSpace(env.Mode) != "" {
-		paths["server.mode"] = struct{}{}
-	}
-	for _, override := range []struct{ value, path string }{
-		{env.ConfigDir, "config.dir"}, {env.DataDir, "data.dir"}, {env.CacheDir, "cache.dir"},
-		{env.LogDir, "log.dir"}, {env.BackupDir, "backup.dir"},
+	for _, override := range []struct{ name, path string }{
+		{"config", "config.dir"}, {"data", "data.dir"}, {"logs", "log.dir"}, {"cache", "cache.dir"}, {"backup", "backup.dir"},
 	} {
-		if override.value != "" {
+		if value, ok := getOverride(override.name); ok && value != "" {
 			paths[override.path] = struct{}{}
 		}
 	}
@@ -4041,14 +4057,22 @@ func applyRuntimeOverridesToConfigNode(node *yaml.Node, env *EnvConfig) {
 	if strings.TrimSpace(env.Mode) != "" {
 		replaceConfigPath(node, "server.mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: env.GetApplicationMode()})
 	}
-	for _, override := range []struct{ value, path string }{
-		{env.ConfigDir, "config.dir"}, {env.DataDir, "data.dir"}, {env.CacheDir, "cache.dir"},
-		{env.LogDir, "log.dir"}, {env.BackupDir, "backup.dir"},
+	for _, override := range []struct{ value, path, cliKey string }{
+		{env.ConfigDir, "config.dir", "config"},
+		{env.DataDir, "data.dir", "data"},
+		{env.CacheDir, "cache.dir", "cache"},
+		{env.LogDir, "log.dir", "logs"},
+		{env.BackupDir, "backup.dir", "backup"},
 	} {
-		if override.value != "" {
+		if override.value != "" && !hasDirectoryCLIOverride(override.cliKey) {
 			replaceConfigPath(node, override.path, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: override.value})
 		}
 	}
+}
+
+func hasDirectoryCLIOverride(key string) bool {
+	value, ok := getOverride(key)
+	return ok && value != ""
 }
 
 func sanitizeInvalidConfigTypes(node *yaml.Node, expected reflect.Type, path string, winners map[string]string, shadowed map[string]struct{}) bool {
@@ -5708,8 +5732,12 @@ func (c *ServerConfig) ApplyEnv(env *EnvConfig) {
 		c.Database.Password = ""
 		ignoredDatabaseVars := make([]string, 0, 7)
 		for _, variable := range []struct{ name, value string }{
-			{"DB_TYPE", env.DatabaseType}, {"DB_HOST", env.DatabaseHost}, {"DB_PORT", env.DatabasePort},
-			{"DB_NAME", env.DatabaseName}, {"DB_USER", env.DatabaseUser}, {"DB_PASSWORD", env.DatabasePassword},
+			{"DB_TYPE", env.DatabaseType},
+			{"DB_HOST", env.DatabaseHost},
+			{"DB_PORT", env.DatabasePort},
+			{"DB_NAME", env.DatabaseName},
+			{"DB_USER", env.DatabaseUser},
+			{"DB_PASSWORD", env.DatabasePassword},
 			{"DATABASE_DRIVER", env.DatabaseDriver},
 		} {
 			if variable.value != "" {
@@ -5979,20 +6007,20 @@ func (c *ServerConfig) ApplyRuntimeEnv(env *EnvConfig) {
 	}
 	for _, override := range []struct {
 		value, path string
+		cliKey      string
 		set         func()
 	}{
-		{env.ConfigDir, "config.dir", func() { c.Config.Dir = env.ConfigDir }},
-		{env.DataDir, "data.dir", func() { c.Data.Dir = env.DataDir }},
-		{env.CacheDir, "cache.dir", func() { c.Server.Cache.Dir = env.CacheDir }},
-		{env.LogDir, "log.dir", func() { c.Server.Logs.Dir = env.LogDir }},
-		{env.BackupDir, "backup.dir", func() { c.Server.Backup.Dir = env.BackupDir }},
+		{env.ConfigDir, "config.dir", "config", func() { c.Config.Dir = env.ConfigDir }},
+		{env.DataDir, "data.dir", "data", func() { c.Data.Dir = env.DataDir }},
+		{env.CacheDir, "cache.dir", "cache", func() { c.Server.Cache.Dir = env.CacheDir }},
+		{env.LogDir, "log.dir", "logs", func() { c.Server.Logs.Dir = env.LogDir }},
+		{env.BackupDir, "backup.dir", "backup", func() { c.Server.Backup.Dir = env.BackupDir }},
 	} {
-		if override.value != "" {
+		if override.value != "" && !hasDirectoryCLIOverride(override.cliKey) {
 			override.set()
 			c.runtimeOverrides[override.path] = true
 		}
 	}
-
 }
 
 // I2PEnabled resolves the configured value or application-container default.
@@ -6133,15 +6161,10 @@ func ParsePortValue(value string) (int, int, error) {
 // GetConfigPath returns the path to the configuration file
 func GetConfigPath() string {
 	// CONFIG_DIR locates configuration on every startup (AI.md PART 5).
-	configDir := LoadRuntimeFromEnv().ConfigDir
-	if configDir == "" {
-		configDir = GetConfigDir()
-	}
-
-	return filepath.Join(configDir, "server.yml")
+	return filepath.Join(GetConfigDir(), "server.yml")
 }
 
-func mergeEarlyConfigFile(root *yaml.Node, path string, winners map[string]string) error {
+func mergeEarlyConfigFile(root *yaml.Node, path string, winners map[string]string, shadowed map[string]struct{}) error {
 	if err := enforceOwnerOnlyFile(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("secure early config file %s: %w", path, err)
 	}
@@ -6158,7 +6181,20 @@ func mergeEarlyConfigFile(root *yaml.Node, path string, winners map[string]strin
 		return nil
 	}
 	if len(document.Content) > 0 {
-		mergeConfigNodes(root, &document, "", path, winners)
+		sourceWinners := make(map[string]string)
+		if err := recordConfigSources(&document, "", path, sourceWinners, false); err != nil {
+			return err
+		}
+		runtimeDocument, err := canonicalToRuntimeConfig(&document)
+		if err != nil {
+			return fmt.Errorf("adapt early configuration file %s: %w", path, err)
+		}
+		normalizeRuntimeDirectoryPaths(runtimeDocument, sourceWinners, shadowed, path)
+		canonicalDocument, err := runtimeToCanonicalConfig(runtimeDocument)
+		if err != nil {
+			return fmt.Errorf("normalize early configuration file %s: %w", path, err)
+		}
+		mergeConfigNodes(root, canonicalDocument, "", path, winners)
 	}
 	return nil
 }
@@ -6172,7 +6208,8 @@ func earlyMergedConfig(path string) (*yaml.Node, error) {
 		}},
 	}
 	winners := make(map[string]string)
-	if err := mergeEarlyConfigFile(root, path, winners); err != nil {
+	shadowed := runtimeConfigOverridePaths(LoadRuntimeFromEnv())
+	if err := mergeEarlyConfigFile(root, path, winners, shadowed); err != nil {
 		return nil, err
 	}
 	dropInPaths, err := configDropInPaths(path)
@@ -6180,7 +6217,7 @@ func earlyMergedConfig(path string) (*yaml.Node, error) {
 		return nil, err
 	}
 	for _, filePath := range dropInPaths {
-		if err := mergeEarlyConfigFile(root, filePath, winners); err != nil {
+		if err := mergeEarlyConfigFile(root, filePath, winners, shadowed); err != nil {
 			return nil, err
 		}
 	}
@@ -6227,6 +6264,29 @@ func PeekServerAddress(path string) (string, bool, error) {
 		return "", false, nil
 	}
 	return strings.TrimSpace(addressNode.Value), true, nil
+}
+
+// PeekConfigDirectories reads only the four file-backed directory settings
+// from the merged server.yml/server.d view. It never opens secrets.yml.
+func PeekConfigDirectories(path string) (dataDir, logDir, cacheDir, backupDir string, err error) {
+	document, err := earlyMergedConfig(path)
+	if err != nil {
+		return "", "", "", "", fmt.Errorf("read early directory configuration: %w", err)
+	}
+	root := document.Content[0]
+	readDir := func(section *yaml.Node) string {
+		value := mappingValue(section, "dir")
+		if value == nil || value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+			return ""
+		}
+		return strings.TrimSpace(value.Value)
+	}
+	dataDir = readDir(mappingValue(root, "data"))
+	server := mappingValue(root, "server")
+	logDir = readDir(mappingValue(server, "logs"))
+	cacheDir = readDir(mappingValue(server, "cache"))
+	backupDir = readDir(mappingValue(server, "backup"))
+	return dataDir, logDir, cacheDir, backupDir, nil
 }
 
 // PeekServerDaemonize reads only server.daemonize from the merged config view.

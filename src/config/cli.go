@@ -180,7 +180,7 @@ func applyProcessOptions(options ProcessOptions) error {
 		if override.value == "" {
 			continue
 		}
-		cleanPath, err := SafeDirPath(override.value)
+		cleanPath, err := ResolveDirPath(override.value)
 		if err != nil {
 			return err
 		}
@@ -202,13 +202,17 @@ func applyProcessOptions(options ProcessOptions) error {
 		if envPath.flagValue != "" {
 			continue
 		}
-		value := os.Getenv(envPath.name)
-		if value == "" {
+		environmentPath := os.Getenv(envPath.name)
+		if environmentPath == "" {
 			continue
 		}
-		cleanPath, err := SafeDirPath(value)
+		cleanPath, err := ResolveDirPath(environmentPath)
 		if err != nil {
-			return fmt.Errorf("invalid %s path: %w", envPath.name, err)
+			warnConfigPathOnce("invalid-directory-env:"+envPath.name, "invalid directory environment override; ignoring this layer", envPath.name)
+			if unsetErr := os.Unsetenv(envPath.name); unsetErr != nil {
+				return fmt.Errorf("ignore invalid %s path: %w", envPath.name, unsetErr)
+			}
+			continue
 		}
 		if err := os.Setenv(envPath.name, cleanPath); err != nil {
 			return fmt.Errorf("normalize %s path: %w", envPath.name, err)

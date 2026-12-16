@@ -46,6 +46,33 @@ func SafeDirPath(input string) (string, error) {
 	return filepath.Clean(input), nil
 }
 
+// ResolveDirPath validates a directory path and resolves relative paths from
+// the process working directory.
+func ResolveDirPath(input string) (string, error) {
+	safe, err := SafeDirPath(input)
+	if err != nil {
+		return "", fmt.Errorf("validate directory path: %w", err)
+	}
+	resolved, err := filepath.Abs(safe)
+	if err != nil {
+		return "", fmt.Errorf("resolve directory path: %w", err)
+	}
+	return filepath.Clean(resolved), nil
+}
+
+func directoryFromEnv(name string) string {
+	value := os.Getenv(name)
+	if value == "" {
+		return ""
+	}
+	resolved, err := ResolveDirPath(value)
+	if err != nil {
+		warnConfigPathOnce("invalid-directory-env:"+name, "invalid directory environment override; ignoring this layer", name)
+		return ""
+	}
+	return resolved
+}
+
 // CLI directory overrides (per AI.md PART 17)
 var (
 	cliOverrides    = make(map[string]string)
@@ -262,7 +289,7 @@ func GetConfigDir() string {
 	}
 
 	// Check environment variable
-	if dir := os.Getenv("CONFIG_DIR"); dir != "" {
+	if dir := directoryFromEnv("CONFIG_DIR"); dir != "" {
 		return dir
 	}
 
@@ -312,7 +339,7 @@ func GetDataDir() string {
 	}
 
 	// Check environment variable
-	if dir := os.Getenv("DATA_DIR"); dir != "" {
+	if dir := directoryFromEnv("DATA_DIR"); dir != "" {
 		return dir
 	}
 	if dir := getConfigDirKey("data"); dir != "" {
@@ -364,7 +391,7 @@ func GetLogDir() string {
 	}
 
 	// Check environment variable
-	if dir := os.Getenv("LOG_DIR"); dir != "" {
+	if dir := directoryFromEnv("LOG_DIR"); dir != "" {
 		return dir
 	}
 	if dir := getConfigDirKey("logs"); dir != "" {
@@ -414,7 +441,7 @@ func GetCacheDir() string {
 	if dir, ok := getOverride("cache"); ok && dir != "" {
 		return dir
 	}
-	if dir := os.Getenv("CACHE_DIR"); dir != "" {
+	if dir := directoryFromEnv("CACHE_DIR"); dir != "" {
 		return dir
 	}
 	if dir := getConfigDirKey("cache"); dir != "" {
@@ -465,7 +492,7 @@ func GetBackupDir() string {
 	if dir, ok := getOverride("backup"); ok && dir != "" {
 		return dir
 	}
-	if dir := os.Getenv("BACKUP_DIR"); dir != "" {
+	if dir := directoryFromEnv("BACKUP_DIR"); dir != "" {
 		return dir
 	}
 	if dir := getConfigDirKey("backup"); dir != "" {
@@ -534,7 +561,7 @@ func GetPIDFile() string {
 	if path, ok := getOverride("pid"); ok && path != "" {
 		return path
 	}
-	if path := os.Getenv("PID_FILE"); path != "" {
+	if path := directoryFromEnv("PID_FILE"); path != "" {
 		return path
 	}
 	if startedElevated && (runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "freebsd" || runtime.GOOS == "openbsd" || runtime.GOOS == "netbsd") {
@@ -553,7 +580,7 @@ func GetDatabaseDir() string {
 	if dir, ok := getOverride("database"); ok && dir != "" {
 		return dir
 	}
-	if dir := os.Getenv("DATABASE_DIR"); dir != "" {
+	if dir := directoryFromEnv("DATABASE_DIR"); dir != "" {
 		return dir
 	}
 	if IsRunningInContainer() {
@@ -732,37 +759,40 @@ func ensureDir(path string, perm os.FileMode) error {
 // account is created; ChownRuntimeDirectories applies ownership afterward.
 // Per AI.md PART 8 and PART 23, directory creation precedes account creation.
 func EnsureSystemDirectories(_ string) error {
-	// System directories with 0755 permissions
+	// Use the resolved startup paths so each OS and explicit directory override
+	// gets the same locations as the later runtime setup.
 	systemDirs := []string{
-		"/etc/" + InternalOrg + "/" + InternalName,
-		"/var/lib/" + InternalOrg + "/" + InternalName,
-		"/var/lib/" + InternalOrg + "/" + InternalName + "/db",
-		"/var/log/" + InternalOrg + "/" + InternalName,
-		"/var/cache/" + InternalOrg + "/" + InternalName,
+		GetConfigDir(),
+		GetDataDir(),
+		GetDatabaseDir(),
+		GetLogDir(),
+		GetCacheDir(),
 	}
 	if PIDFileEnabled() {
-		systemDirs = append(systemDirs, filepath.Join("/var/run", InternalOrg, InternalName))
+		systemDirs = append(systemDirs, filepath.Dir(GetPIDFile()))
 	}
 
-	// Sensitive directories with 0700 permissions
 	sensitiveDirs := []string{
-		"/etc/" + InternalOrg + "/" + InternalName + "/security",
-		"/etc/" + InternalOrg + "/" + InternalName + "/ssl",
-		"/etc/" + InternalOrg + "/" + InternalName + "/tor",
+		GetSecurityDir(),
+		GetSSLDir(),
+		GetTorDir(),
+		GetTorKeysDir(),
 	}
 
-	// Create system directories before creating the service account. Ownership
-	// is applied after account creation by ChownRuntimeDirectories.
 	for _, dir := range systemDirs {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
+			return fmt.Errorf("create system directory %s: %w", dir, err)
+		}
+		if err := os.Chmod(dir, 0o755); err != nil {
+			return fmt.Errorf("set system directory mode %s: %w", dir, err)
 		}
 	}
-
-	// Create sensitive directories with restricted permissions
 	for _, dir := range sensitiveDirs {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return err
+			return fmt.Errorf("create sensitive directory %s: %w", dir, err)
+		}
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return fmt.Errorf("set sensitive directory mode %s: %w", dir, err)
 		}
 	}
 

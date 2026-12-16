@@ -58,15 +58,18 @@ func TestLoadRejectsUnlistedI2PFlag(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsUnsafeEnvironmentDirectoryOverrides(t *testing.T) {
+func TestLoadIgnoresUnsafeEnvironmentDirectoryOverrides(t *testing.T) {
 	for _, name := range []string{"CONFIG_DIR", "DATA_DIR", "LOG_DIR", "DATABASE_DIR", "BACKUP_DIR", "CACHE_DIR", "PID_FILE"} {
 		t.Run(name, func(t *testing.T) {
 			for _, other := range []string{"CONFIG_DIR", "DATA_DIR", "LOG_DIR", "DATABASE_DIR", "BACKUP_DIR", "CACHE_DIR", "PID_FILE"} {
 				t.Setenv(other, "")
 			}
 			t.Setenv(name, "../outside")
-			if err := applyProcessOptions(ProcessOptions{}); err == nil {
-				t.Fatalf("applyProcessOptions() accepted unsafe %s", name)
+			if err := applyProcessOptions(ProcessOptions{}); err != nil {
+				t.Fatalf("applyProcessOptions() rejected invalid %s instead of ignoring it: %v", name, err)
+			}
+			if value := os.Getenv(name); value != "" {
+				t.Fatalf("invalid %s environment override remains set to %q", name, value)
 			}
 		})
 	}

@@ -114,9 +114,11 @@ func init() {
 	flag.StringVar(&flagLang, "lang", "", "Set language for output (default: auto)")
 }
 
-var processContext context.Context
-var loadedServerConfig *config.ServerConfig
-var processRawArgs []string
+var (
+	processContext     context.Context
+	loadedServerConfig *config.ServerConfig
+	processRawArgs     []string
+)
 
 func Run(ctx context.Context, serverConfig *config.ServerConfig) error {
 	if serverConfig == nil {
@@ -489,7 +491,7 @@ func validateCLIPathOverrides() error {
 		if *path.value == "" {
 			continue
 		}
-		safe, err := config.SafeDirPath(*path.value)
+		safe, err := config.ResolveDirPath(*path.value)
 		if err != nil {
 			return fmt.Errorf("invalid %s path: %w", path.name, err)
 		}
@@ -498,7 +500,15 @@ func validateCLIPathOverrides() error {
 	for _, envPath := range []struct {
 		name    string
 		flagSet bool
-	}{{"CACHE_DIR", flagCache != ""}, {"PID_FILE", flagPID != ""}} {
+	}{
+		{"CONFIG_DIR", flagConfig != ""},
+		{"DATA_DIR", flagData != ""},
+		{"LOG_DIR", flagLog != ""},
+		{"DATABASE_DIR", false},
+		{"BACKUP_DIR", flagBackup != ""},
+		{"CACHE_DIR", flagCache != ""},
+		{"PID_FILE", flagPID != ""},
+	} {
 		if envPath.flagSet {
 			continue
 		}
@@ -506,9 +516,13 @@ func validateCLIPathOverrides() error {
 		if value == "" {
 			continue
 		}
-		safe, err := config.SafeDirPath(value)
+		safe, err := config.ResolveDirPath(value)
 		if err != nil {
-			return fmt.Errorf("invalid %s path: %w", envPath.name, err)
+			slog.Warn("invalid directory environment override; ignoring this layer", "setting", envPath.name, "error", err)
+			if unsetErr := os.Unsetenv(envPath.name); unsetErr != nil {
+				return fmt.Errorf("ignore invalid %s path: %w", envPath.name, unsetErr)
+			}
+			continue
 		}
 		if err := os.Setenv(envPath.name, safe); err != nil {
 			return fmt.Errorf("normalize %s path: %w", envPath.name, err)
@@ -816,6 +830,12 @@ func runServerServiceBody() {
 		}
 		slog.Warn("privileged port escalation did not complete; continuing with current privileges", "err", err)
 	}
+	dataDir, logDir, cacheDir, backupDir, err := config.PeekConfigDirectories(config.GetConfigPath())
+	if err != nil {
+		slog.Warn("could not read early directory settings", "error", err)
+	} else {
+		config.SetConfigDirectoryValues(dataDir, cacheDir, logDir, backupDir)
+	}
 	// Handle daemonization per AI.md PART 6
 	// Read only server.daemonize here so re-execution happens before root binds.
 	daemonizeFromConfig := false
@@ -901,25 +921,7 @@ func runServerServiceBody() {
 			slog.Error("Failed to prepare audit log permissions; continuing with degraded audit logging", "err", err)
 		}
 
-		// Set environment for the service user (HOME points to data dir)
-		// This ensures config.InitializeServerConfig() uses the correct paths after privilege drop
-		// Only applies to the default system paths — custom overrides (already
-		// applied via config.SetXDirOverride above) take precedence and are
-		// left untouched here.
-		if !containerMode {
-			if flagData == "" {
-				config.SetDataDirOverride("/var/lib/" + config.InternalOrg + "/" + config.InternalName)
-			}
-			if flagConfig == "" {
-				config.SetConfigDirOverride("/etc/" + config.InternalOrg + "/" + config.InternalName)
-			}
-			if flagLog == "" {
-				config.SetLogDirOverride("/var/log/" + config.InternalOrg + "/" + config.InternalName)
-			}
-			if flagCache == "" && os.Getenv("CACHE_DIR") == "" {
-				config.SetCacheDirOverride("/var/cache/" + config.InternalOrg + "/" + config.InternalName)
-			}
-		}
+		// HOME points to the resolved data directory after privilege dropping.
 		if err := os.Setenv("HOME", config.GetDataDir()); err != nil {
 			slog.Warn("failed to set service HOME", "error", err)
 		}
@@ -1279,6 +1281,7 @@ func explicitHelp(args []string) bool {
 	}
 	return false
 }
+
 func showStatus() {
 	// Per AI.md PART 8 - --status output format.
 	var pid int

@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"reflect"
 	"strings"
 
@@ -61,7 +62,7 @@ func canonicalConfigPath(path string) string {
 	for legacy, canonical := range map[string]string{
 		"server.output": "output", "server.search": "search", "server.engines": "engines",
 		"server.logging": "log",
-		"server.data": "data", "server.database": "db", "server.db": "db",
+		"server.data":    "data", "server.database": "db", "server.db": "db",
 		"server.scheduler": "scheduler", "server.web": "web", "server.cli": "cli",
 		"server.branding": "branding", "server.seo": "seo", "server.privacy": "privacy",
 		"server.config": "config", "server.import": "import", "server.third_party": "third_party",
@@ -97,6 +98,12 @@ func canonicalToRuntimeConfig(source *yaml.Node) (*yaml.Node, error) {
 	if server == nil {
 		server = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 		runtimeRoot.Content = append(runtimeRoot.Content, scalarKey("server"), server)
+	}
+	if server.Kind == yaml.ScalarNode && server.Tag == "!!null" {
+		server.Kind = yaml.MappingNode
+		server.Tag = "!!map"
+		server.Value = ""
+		server.Content = nil
 	}
 	if server.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("server configuration must be a mapping")
@@ -283,12 +290,57 @@ func sanitizeCanonicalConfigLayer(node **yaml.Node, winners map[string]string, s
 		return err
 	}
 	sanitizeInvalidConfigTypes(runtimeNode, reflect.TypeOf(ServerConfig{}), "", winners, shadowed)
+	normalizeRuntimeDirectoryPaths(runtimeNode, winners, shadowed, "configuration")
 	canonicalNode, err := runtimeToCanonicalConfig(runtimeNode)
 	if err != nil {
 		return err
 	}
 	*node = canonicalNode
 	return nil
+}
+
+func normalizeRuntimeDirectoryPaths(node *yaml.Node, winners map[string]string, shadowed map[string]struct{}, fallbackSource string) {
+	root, err := mappingRoot(node)
+	if err != nil {
+		return
+	}
+	for _, entry := range []struct {
+		key        string
+		runtimeKey string
+	}{
+		{"data.dir", "data.dir"},
+		{"log.dir", "server.logs.dir"},
+		{"cache.dir", "server.cache.dir"},
+		{"backup.dir", "server.backup.dir"},
+	} {
+		if _, overridden := shadowed[entry.key]; overridden {
+			continue
+		}
+		value := configPathValue(root, entry.runtimeKey)
+		if value == nil {
+			continue
+		}
+		if value.Kind == yaml.ScalarNode && (value.Tag == "!!null" || value.Tag == "!!str" && strings.TrimSpace(value.Value) == "") {
+			removeConfigPath(root, entry.runtimeKey)
+			continue
+		}
+		source := winners[entry.key]
+		if source == "" {
+			source = fallbackSource
+		}
+		if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+			warnInvalidConfigValue(source, value.Line, entry.key, "invalid filesystem directory path; using the next lower configuration layer")
+			removeConfigPath(root, entry.runtimeKey)
+			continue
+		}
+		resolved, err := ResolveDirPath(value.Value)
+		if err != nil {
+			warnInvalidConfigValue(source, value.Line, entry.key, "invalid filesystem directory path; using the next lower configuration layer")
+			removeConfigPath(root, entry.runtimeKey)
+			continue
+		}
+		value.Value = filepath.Clean(resolved)
+	}
 }
 
 func discardLegacyCanonicalLogAliases(node *yaml.Node, winners map[string]string) {
@@ -355,10 +407,13 @@ func canonicalMetricsToRuntime(value *yaml.Node) (*yaml.Node, *yaml.Node) {
 	moveNodePath(out, "allow_unauthenticated", "auth.allow_unauthenticated")
 	logs := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	for _, pair := range []struct{ source, target string }{
-		{"loki.url", "remote.loki.push_url"}, {"loki.enabled", "remote.loki.enabled"},
+		{"loki.url", "remote.loki.push_url"},
+		{"loki.enabled", "remote.loki.enabled"},
 		{"loki.debug", "remote.loki.debug"},
-		{"loki.tenant", "remote.loki.tenant_id"}, {"loki.username", "remote.loki.auth.username"},
-		{"loki.password", "remote.loki.auth.password"}, {"loki.token.push", "remote.loki.auth.bearer_token"},
+		{"loki.tenant", "remote.loki.tenant_id"},
+		{"loki.username", "remote.loki.auth.username"},
+		{"loki.password", "remote.loki.auth.password"},
+		{"loki.token.push", "remote.loki.auth.bearer_token"},
 		{"loki.environment", "remote.loki.labels.environment"},
 	} {
 		moveNodePath(out, pair.source, pair.target)
@@ -382,11 +437,15 @@ func runtimeMetricsToCanonical(value *yaml.Node) (*yaml.Node, *yaml.Node) {
 func runtimeLokiToCanonical(logs *yaml.Node) *yaml.Node {
 	out := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	for _, pair := range []struct{ source, target string }{
-		{"remote.loki.push_url", "loki.url"}, {"remote.loki.enabled", "loki.enabled"},
+		{"remote.loki.push_url", "loki.url"},
+		{"remote.loki.enabled", "loki.enabled"},
 		{"remote.loki.debug", "loki.debug"},
-		{"remote.loki.tenant_id", "loki.tenant"}, {"remote.loki.auth.username", "loki.username"},
-		{"remote.loki.auth.password", "loki.password"}, {"remote.loki.auth.bearer_token", "loki.token.push"},
-		{"remote.loki.labels.environment", "loki.environment"}, {"auth.tokens.loki", "loki.token.pull"},
+		{"remote.loki.tenant_id", "loki.tenant"},
+		{"remote.loki.auth.username", "loki.username"},
+		{"remote.loki.auth.password", "loki.password"},
+		{"remote.loki.auth.bearer_token", "loki.token.push"},
+		{"remote.loki.labels.environment", "loki.environment"},
+		{"auth.tokens.loki", "loki.token.pull"},
 	} {
 		if value := configPathValue(logs, pair.source); value != nil {
 			setConfigPath(out, pair.target, cloneYAMLNode(value))
@@ -417,17 +476,27 @@ func runtimeContactToCanonical(contact *yaml.Node) {
 
 func canonicalNotifyToRuntime(notify *yaml.Node) {
 	for _, rename := range []struct{ old, new string }{
-		{"email.smtp_host", "email.smtp.host"}, {"email.smtp_port", "email.smtp.port"},
-		{"email.smtp_username", "email.smtp.username"}, {"email.smtp_password", "email.smtp.password"},
-		{"email.smtp_tls", "email.smtp.tls"}, {"email.from_name", "email.from.name"},
+		{"email.smtp_host", "email.smtp.host"},
+		{"email.smtp_port", "email.smtp.port"},
+		{"email.smtp_username", "email.smtp.username"},
+		{"email.smtp_password", "email.smtp.password"},
+		{"email.smtp_tls", "email.smtp.tls"},
+		{"email.from_name", "email.from.name"},
 		{"email.from_email", "email.from.email"},
-		{"email.events_startup", "email.events.startup"}, {"email.events_shutdown", "email.events.shutdown"},
-		{"email.events_backup_complete", "email.events.backup_complete"}, {"email.events_backup_failed", "email.events.backup_failed"},
-		{"email.events_ssl_expiring", "email.events.ssl_expiring"}, {"email.events_ssl_renewed", "email.events.ssl_renewed"},
-		{"email.events_ssl_renewal_failed", "email.events.ssl_renewal_failed"}, {"email.events_security_alert", "email.events.security_alert"},
-		{"email.events_scheduler_error", "email.events.scheduler_error"}, {"email.events_update_available", "email.events.update_available"},
-		{"email.events_update_installed", "email.events.update_installed"}, {"email.events_update_failed", "email.events.update_failed"},
-		{"email.events_update_staged", "email.events.update_staged"}, {"email.events_ip_blocked", "email.events.ip_blocked"},
+		{"email.events_startup", "email.events.startup"},
+		{"email.events_shutdown", "email.events.shutdown"},
+		{"email.events_backup_complete", "email.events.backup_complete"},
+		{"email.events_backup_failed", "email.events.backup_failed"},
+		{"email.events_ssl_expiring", "email.events.ssl_expiring"},
+		{"email.events_ssl_renewed", "email.events.ssl_renewed"},
+		{"email.events_ssl_renewal_failed", "email.events.ssl_renewal_failed"},
+		{"email.events_security_alert", "email.events.security_alert"},
+		{"email.events_scheduler_error", "email.events.scheduler_error"},
+		{"email.events_update_available", "email.events.update_available"},
+		{"email.events_update_installed", "email.events.update_installed"},
+		{"email.events_update_failed", "email.events.update_failed"},
+		{"email.events_update_staged", "email.events.update_staged"},
+		{"email.events_ip_blocked", "email.events.ip_blocked"},
 	} {
 		moveNodePath(notify, rename.old, rename.new)
 	}
@@ -435,17 +504,27 @@ func canonicalNotifyToRuntime(notify *yaml.Node) {
 
 func runtimeNotifyToCanonical(notify *yaml.Node) {
 	for _, rename := range []struct{ old, new string }{
-		{"email.smtp.host", "email.smtp_host"}, {"email.smtp.port", "email.smtp_port"},
-		{"email.smtp.username", "email.smtp_username"}, {"email.smtp.password", "email.smtp_password"},
-		{"email.smtp.tls", "email.smtp_tls"}, {"email.from.name", "email.from_name"},
+		{"email.smtp.host", "email.smtp_host"},
+		{"email.smtp.port", "email.smtp_port"},
+		{"email.smtp.username", "email.smtp_username"},
+		{"email.smtp.password", "email.smtp_password"},
+		{"email.smtp.tls", "email.smtp_tls"},
+		{"email.from.name", "email.from_name"},
 		{"email.from.email", "email.from_email"},
-		{"email.events.startup", "email.events_startup"}, {"email.events.shutdown", "email.events_shutdown"},
-		{"email.events.backup_complete", "email.events_backup_complete"}, {"email.events.backup_failed", "email.events_backup_failed"},
-		{"email.events.ssl_expiring", "email.events_ssl_expiring"}, {"email.events.ssl_renewed", "email.events_ssl_renewed"},
-		{"email.events.ssl_renewal_failed", "email.events_ssl_renewal_failed"}, {"email.events.security_alert", "email.events_security_alert"},
-		{"email.events.scheduler_error", "email.events_scheduler_error"}, {"email.events.update_available", "email.events_update_available"},
-		{"email.events.update_installed", "email.events_update_installed"}, {"email.events.update_failed", "email.events_update_failed"},
-		{"email.events.update_staged", "email.events_update_staged"}, {"email.events.ip_blocked", "email.events_ip_blocked"},
+		{"email.events.startup", "email.events_startup"},
+		{"email.events.shutdown", "email.events_shutdown"},
+		{"email.events.backup_complete", "email.events_backup_complete"},
+		{"email.events.backup_failed", "email.events_backup_failed"},
+		{"email.events.ssl_expiring", "email.events_ssl_expiring"},
+		{"email.events.ssl_renewed", "email.events_ssl_renewed"},
+		{"email.events.ssl_renewal_failed", "email.events_ssl_renewal_failed"},
+		{"email.events.security_alert", "email.events_security_alert"},
+		{"email.events.scheduler_error", "email.events_scheduler_error"},
+		{"email.events.update_available", "email.events_update_available"},
+		{"email.events.update_installed", "email.events_update_installed"},
+		{"email.events.update_failed", "email.events_update_failed"},
+		{"email.events.update_staged", "email.events_update_staged"},
+		{"email.events.ip_blocked", "email.events_ip_blocked"},
 	} {
 		moveNodePath(notify, rename.old, rename.new)
 	}

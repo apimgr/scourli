@@ -59,10 +59,10 @@ func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testin
 	path := filepath.Join(dir, "server.yml")
 	secretPath := filepath.Join(dir, "secrets.yml")
 	generatedToken := "adm_" + strings.Repeat("a", 32)
-	if err := os.WriteFile(path, []byte("server:\n  token: "+generatedToken+"\n  pages:\n    contact:\n      captcha_secret_key: operator-captcha-secret\n  backup:\n    encryption_password: backup-key-material\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  token: "+generatedToken+"\n  pages:\n    contact:\n      captcha_secret_key: operator-captcha-secret\n  backup:\n    encryption_password: backup-key-material\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(secretPath, []byte("server:\n  notifications:\n    email:\n      smtp:\n        password: smtp-password\n"), 0600); err != nil {
+	if err := os.WriteFile(secretPath, []byte("server:\n  notifications:\n    email:\n      smtp:\n        password: smtp-password\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := migrateLegacyConfiguration(path); err != nil || !changed {
@@ -94,7 +94,7 @@ func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testin
 			t.Fatalf("secrets.yml missing preserved value %q: %s", expected, secretConfig)
 		}
 	}
-	if mode := fileMode(t, secretPath); mode != 0600 {
+	if mode := fileMode(t, secretPath); mode != 0o600 {
 		t.Fatalf("secrets.yml mode = %04o, want 0600", mode)
 	}
 }
@@ -103,7 +103,7 @@ func TestConfigSavePreservesOperatorTokenInServerConfig(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
 	const operatorToken = "adm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if err := os.WriteFile(path, []byte("server:\n  token: "+operatorToken+"\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  token: "+operatorToken+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := migrateLegacyConfiguration(path); err != nil || !changed {
@@ -135,26 +135,26 @@ func TestConfigSavePreservesOperatorTokenInServerConfig(t *testing.T) {
 func TestConfigLoadCorrectsConfigAndDropInModes(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
-	if err := os.WriteFile(path, []byte("server:\n  port: 8080\n"), 0644); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  port: 8080\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	dropInDir := filepath.Join(dir, "server.d")
-	if err := os.Mkdir(dropInDir, 0755); err != nil {
+	if err := os.Mkdir(dropInDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	dropIn := filepath.Join(dropInDir, "10-extra.yml")
-	if err := os.WriteFile(dropIn, []byte("search:\n  results_per_page: 20\n"), 0644); err != nil {
+	if err := os.WriteFile(dropIn, []byte("search:\n  results_per_page: 20\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := LoadServerConfigFromFile(path); err != nil {
 		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
 	}
 	for _, filename := range []string{path, dropIn} {
-		if mode := fileMode(t, filename); mode != 0600 {
+		if mode := fileMode(t, filename); mode != 0o600 {
 			t.Errorf("%s mode = %04o, want 0600", filename, mode)
 		}
 	}
-	if mode := fileMode(t, dropInDir); mode != 0700 {
+	if mode := fileMode(t, dropInDir); mode != 0o700 {
 		t.Errorf("server.d mode = %04o, want 0700", mode)
 	}
 }
@@ -263,7 +263,7 @@ func fileMode(t *testing.T, path string) os.FileMode {
 func TestPeekServerPortReadsOnlyPortValue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "server.yml")
 	content := "server:\n  port: \"8080,8443\"\n  address: 42\n"
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 	httpPort, httpsPort, found, err := PeekServerPort(path)
@@ -278,7 +278,7 @@ func TestPeekServerPortReadsOnlyPortValue(t *testing.T) {
 func TestPeekServerAddressReadsOnlyAddressValue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "server.yml")
 	content := "server:\n  address: \"[::]\"\n  port: invalid\n"
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 	address, found, err := PeekServerAddress(path)
@@ -287,6 +287,139 @@ func TestPeekServerAddressReadsOnlyAddressValue(t *testing.T) {
 	}
 	if !found || address != "[::]" {
 		t.Fatalf("PeekServerAddress() = %q,%t, want [::],true", address, found)
+	}
+}
+
+func TestPeekConfigDirectoriesMergesOnlyServerFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "server.yml")
+	if err := os.WriteFile(path, []byte("data:\n  dir: /var/lib/search\nlog:\n  dir: /var/log/search\ncache:\n  dir: /var/cache/search\nbackup:\n  dir: /var/backups/search\n"), 0o600); err != nil {
+		t.Fatalf("write server.yml: %v", err)
+	}
+	dropInDir := filepath.Join(dir, "server.d")
+	if err := os.Mkdir(dropInDir, 0o700); err != nil {
+		t.Fatalf("create server.d: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dropInDir, "20-directories.yml"), []byte("data:\n  dir: /srv/search-data\ncache:\n  dir: /srv/search-cache\n"), 0o600); err != nil {
+		t.Fatalf("write directory drop-in: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "secrets.yml"), []byte("backup:\n  dir: /secrets-must-not-be-read\n"), 0o600); err != nil {
+		t.Fatalf("write secrets.yml: %v", err)
+	}
+
+	data, log, cache, backup, err := PeekConfigDirectories(path)
+	if err != nil {
+		t.Fatalf("PeekConfigDirectories() error = %v", err)
+	}
+	if data != "/srv/search-data" || log != "/var/log/search" || cache != "/srv/search-cache" || backup != "/var/backups/search" {
+		t.Fatalf("PeekConfigDirectories() = (%q, %q, %q, %q), want merged server files only", data, log, cache, backup)
+	}
+}
+
+func TestEarlyDirectoryPeekRejectsUnsafeOverridesAndUsesLowerLayer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "server.yml")
+	baseData := filepath.Join(dir, "base-data")
+	baseLog := filepath.Join(dir, "base-log")
+	baseCache := filepath.Join(dir, "base-cache")
+	baseBackup := filepath.Join(dir, "base-backup")
+	content := "data:\n  dir: " + baseData + "\nlog:\n  dir: " + baseLog + "\ncache:\n  dir: " + baseCache + "\nbackup:\n  dir: " + baseBackup + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write server.yml: %v", err)
+	}
+	dropInDir := filepath.Join(dir, "server.d")
+	if err := os.Mkdir(dropInDir, 0o700); err != nil {
+		t.Fatalf("create server.d: %v", err)
+	}
+	unsafe := "data:\n  dir: ../outside\nlog:\n  dir: \"bad\\u0001path\"\n"
+	if err := os.WriteFile(filepath.Join(dropInDir, "20-unsafe.yml"), []byte(unsafe), 0o600); err != nil {
+		t.Fatalf("write unsafe directory drop-in: %v", err)
+	}
+
+	data, log, cache, backup, err := PeekConfigDirectories(path)
+	if err != nil {
+		t.Fatalf("PeekConfigDirectories() error = %v", err)
+	}
+	for name, pair := range map[string][2]string{
+		"data":   {data, baseData},
+		"log":    {log, baseLog},
+		"cache":  {cache, baseCache},
+		"backup": {backup, baseBackup},
+	} {
+		if pair[0] != pair[1] {
+			t.Errorf("early %s directory = %q, want lower-layer %q", name, pair[0], pair[1])
+		}
+	}
+}
+
+func TestDirectoryPathEmptyAndNullValuesUseLowerLayer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "server.yml")
+	baseData := filepath.Join(dir, "base-data")
+	baseCache := filepath.Join(dir, "base-cache")
+	content := "data:\n  dir: " + baseData + "\ncache:\n  dir: " + baseCache + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write server.yml: %v", err)
+	}
+	dropInDir := filepath.Join(dir, "server.d")
+	if err := os.Mkdir(dropInDir, 0o700); err != nil {
+		t.Fatalf("create server.d: %v", err)
+	}
+	dropIn := filepath.Join(dropInDir, "20-empty-directories.yml")
+	if err := os.WriteFile(dropIn, []byte("data:\n  dir: \"\"\ncache:\n  dir: null\n"), 0o600); err != nil {
+		t.Fatalf("write drop-in: %v", err)
+	}
+
+	data, _, cache, _, err := PeekConfigDirectories(path)
+	if err != nil {
+		t.Fatalf("PeekConfigDirectories() error = %v", err)
+	}
+	if data != baseData || cache != baseCache {
+		t.Fatalf("early directory peek returned data=%q cache=%q, want lower-layer data=%q cache=%q", data, cache, baseData, baseCache)
+	}
+
+	config, err := LoadServerConfigFromFile(path)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if config.Data.Dir != baseData || config.Server.Cache.Dir != baseCache {
+		t.Fatalf("loaded directory config returned data=%q cache=%q, want lower-layer data=%q cache=%q", config.Data.Dir, config.Server.Cache.Dir, baseData, baseCache)
+	}
+}
+
+func TestConfigLayerRejectsUnsafeDirectoryPathsBeforeMerge(t *testing.T) {
+	basePath := filepath.Join(t.TempDir(), "base-data")
+	base := &yaml.Node{}
+	if err := yaml.Unmarshal([]byte("data:\n  dir: "+basePath+"\n"), base); err != nil {
+		t.Fatalf("decode base config: %v", err)
+	}
+	baseWinners := make(map[string]string)
+	if err := recordConfigSources(base, "", "server.yml", baseWinners, false); err != nil {
+		t.Fatalf("record base sources: %v", err)
+	}
+	if err := sanitizeCanonicalConfigLayer(&base, baseWinners, nil); err != nil {
+		t.Fatalf("sanitize base config: %v", err)
+	}
+	dropIn := &yaml.Node{}
+	if err := yaml.Unmarshal([]byte("data:\n  dir: ../outside\ncache:\n  dir: \"bad\\u0001path\"\n"), dropIn); err != nil {
+		t.Fatalf("decode unsafe drop-in: %v", err)
+	}
+	dropInWinners := make(map[string]string)
+	if err := recordConfigSources(dropIn, "", "server.d/20-unsafe.yml", dropInWinners, false); err != nil {
+		t.Fatalf("record drop-in sources: %v", err)
+	}
+	if err := sanitizeCanonicalConfigLayer(&dropIn, dropInWinners, nil); err != nil {
+		t.Fatalf("sanitize unsafe drop-in: %v", err)
+	}
+	merged := &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}}
+	winners := make(map[string]string)
+	mergeConfigNodes(merged, base, "", "server.yml", winners)
+	mergeConfigNodes(merged, dropIn, "", "server.d/20-unsafe.yml", winners)
+	if got := configPathValue(merged, "data.dir"); got == nil || got.Value != basePath {
+		t.Fatalf("merged data.dir = %v, want valid lower-layer %q", got, basePath)
+	}
+	if got := configPathValue(merged, "cache.dir"); got != nil {
+		t.Fatalf("merged cache.dir = %q, want unsafe value removed", got.Value)
 	}
 }
 
@@ -303,7 +436,7 @@ func TestPeekServerPIDFile(t *testing.T) {
 			if test.value != "" {
 				content += "  pidfile: " + test.value + "\n"
 			}
-			if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				t.Fatalf("WriteFile() error = %v", err)
 			}
 			got, found, err := PeekServerPIDFile(path)
@@ -320,18 +453,18 @@ func TestPeekServerPIDFile(t *testing.T) {
 func TestPeekServerPortAndAddressMergeOrderedDropIns(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
-	if err := os.WriteFile(path, []byte("server:\n  port: \"8080,8443\"\n  address: 127.0.0.1\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  port: \"8080,8443\"\n  address: 127.0.0.1\n"), 0o600); err != nil {
 		t.Fatalf("write server.yml: %v", err)
 	}
 	dropInDir := filepath.Join(dir, "server.d")
-	if err := os.Mkdir(dropInDir, 0700); err != nil {
+	if err := os.Mkdir(dropInDir, 0o700); err != nil {
 		t.Fatalf("create server.d: %v", err)
 	}
 	for name, content := range map[string]string{
 		"10-listen.yml": "server:\n  port: \"8181,8444\"\n  address: \"::1\"\n",
 		"20-port.yml":   "server:\n  port: \"8282,9443\"\n",
 	} {
-		if err := os.WriteFile(filepath.Join(dropInDir, name), []byte(content), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dropInDir, name), []byte(content), 0o600); err != nil {
 			t.Fatalf("write drop-in %s: %v", name, err)
 		}
 	}
@@ -365,17 +498,17 @@ func TestPeekServerSkipsMalformedFilesUntilFullLoadFile(t *testing.T) {
 			if malformedBase {
 				base = "server: [\n"
 			}
-			if err := os.WriteFile(path, []byte(base), 0600); err != nil {
+			if err := os.WriteFile(path, []byte(base), 0o600); err != nil {
 				t.Fatalf("write server.yml: %v", err)
 			}
 			dropInDir := filepath.Join(dir, "server.d")
-			if err := os.Mkdir(dropInDir, 0700); err != nil {
+			if err := os.Mkdir(dropInDir, 0o700); err != nil {
 				t.Fatalf("create server.d: %v", err)
 			}
-			if err := os.WriteFile(filepath.Join(dropInDir, "10-invalid.yml"), []byte("server: [\n"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(dropInDir, "10-invalid.yml"), []byte("server: [\n"), 0o600); err != nil {
 				t.Fatalf("write malformed drop-in: %v", err)
 			}
-			if err := os.WriteFile(filepath.Join(dropInDir, "20-listen.yml"), []byte("server:\n  port: 9090\n  address: \"[::1]\"\n"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(dropInDir, "20-listen.yml"), []byte("server:\n  port: 9090\n  address: \"[::1]\"\n"), 0o600); err != nil {
 				t.Fatalf("write valid drop-in: %v", err)
 			}
 
@@ -622,14 +755,42 @@ func TestGetDatabaseDirInContainer(t *testing.T) {
 	}
 }
 
-// TestEnsureSystemDirectories covers creation of the privileged system paths.
-// Requires root (Docker test environment runs as root).
+// TestEnsureSystemDirectories covers creation of the resolved system paths.
 func TestEnsureSystemDirectories(t *testing.T) {
-	if !IsPrivileged() {
-		t.Skip("TestEnsureSystemDirectories requires root privileges")
+	setContainerOverride(t, false)
+	root := t.TempDir()
+	SetConfigDirOverride(filepath.Join(root, "config"))
+	SetDataDirOverride(filepath.Join(root, "data"))
+	SetDatabaseDirOverride(filepath.Join(root, "database"))
+	SetLogDirOverride(filepath.Join(root, "log"))
+	SetCacheDirOverride(filepath.Join(root, "cache"))
+	previousPIDFileEnabled := PIDFileEnabled()
+	SetPIDFileEnabled(false)
+	t.Cleanup(func() {
+		SetConfigDirOverride("")
+		SetDataDirOverride("")
+		SetDatabaseDirOverride("")
+		SetLogDirOverride("")
+		SetCacheDirOverride("")
+		SetPIDFileEnabled(previousPIDFileEnabled)
+	})
+
+	if err := EnsureSystemDirectories("test"); err != nil {
+		t.Fatalf("EnsureSystemDirectories() error = %v", err)
 	}
-	if err := EnsureSystemDirectories("root"); err != nil {
-		t.Errorf("EnsureSystemDirectories(\"root\") error = %v, want nil", err)
+	for _, dir := range []string{
+		GetConfigDir(), GetDataDir(), GetDatabaseDir(), GetLogDir(), GetCacheDir(),
+		GetSecurityDir(), GetSSLDir(), GetTorDir(), GetTorKeysDir(),
+	} {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			t.Errorf("directory %q was not created: %v", dir, err)
+		}
+	}
+	for _, dir := range []string{GetSecurityDir(), GetSSLDir(), GetTorDir(), GetTorKeysDir()} {
+		if mode := fileMode(t, dir); mode != 0o700 {
+			t.Errorf("sensitive directory %q mode = %04o, want 0700", dir, mode)
+		}
 	}
 }
 
