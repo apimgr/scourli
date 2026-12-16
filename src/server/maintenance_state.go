@@ -181,6 +181,14 @@ func (s *Server) recordMaintenanceEntry(reason string) {
 	if created && s.logManager != nil && s.logManager.Audit() != nil {
 		s.logManager.Audit().LogMaintenanceEntered("system", "", reason)
 	}
+	if !created || s.config == nil || !s.config.Server.Maintenance.Notify.OnEnter {
+		return
+	}
+	if mailer := s.currentMailer(); mailer != nil {
+		if err := mailer.SendMaintenanceEntered(reason, s.maintenanceStartedAt()); err != nil {
+			slog.Error("maintenance entry notification failed", "err", err)
+		}
+	}
 }
 
 func (s *Server) completeMaintenanceRecovery(cause, status string, allowMissingState bool) {

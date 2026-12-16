@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Mise à jour prête - {app_name}",
         "body": "MISE À JOUR PRÊTE\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nLa mise à jour {version} a été vérifiée et préparée pour installation.\n\nRedémarrez le service pour appliquer la mise à jour.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Serveur en maintenance - {app_name}",
+        "body": "SERVEUR EN MAINTENANCE\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nLe serveur est passé en mode maintenance.\n\nMotif : {reason}\nDepuis : {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Limite de récupération atteinte - {app_name}",
+        "body": "LIMITE DE RÉCUPÉRATION ATTEINTE\n\nDe : {app_name} ({fqdn})\nHeure : {timestamp}\n\nLa récupération automatique a atteint la limite de tentatives configurée.\n\nMotif : {reason}\nTentatives échouées : {attempts}\nMaintenance depuis : {since}\n\nL’intervention de l’opérateur est nécessaire. Supprimez la cause et redémarrez le service.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

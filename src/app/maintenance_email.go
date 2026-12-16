@@ -75,8 +75,13 @@ func runMaintenanceEmail(action string, args []string) {
 		exitFunc(2)
 		return
 	}
-	mailer, ok := email.NewMailerFromConfig(cfg)
-	if !ok {
+	mailer, configured, bootstrapErr := email.BootstrapMailer(cfg)
+	if bootstrapErr != nil {
+		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.maintenance.email_test_send_failed", "error", bootstrapErr))
+		exitFunc(69)
+		return
+	}
+	if !configured || mailer == nil {
 		fmt.Fprintln(os.Stderr, serverCLIText("server_cli.maintenance.email_smtp_not_configured"))
 		exitFunc(69)
 		return

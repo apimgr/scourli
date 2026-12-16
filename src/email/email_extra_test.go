@@ -185,7 +185,7 @@ func splitTestAddr(addr string) (string, int) {
 
 // newTestMailer is a helper that builds a Mailer pointing at the fake server.
 func newTestMailer(host string, port int, tlsMode, user, pass string) *Mailer {
-	return NewMailer(&EmailConfig{
+	mailer := NewMailer(&EmailConfig{
 		Enabled: true,
 		FQDN:    "search.example.net",
 		SMTP: SMTPConfig{
@@ -197,6 +197,8 @@ func newTestMailer(host string, port int, tlsMode, user, pass string) *Mailer {
 		},
 		From: FromConfig{Name: "Test", Email: "test@example.com"},
 	})
+	mailer.transportAvailable.Store(true)
+	return mailer
 }
 
 // ---- sendMail via Send() happy paths ----
@@ -472,6 +474,7 @@ func TestSendToAdminsSuccess(t *testing.T) {
 		From:        FromConfig{Email: "sys@example.com"},
 		AdminEmails: []string{"admin@example.com"},
 	})
+	m.transportAvailable.Store(true)
 	if err := m.SendToAdmins("Test Subject", "Test body"); err != nil {
 		t.Logf("lastUnknownCmd = %q", fs.lastUnknownCmd)
 		t.Fatalf("SendToAdmins() error = %v", err)
@@ -489,6 +492,7 @@ func TestSendAlertSuccess(t *testing.T) {
 		From:        FromConfig{Email: "noreply@example.com"},
 		AdminEmails: []string{"ops@example.com"},
 	})
+	m.transportAvailable.Store(true)
 	if err := m.SendToAdmins("CPU High", "CPU usage is above 90%"); err != nil {
 		t.Fatalf("SendAlert() error = %v", err)
 	}
@@ -504,6 +508,7 @@ func TestSendSecurityAlertSuccess(t *testing.T) {
 		From:        FromConfig{Email: "sec@example.com"},
 		AdminEmails: []string{"security@example.com"},
 	})
+	m.transportAvailable.Store(true)
 	if err := m.SendSecurityAlert("brute force", "1.2.3.4", "50 failed logins"); err != nil {
 		t.Fatalf("SendSecurityAlert() error = %v", err)
 	}

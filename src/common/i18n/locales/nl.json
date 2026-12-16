@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Update klaargezet - {app_name}",
         "body": "UPDATE KLAARGEZET\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nUpdate {version} is gecontroleerd en klaargezet voor installatie.\n\nHerstart de service om de update toe te passen.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Server in onderhoud - {app_name}",
+        "body": "SERVER IN ONDERHOUD\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nDe server is in de onderhoudsmodus gegaan.\n\nReden: {reason}\nSinds: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Limiet voor zelfherstel bereikt - {app_name}",
+        "body": "LIMIET VOOR ZELFHERSTEL BEREIKT\n\nVan: {app_name} ({fqdn})\nTijd: {timestamp}\n\nAutomatisch herstel heeft de ingestelde limiet voor pogingen bereikt.\n\nReden: {reason}\nMislukte pogingen: {attempts}\nOnderhoud sinds: {since}\n\nActie van de beheerder is nodig. Verhelp de oorzaak en herstart de service.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

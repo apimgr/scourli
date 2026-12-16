@@ -216,6 +216,12 @@ This inventory records the search, alert, and project-specific preferences pages
 
 - The `search-cli` client checks its configured server for a compatible release and can install a checksum-verified update on request.
 
+#### Operator email notifications
+
+- Email remains unavailable until the configured or autodetected SMTP relay completes its runtime handshake. Embedded notification templates can be overridden from the configuration directory.
+- Maintenance entry notifications follow `maintenance.notify.on_enter`; self-healing exhaustion sends one operator notice; maintenance recovery follows `maintenance.notify.on_exit`. All three go only to `contact.admin.email`, require no database, and have no sender or public-contact fallback. Missing administrator email is logged and, at exhaustion, recorded in the audit event.
+- Delivery is a single attempt. Failed email is reported to the caller and is not queued or retried; visitor-facing WebUI notifications remain independent of SMTP.
+
 #### Core Search
 
 - **Multi-Engine Aggregation**: Query multiple engines simultaneously, merge and deduplicate results

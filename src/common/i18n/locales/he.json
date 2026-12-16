@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "העדכון הוכן - {app_name}",
         "body": "העדכון הוכן\n\nמאת: {app_name} ({fqdn})\nשעה: {timestamp}\n\nהעדכון {version} אומת והוכן להתקנה.\n\nיש להפעיל מחדש את השירות כדי להחיל את העדכון.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "השרת נכנס למצב תחזוקה - {app_name}",
+        "body": "השרת נכנס למצב תחזוקה\n\nמאת: {app_name} ({fqdn})\nשעה: {timestamp}\n\nהשרת עבר למצב תחזוקה.\n\nסיבה: {reason}\nמאז: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "הושגה מגבלת השחזור האוטומטי - {app_name}",
+        "body": "הושגה מגבלת השחזור האוטומטי\n\nמאת: {app_name} ({fqdn})\nשעה: {timestamp}\n\nהשחזור האוטומטי הגיע למספר הניסיונות המרבי שהוגדר.\n\nסיבה: {reason}\nניסיונות שנכשלו: {attempts}\nתחזוקה מאז: {since}\n\nנדרשת פעולת מפעיל. יש להסיר את הגורם ולהפעיל מחדש את השירות.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

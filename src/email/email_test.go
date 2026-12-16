@@ -212,6 +212,7 @@ func TestMailerSendReturnsDeliveryErrorWithoutRetry(t *testing.T) {
 		From: FromConfig{Email: "sender@example.test"},
 		FQDN: "example.test",
 	})
+	mailer.transportAvailable.Store(true)
 	err := mailer.Send(NewMessage([]string{"recipient@example.test"}, "Test", "Body"))
 	if err == nil {
 		t.Fatal("Send() error = nil, want the SMTP connection error")
@@ -359,16 +360,17 @@ func TestBootstrapMailerProbesLocalRelayWithoutFQDN(t *testing.T) {
 }
 
 func TestMailerIsEnabled(t *testing.T) {
-	cfg := &EmailConfig{Enabled: true}
-	ml := NewMailer(cfg)
-
-	if !ml.IsEnabled() {
-		t.Error("IsEnabled() should return true when enabled")
+	host, port, stop := startFakeServer(&fakeServer{})
+	defer stop()
+	ml := NewMailer(&EmailConfig{SMTP: SMTPConfig{Host: host, Port: port, TLS: "none"}})
+	if ml.IsEnabled() || ml.CanSend() {
+		t.Fatal("mailer became available before the SMTP handshake")
 	}
-
-	ml.config.Enabled = false
-	if ml.IsEnabled() {
-		t.Error("IsEnabled() should return false when disabled")
+	if err := ml.TestConnection(); err != nil {
+		t.Fatalf("TestConnection() error = %v", err)
+	}
+	if !ml.IsEnabled() || !ml.CanSend() {
+		t.Fatal("mailer is unavailable after a successful SMTP handshake")
 	}
 }
 
@@ -447,16 +449,16 @@ func TestMessageStruct(t *testing.T) {
 // Tests for Send (without actual SMTP server)
 
 func TestMailerSendDisabled(t *testing.T) {
-	cfg := &EmailConfig{Enabled: false}
+	cfg := &EmailConfig{FQDN: "example.test"}
 	ml := NewMailer(cfg)
 	msg := NewMessage([]string{"user@example.com"}, "Test", "Body")
 
 	err := ml.Send(msg)
 	if err == nil {
-		t.Error("Send() should error when email is disabled")
+		t.Error("Send() should error when SMTP availability has not been verified")
 	}
-	if !strings.Contains(err.Error(), "not enabled") {
-		t.Errorf("Error = %q, should mention 'not enabled'", err.Error())
+	if !strings.Contains(err.Error(), "transport is not available") {
+		t.Errorf("Error = %q, should report unavailable transport", err.Error())
 	}
 }
 
@@ -489,6 +491,37 @@ func TestMailerSendToAdminsNoAdmins(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "no admin emails") {
 		t.Errorf("Error = %q, should mention 'no admin emails'", err.Error())
+	}
+}
+
+func TestMailerSendToAdminDoesNotUseGenericRecipientsAsFallback(t *testing.T) {
+	ml := NewMailer(&EmailConfig{
+		Enabled:     true,
+		AdminEmails: []string{"public@example.com"},
+	})
+
+	err := ml.SendToAdmin("Test Subject", "Test Body")
+	if !errors.Is(err, ErrAdminEmailNotConfigured) {
+		t.Fatalf("SendToAdmin() error = %v, want %v", err, ErrAdminEmailNotConfigured)
+	}
+}
+
+func TestMaintenanceEmailSendersRequireConfiguredAdmin(t *testing.T) {
+	mailer := NewMailer(&EmailConfig{})
+	now := time.Date(2026, time.December, 15, 12, 0, 0, 0, time.UTC)
+
+	for name, send := range map[string]func() error{
+		"entered": func() error { return mailer.SendMaintenanceEntered("database", now) },
+		"exhausted": func() error {
+			return mailer.SendSelfHealingExhausted("database", 5, now)
+		},
+		"recovered": func() error { return mailer.SendMaintenanceRecovered("operator_restart", now, "healthy") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := send(); !errors.Is(err, ErrAdminEmailNotConfigured) {
+				t.Fatalf("maintenance email send error = %v, want %v", err, ErrAdminEmailNotConfigured)
+			}
+		})
 	}
 }
 
@@ -679,11 +712,11 @@ func TestMailerTestConnectionDisabled(t *testing.T) {
 	ml := NewMailer(cfg)
 
 	err := ml.TestConnection()
-	if err == nil {
-		t.Error("TestConnection() should error when email is disabled")
+	if err == nil || !strings.Contains(err.Error(), "host") {
+		t.Errorf("TestConnection() error = %v, want missing SMTP host", err)
 	}
-	if !strings.Contains(err.Error(), "not enabled") {
-		t.Errorf("Error = %q, should mention 'not enabled'", err.Error())
+	if ml.CanSend() {
+		t.Error("mailer became available without an SMTP endpoint")
 	}
 }
 
@@ -1341,6 +1374,8 @@ func TestGetAllTemplateTypes(t *testing.T) {
 		TemplateBackupCompleted,
 		TemplateUpdateFailed,
 		TemplateUpdateStaged,
+		TemplateMaintenanceEntered,
+		TemplateSelfHealingExhausted,
 		TemplateMaintenanceRecovered,
 	}
 
@@ -2002,6 +2037,8 @@ func TestGetAllTemplateTypesIncludesOperatorTemplates(t *testing.T) {
 		TemplateSSLRenewed,
 		TemplateSchedulerError,
 		TemplateUpdateStaged,
+		TemplateMaintenanceEntered,
+		TemplateSelfHealingExhausted,
 		TemplateMaintenanceRecovered,
 		TemplateTest,
 	}
@@ -2534,6 +2571,7 @@ func TestMailerSendWithUppercaseSTARTTLS(t *testing.T) {
 
 func TestMailerSendToAdminsDisabled(t *testing.T) {
 	cfg := &EmailConfig{
+		FQDN:        "example.test",
 		Enabled:     false,
 		AdminEmails: []string{"admin@example.com"},
 	}
@@ -2541,10 +2579,10 @@ func TestMailerSendToAdminsDisabled(t *testing.T) {
 
 	err := ml.SendToAdmins("Test Subject", "Test Body")
 	if err == nil {
-		t.Error("SendToAdmins() should error when email is disabled")
+		t.Error("SendToAdmins() should error when SMTP availability has not been verified")
 	}
-	if !strings.Contains(err.Error(), "not enabled") {
-		t.Errorf("Error should mention 'not enabled', got: %v", err)
+	if !strings.Contains(err.Error(), "transport is not available") {
+		t.Errorf("Error should report unavailable transport, got: %v", err)
 	}
 }
 
@@ -2563,6 +2601,7 @@ func TestMailerSendAlertWithServer(t *testing.T) {
 		AdminEmails: []string{"admin@example.com"},
 	}
 	ml := NewMailer(cfg)
+	ml.transportAvailable.Store(true)
 
 	err := ml.SendToAdmins("Test Alert", "Test message content")
 	if err == nil {
@@ -2586,6 +2625,7 @@ func TestMailerSendSecurityAlertWithServer(t *testing.T) {
 		Events:      config.EmailEventsConfig{SecurityAlert: true},
 	}
 	ml := NewMailer(cfg)
+	ml.transportAvailable.Store(true)
 
 	err := ml.SendSecurityAlert("Brute Force Attack", "192.168.1.100", "Multiple failed login attempts")
 	if err == nil {

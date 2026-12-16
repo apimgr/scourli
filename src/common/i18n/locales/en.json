@@ -1144,8 +1144,8 @@
     "no_data": "No data is available for this widget.",
     "calculate": "Calculate",
     "calculator_invalid": "Enter a valid arithmetic expression.",
-    "move_up": "Move widget up",
-    "move_down": "Move widget down",
+    "move_up": "Move up",
+    "move_down": "Move down",
     "order_saved": "Widget order saved.",
     "order_error": "Widget order could not be saved. Your current order is unchanged.",
     "quicklinks_url": "Website URL",
@@ -1227,8 +1227,6 @@
     "widget_name_stocks": "Stocks",
     "widget_name_crypto": "Crypto",
     "widget_name_rss": "RSS Feeds",
-    "move_up": "Move up",
-    "move_down": "Move down",
     "settings_unavailable": "No settings available for this widget.",
     "settings_weather_use_current_location": "Use current location (requires HTTPS)",
     "settings_weather_fetch_location": "Get weather for my current location",
@@ -2590,6 +2588,14 @@
       "update_staged": {
         "subject": "Update Staged - {app_name}",
         "body": "UPDATE STAGED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nUpdate {version} has been verified and staged for installation.\n\nRestart the service to apply the update.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Server Entered Maintenance - {app_name}",
+        "body": "SERVER ENTERED MAINTENANCE\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nThe server entered maintenance mode.\n\nReason: {reason}\nSince: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Self-Healing Limit Reached - {app_name}",
+        "body": "SELF-HEALING LIMIT REACHED\n\nFrom: {app_name} ({fqdn})\nTime: {timestamp}\n\nAutomatic recovery reached its configured attempt limit.\n\nReason: {reason}\nFailed attempts: {attempts}\nMaintenance since: {since}\n\nOperator action is required. Remove the cause and restart the service.\n\n--\n{app_name}\n{app_url}"
       }
     }
   },

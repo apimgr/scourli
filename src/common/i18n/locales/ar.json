@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "تم تجهيز التحديث - {app_name}",
         "body": "تم تجهيز التحديث\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nتم التحقق من التحديث {version} وتجهيزه للتثبيت.\n\nأعد تشغيل الخدمة لتطبيق التحديث.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "دخل الخادم وضع الصيانة - {app_name}",
+        "body": "دخل الخادم وضع الصيانة\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nدخل الخادم وضع الصيانة.\n\nالسبب: {reason}\nمنذ: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "تم بلوغ حد الاستعادة التلقائية - {app_name}",
+        "body": "تم بلوغ حد الاستعادة التلقائية\n\nمن: {app_name} ({fqdn})\nالوقت: {timestamp}\n\nبلغت الاستعادة التلقائية الحد المحدد للمحاولات.\n\nالسبب: {reason}\nالمحاولات الفاشلة: {attempts}\nالصيانة منذ: {since}\n\nيلزم تدخل المشغّل. أزل السبب وأعد تشغيل الخدمة.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

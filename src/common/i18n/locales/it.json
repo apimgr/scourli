@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Aggiornamento preparato - {app_name}",
         "body": "AGGIORNAMENTO PREPARATO\n\nDa: {app_name} ({fqdn})\nOra: {timestamp}\n\nL'aggiornamento {version} è stato verificato e preparato per l'installazione.\n\nRiavviare il servizio per applicare l'aggiornamento.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Server in manutenzione - {app_name}",
+        "body": "SERVER IN MANUTENZIONE\n\nDa: {app_name} ({fqdn})\nOra: {timestamp}\n\nIl server è entrato in modalità manutenzione.\n\nMotivo: {reason}\nDa: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Limite di ripristino raggiunto - {app_name}",
+        "body": "LIMITE DI RIPRISTINO RAGGIUNTO\n\nDa: {app_name} ({fqdn})\nOra: {timestamp}\n\nIl ripristino automatico ha raggiunto il limite di tentativi configurato.\n\nMotivo: {reason}\nTentativi non riusciti: {attempts}\nManutenzione da: {since}\n\nÈ necessario l'intervento dell'operatore. Rimuovi la causa e riavvia il servizio.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

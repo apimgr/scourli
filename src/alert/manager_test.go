@@ -1,13 +1,17 @@
 package alert
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +34,68 @@ type testEngine struct {
 }
 
 var alertTestDatabasePaths sync.Map
+
+func newVerifiedTestMailer(t *testing.T, cfg *email.EmailConfig) *email.Mailer {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen for SMTP handshake: %v", err)
+	}
+	portText := strings.Split(listener.Addr().String(), ":")
+	port, err := strconv.Atoi(portText[len(portText)-1])
+	if err != nil {
+		_ = listener.Close()
+		t.Fatalf("parse SMTP test port: %v", err)
+	}
+	cfg.SMTP = email.SMTPConfig{Host: "127.0.0.1", Port: port, TLS: "none"}
+	mailer := email.NewMailer(cfg)
+	serverErr := make(chan error, 1)
+	go func() {
+		conn, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			serverErr <- acceptErr
+			return
+		}
+		defer conn.Close()
+		reader := bufio.NewReader(conn)
+		if _, writeErr := fmt.Fprint(conn, "220 test SMTP\r\n"); writeErr != nil {
+			serverErr <- writeErr
+			return
+		}
+		if _, readErr := reader.ReadString('\n'); readErr != nil {
+			serverErr <- readErr
+			return
+		}
+		if _, writeErr := fmt.Fprint(conn, "250 test SMTP\r\n"); writeErr != nil {
+			serverErr <- writeErr
+			return
+		}
+		if _, readErr := reader.ReadString('\n'); readErr != nil {
+			serverErr <- readErr
+			return
+		}
+		_, writeErr := fmt.Fprint(conn, "221 bye\r\n")
+		if writeErr != nil {
+			serverErr <- writeErr
+			return
+		}
+		_, _ = reader.ReadString('\n')
+		serverErr <- nil
+	}()
+	if err := mailer.TestConnection(); err != nil {
+		_ = listener.Close()
+		t.Fatalf("SMTP startup handshake: %v", err)
+	}
+	if err := <-serverErr; err != nil {
+		_ = listener.Close()
+		t.Fatalf("SMTP test server: %v", err)
+	}
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close SMTP test listener: %v", err)
+	}
+	return mailer
+}
 
 func newTestEngine(name string, categories ...string) *testEngine {
 	return &testEngine{
@@ -1557,7 +1623,7 @@ func TestCreateEmailDeliveryRequiresMailer(t *testing.T) {
 }
 
 // TestCreateEmailDeliveryRequiresEnabledMailer covers the branch where a
-// mailer exists but SMTP has not been configured (IsEnabled() == false).
+// mailer exists but SMTP has not passed a startup handshake.
 func TestCreateEmailDeliveryRequiresEnabledMailer(t *testing.T) {
 	db := setupAlertTestDB(t)
 	defer db.Close()
@@ -1586,7 +1652,7 @@ func TestCreateEmailDeliverySucceedsWithEnabledMailer(t *testing.T) {
 	defer db.Close()
 	cfg := config.DefaultServerConfig()
 	aggregator := search.NewAggregator([]search.Engine{newTestEngine("google", "general")}, search.AggregatorConfig{Timeout: 5 * time.Second, MaxConcurrent: 1})
-	mailer := email.NewMailer(&email.EmailConfig{Enabled: true})
+	mailer := newVerifiedTestMailer(t, &email.EmailConfig{Enabled: true})
 	manager := newManagerWithTestDB(t, db, cfg, aggregator, mailer)
 
 	resp, err := manager.CreateAlert(context.Background(), CreateRequest{
@@ -1635,7 +1701,7 @@ func TestUpdateEmailDeliveryRequiresEnabledMailer(t *testing.T) {
 }
 
 // TestProcessDueEmailSendFailurePropagates exercises sendDigestEmail's
-// failure path: an enabled mailer with no reachable SMTP host must cause
+// failure path: a verified SMTP endpoint that becomes unreachable must cause
 // processAlert (and therefore ProcessDue) to report the send failure and
 // persist it as last_error.
 func TestProcessDueEmailSendFailurePropagates(t *testing.T) {
@@ -1646,8 +1712,7 @@ func TestProcessDueEmailSendFailurePropagates(t *testing.T) {
 	google := newTestEngine("google", "general")
 	google.results = []model.SearchResult{{URL: "https://example.com/email", Title: "Email Result", Engine: "google"}}
 	aggregator := search.NewAggregator([]search.Engine{google}, search.AggregatorConfig{Timeout: 5 * time.Second, MaxConcurrent: 1})
-	// Enabled but pointed at an unreachable host so Send() fails fast.
-	mailer := email.NewMailer(&email.EmailConfig{Enabled: true, SMTP: email.SMTPConfig{Host: "", Port: 0}})
+	mailer := newVerifiedTestMailer(t, &email.EmailConfig{Enabled: true})
 	manager := newManagerWithTestDB(t, db, cfg, aggregator, mailer)
 
 	resp, err := manager.CreateAlert(context.Background(), CreateRequest{

@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Actualización preparada - {app_name}",
         "body": "ACTUALIZACIÓN PREPARADA\n\nDe: {app_name} ({fqdn})\nHora: {timestamp}\n\nLa actualización {version} se verificó y quedó preparada para instalarse.\n\nReinicie el servicio para aplicar la actualización.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Servidor en mantenimiento - {app_name}",
+        "body": "SERVIDOR EN MANTENIMIENTO\n\nDe: {app_name} ({fqdn})\nHora: {timestamp}\n\nEl servidor entró en modo de mantenimiento.\n\nMotivo: {reason}\nDesde: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Límite de recuperación alcanzado - {app_name}",
+        "body": "LÍMITE DE RECUPERACIÓN ALCANZADO\n\nDe: {app_name} ({fqdn})\nHora: {timestamp}\n\nLa recuperación automática alcanzó el límite de intentos configurado.\n\nMotivo: {reason}\nIntentos fallidos: {attempts}\nMantenimiento desde: {since}\n\nSe requiere la intervención del operador. Elimine la causa y reinicie el servicio.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

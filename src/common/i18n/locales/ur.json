@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "اپ ڈیٹ تیار کر دی گئی - {app_name}",
         "body": "اپ ڈیٹ تیار کر دی گئی\n\nاز: {app_name} ({fqdn})\nوقت: {timestamp}\n\nاپ ڈیٹ {version} کی تصدیق ہو گئی ہے اور اسے تنصیب کے لیے تیار کیا گیا ہے۔\n\nاپ ڈیٹ لاگو کرنے کے لیے سروس دوبارہ شروع کریں۔\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "سرور مرمت کے موڈ میں داخل ہو گیا - {app_name}",
+        "body": "سرور مرمت کے موڈ میں داخل ہو گیا\n\nاز: {app_name} ({fqdn})\nوقت: {timestamp}\n\nسرور مرمت کے موڈ میں داخل ہو گیا ہے۔\n\nوجہ: {reason}\nآغاز: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "خودکار بحالی کی حد پوری ہو گئی - {app_name}",
+        "body": "خودکار بحالی کی حد پوری ہو گئی\n\nاز: {app_name} ({fqdn})\nوقت: {timestamp}\n\nخودکار بحالی مقررہ کوششوں کی حد تک پہنچ گئی ہے۔\n\nوجہ: {reason}\nناکام کوششیں: {attempts}\nمرمت کا آغاز: {since}\n\nآپریٹر کی کارروائی درکار ہے۔ وجہ دور کریں اور سروس دوبارہ شروع کریں۔\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

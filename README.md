@@ -40,7 +40,7 @@ Single self-contained binary. Runs with zero configuration on first start. No ad
 - Monitoring: Prometheus metrics and health endpoints
 - Container Ready: Docker and Docker Compose support
 - GeoIP: Country detection and blocking capabilities
-- Email Notifications: Alerts for important events
+- Email Notifications: SMTP-verified alerts for important events, including administrator-only maintenance and recovery notices
 
 ### Search Syntax
 

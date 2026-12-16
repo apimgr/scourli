@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "更新を準備しました - {app_name}",
         "body": "更新を準備しました\n\n送信元: {app_name} ({fqdn})\n時刻: {timestamp}\n\n更新 {version} の検証が完了し、インストールの準備ができました。\n\n更新を適用するにはサービスを再起動してください。\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "サーバーがメンテナンスモードに移行 - {app_name}",
+        "body": "サーバーがメンテナンスモードに移行しました\n\n送信元: {app_name} ({fqdn})\n時刻: {timestamp}\n\nサーバーがメンテナンスモードに入りました。\n\n理由: {reason}\n開始: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "自動復旧の上限に到達 - {app_name}",
+        "body": "自動復旧の上限に到達しました\n\n送信元: {app_name} ({fqdn})\n時刻: {timestamp}\n\n自動復旧が設定された試行回数の上限に達しました。\n\n理由: {reason}\n失敗した試行回数: {attempts}\nメンテナンス開始: {since}\n\n運用担当者の対応が必要です。原因を取り除き、サービスを再起動してください。\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

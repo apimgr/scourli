@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"html"
 	"log/slog"
@@ -33,6 +34,10 @@ import (
 
 // Testable variables for dependency injection in tests
 var (
+	// ErrAdminEmailNotConfigured is returned when an administrator-only
+	// notification has no configured contact.admin.email recipient.
+	ErrAdminEmailNotConfigured = errors.New("contact.admin.email is not configured; notification was not sent")
+
 	// netDialTimeout allows tests to mock net.DialTimeout
 	netDialTimeout = net.DialTimeout
 	// tlsDial uses a bounded connection and handshake timeout. Tests may replace it.
@@ -56,6 +61,7 @@ type EmailConfig struct {
 	SMTP        SMTPConfig
 	From        FromConfig
 	AdminEmails []string
+	AdminEmail  string
 	// AppTitle is the configured application title used in email subjects
 	AppTitle string
 	// FQDN is the server fully-qualified domain name used in email templates
@@ -124,8 +130,9 @@ func DefaultEmailConfig() *EmailConfig {
 
 // Mailer handles email sending
 type Mailer struct {
-	config    *EmailConfig
-	overlayMu sync.RWMutex
+	config             *EmailConfig
+	overlayMu          sync.RWMutex
+	transportAvailable atomic.Bool
 }
 
 // NewMailer creates a new mailer
@@ -204,6 +211,7 @@ func NewMailerFromConfig(cfg *config.ServerConfig) (*Mailer, bool) {
 	}
 
 	var adminEmails []string
+	adminEmail := cfg.Server.Contact.Admin.Email
 	if cfg.Server.Contact.Admin.Email != "" {
 		adminEmails = []string{cfg.Server.Contact.Admin.Email}
 	}
@@ -231,6 +239,7 @@ func NewMailerFromConfig(cfg *config.ServerConfig) (*Mailer, bool) {
 		ReplyTo:      cfg.Server.Notifications.Email.ReplyTo,
 		Lang:         emailLang,
 		AdminEmails:  adminEmails,
+		AdminEmail:   adminEmail,
 		Events:       cfg.Server.Notifications.Email.Events,
 		OnionAddress: cfg.Server.Tor.OnionAddress,
 		I2PAddress:   i2pAddress,
@@ -269,9 +278,6 @@ func (m *Message) SetHTML(html string) {
 // Send delivers an email message synchronously in a single attempt. Delivery
 // failures are returned to the caller and are never queued or retried.
 func (ml *Mailer) Send(msg *Message) error {
-	if !ml.config.Enabled {
-		return fmt.Errorf("email is not enabled")
-	}
 	if msg == nil {
 		return fmt.Errorf("email message is required")
 	}
@@ -281,6 +287,9 @@ func (ml *Mailer) Send(msg *Message) error {
 	}
 	if strings.TrimSpace(ml.config.FQDN) == "" {
 		return fmt.Errorf("server FQDN is required to send email")
+	}
+	if !ml.CanSend() {
+		return fmt.Errorf("email transport is not available")
 	}
 
 	return ml.SendNow(msg)
@@ -289,10 +298,6 @@ func (ml *Mailer) Send(msg *Message) error {
 // SendNow delivers an email message synchronously in a single attempt,
 // returning any validation or SMTP delivery error directly to its caller.
 func (ml *Mailer) SendNow(msg *Message) error {
-	if !ml.config.Enabled {
-		return fmt.Errorf("email is not enabled")
-	}
-
 	if msg == nil {
 		return fmt.Errorf("email message is required")
 	}
@@ -301,6 +306,9 @@ func (ml *Mailer) SendNow(msg *Message) error {
 	}
 	if strings.TrimSpace(ml.config.FQDN) == "" {
 		return fmt.Errorf("server FQDN is required to send email")
+	}
+	if !ml.CanSend() {
+		return fmt.Errorf("email transport is not available")
 	}
 
 	if err := validateHeaderValue("subject", msg.Subject); err != nil {
@@ -686,21 +694,19 @@ func (ml *Mailer) encodeHeader(value string) string {
 	return fmt.Sprintf("=?UTF-8?B?%s?=", encoded)
 }
 
-// IsEnabled returns whether email is enabled
+// IsEnabled reports whether the runtime SMTP endpoint passed its availability
+// handshake.
 func (ml *Mailer) IsEnabled() bool {
-	return ml.config.Enabled
+	return ml.CanSend()
 }
 
-// CanSend reports whether notification email may be sent at all, implementing
-// the AI.md PART 17 "SMTP Check Before Sending" predicate: email must be
-// enabled AND an SMTP host must be configured. When it returns false the
-// notification helpers degrade gracefully — they log nothing to SMTP, attempt
-// nothing, and return nil rather than an error.
+// CanSend reports whether an SMTP endpoint passed the runtime availability
+// handshake. A configured host alone does not make email available.
 func (ml *Mailer) CanSend() bool {
 	if ml == nil || ml.config == nil {
 		return false
 	}
-	return ml.config.Enabled && ml.config.SMTP.Host != ""
+	return ml.transportAvailable.Load()
 }
 
 // SendToAdmins sends an email to all configured admin addresses
@@ -711,6 +717,15 @@ func (ml *Mailer) SendToAdmins(subject, body string) error {
 
 	msg := NewMessage(ml.config.AdminEmails, subject, body)
 	return ml.Send(msg)
+}
+
+// SendToAdmin sends one administrator-only notification to contact.admin.email.
+// It never falls back to sender, public contact, or other generic recipients.
+func (ml *Mailer) SendToAdmin(subject, body string) error {
+	if ml == nil || ml.config == nil || ml.config.AdminEmail == "" {
+		return ErrAdminEmailNotConfigured
+	}
+	return ml.Send(NewMessage([]string{ml.config.AdminEmail}, subject, body))
 }
 
 // lang returns the configured notification language, defaulting to "en"
@@ -1014,9 +1029,63 @@ func (ml *Mailer) securityReportStatusMessageLocalized(recipient, trackingID, st
 	return NewMessage([]string{recipient}, subject, body), nil
 }
 
-// SendMaintenanceRecovered notifies administrators after self-healing exits
-// maintenance mode. The caller applies server.maintenance.notify.on_exit.
+// SendMaintenanceEntered notifies the configured administrator when the
+// server enters maintenance mode. The caller applies
+// server.maintenance.notify.on_enter.
+func (ml *Mailer) SendMaintenanceEntered(reason string, since time.Time) error {
+	if ml == nil || ml.config == nil {
+		return nil
+	}
+	if ml.config.AdminEmail == "" {
+		return ErrAdminEmailNotConfigured
+	}
+	if !ml.CanSend() {
+		return nil
+	}
+	vars := ml.baseVars()
+	lang := ml.lang()
+	vars["reason"] = reason
+	vars["since"] = localizeEmailDate(since.Format(time.RFC3339), lang)
+	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateMaintenanceEntered, lang, vars)
+	if err != nil {
+		return err
+	}
+	return ml.SendToAdmin(subject, body)
+}
+
+// SendSelfHealingExhausted notifies the configured administrator after the
+// maintenance self-healing attempt limit is reached.
+func (ml *Mailer) SendSelfHealingExhausted(reason string, attempts int, since time.Time) error {
+	if ml == nil || ml.config == nil {
+		return nil
+	}
+	if ml.config.AdminEmail == "" {
+		return ErrAdminEmailNotConfigured
+	}
+	if !ml.CanSend() {
+		return nil
+	}
+	vars := ml.baseVars()
+	lang := ml.lang()
+	vars["reason"] = reason
+	vars["attempts"] = fmt.Sprintf("%d", attempts)
+	vars["since"] = localizeEmailDate(since.Format(time.RFC3339), lang)
+	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateSelfHealingExhausted, lang, vars)
+	if err != nil {
+		return err
+	}
+	return ml.SendToAdmin(subject, body)
+}
+
+// SendMaintenanceRecovered notifies administrators after maintenance mode
+// ends. The caller applies server.maintenance.notify.on_exit.
 func (ml *Mailer) SendMaintenanceRecovered(cause string, recoveredAt time.Time, status string) error {
+	if ml == nil || ml.config == nil {
+		return nil
+	}
+	if ml.config.AdminEmail == "" {
+		return ErrAdminEmailNotConfigured
+	}
 	if !ml.CanSend() {
 		return nil
 	}
@@ -1029,7 +1098,7 @@ func (ml *Mailer) SendMaintenanceRecovered(cause string, recoveredAt time.Time, 
 	if err != nil {
 		return err
 	}
-	return ml.SendToAdmins(subject, body)
+	return ml.SendToAdmin(subject, body)
 }
 
 func sanitizeDatabaseError(message string) string {
@@ -1215,9 +1284,10 @@ func (ml *Mailer) SendTemplateTest(to string, templateType TemplateType) error {
 // TestConnection tests the SMTP connection
 // Per AI.md PART 17: Connection test on startup
 func (ml *Mailer) TestConnection() error {
-	if !ml.config.Enabled {
-		return fmt.Errorf("email is not enabled")
+	if ml == nil || ml.config == nil {
+		return fmt.Errorf("email configuration is required")
 	}
+	ml.transportAvailable.Store(false)
 
 	if ml.config.SMTP.Host == "" {
 		return fmt.Errorf("SMTP host is not configured")
@@ -1253,9 +1323,12 @@ func (ml *Mailer) TestConnection() error {
 	if err != nil {
 		return fmt.Errorf("SMTP client creation failed: %w", err)
 	}
+	clientClosed := false
 	defer func() {
-		if err := client.Close(); err != nil {
-			slog.Warn("failed to close SMTP client", "error", err)
+		if !clientClosed {
+			if err := client.Close(); err != nil {
+				slog.Warn("failed to close SMTP client", "error", err)
+			}
 		}
 	}()
 
@@ -1283,7 +1356,12 @@ func (ml *Mailer) TestConnection() error {
 		}
 	}
 
-	return client.Quit()
+	if err := client.Quit(); err != nil {
+		return err
+	}
+	clientClosed = true
+	ml.transportAvailable.Store(true)
+	return nil
 }
 
 var detectSMTP = DetectSMTP

@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Aktualizacja przygotowana - {app_name}",
         "body": "AKTUALIZACJA PRZYGOTOWANA\n\nOd: {app_name} ({fqdn})\nCzas: {timestamp}\n\nAktualizacja {version} została zweryfikowana i przygotowana do instalacji.\n\nUruchom ponownie usługę, aby zastosować aktualizację.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Serwer przechodzi w tryb konserwacji - {app_name}",
+        "body": "SERWER PRZECHODZI W TRYB KONSERWACJI\n\nOd: {app_name} ({fqdn})\nCzas: {timestamp}\n\nSerwer przeszedł w tryb konserwacji.\n\nPrzyczyna: {reason}\nOd: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Osiągnięto limit samonaprawy - {app_name}",
+        "body": "OSIĄGNIĘTO LIMIT SAMONAPRAWY\n\nOd: {app_name} ({fqdn})\nCzas: {timestamp}\n\nAutomatyczne odzyskiwanie osiągnęło skonfigurowany limit prób.\n\nPrzyczyna: {reason}\nNieudane próby: {attempts}\nKonserwacja od: {since}\n\nWymagane jest działanie operatora. Usuń przyczynę i uruchom usługę ponownie.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

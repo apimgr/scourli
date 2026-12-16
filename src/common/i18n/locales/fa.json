@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "به‌روزرسانی آماده شد - {app_name}",
         "body": "به‌روزرسانی آماده شد\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nبه‌روزرسانی {version} تأیید و برای نصب آماده شده است.\n\nبرای اعمال به‌روزرسانی، سرویس را دوباره راه‌اندازی کنید.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "سرور وارد حالت نگهداری شد - {app_name}",
+        "body": "سرور وارد حالت نگهداری شد\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nسرور وارد حالت نگهداری شده است.\n\nدلیل: {reason}\nاز زمان: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "حد تلاش‌های بازیابی خودکار به پایان رسید - {app_name}",
+        "body": "حد تلاش‌های بازیابی خودکار به پایان رسید\n\nاز: {app_name} ({fqdn})\nزمان: {timestamp}\n\nبازیابی خودکار به حد تلاش‌های پیکربندی‌شده رسید.\n\nدلیل: {reason}\nتلاش‌های ناموفق: {attempts}\nنگهداری از: {since}\n\nاقدام اپراتور لازم است. علت را برطرف و سرویس را دوباره راه‌اندازی کنید.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

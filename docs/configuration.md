@@ -800,8 +800,9 @@ An invalid SMTP port value produces one warning and falls back to port `587`.
 Email template overrides live in `{config_dir}/template/email/{template}.txt`.
 Each file uses a `Subject:` line, a line containing `---`, and a plain-text body;
 the server reads overrides at send time and falls back to its embedded default
-when an override is missing or invalid. Delete an override to restore the
-default. Run `search --maintenance email test --dry-run` to preview and validate
+when an override is missing. Invalid overrides are rejected and the embedded
+default remains in use. Delete an override to restore the default. Run
+`search --maintenance email test --dry-run` to preview and validate
 all templates without sending, or `search --maintenance email test` to send a
 test message when SMTP is available. The `security_report_ack` template is the
 researcher receipt acknowledgment; it exposes only the application name, the

@@ -1936,13 +1936,26 @@ func (s *Server) reportSchemaRecoveryExhaustion(retry *database.SchemaRetry) {
 	}
 	attempts := retry.Attempts()
 	reason := s.maintenanceReason()
+	adminEmailConfigured := s.config != nil && strings.TrimSpace(s.config.Server.Contact.Admin.Email) != ""
+	details := map[string]interface{}{"reason": reason, "attempts": attempts}
+	if !adminEmailConfigured {
+		details["notification"] = "not_sent"
+		details["notification_reason"] = "contact.admin.email is not configured"
+		slog.Error("self-healing exhaustion email not sent: contact.admin.email is not configured")
+	}
 	if audit := s.logManager.Audit(); audit != nil {
-		audit.LogEvent(logging.AuditActionSelfHealingExhausted, logging.AuditCategorySystem, logging.AuditSeverityError, logging.AuditActor{Type: "system", Username: "system"}, nil, "failed", map[string]interface{}{"reason": reason, "attempts": attempts}, reason)
+		audit.LogEvent(logging.AuditActionSelfHealingExhausted, logging.AuditCategorySystem, logging.AuditSeverityError, logging.AuditActor{Type: "system", Username: "system"}, nil, "failed", details, reason)
+	}
+	if !adminEmailConfigured {
+		return
 	}
 	if mailer := s.currentMailer(); mailer != nil {
-		problem := fmt.Errorf("automatic database recovery exhausted after %d attempts; operator action is required", attempts)
-		if err := mailer.SendDatabaseError(problem, time.Now().UTC()); err != nil {
-			slog.Error("database recovery exhaustion notification failed", "err", err)
+		if err := mailer.SendSelfHealingExhausted(reason, attempts, s.maintenanceStartedAt()); err != nil {
+			if errors.Is(err, email.ErrAdminEmailNotConfigured) {
+				slog.Error("self-healing exhaustion email not sent: contact.admin.email is not configured")
+				return
+			}
+			slog.Error("self-healing exhaustion notification failed", "err", err)
 		}
 	}
 }

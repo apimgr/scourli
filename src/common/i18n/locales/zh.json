@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "更新已暂存 - {app_name}",
         "body": "更新已暂存\n\n发件方：{app_name} ({fqdn})\n时间：{timestamp}\n\n更新 {version} 已验证并准备安装。\n\n重新启动服务即可应用更新。\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "服务器进入维护模式 - {app_name}",
+        "body": "服务器已进入维护模式\n\n发件方：{app_name}（{fqdn}）\n时间：{timestamp}\n\n服务器已进入维护模式。\n\n原因：{reason}\n开始时间：{since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "自动恢复已达到上限 - {app_name}",
+        "body": "自动恢复已达到上限\n\n发件方：{app_name}（{fqdn}）\n时间：{timestamp}\n\n自动恢复已达到配置的尝试次数上限。\n\n原因：{reason}\n失败尝试次数：{attempts}\n维护开始时间：{since}\n\n需要管理员采取操作。请排除原因并重启服务。\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

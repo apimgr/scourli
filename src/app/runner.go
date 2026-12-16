@@ -2814,7 +2814,9 @@ func runUpdate(subCmd string) {
 		// Operator Notifications matrix ("Update installed | INFO | ✓ |
 		// Important change record"): notify admins on successful self-update.
 		if cfg, cfgErr := config.LoadServerConfigFromFile(config.GetConfigPath()); cfgErr == nil {
-			if mailer, ok := email.NewMailerFromConfig(cfg); ok {
+			if mailer, configured, bootstrapErr := email.BootstrapMailer(cfg); bootstrapErr != nil {
+				slog.Error("failed to verify SMTP before update installed notification", "err", bootstrapErr)
+			} else if configured && mailer != nil {
 				if sendErr := mailer.SendUpdateInstalled(config.Version, info.LatestVersion); sendErr != nil {
 					slog.Error("failed to send update installed notification email", "err", sendErr)
 				}

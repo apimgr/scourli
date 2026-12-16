@@ -404,8 +404,12 @@ func sendSecurityStatusNotice(cfg *config.ServerConfig, db *database.DB, table, 
 	if json.Unmarshal(plain, &contact) != nil || contact.Email == "" {
 		return
 	}
-	mailer, ok := email.NewMailerFromConfig(cfg)
-	if !ok {
+	mailer, configured, bootstrapErr := email.BootstrapMailer(cfg)
+	if bootstrapErr != nil {
+		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.security.status_notice_failed", "error", bootstrapErr))
+		return
+	}
+	if !configured || mailer == nil {
 		return
 	}
 	if err := mailer.SendSecurityReportStatusLocalized(contact.Email, id, newStatus, language); err != nil {

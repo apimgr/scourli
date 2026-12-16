@@ -228,53 +228,61 @@ func TestContactDeliveryUsesConfiguredFromAndOneEmail(t *testing.T) {
 	}
 	result := make(chan smtpResult, 1)
 	go func() {
-		var captured smtpResult
-		conn, acceptErr := listener.Accept()
-		if acceptErr != nil {
-			result <- captured
-			return
-		}
-		defer conn.Close()
-		reader := bufio.NewReader(conn)
-		_, _ = fmt.Fprint(conn, "220 test SMTP\r\n")
-		inData := false
 		for {
-			line, readErr := reader.ReadString('\n')
-			if readErr != nil {
-				break
+			conn, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				result <- smtpResult{}
+				return
 			}
-			line = strings.TrimRight(line, "\r\n")
-			if inData {
-				if line == "." {
-					inData = false
-					captured.messages++
-					_, _ = fmt.Fprint(conn, "250 queued\r\n")
-				} else {
-					captured.data += line + "\n"
+			var captured smtpResult
+			reader := bufio.NewReader(conn)
+			_, _ = fmt.Fprint(conn, "220 test SMTP\r\n")
+			inData := false
+			for {
+				line, readErr := reader.ReadString('\n')
+				if readErr != nil {
+					break
 				}
-				continue
+				line = strings.TrimRight(line, "\r\n")
+				if inData {
+					if line == "." {
+						inData = false
+						captured.messages++
+						_, _ = fmt.Fprint(conn, "250 queued\r\n")
+					} else {
+						captured.data += line + "\n"
+					}
+					continue
+				}
+				switch {
+				case strings.HasPrefix(strings.ToUpper(line), "EHLO"), strings.HasPrefix(strings.ToUpper(line), "HELO"):
+					_, _ = fmt.Fprint(conn, "250-test\r\n250 OK\r\n")
+				case strings.HasPrefix(strings.ToUpper(line), "MAIL FROM:"):
+					captured.from = line
+					_, _ = fmt.Fprint(conn, "250 sender ok\r\n")
+				case strings.HasPrefix(strings.ToUpper(line), "RCPT TO:"):
+					captured.recipients++
+					_, _ = fmt.Fprint(conn, "250 recipient ok\r\n")
+				case strings.EqualFold(line, "DATA"):
+					inData = true
+					_, _ = fmt.Fprint(conn, "354 send data\r\n")
+				case strings.EqualFold(line, "QUIT"):
+					_, _ = fmt.Fprint(conn, "221 bye\r\n")
+					_ = conn.Close()
+					if captured.messages > 0 {
+						result <- captured
+						return
+					}
+				default:
+					_, _ = fmt.Fprint(conn, "250 OK\r\n")
+				}
 			}
-			switch {
-			case strings.HasPrefix(strings.ToUpper(line), "EHLO"), strings.HasPrefix(strings.ToUpper(line), "HELO"):
-				_, _ = fmt.Fprint(conn, "250-test\r\n250 OK\r\n")
-			case strings.HasPrefix(strings.ToUpper(line), "MAIL FROM:"):
-				captured.from = line
-				_, _ = fmt.Fprint(conn, "250 sender ok\r\n")
-			case strings.HasPrefix(strings.ToUpper(line), "RCPT TO:"):
-				captured.recipients++
-				_, _ = fmt.Fprint(conn, "250 recipient ok\r\n")
-			case strings.EqualFold(line, "DATA"):
-				inData = true
-				_, _ = fmt.Fprint(conn, "354 send data\r\n")
-			case strings.EqualFold(line, "QUIT"):
-				_, _ = fmt.Fprint(conn, "221 bye\r\n")
+			_ = conn.Close()
+			if captured.messages > 0 {
 				result <- captured
 				return
-			default:
-				_, _ = fmt.Fprint(conn, "250 OK\r\n")
 			}
 		}
-		result <- captured
 	}()
 
 	s := newTestServer(t)
@@ -288,6 +296,9 @@ func TestContactDeliveryUsesConfiguredFromAndOneEmail(t *testing.T) {
 		SMTP:    email.SMTPConfig{Host: "127.0.0.1", Port: port, TLS: "none"},
 		From:    email.FromConfig{Name: "Search Sender", Email: "sender@example.test"},
 	})
+	if err := s.mailer.TestConnection(); err != nil {
+		t.Fatalf("SMTP startup handshake: %v", err)
+	}
 	if err := s.SubmitContact(context.Background(), api.ContactMessage{
 		Name: "Alice", Email: "alice@example.net", Subject: "Question", Message: "Plain text body",
 	}); err != nil {

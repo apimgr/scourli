@@ -2584,6 +2584,14 @@
       "update_staged": {
         "subject": "Update bereitgestellt - {app_name}",
         "body": "UPDATE BEREITGESTELLT\n\nVon: {app_name} ({fqdn})\nZeit: {timestamp}\n\nDas Update {version} wurde geprüft und zur Installation bereitgestellt.\n\nStarten Sie den Dienst neu, um das Update anzuwenden.\n\n--\n{app_name}\n{app_url}"
+      },
+      "maintenance_entered": {
+        "subject": "Server im Wartungsmodus - {app_name}",
+        "body": "SERVER IM WARTUNGSMODUS\n\nVon: {app_name} ({fqdn})\nZeit: {timestamp}\n\nDer Server hat den Wartungsmodus aktiviert.\n\nGrund: {reason}\nSeit: {since}\n\n--\n{app_name}\n{app_url}"
+      },
+      "self_healing_exhausted": {
+        "subject": "Grenze der Selbstheilung erreicht - {app_name}",
+        "body": "GRENZE DER SELBSTHEILUNG ERREICHT\n\nVon: {app_name} ({fqdn})\nZeit: {timestamp}\n\nDie automatische Wiederherstellung hat die konfigurierte Versuchsgrenze erreicht.\n\nGrund: {reason}\nFehlgeschlagene Versuche: {attempts}\nWartungsbeginn: {since}\n\nEin Eingreifen des Betreibers ist erforderlich. Beheben Sie die Ursache und starten Sie den Dienst neu.\n\n--\n{app_name}\n{app_url}"
       }
     },
     "security_report_status": {

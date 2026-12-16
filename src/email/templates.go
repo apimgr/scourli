@@ -48,6 +48,8 @@ const (
 	TemplateDiskLow              TemplateType = "disk_low"
 	TemplateDatabaseError        TemplateType = "database_error"
 	TemplateDatabaseRecovered    TemplateType = "database_recovered"
+	TemplateMaintenanceEntered   TemplateType = "maintenance_entered"
+	TemplateSelfHealingExhausted TemplateType = "self_healing_exhausted"
 	TemplateMaintenanceRecovered TemplateType = "maintenance_recovered"
 	TemplateUpdateAvailable      TemplateType = "update_available"
 	TemplateUpdateInstalled      TemplateType = "update_installed"
@@ -72,6 +74,8 @@ var AllTemplateTypes = []TemplateType{
 	TemplateDiskLow,
 	TemplateDatabaseError,
 	TemplateDatabaseRecovered,
+	TemplateMaintenanceEntered,
+	TemplateSelfHealingExhausted,
 	TemplateMaintenanceRecovered,
 	TemplateUpdateAvailable,
 	TemplateUpdateInstalled,
@@ -531,6 +535,7 @@ func previewVariableNamesForLocale(lang, siteName, siteURL string) map[string]st
 		"release_date": localizeEmailDate("2026-06-13", lang), "release_notes": previewText("release_notes"),
 		"update_url": siteURL + "/update", "scheduled_at": localizeEmailTimestamp("2026-06-14 02:00:00 UTC", lang),
 		"duration": "30 minutes", "reason": previewText("reason"), "cause": previewText("cause"), "affected_services": "search",
+		"attempts":           "3",
 		"breach_description": previewText("breach_description"), "affected_users": "0", "ip_addresses": "192.168.1.100",
 		"sent_at": localizedformat.FormatTimeInZone(time.Now(), lang, localizedformat.ServerLocation()), "notification_reply_to": "",
 		"onion_url": "", "onion_address": "", "i2p_url": "", "i2p_address": "",
@@ -563,6 +568,8 @@ func GetAllTemplateTypes() []TemplateInfo {
 		{TemplateDiskLow, "Disk Space Low", "Low disk space notification", false},
 		{TemplateDatabaseError, "Database Connection Problem", "Database connection failure notification", false},
 		{TemplateDatabaseRecovered, "Database Recovered", "Remote database recovery and mirror replay summary", false},
+		{TemplateMaintenanceEntered, "Maintenance Started", "Maintenance mode entry notification", false},
+		{TemplateSelfHealingExhausted, "Self-Healing Limit", "Operator action notification when automatic recovery is exhausted", false},
 		{TemplateMaintenanceRecovered, "Server Recovered", "Maintenance recovery notification", false},
 		{TemplateUpdateAvailable, "Update Available", "New version available notification", false},
 		{TemplateUpdateInstalled, "Update Installed", "Self-update completion notification", false},

@@ -2,13 +2,17 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/search/src/database"
 	"github.com/apimgr/search/src/logging"
 )
 
@@ -178,5 +182,68 @@ func TestCompleteMaintenanceRecoveryLogsExitOnceWithCauseAndDuration(t *testing.
 	parsedDuration, err := time.ParseDuration(duration)
 	if err != nil || parsedDuration < 42*time.Second {
 		t.Errorf("maintenance exit duration = %q, want at least 42s (err %v)", duration, err)
+	}
+}
+
+func TestSchemaRecoveryExhaustionRecordsMissingAdminNotification(t *testing.T) {
+	dataDir := newProjectTempDir(t)
+	config.SetDataDirOverride(dataDir)
+	t.Cleanup(func() { config.SetDataDirOverride("") })
+	logDir := filepath.Join(dataDir, "logs")
+	manager := logging.NewManager(logDir)
+	managerClosed := false
+	t.Cleanup(func() {
+		if !managerClosed {
+			if err := manager.Close(); err != nil {
+				t.Errorf("close audit log manager: %v", err)
+			}
+		}
+	})
+
+	var logOutput strings.Builder
+	originalLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logOutput, nil)))
+	t.Cleanup(func() { slog.SetDefault(originalLogger) })
+
+	serverConfig := config.DefaultServerConfig()
+	serverConfig.Server.Contact.Admin.Email = ""
+	server := &Server{config: serverConfig, logManager: manager}
+	retry := database.StartRecoveryRetry(context.Background(), time.Millisecond, 1,
+		func(context.Context) error { return context.DeadlineExceeded }, nil, nil)
+	server.reportSchemaRecoveryExhaustion(retry)
+
+	if !strings.Contains(logOutput.String(), "self-healing exhaustion email not sent: contact.admin.email is not configured") {
+		t.Fatalf("missing administrator email was not logged: %s", logOutput.String())
+	}
+	if err := manager.Close(); err != nil {
+		t.Fatalf("flush audit log manager: %v", err)
+	}
+	managerClosed = true
+	file, err := os.Open(filepath.Join(logDir, "audit.log"))
+	if err != nil {
+		t.Fatalf("open audit log: %v", err)
+	}
+	defer file.Close()
+
+	var found bool
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		var entry logging.AuditEntry
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			t.Fatalf("decode audit entry: %v", err)
+		}
+		if entry.Event != logging.AuditActionSelfHealingExhausted {
+			continue
+		}
+		found = true
+		if got := entry.Details["notification_reason"]; got != "contact.admin.email is not configured" {
+			t.Errorf("notification reason = %v, want missing contact.admin.email", got)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatalf("read audit log: %v", err)
+	}
+	if !found {
+		t.Fatal("self-healing exhaustion audit event was not recorded")
 	}
 }
