@@ -30,7 +30,7 @@ func TestRenderResponsiveLayouts(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Render(b, Options{Width: tt.width, TTY: true, Emoji: true, Plain: tt.name == "plain"})
+			got := Render(b, BannerRenderOptions{Width: tt.width, TTY: true, Emoji: true, Plain: tt.name == "plain"})
 			if !strings.Contains(got, tt.want) {
 				t.Fatalf("Render() does not contain %q: %s", tt.want, got)
 			}
@@ -43,7 +43,7 @@ func TestRenderResponsiveLayouts(t *testing.T) {
 
 func TestRenderNeverWrapsAdminToken(t *testing.T) {
 	token := "token: " + strings.Repeat("x", 96) + " (shown once)"
-	got := Render(Banner{Lines: []Line{{Plain: token, NoWrap: true}}}, Options{Width: 80, TTY: true, Emoji: true})
+	got := Render(Banner{Lines: []Line{{Plain: token, NoWrap: true}}}, BannerRenderOptions{Width: 80, TTY: true, Emoji: true})
 	if strings.Count(got, token) != 1 {
 		t.Fatalf("token line was split or lost: %s", got)
 	}
@@ -54,7 +54,7 @@ func TestRenderNeverWrapsAdminToken(t *testing.T) {
 
 func TestRenderPlainWrapsLongURLWithoutCutting(t *testing.T) {
 	url := "https://example.test/" + strings.Repeat("long-path/", 10)
-	got := Render(Banner{Lines: []Line{{Plain: url}}}, Options{Width: 32, Plain: true})
+	got := Render(Banner{Lines: []Line{{Plain: url}}}, BannerRenderOptions{Width: 32, Plain: true})
 	if strings.Join(strings.Fields(got), "") != url {
 		t.Fatalf("wrapped URL changed: %s", got)
 	}

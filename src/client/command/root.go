@@ -381,7 +381,7 @@ func printClientStartupBanner() []string {
 		localizedCLITextf("{binary}: {version}", "binary", getBinaryName(), "version", Version),
 		localizedCLITextf("Server: {address}", "address", apiClient.BaseURL),
 	}
-	banner.Print(banner.Banner{Lines: []banner.Line{
+	banner.PrintStartupBanner(banner.Banner{Lines: []banner.Line{
 		{Icon: "🚀", Plain: lines[0]},
 		{Icon: "📡", Plain: lines[1]},
 	}})

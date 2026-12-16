@@ -63,7 +63,7 @@ func writeBanner(destination io.Writer, info *BannerInfo) error {
 	termDumb := os.Getenv("TERM") == "dumb"
 	emoji := display.IsEmojiOutputEnabled()
 	plain := !tty || os.Getenv("NO_COLOR") != "" || termDumb || !emoji
-	options := banner.Options{
+	options := banner.BannerRenderOptions{
 		Width: width, TTY: tty, Plain: plain, Color: display.IsColorOutputEnabled(),
 		Emoji: emoji, TermDumb: termDumb,
 	}
@@ -348,7 +348,7 @@ func visibleLength(value string) int {
 func renderBannerVariant(info *BannerInfo, width int, plain bool) {
 	tty := term.IsTerminal(int(os.Stdout.Fd()))
 	emoji := !plain && display.IsEmojiOutputEnabled()
-	output := banner.Render(serverBanner(info), banner.Options{
+	output := banner.Render(serverBanner(info), banner.BannerRenderOptions{
 		Width: width, TTY: tty, Plain: plain || !tty, Emoji: emoji,
 		Color: display.IsColorOutputEnabled(), TermDumb: os.Getenv("TERM") == "dumb",
 	})

@@ -32,8 +32,8 @@ type Banner struct {
 	After   []string
 }
 
-// Options controls terminal capabilities for Render.
-type Options struct {
+// BannerRenderOptions controls terminal capabilities for Render.
+type BannerRenderOptions struct {
 	Width    int
 	TTY      bool
 	Plain    bool
@@ -43,7 +43,7 @@ type Options struct {
 }
 
 // Render returns one complete banner write, including its final newline.
-func Render(b Banner, options Options) string {
+func Render(b Banner, options BannerRenderOptions) string {
 	if options.Width < 1 {
 		options.Width = 80
 	}
@@ -111,7 +111,7 @@ func Render(b Banner, options Options) string {
 }
 
 // Write renders the banner and writes it once to destination.
-func Write(destination io.Writer, b Banner, options Options) error {
+func Write(destination io.Writer, b Banner, options BannerRenderOptions) error {
 	output := Render(b, options)
 	var err error
 	logging.WithConsoleOutputLock(func() {
@@ -120,12 +120,12 @@ func Write(destination io.Writer, b Banner, options Options) error {
 	return err
 }
 
-// Print writes a banner to stdout using the current terminal state.
-func Print(b Banner) {
+// PrintStartupBanner writes a banner to stdout using the current terminal state.
+func PrintStartupBanner(b Banner) {
 	size := terminal.GetSize()
 	termDumb := os.Getenv("TERM") == "dumb"
 	tty := terminal.IsTerminal()
-	options := Options{
+	options := BannerRenderOptions{
 		Width: size.Cols, TTY: tty, TermDumb: termDumb,
 		Plain: !tty || os.Getenv("NO_COLOR") != "" || termDumb || !display.IsEmojiOutputEnabled(),
 		Color: display.IsColorOutputEnabled(), Emoji: display.IsEmojiOutputEnabled(),

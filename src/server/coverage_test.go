@@ -136,7 +136,7 @@ func TestColorNoColor(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	display.InitOutput("off")
 	t.Cleanup(func() { display.InitOutput("auto") })
-	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.Options{Width: 80, TTY: true, Emoji: true, Color: display.IsColorOutputEnabled()})
+	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.BannerRenderOptions{Width: 80, TTY: true, Emoji: true, Color: display.IsColorOutputEnabled()})
 	if strings.Contains(got, "\033") {
 		t.Errorf("banner renderer kept ANSI code with color disabled: %q", got)
 	}
@@ -150,7 +150,7 @@ func TestColorEnabled(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	display.InitOutput("on")
 	t.Cleanup(func() { display.InitOutput("auto") })
-	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.Options{Width: 80, TTY: true, Emoji: true, Color: true})
+	got := banner.Render(serverBanner(&BannerInfo{AppName: "hello"}), banner.BannerRenderOptions{Width: 80, TTY: true, Emoji: true, Color: true})
 	if !strings.Contains(got, "\033") {
 		t.Errorf("banner render = %q, want ANSI color", got)
 	}
