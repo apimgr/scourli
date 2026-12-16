@@ -249,7 +249,7 @@ func TestIsValidBranch(t *testing.T) {
 func TestMatchesBranchIsCumulative(t *testing.T) {
 	stable := Release{TagName: "v1.2.3", Prerelease: false}
 	textRelease := Release{TagName: "release", Prerelease: false}
-	beta := Release{TagName: "v1.3.0-beta", Prerelease: true}
+	beta := Release{TagName: "20251205143022-beta", Prerelease: true}
 	devel := Release{TagName: DevelTag, Prerelease: true}
 	otherPre := Release{TagName: "v2.0.0-rc1", Prerelease: true}
 
@@ -282,14 +282,14 @@ func TestMatchesBranchIsCumulative(t *testing.T) {
 }
 
 func TestIsSemverTag(t *testing.T) {
-	semver := []string{"1.0.0", "v1.0.0", "v10.20.30", "v1.2.3-beta", "1.2.3-rc1+build.4"}
+	semver := []string{"1.0.0", "v1.0.0", "v10.20.30"}
 	for _, tag := range semver {
 		if !isSemverTag(tag) {
 			t.Errorf("isSemverTag(%q) = false, want true", tag)
 		}
 	}
 
-	nonSemver := []string{"devel", "daily", "", "beta", "v1.2", "latest", "v1.2.3-"}
+	nonSemver := []string{"devel", "daily", "", "beta", "v1.2", "latest", "v1.2.3-", "v1.2.3-beta", "1.2.3+build", "v01.2.3"}
 	for _, tag := range nonSemver {
 		if isSemverTag(tag) {
 			t.Errorf("isSemverTag(%q) = true, want false", tag)
@@ -343,6 +343,46 @@ func TestIsNewerReleaseUsesBuildEpochForRollingTags(t *testing.T) {
 	m.buildEpoch = 0
 	if m.isNewerRelease(newer) {
 		t.Error("isNewerRelease(devel) with no build epoch = true, want false")
+	}
+}
+
+func TestIsNewerReleaseUsesChannelSpecificOrdering(t *testing.T) {
+	m := newTestManager(t, "20251205143022-beta")
+	tests := []struct {
+		name    string
+		release Release
+		current string
+		epoch   int64
+		want    bool
+	}{
+		{name: "newer beta timestamp", release: Release{TagName: "20251206143022-beta"}, current: "20251205143022-beta", want: true},
+		{name: "older beta timestamp", release: Release{TagName: "20251204143022-beta"}, current: "20251205143022-beta", want: false},
+		{name: "devel beyond one hour", release: Release{TagName: DevelTag, PublishedAt: time.Unix(10000, 0)}, current: DevelTag, epoch: 10000 - int64(time.Hour.Seconds()) - 1, want: true},
+		{name: "devel exactly one hour", release: Release{TagName: DevelTag, PublishedAt: time.Unix(10000, 0)}, current: DevelTag, epoch: 10000 - int64(time.Hour.Seconds()), want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m.currentVersion = tt.current
+			m.buildEpoch = tt.epoch
+			if got := m.isNewerRelease(tt.release); got != tt.want {
+				t.Errorf("isNewerRelease(%q) = %v, want %v", tt.release.TagName, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCrossFormatUpdateUsesCurrentReleasePublicationTime(t *testing.T) {
+	candidatePublished := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	currentPublished := candidatePublished.Add(2 * time.Hour)
+	manager := newTestManager(t, "v1.2.3")
+	manager.buildEpoch = candidatePublished.Add(-24 * time.Hour).Unix()
+	candidate := Release{TagName: "20261215130000-beta", PublishedAt: candidatePublished}
+	current := &Release{TagName: "v1.2.3", PublishedAt: currentPublished}
+	if manager.isNewerReleaseAgainst(candidate, current) {
+		t.Fatal("candidate newer than build epoch was accepted despite being older than the current release publication")
+	}
+	if !manager.isNewerReleaseAgainst(candidate, nil) {
+		t.Fatal("candidate was not compared with build epoch when current release metadata was unavailable")
 	}
 }
 
@@ -458,34 +498,6 @@ func TestFindChecksumURL(t *testing.T) {
 	}
 }
 
-func TestParseVersion(t *testing.T) {
-	tests := []struct {
-		version string
-		want    []int
-	}{
-		{"1.2.3", []int{1, 2, 3}},
-		{"v1.2.3", []int{1, 2, 3}},
-		{"0.0.1", []int{0, 0, 1}},
-		{"10.20.30", []int{10, 20, 30}},
-		{"1.2.3-4", []int{1, 2, 3, 4}},
-		{"1_2_3", []int{1, 2, 3}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.version, func(t *testing.T) {
-			got := parseVersion(tt.version)
-			if len(got) != len(tt.want) {
-				t.Fatalf("parseVersion(%q) = %v, want %v", tt.version, got, tt.want)
-			}
-			for i := range got {
-				if got[i] != tt.want[i] {
-					t.Errorf("parseVersion(%q)[%d] = %d, want %d", tt.version, i, got[i], tt.want[i])
-				}
-			}
-		})
-	}
-}
-
 func TestCompareVersions(t *testing.T) {
 	tests := []struct {
 		v1   string
@@ -499,6 +511,8 @@ func TestCompareVersions(t *testing.T) {
 		{"1.10.0", "1.9.0", 1},
 		{"1.0.0", "1.0.0.1", -1},
 		{"1.0.0.1", "1.0.0", 1},
+		{"999999999999999999999999999999.0.0", "999999999999999999999999999998.0.0", 1},
+		{"999999999999999999999999999998.0.0", "999999999999999999999999999999.0.0", -1},
 	}
 
 	for _, tt := range tests {

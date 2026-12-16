@@ -38,6 +38,7 @@ Single self-contained binary. Runs with zero configuration on first start. No ad
 - Multi-Category Search: Web, images, videos, news, maps, files, music, science, IT, and social
 - Built-in SSL: Let's Encrypt integration for automatic HTTPS
 - Monitoring: Prometheus metrics and health endpoints
+- Server Updates: Operators can select stable, beta, or devel channels; scheduled automatic installation is opt-in
 - Container Ready: Docker and Docker Compose support
 - GeoIP: Country detection and blocking capabilities
 - Email Notifications: SMTP-verified alerts for important events, including administrator-only maintenance and recovery notices

@@ -308,6 +308,14 @@ manager when a service is present; a standalone process re-executes itself.
 Update checks are unprivileged. Installing requires write access to the binary;
 run system installs with the appropriate elevated account.
 
+The stable channel accepts `vMAJOR.MINOR.PATCH` releases and selects the highest
+SemVer version. Beta releases use `YYYYMMDDHHMMSS-beta` tags. The beta channel
+compares the highest stable release with the newest beta release by GitHub
+publication time, with stable winning an exact tie. The devel channel selects
+the newest published candidate across devel, beta, and stable releases. The
+scheduled `update_check` task applies `update.defer_days` to stable and beta
+releases; manual checks bypass that delay, and devel ignores it.
+
 ### Tor Management
 
 Tor is managed by the server over its loopback-only control endpoint:

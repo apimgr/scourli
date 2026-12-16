@@ -216,6 +216,10 @@ This inventory records the search, alert, and project-specific preferences pages
 
 - The `search-cli` client checks its configured server for a compatible release and can install a checksum-verified update on request.
 
+#### Server self-updates
+
+- Operators can check for server updates and choose the stable, beta, or rolling devel channel from the server CLI. Scheduled checks notify by default; automatic installation is opt-in. The scheduled defer window applies only to stable and beta releases, while manual checks bypass it.
+
 #### Operator email notifications
 
 - Email remains unavailable until the configured or autodetected SMTP relay completes its runtime handshake. Embedded notification templates can be overridden from the configuration directory.

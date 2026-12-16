@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -199,8 +198,9 @@ func (m *Manager) check(branch string, cutoff time.Time) (*UpdateInfo, error) {
 		Branch:         branch,
 	}
 
-	// Consider candidates newest-first; the first release that both belongs to
-	// the channel and is newer than the running build is the one to install
+	// Channel rules select the release before comparing it with the running
+	// build: stable uses SemVer, beta compares its best stable and beta
+	// candidates by publication time, and devel uses publication time directly.
 	candidates := make([]*Release, 0, len(releases))
 	for i := range releases {
 		r := &releases[i]
@@ -212,19 +212,9 @@ func (m *Manager) check(branch string, cutoff time.Time) (*UpdateInfo, error) {
 		}
 		candidates = append(candidates, r)
 	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		return candidates[i].PublishedAt.After(candidates[j].PublishedAt)
-	})
+	latest := selectReleaseCandidate(candidates, branch)
 
-	var latest *Release
-	for _, r := range candidates {
-		if m.isNewerRelease(*r) {
-			latest = r
-			break
-		}
-	}
-
-	if latest == nil {
+	if latest == nil || !m.isNewerReleaseAgainst(*latest, matchingRunningRelease(releases, m.currentVersion)) {
 		return info, nil
 	}
 
@@ -246,6 +236,57 @@ func (m *Manager) check(branch string, cutoff time.Time) (*UpdateInfo, error) {
 	return info, nil
 }
 
+func selectReleaseCandidate(candidates []*Release, branch string) *Release {
+	if branch == BranchStable {
+		var latest *Release
+		for _, candidate := range candidates {
+			if latest == nil || compareVersions(candidate.TagName, latest.TagName) > 0 {
+				latest = candidate
+			}
+		}
+		return latest
+	}
+
+	if branch == BranchBeta {
+		var stable, beta *Release
+		for _, candidate := range candidates {
+			if isSemverTag(candidate.TagName) {
+				if stable == nil || compareVersions(candidate.TagName, stable.TagName) > 0 {
+					stable = candidate
+				}
+				continue
+			}
+			candidateTime, valid := parseBetaTag(candidate.TagName)
+			if !valid {
+				continue
+			}
+			if beta == nil {
+				beta = candidate
+				continue
+			}
+			betaTime, _ := parseBetaTag(beta.TagName)
+			if candidateTime.After(betaTime) {
+				beta = candidate
+			}
+		}
+		if stable == nil {
+			return beta
+		}
+		if beta == nil || !beta.PublishedAt.After(stable.PublishedAt) {
+			return stable
+		}
+		return beta
+	}
+
+	var latest *Release
+	for _, candidate := range candidates {
+		if latest == nil || candidate.PublishedAt.After(latest.PublishedAt) {
+			latest = candidate
+		}
+	}
+	return latest
+}
+
 // matchesBranch implements the cumulative channel rule from AI.md PART 22:
 // each channel also accepts every release from all more-stable channels.
 func matchesBranch(r Release, branch string) bool {
@@ -253,9 +294,9 @@ func matchesBranch(r Release, branch string) bool {
 	// Stable releases match every channel, while arbitrary non-prerelease tags
 	// do not silently enter the cumulative channel set.
 	if !r.Prerelease {
-		return isSemverTag(r.TagName)
+		return strictStableTagPattern.MatchString(r.TagName)
 	}
-	isBeta := strings.HasSuffix(r.TagName, "-beta")
+	_, isBeta := parseBetaTag(r.TagName)
 	// The devel channel is a single rolling release: tag "devel", rebuilt nightly.
 	isDevel := r.TagName == DevelTag
 	switch branch {
@@ -268,35 +309,78 @@ func matchesBranch(r Release, branch string) bool {
 	}
 }
 
-// isNewerRelease reports whether r is newer than the running build.
-// Semver tags are compared numerically. The rolling "devel" tag and any other
-// non-semver tag (timestamped beta builds) carry no comparable version, so
-// they are compared against the embedded build epoch instead.
+// isNewerRelease reports whether r is newer than the running build. Stable
+// and beta tags compare within their own formats; cross-format tags compare
+// release publication times or fall back to the embedded build epoch.
 func (m *Manager) isNewerRelease(r Release) bool {
-	if strings.EqualFold(r.TagName, m.currentVersion) ||
-		strings.EqualFold(strings.TrimPrefix(r.TagName, "v"), strings.TrimPrefix(m.currentVersion, "v")) {
-		return false
-	}
+	return m.isNewerReleaseAgainst(r, nil)
+}
+
+func (m *Manager) isNewerReleaseAgainst(r Release, current *Release) bool {
 	if isSemverTag(r.TagName) && isSemverTag(m.currentVersion) {
 		return compareVersions(strings.TrimPrefix(r.TagName, "v"), strings.TrimPrefix(m.currentVersion, "v")) > 0
 	}
-	// A rolling or timestamped build is newer when it was published after this
-	// binary was compiled; without a build epoch nothing can be proven newer
+	if candidateTime, ok := parseBetaTag(r.TagName); ok {
+		if currentTime, currentOK := parseBetaTag(m.currentVersion); currentOK {
+			return candidateTime.After(currentTime)
+		}
+	}
+	if current != nil {
+		minimumAge := time.Duration(0)
+		if r.TagName == DevelTag {
+			minimumAge = time.Hour
+		}
+		return r.PublishedAt.After(current.PublishedAt.Add(minimumAge))
+	}
+	// Cross-format candidates use the running release publication time when
+	// available; otherwise they fall back to the embedded build epoch.
 	if m.buildEpoch <= 0 {
 		return false
+	}
+	if r.TagName == DevelTag {
+		return r.PublishedAt.After(time.Unix(m.buildEpoch, 0).Add(time.Hour))
 	}
 	return r.PublishedAt.Unix() > m.buildEpoch
 }
 
-// isSemverTag reports whether tag looks like MAJOR.MINOR.PATCH with an
-// optional leading "v"
+func matchingRunningRelease(releases []Release, currentVersion string) *Release {
+	for i := range releases {
+		release := &releases[i]
+		if release.Draft {
+			continue
+		}
+		if isSemverTag(currentVersion) && isSemverTag(release.TagName) &&
+			compareVersions(strings.TrimPrefix(currentVersion, "v"), strings.TrimPrefix(release.TagName, "v")) == 0 {
+			return release
+		}
+		if _, ok := parseBetaTag(currentVersion); ok && release.TagName == currentVersion {
+			return release
+		}
+	}
+	return nil
+}
+
+// isSemverTag reports whether tag is strict MAJOR.MINOR.PATCH, optionally
+// prefixed with "v" for a running version.
 func isSemverTag(tag string) bool {
 	return semverPattern.MatchString(strings.TrimSpace(tag))
 }
 
-// semverPattern matches a MAJOR.MINOR.PATCH tag with an optional "v" prefix
-// and optional prerelease/build metadata.
-var semverPattern = regexp.MustCompile(`^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
+// semverPattern accepts strict MAJOR.MINOR.PATCH components without leading
+// zeroes, prerelease labels, or build metadata.
+var semverPattern = regexp.MustCompile(`^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+
+var strictStableTagPattern = regexp.MustCompile(`^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+var betaTagPattern = regexp.MustCompile(`^\d{14}-beta$`)
+
+func parseBetaTag(tag string) (time.Time, bool) {
+	if !betaTagPattern.MatchString(tag) {
+		return time.Time{}, false
+	}
+	timestamp := strings.TrimSuffix(tag, "-beta")
+	parsed, err := time.Parse("20060102150405", timestamp)
+	return parsed, err == nil && parsed.Year() > 0
+}
 
 // findChecksumURL returns the download URL of a checksums file in the release assets.
 func (m *Manager) findChecksumURL(assets []Asset) string {
@@ -602,9 +686,9 @@ func newStagedChecksumClient() *http.Client {
 	})
 }
 
-func fetchReleaseChecksum(version, assetName string, client *http.Client) (string, error) {
-	if filepath.Base(version) != version || strings.TrimSpace(version) == "" || assetName == "" {
-		return "", fmt.Errorf("invalid staged release identity")
+func fetchOfficialRelease(version string, client *http.Client) (*Release, error) {
+	if filepath.Base(version) != version || strings.TrimSpace(version) == "" {
+		return nil, fmt.Errorf("invalid release identity")
 	}
 	if client == nil {
 		client = newStagedChecksumClient()
@@ -612,26 +696,47 @@ func fetchReleaseChecksum(version, assetName string, client *http.Client) (strin
 	apiURL := strings.TrimSuffix(ReleasesURL, "/") + "/tags/" + url.PathEscape(version)
 	request, err := http.NewRequest(http.MethodGet, apiURL, nil)
 	if err != nil {
-		return "", fmt.Errorf("create release lookup request: %w", err)
+		return nil, fmt.Errorf("create release lookup request: %w", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("User-Agent", "Search/update-checksum")
 	response, err := client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("fetch official release metadata: %w", err)
+		return nil, fmt.Errorf("fetch official release metadata: %w", err)
+	}
+	if response.StatusCode == http.StatusNotFound {
+		closeErr := response.Body.Close()
+		if closeErr != nil {
+			return nil, fmt.Errorf("close missing official release response: %w", closeErr)
+		}
+		return nil, nil
 	}
 	if response.StatusCode != http.StatusOK {
 		closeErr := response.Body.Close()
-		return "", errors.Join(fmt.Errorf("official release lookup returned %d", response.StatusCode), closeErr)
+		return nil, errors.Join(fmt.Errorf("official release lookup returned %d", response.StatusCode), closeErr)
 	}
 	var release Release
 	decodeErr := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&release)
 	closeErr := response.Body.Close()
 	if err := errors.Join(decodeErr, closeErr); err != nil {
-		return "", fmt.Errorf("read official release metadata: %w", err)
+		return nil, fmt.Errorf("read official release metadata: %w", err)
 	}
 	if release.TagName != version || release.Draft {
-		return "", fmt.Errorf("official release metadata does not match staged version %q", version)
+		return nil, fmt.Errorf("official release metadata does not match version %q", version)
+	}
+	return &release, nil
+}
+
+func fetchReleaseChecksum(version, assetName string, client *http.Client) (string, error) {
+	if assetName == "" {
+		return "", fmt.Errorf("invalid staged release identity")
+	}
+	release, err := fetchOfficialRelease(version, client)
+	if err != nil {
+		return "", err
+	}
+	if release == nil {
+		return "", fmt.Errorf("official release %s was not found", version)
 	}
 	checksumURL := (&Manager{}).findChecksumURL(release.Assets)
 	if checksumURL == "" {
@@ -656,7 +761,7 @@ func fetchReleaseChecksum(version, assetName string, client *http.Client) (strin
 		return "", errors.Join(fmt.Errorf("official release checksum asset returned %d", checksumResponse.StatusCode), closeErr)
 	}
 	checksumBody, readErr := io.ReadAll(io.LimitReader(checksumResponse.Body, 1<<20))
-	closeErr = checksumResponse.Body.Close()
+	closeErr := checksumResponse.Body.Close()
 	if err := errors.Join(readErr, closeErr); err != nil {
 		return "", fmt.Errorf("read official release checksums: %w", err)
 	}
@@ -825,7 +930,32 @@ func (m *Manager) ApplyStagedUpdate() (bool, error) {
 		cleanup()
 		return false, &StagedUpdateFailure{Version: metadata.Version, Err: err}
 	}
-	if !m.isNewerRelease(Release{TagName: metadata.Version, PublishedAt: metadata.PublishedAt}) {
+	client := newStagedChecksumClient()
+	candidateRelease, err := fetchOfficialRelease(metadata.Version, client)
+	if err != nil {
+		return failUpdate(err)
+	}
+	if candidateRelease == nil {
+		return failUpdate(fmt.Errorf("official release %s was not found", metadata.Version))
+	}
+	candidate := Release{TagName: candidateRelease.TagName, PublishedAt: candidateRelease.PublishedAt}
+	var currentRelease *Release
+	_, candidateIsBeta := parseBetaTag(candidate.TagName)
+	_, currentIsBeta := parseBetaTag(m.currentVersion)
+	candidateIsStable := strictStableTagPattern.MatchString(candidate.TagName)
+	currentIsStable := strictStableTagPattern.MatchString(m.currentVersion)
+	if candidateIsStable && currentIsBeta || candidateIsBeta && currentIsStable ||
+		candidate.TagName == DevelTag && (currentIsStable || currentIsBeta) {
+		currentReleaseTag := m.currentVersion
+		if isSemverTag(currentReleaseTag) {
+			currentReleaseTag = "v" + strings.TrimPrefix(currentReleaseTag, "v")
+		}
+		currentRelease, err = fetchOfficialRelease(currentReleaseTag, client)
+		if err != nil {
+			return failUpdate(err)
+		}
+	}
+	if !m.isNewerReleaseAgainst(candidate, currentRelease) {
 		return failUpdate(fmt.Errorf("staged update %s is not newer than %s", metadata.Version, m.currentVersion))
 	}
 	if err := verifyStagedBinary(binaryPath, metadata.Version, GetBinaryName(), nil); err != nil {
@@ -979,17 +1109,26 @@ func (m *Manager) ListAvailableVersions() ([]string, error) {
 // compareVersions compares two semantic versions
 // Returns: -1 if v1 < v2, 0 if v1 == v2, 1 if v1 > v2
 func compareVersions(v1, v2 string) int {
-	// Parse versions
-	parts1 := parseVersion(v1)
-	parts2 := parseVersion(v2)
+	parts1 := strings.Split(strings.TrimPrefix(v1, "v"), ".")
+	parts2 := strings.Split(strings.TrimPrefix(v2, "v"), ".")
 
-	// Compare each part
 	for i := 0; i < len(parts1) && i < len(parts2); i++ {
-		if parts1[i] < parts2[i] {
+		part1 := strings.TrimLeft(parts1[i], "0")
+		part2 := strings.TrimLeft(parts2[i], "0")
+		if part1 == "" {
+			part1 = "0"
+		}
+		if part2 == "" {
+			part2 = "0"
+		}
+		if len(part1) < len(part2) {
 			return -1
 		}
-		if parts1[i] > parts2[i] {
+		if len(part1) > len(part2) {
 			return 1
+		}
+		if comparison := strings.Compare(part1, part2); comparison != 0 {
+			return comparison
 		}
 	}
 
@@ -1002,28 +1141,6 @@ func compareVersions(v1, v2 string) int {
 	}
 
 	return 0
-}
-
-// parseVersion parses a version string into numeric parts
-func parseVersion(v string) []int {
-	// Remove any prefix
-	v = strings.TrimPrefix(v, "v")
-
-	// Split by dots, dashes, and other separators
-	parts := strings.FieldsFunc(v, func(r rune) bool {
-		return r == '.' || r == '-' || r == '_'
-	})
-
-	var nums []int
-	for _, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			n = 0
-		}
-		nums = append(nums, n)
-	}
-
-	return nums
 }
 
 // GetCurrentVersion returns the current version

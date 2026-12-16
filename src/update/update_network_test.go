@@ -339,7 +339,7 @@ func TestCheckForUpdatesSkipsDraftsAndPrerelease(t *testing.T) {
 	now := time.Now().UTC()
 	releases := []Release{
 		{TagName: "v2.0.0", Draft: true, Prerelease: false, PublishedAt: now},
-		{TagName: "v1.5.0-beta", Draft: false, Prerelease: true, PublishedAt: now.Add(-time.Hour)},
+		{TagName: "20251205143022-beta", Draft: false, Prerelease: true, PublishedAt: now.Add(-time.Hour)},
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -365,7 +365,7 @@ func TestCheckForUpdatesPrereleaseIncluded(t *testing.T) {
 	now := time.Now().UTC()
 	releases := []Release{
 		{
-			TagName:     "v2.0.0-beta",
+			TagName:     "20251205143022-beta",
 			Draft:       false,
 			Prerelease:  true,
 			PublishedAt: now,
@@ -381,7 +381,7 @@ func TestCheckForUpdatesPrereleaseIncluded(t *testing.T) {
 	restore := patchDefaultTransport(t, server)
 	defer restore()
 
-	m := &Manager{currentVersion: "1.0.0", tempDir: os.TempDir()}
+	m := &Manager{currentVersion: "1.0.0", tempDir: os.TempDir(), buildEpoch: now.Add(-2 * time.Hour).Unix()}
 	info, err := m.CheckForUpdates("beta")
 	if err != nil {
 		t.Fatalf("CheckForUpdates() error = %v", err)
@@ -936,5 +936,40 @@ func TestCheckForUpdatesSelectsLatestByDate(t *testing.T) {
 	}
 	if info.LatestVersion != "v1.3.0" {
 		t.Errorf("LatestVersion = %q, want v1.3.0 (most recently published)", info.LatestVersion)
+	}
+}
+
+func TestCheckForUpdatesBetaComparesBestStableWithNewestBeta(t *testing.T) {
+	now := time.Now().UTC()
+	releases := []Release{
+		{TagName: "v1.9.0", PublishedAt: now, Prerelease: false},
+		{TagName: "v1.10.0", PublishedAt: now.Add(-2 * time.Hour), Prerelease: false},
+		{TagName: "20251216100000-beta", PublishedAt: now.Add(-time.Hour), Prerelease: true},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(releases); err != nil {
+			t.Errorf("encode releases: %v", err)
+		}
+	}))
+	defer server.Close()
+	restore := patchDefaultTransport(t, server)
+	defer restore()
+
+	manager := &Manager{currentVersion: "1.0.0", buildEpoch: now.Add(-3 * time.Hour).Unix()}
+	info, err := manager.CheckForUpdates(BranchBeta)
+	if err != nil {
+		t.Fatalf("CheckForUpdates() error = %v", err)
+	}
+	if info.LatestVersion != "20251216100000-beta" {
+		t.Fatalf("LatestVersion = %q, want newest beta after comparing channel candidates", info.LatestVersion)
+	}
+}
+
+func TestMatchesBranchRejectsNonTimestampBetaTag(t *testing.T) {
+	for _, tag := range []string{"v1.5.0-beta", "20261301120000-beta", "20260230120000-beta"} {
+		if matchesBranch(Release{TagName: tag, Prerelease: true}, BranchBeta) {
+			t.Errorf("matchesBranch accepted invalid beta tag %q", tag)
+		}
 	}
 }
