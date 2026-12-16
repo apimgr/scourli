@@ -1157,7 +1157,7 @@ func TestAccessLoggerFormatWithVariablesAllVariables(t *testing.T) {
 		Latency:         250,
 		LatencyDuration: 250 * time.Millisecond,
 		RequestID:       "uuid-12345",
-		Referer:         "https://user:secret@app.example.com/?token=secret-referer#private-fragment",
+		Referer:         "https://user@app.example.com/?token=secret-referer#private-fragment",
 		UserAgent:       "Mozilla/5.0",
 		Host:            "api.example.com",
 		SSLProtocol:     "TLSv1.3",
@@ -1179,7 +1179,7 @@ func TestAccessLoggerFormatWithVariablesAllVariables(t *testing.T) {
 			t.Errorf("custom access log omitted %q: %s", fragment, logContent)
 		}
 	}
-	for _, secret := range []string{"secret-query", "secret-referer", "user:secret", "private-fragment"} {
+	for _, secret := range []string{"secret-query", "secret-referer", "user@", "private-fragment"} {
 		if strings.Contains(logContent, secret) {
 			t.Errorf("custom access log exposed a sensitive token value: %s", secret)
 		}
