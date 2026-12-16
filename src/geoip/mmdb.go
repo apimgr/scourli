@@ -37,6 +37,28 @@ type mmdbReader struct {
 	metadata *mmdbMetadata
 }
 
+type countryDatabaseRecord struct {
+	Country struct {
+		ISOCode string `maxminddb:"iso_code"`
+	} `maxminddb:"country"`
+}
+
+type asnDatabaseRecord struct {
+	Number       uint   `maxminddb:"autonomous_system_number"`
+	Organization string `maxminddb:"autonomous_system_organization"`
+}
+
+type cityDatabaseRecord struct {
+	City        string  `maxminddb:"city"`
+	CountryCode string  `maxminddb:"country_code"`
+	State1      string  `maxminddb:"state1"`
+	State2      string  `maxminddb:"state2"`
+	Postcode    string  `maxminddb:"postcode"`
+	Latitude    float64 `maxminddb:"latitude"`
+	Longitude   float64 `maxminddb:"longitude"`
+	Timezone    string  `maxminddb:"timezone"`
+}
+
 // openMMDB opens an MMDB database file from disk.
 func openMMDB(path string) (*mmdbReader, error) {
 	if path == "" {
@@ -160,11 +182,9 @@ func (r *mmdbReader) LookupCountry(ip net.IP) string {
 // LookupCountryStatus distinguishes an unknown address from an MMDB read
 // failure so request policy can fail open when the database lookup errors.
 func (r *mmdbReader) LookupCountryStatus(ip net.IP) (string, bool, error) {
-	record, found, err := r.lookupRecordStatus(ip)
-	if err != nil || !found {
-		return "", found, err
-	}
-	return lookupCountryCode(record), true, nil
+	var record countryDatabaseRecord
+	found, err := r.decodeRecord(ip, &record)
+	return record.Country.ISOCode, found, err
 }
 
 func lookupCountryCode(m map[string]interface{}) string {
@@ -179,75 +199,36 @@ func lookupCountryCode(m map[string]interface{}) string {
 
 // LookupASN returns the autonomous system number and organization for an IP.
 func (r *mmdbReader) LookupASN(ip net.IP) (uint, string) {
-	m := r.lookupRecord(ip)
-	if m == nil {
+	var record asnDatabaseRecord
+	if _, err := r.decodeRecord(ip, &record); err != nil {
 		return 0, ""
 	}
-	asn := asUint(m, "autonomous_system_number")
-	if asn == 0 {
-		asn = asUint(m, "asn")
-	}
-	org := asString(m, "autonomous_system_organization")
-	if org == "" {
-		org = asString(m, "as_org")
-	}
-	if org == "" {
-		org = asString(m, "name")
-	}
-	return asn, org
+	return record.Number, record.Organization
 }
 
 // LookupCity returns the city, region, postal, lat/lon and timezone for an IP.
 func (r *mmdbReader) LookupCity(ip net.IP) (city, region, postal string, lat, lon float64, tz string) {
-	m := r.lookupRecord(ip)
-	if m == nil {
+	var record cityDatabaseRecord
+	if _, err := r.decodeRecord(ip, &record); err != nil {
 		return
 	}
-	// MaxMind-style: city.names.en
-	if cityMap := asMap(m, "city"); cityMap != nil {
-		if names := asMap(cityMap, "names"); names != nil {
-			city = asString(names, "en")
-		}
+	return record.City, record.State1, record.Postcode, record.Latitude, record.Longitude, record.Timezone
+}
+
+func (r *mmdbReader) decodeRecord(ip net.IP, target any) (bool, error) {
+	if r == nil || ip == nil {
+		return false, nil
 	}
-	// Flat format used by ip-location-db
-	if city == "" {
-		city = asString(m, "city")
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.reader == nil {
+		return false, nil
 	}
-	// Region / subdivision (MaxMind-style first, then flat)
-	if subs, ok := m["subdivisions"].([]interface{}); ok && len(subs) > 0 {
-		if sub, ok := subs[0].(map[string]interface{}); ok {
-			if names := asMap(sub, "names"); names != nil {
-				region = asString(names, "en")
-			}
-		}
+	_, found, err := r.reader.LookupNetwork(ip, target)
+	if err != nil {
+		return false, err
 	}
-	if region == "" {
-		region = asString(m, "state1")
-	}
-	// Postal code
-	if postalMap := asMap(m, "postal"); postalMap != nil {
-		postal = asString(postalMap, "code")
-	}
-	if postal == "" {
-		postal = asString(m, "postcode")
-	}
-	// Location (MaxMind-style location.{latitude,longitude,time_zone})
-	if loc := asMap(m, "location"); loc != nil {
-		lat = asFloat(loc, "latitude")
-		lon = asFloat(loc, "longitude")
-		tz = asString(loc, "time_zone")
-	}
-	// Flat format fallback
-	if lat == 0 {
-		lat = asFloat(m, "latitude")
-	}
-	if lon == 0 {
-		lon = asFloat(m, "longitude")
-	}
-	if tz == "" {
-		tz = asString(m, "timezone")
-	}
-	return
+	return found, nil
 }
 
 // Close releases the underlying reader.

@@ -1422,8 +1422,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `geoip.deny_countries` | list | `[]` | No | Block these ISO country codes |
 | `geoip.allow_countries` | list | `[]` | No | Allow only these ISO country codes (wins over deny) |
 | `geoip.unknown_behavior` | string | `allow` | No | Keep these unrestricted even when an allowlist is set unless overridden |
-| `geoip.tor_behavior` | string | `allow` | No | `allow` or `block` Tor exit nodes |
-| `geoip.content_restrictions` | map | `{}` | No | Map of ISO country code to restricted content IDs |
+| `geoip.tor_behavior` | string | `allow` | No | `allow` or `deny` requests classified as Tor by the active onion Host |
+| `geoip.content_restrictions` | map | `{}` | No | Map of ISO country code or `UNKNOWN`/`TOR` selector to denied stable content IDs |
 | `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny |
 | `privacy.data.sold` | boolean | `false` | No | Declare that user data is sold (true selects the sale notice) |
 | `privacy.data.stored_on_server` | boolean | `true` | No | Where is user data stored? All data on this server (not third-party cloud) |

@@ -85,6 +85,10 @@ fi
 health_url="http://127.0.0.1:$health_port/api/v1/server/healthz"
 health_poll_interval=30
 health_response_file="$runtime_dir/health-response.json"
+health_headers_file="$runtime_dir/health-response.headers"
+health_status_file="$runtime_dir/health-response.status"
+health_http_status=''
+health_retry_after=0
 
 __fetch_health() {
   local remaining_wait="$1"
@@ -94,8 +98,13 @@ __fetch_health() {
   fi
   [ "$request_timeout" -gt 0 ] || return 1
   : >"$health_response_file"
-  curl -q --noproxy '*' -LSs --max-time "$request_timeout" -H 'Accept: application/json' \
-    -o "$health_response_file" -w '%{http_code}' "$health_url" 2>/dev/null
+  : >"$health_headers_file"
+  : >"$health_status_file"
+  curl -q --noproxy '*' -LSs --max-time "$request_timeout" -D "$health_headers_file" \
+    -H 'Accept: application/json' -o "$health_response_file" -w '%{http_code}' \
+    "$health_url" >"$health_status_file" 2>/dev/null || true
+  health_http_status=$(<"$health_status_file")
+  health_retry_after=$(awk 'tolower($1) == "retry-after:" && $2 ~ /^[0-9]+$/ { gsub("\r", "", $2); value = $2 } END { print value + 0 }' "$health_headers_file")
 }
 
 __schedule_next_health_poll() {
@@ -107,6 +116,9 @@ __sleep_for_health_retry() {
   local deadline=$((bootstrap_started + bootstrap_wait))
   local remaining_wait=$((deadline - SECONDS))
   local sleep_duration=$((next_health_poll - SECONDS))
+  if [ "$health_retry_after" -gt "$sleep_duration" ]; then
+    sleep_duration=$health_retry_after
+  fi
   [ "$remaining_wait" -gt 0 ] || return 1
   [ "$sleep_duration" -gt 0 ] || return 0
   if [ "$sleep_duration" -ge "$remaining_wait" ]; then
@@ -142,7 +154,7 @@ while true; do
   remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
   [ "$remaining_wait" -gt 1 ] || break
   poll_started=$SECONDS
-  health_http_status=$(__fetch_health "$remaining_wait" || true)
+  __fetch_health "$remaining_wait" || true
   health=$(<"$health_response_file")
   __schedule_next_health_poll "$poll_started"
   compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
@@ -184,7 +196,7 @@ if [ "$status" != healthy ]; then
     remaining_wait=$((bootstrap_started + bootstrap_wait - SECONDS))
     [ "$remaining_wait" -gt 1 ] || break
     poll_started=$SECONDS
-    health_http_status=$(__fetch_health "$remaining_wait" || true)
+    __fetch_health "$remaining_wait" || true
     health=$(<"$health_response_file")
     __schedule_next_health_poll "$poll_started"
     compact_health=$(printf '%s' "$health" | tr -d '[:space:]')

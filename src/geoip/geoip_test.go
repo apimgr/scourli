@@ -90,7 +90,7 @@ func TestDatabaseURLSources(t *testing.T) {
 func TestValidateGeoIPDatabaseRequiresExactSourceType(t *testing.T) {
 	dir := t.TempDir()
 	validPath := filepath.Join(dir, countryFile)
-	if err := os.WriteFile(validPath, buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"}), 0600); err != nil {
+	if err := os.WriteFile(validPath, buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"}), 0600); err != nil {
 		t.Fatalf("write valid country fixture: %v", err)
 	}
 	if err := validateGeoIPDatabase(validPath, countryFile); err != nil {
@@ -216,8 +216,8 @@ func TestUpdateDatabasesKeepsFreshnessPerSuccessfulSource(t *testing.T) {
 	}
 	transport := &geoIPSelectiveTransport{
 		data: map[string][]byte{
-			countryFile: buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"}),
-			asnFile:     buildMMDBWithRecord("asn", map[string]string{"autonomous_system_number": "1"}),
+			countryFile: buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"}),
+			asnFile:     buildMMDBWithRecord("ASN (compat=GeoLite2-ASN)", map[string]string{"autonomous_system_number": "1"}),
 		},
 		fail: map[string]bool{asnFile: true},
 	}
@@ -666,10 +666,18 @@ func buildMinimalMMDB() []byte {
 //   - dataPtr = nodeCount + dataSeparatorSize + 0 = 1 + 16 = 17
 //   - data section: encoded record at offset 0
 func buildMMDBWithRecord(dbType string, fields map[string]string) []byte {
+	typedFields := make(map[string]any, len(fields))
+	for key, value := range fields {
+		typedFields[key] = value
+	}
+	return buildMMDBWithTypedRecord(dbType, typedFields)
+}
+
+func buildMMDBWithTypedRecord(dbType string, fields map[string]any) []byte {
 	var e mmdbEnc
 
-	flatFields := make(map[string]string, len(fields))
-	countryFields := make(map[string]string)
+	flatFields := make(map[string]any, len(fields))
+	countryFields := make(map[string]any)
 	for k, v := range fields {
 		if strings.HasPrefix(k, "country.") {
 			countryFields[strings.TrimPrefix(k, "country.")] = v
@@ -684,14 +692,14 @@ func buildMMDBWithRecord(dbType string, fields map[string]string) []byte {
 	dataRecord := []byte{byte(7<<5) | byte(rootFields)}
 	for k, v := range flatFields {
 		dataRecord = append(dataRecord, e.str(k)...)
-		dataRecord = append(dataRecord, e.str(v)...)
+		dataRecord = append(dataRecord, encodeMMDBTestValue(e, v)...)
 	}
 	if len(countryFields) > 0 {
 		dataRecord = append(dataRecord, e.str("country")...)
 		dataRecord = append(dataRecord, byte(7<<5)|byte(len(countryFields)))
 		for k, v := range countryFields {
 			dataRecord = append(dataRecord, e.str(k)...)
-			dataRecord = append(dataRecord, e.str(v)...)
+			dataRecord = append(dataRecord, encodeMMDBTestValue(e, v)...)
 		}
 	}
 
@@ -717,6 +725,17 @@ func buildMMDBWithRecord(dbType string, fields map[string]string) []byte {
 	return buf
 }
 
+func encodeMMDBTestValue(e mmdbEnc, value any) []byte {
+	switch typed := value.(type) {
+	case string:
+		return e.str(typed)
+	case uint32:
+		return e.uint32(typed)
+	default:
+		panic("unsupported MMDB test value")
+	}
+}
+
 // writeTempMMDB writes a minimal MMDB file to a temp directory and returns the path.
 func writeTempMMDB(t *testing.T, dir, name string) string {
 	t.Helper()
@@ -724,13 +743,13 @@ func writeTempMMDB(t *testing.T, dir, name string) string {
 	data := buildMinimalMMDB()
 	switch name {
 	case countryFile:
-		data = buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+		data = buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	case asnFile:
-		data = buildMMDBWithRecord("asn", map[string]string{"autonomous_system_number": "1"})
+		data = buildMMDBWithTypedRecord("ASN (compat=GeoLite2-ASN)", map[string]any{"autonomous_system_number": uint32(1)})
 	case cityIPv4File:
-		data = buildMMDBWithRecord("city ipv4", map[string]string{"city.names.en": "Test City"})
+		data = buildMMDBWithRecord("city ipv4", map[string]string{"city": "Test City", "country_code": "US", "state1": "CA", "postcode": "94043", "timezone": "America/Los_Angeles"})
 	case cityIPv6File:
-		data = buildMMDBWithRecord("city ipv6", map[string]string{"city.names.en": "Test City"})
+		data = buildMMDBWithRecord("city ipv6", map[string]string{"city": "Test City", "country_code": "US", "state1": "CA", "postcode": "94043", "timezone": "America/Los_Angeles"})
 	}
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatalf("writeTempMMDB: %v", err)
@@ -755,7 +774,7 @@ func TestBuildMinimalMMDBOpens(t *testing.T) {
 func TestBuildMMDBWithRecordOpens(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "record.mmdb")
-	data := buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	data := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
@@ -833,7 +852,10 @@ func TestLookupCountryNilRecord(t *testing.T) {
 // TestLookupASNNilRecord exercises LookupASN when the DB returns nil.
 func TestLookupASNNilRecord(t *testing.T) {
 	dir := t.TempDir()
-	path := writeTempMMDB(t, dir, "origin-asn.mmdb")
+	path := filepath.Join(dir, "origin-asn.mmdb")
+	if err := os.WriteFile(path, buildMinimalMMDB(), 0600); err != nil {
+		t.Fatalf("write empty database: %v", err)
+	}
 	db, err := openMMDB(path)
 	if err != nil {
 		t.Fatalf("openMMDB: %v", err)
@@ -848,7 +870,10 @@ func TestLookupASNNilRecord(t *testing.T) {
 // TestLookupCityNilRecord exercises LookupCity when the DB returns nil.
 func TestLookupCityNilRecord(t *testing.T) {
 	dir := t.TempDir()
-	path := writeTempMMDB(t, dir, "dbip-city-ipv4.mmdb")
+	path := filepath.Join(dir, "dbip-city-ipv4.mmdb")
+	if err := os.WriteFile(path, buildMinimalMMDB(), 0600); err != nil {
+		t.Fatalf("write empty database: %v", err)
+	}
 	db, err := openMMDB(path)
 	if err != nil {
 		t.Fatalf("openMMDB: %v", err)
@@ -873,7 +898,7 @@ func writeRecordMMDB(t *testing.T, dir, name, dbType string, fields map[string]s
 // TestLookupCountryUsesCanonicalNestedFormat exercises country.iso_code.
 func TestLookupCountryUsesCanonicalNestedFormat(t *testing.T) {
 	dir := t.TempDir()
-	path := writeRecordMMDB(t, dir, countryFile, "country", map[string]string{"country.iso_code": "DE"})
+	path := writeRecordMMDB(t, dir, countryFile, "Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "DE"})
 	db, err := openMMDB(path)
 	if err != nil {
 		t.Fatalf("openMMDB: %v", err)
@@ -893,38 +918,18 @@ func TestLookupCountryIgnoresDeprecatedFlatFields(t *testing.T) {
 	}
 }
 
-// TestLookupASNFlatFormat exercises the flat-format ASN lookup paths.
+// TestLookupASNFlatFormat exercises the canonical flat ASN organization field.
 func TestLookupASNFlatFormat(t *testing.T) {
-	tests := []struct {
-		name    string
-		fields  map[string]string
-		wantOrg string
-	}{
-		{
-			"autonomous_system_organization",
-			map[string]string{"autonomous_system_organization": "Example Org"},
-			"Example Org",
-		},
-		{
-			"name fallback",
-			map[string]string{"name": "FallbackOrg"},
-			"FallbackOrg",
-		},
+	dir := t.TempDir()
+	path := writeRecordMMDB(t, dir, "origin-asn.mmdb", "ASN (compat=GeoLite2-ASN)", map[string]string{"autonomous_system_organization": "Example Org"})
+	db, err := openMMDB(path)
+	if err != nil {
+		t.Fatalf("openMMDB: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			path := writeRecordMMDB(t, dir, "origin-asn.mmdb", "asn", tt.fields)
-			db, err := openMMDB(path)
-			if err != nil {
-				t.Fatalf("openMMDB: %v", err)
-			}
-			defer db.Close()
-			_, org := db.LookupASN(net.ParseIP("8.8.8.8"))
-			if org != tt.wantOrg {
-				t.Errorf("LookupASN org = %q, want %q", org, tt.wantOrg)
-			}
-		})
+	defer db.Close()
+	_, org := db.LookupASN(net.ParseIP("8.8.8.8"))
+	if org != "Example Org" {
+		t.Errorf("LookupASN org = %q, want %q", org, "Example Org")
 	}
 }
 
@@ -1088,7 +1093,7 @@ func TestAsFloatFloat32(t *testing.T) {
 // TestDownloadDatabaseSuccess verifies that downloadDatabase fetches a URL
 // and writes it to disk correctly.
 func TestDownloadDatabaseSuccess(t *testing.T) {
-	want := buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	want := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(want)
@@ -1155,7 +1160,7 @@ func TestUpdateDatabasesInvalidMMDBKeepsLiveDatabaseDegraded(t *testing.T) {
 
 func TestLoadDatabasesInstallsValidatedFileAndRetriesOnUpdate(t *testing.T) {
 	dir := t.TempDir()
-	data := buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	data := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	transport := &geoIPDownloadTransport{data: data}
 	lookup := NewLookup(&GeoIPConfig{Dir: dir, Country: true})
 	lookup.httpClient = &http.Client{Transport: transport}
@@ -1227,7 +1232,7 @@ func TestDownloadDatabaseNetworkError(t *testing.T) {
 // TestDownloadDatabaseUnwritableDest verifies that downloadDatabase returns an
 // error when the destination directory does not exist.
 func TestDownloadDatabaseUnwritableDest(t *testing.T) {
-	want := buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	want := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(want)
@@ -1390,6 +1395,23 @@ func TestLoadDatabasesInvalidASN(t *testing.T) {
 	}
 }
 
+func TestLookupUsesAvailableASNWhenCountryDatabaseIsUnavailable(t *testing.T) {
+	dir := t.TempDir()
+	writeTempMMDB(t, dir, asnFile)
+	lookup := NewLookup(&GeoIPConfig{Dir: dir, ASN: true})
+	if err := lookup.LoadDatabases(); err != nil {
+		t.Fatalf("load ASN database: %v", err)
+	}
+	defer lookup.Close()
+	if !lookup.IsLoaded() {
+		t.Fatal("lookup should be available when any configured dataset is loaded")
+	}
+	result := lookup.Lookup("8.8.8.8")
+	if result.ASN != 1 {
+		t.Fatalf("ASN = %d, want 1 from the available ASN database", result.ASN)
+	}
+}
+
 // TestLoadDatabasesLastUpdateSet verifies that LastUpdate is set after
 // LoadDatabases completes (even with errors).
 func TestLoadDatabasesLastUpdateSet(t *testing.T) {
@@ -1448,7 +1470,7 @@ func TestUpdateDatabasesDownloadFails(t *testing.T) {
 // TestUpdateDatabasesWithMockServer verifies UpdateDatabases success path using
 // a mock HTTP server serving a valid MMDB file.
 func TestUpdateDatabasesWithMockServer(t *testing.T) {
-	mmdbBytes := buildMMDBWithRecord("country", map[string]string{"country.iso_code": "US"})
+	mmdbBytes := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mmdbBytes)))
 		w.WriteHeader(http.StatusOK)

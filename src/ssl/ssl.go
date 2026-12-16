@@ -269,6 +269,11 @@ func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secret
 		slog.Warn("Unknown ACME challenge type, using http-01", "challenge", cfg.LetsEncrypt.Challenge)
 		m.challenge = "http-01"
 	}
+	if cfg.LetsEncrypt.Enabled && m.challenge == "dns-01" {
+		if _, err := m.configuredDNSProvider(); err != nil {
+			slog.Error("DNS-01 provider validation failed", "err", err)
+		}
+	}
 
 	// Explicitly configured cert/key paths win over auto-detection, per the
 	// PART 5 precedence chain (config file beats defaults). The user owns
@@ -288,11 +293,6 @@ func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secret
 		m.owner = owner
 		m.tlsConfig = m.createTLSConfig(cert)
 		m.mu.Unlock()
-		if owner == certOwnerApp && cfg.LetsEncrypt.Enabled && m.challenge == "dns-01" {
-			if _, err := m.configuredDNSProvider(); err != nil {
-				slog.Error("DNS-01 provider validation failed", "err", err)
-			}
-		}
 		if owner == certOwnerApp && !cfg.LetsEncrypt.Enabled {
 			slog.Warn("App-managed certificate found but Let's Encrypt is disabled; automatic renewal is not possible", "fqdn", m.fqdn)
 		}

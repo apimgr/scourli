@@ -203,8 +203,8 @@ func (l *Lookup) LoadDatabases() error {
 		}
 	}
 
-	// Mark as loaded if at least country database is available
-	l.loaded = l.countryDB != nil
+	// Keep independent datasets available even if the country source is down.
+	l.loaded = l.hasLoadedDatabase()
 	l.lastUpdate = time.Now()
 	if len(loadErrors) > 0 {
 		slog.Warn("GeoIP database load incomplete; lookup will fail open for unavailable datasets", "errors", strings.Join(loadErrors, "; "))
@@ -406,7 +406,7 @@ func (l *Lookup) UpdateDatabases() error {
 		delete(l.degraded, db.name)
 	}
 
-	l.loaded = l.countryDB != nil
+	l.loaded = l.hasLoadedDatabase()
 	l.lastUpdate = time.Now()
 
 	if len(updateErrors) > 0 {
@@ -513,6 +513,11 @@ func copyGeoIPBackup(livePath string) (string, error) {
 func isPrivateIP(ip net.IP) bool {
 	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() ||
 		ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
+// hasLoadedDatabase reports whether any independently useful dataset is open.
+func (l *Lookup) hasLoadedDatabase() bool {
+	return l.countryDB != nil || l.asnDB != nil || l.cityDB4 != nil || l.cityDB6 != nil
 }
 
 // Lookup looks up an IP address
