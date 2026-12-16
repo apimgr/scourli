@@ -1464,7 +1464,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `third_party.maps.attribution` | string | `"© OpenStreetMap contributors"` | No | Map attribution text |
 | `third_party.maps.proxy` | boolean | `false` | No | `true`: the server fetches the tiles and no browser contacts the provider (required for Tor and I2P visitors) |
 | `third_party.maps.geocoder_url` | string | `"https://nominatim.openstreetmap.org"` | No | Geocoder URL |
-| `branding.title` | string | `"{project_name}"` | No | Display name (e.g., "Jokes API") |
+| `branding.title` | string | `"{app_name}"` | No | Display name from IDEA.md `app_name` (falls back to `project_name`) |
 | `branding.tagline` | string | `""` | No | Short slogan: one string, or a map of language tag to string |
 | `branding.description` | string | `""` | No | Longer description for SEO/about |
 | `branding.favicon` | string | `""` | No | https URL, data |
