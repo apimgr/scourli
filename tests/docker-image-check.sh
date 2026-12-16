@@ -94,7 +94,7 @@ __fetch_health() {
   fi
   [ "$request_timeout" -gt 0 ] || return 1
   : >"$health_response_file"
-  curl -q -LSs --max-time "$request_timeout" -H 'Accept: application/json' \
+  curl -q --noproxy '*' -LSs --max-time "$request_timeout" -H 'Accept: application/json' \
     -o "$health_response_file" -w '%{http_code}' "$health_url" 2>/dev/null
 }
 
