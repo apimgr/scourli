@@ -102,18 +102,6 @@ function setupBootRecovery() {
 
 const copyButtons = document.querySelectorAll('[data-js-copy]');
 
-const openSearchURL = document.getElementById('opensearch-url');
-const openSearchName = document.getElementById('custom-engine-name');
-if (openSearchURL && openSearchName) {
-  const updateOpenSearchURL = () => {
-    const url = new URL(openSearchURL.dataset.baseUrl, window.location.href);
-    const name = openSearchName.value.trim();
-    if (name) url.searchParams.set('name', name);
-    openSearchURL.textContent = url.href;
-  };
-  openSearchName.addEventListener('input', updateOpenSearchURL);
-}
-
 function copyValue(button) {
   const targetID = button.dataset.copyTarget;
   const target = targetID ? document.getElementById(targetID) : button.closest('.code-block')?.querySelector('.copy-value');
@@ -228,48 +216,6 @@ function setupDialogTriggers() {
       const dialog = document.getElementById('cookie-preferences-modal');
       if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
     });
-  });
-}
-
-function setupImagePreviews() {
-  const dialog = document.getElementById('image-preview-dialog');
-  if (!dialog) return;
-  const title = dialog.querySelector('[data-image-preview-title]');
-  const image = dialog.querySelector('[data-image-preview-image]');
-  const dimensions = dialog.querySelector('[data-image-preview-dimensions]');
-  const source = dialog.querySelector('[data-image-preview-source]');
-  const download = dialog.querySelector('[data-image-preview-download]');
-
-  document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-image-preview]');
-    if (!trigger) return;
-    const result = trigger.closest('.image-result');
-    if (!result) return;
-    const previewURL = result.dataset.previewUrl || trigger.querySelector('img')?.src || '';
-    const sourceURL = result.dataset.fullUrl || trigger.href;
-    let preview;
-    let destination;
-    try {
-      preview = new URL(previewURL, window.location.href);
-      destination = new URL(sourceURL, window.location.href);
-    } catch {
-      return;
-    }
-    if (!['https:', 'data:'].includes(preview.protocol) && preview.origin !== window.location.origin) return;
-    if (!['https:', 'http:'].includes(destination.protocol)) return;
-    event.preventDefault();
-    const imageTitle = result.dataset.imageTitle || trigger.querySelector('img')?.alt || '';
-    const width = Number(result.dataset.imageWidth);
-    const height = Number(result.dataset.imageHeight);
-    title.textContent = imageTitle;
-    image.alt = imageTitle;
-    image.src = preview.href;
-    dimensions.textContent = width > 0 && height > 0 ? `${width} × ${height} px` : '';
-    source.href = destination.href;
-    download.href = preview.href;
-    const format = (result.dataset.imageFormat || '').replace(/[^a-z0-9]/giu, '');
-    download.download = `${imageTitle || 'image'}${format ? `.${format}` : ''}`;
-    dialog.showModal();
   });
 }
 
@@ -474,6 +420,64 @@ function setupNavigationOverflow() {
   observer.observe(navigation);
 }
 
+// PROJECT_FEATURES_BEGIN
+// IDEA FEATURE: OpenSearch URL preview
+const openSearchURL = document.getElementById('opensearch-url');
+const openSearchName = document.getElementById('custom-engine-name');
+if (openSearchURL && openSearchName) {
+  const updateOpenSearchURL = () => {
+    const url = new URL(openSearchURL.dataset.baseUrl, window.location.href);
+    const name = openSearchName.value.trim();
+    if (name) url.searchParams.set('name', name);
+    openSearchURL.textContent = url.href;
+  };
+  openSearchName.addEventListener('input', updateOpenSearchURL);
+}
+
+// IDEA FEATURE: Image preview
+function setupImagePreviews() {
+  const dialog = document.getElementById('image-preview-dialog');
+  if (!dialog) return;
+  const title = dialog.querySelector('[data-image-preview-title]');
+  const image = dialog.querySelector('[data-image-preview-image]');
+  const dimensions = dialog.querySelector('[data-image-preview-dimensions]');
+  const source = dialog.querySelector('[data-image-preview-source]');
+  const download = dialog.querySelector('[data-image-preview-download]');
+
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-image-preview]');
+    if (!trigger) return;
+    const result = trigger.closest('.image-result');
+    if (!result) return;
+    const previewURL = result.dataset.previewUrl || trigger.querySelector('img')?.src || '';
+    const sourceURL = result.dataset.fullUrl || trigger.href;
+    let preview;
+    let destination;
+    try {
+      preview = new URL(previewURL, window.location.href);
+      destination = new URL(sourceURL, window.location.href);
+    } catch {
+      return;
+    }
+    if (!['https:', 'data:'].includes(preview.protocol) && preview.origin !== window.location.origin) return;
+    if (!['https:', 'http:'].includes(destination.protocol)) return;
+    event.preventDefault();
+    const imageTitle = result.dataset.imageTitle || trigger.querySelector('img')?.alt || '';
+    const width = Number(result.dataset.imageWidth);
+    const height = Number(result.dataset.imageHeight);
+    title.textContent = imageTitle;
+    image.alt = imageTitle;
+    image.src = preview.href;
+    dimensions.textContent = width > 0 && height > 0 ? `${width} × ${height} px` : '';
+    source.href = destination.href;
+    download.href = preview.href;
+    const format = (result.dataset.imageFormat || '').replace(/[^a-z0-9]/giu, '');
+    download.download = `${imageTitle || 'image'}${format ? `.${format}` : ''}`;
+    dialog.showModal();
+  });
+}
+
+// IDEA FEATURE: Search suggestions
 function setupSearchSuggestions() {
   const input = document.querySelector('.search-input[list="search-suggestions"]');
   const list = document.getElementById('search-suggestions');
@@ -524,6 +528,7 @@ function setupSearchSuggestions() {
   });
 }
 
+// IDEA FEATURE: Custom bangs
 const CUSTOM_BANGS_KEY = 'search_custom_bangs';
 
 function customBangs() {
@@ -647,6 +652,28 @@ function setupCustomBangs() {
   render();
 }
 
+function setupCustomBangSearch() {
+  document.querySelectorAll('.search-form').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      const input = form.querySelector('[name="q"]');
+      const match = input?.value.trim().match(/^!([\w-]+)(?:\s+(.*))?$/u);
+      if (!match) return;
+      const bang = customBangs().find((entry) => entry.shortcut.toLowerCase() === match[1].toLowerCase());
+      if (!bang) return;
+      let destination;
+      try {
+        destination = new URL(bang.url.replaceAll('{query}', encodeURIComponent(match[2] || '')));
+      } catch {
+        return;
+      }
+      if (!['http:', 'https:'].includes(destination.protocol) || destination.username || destination.password) return;
+      event.preventDefault();
+      window.location.assign(destination.href);
+    });
+  });
+}
+
+// IDEA FEATURE: Search history
 const SEARCH_HISTORY_KEY = 'search_history';
 
 function setupSearchHistory() {
@@ -700,27 +727,7 @@ function setupSearchHistory() {
   });
 }
 
-function setupCustomBangSearch() {
-  document.querySelectorAll('.search-form').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      const input = form.querySelector('[name="q"]');
-      const match = input?.value.trim().match(/^!([\w-]+)(?:\s+(.*))?$/u);
-      if (!match) return;
-      const bang = customBangs().find((entry) => entry.shortcut.toLowerCase() === match[1].toLowerCase());
-      if (!bang) return;
-      let destination;
-      try {
-        destination = new URL(bang.url.replaceAll('{query}', encodeURIComponent(match[2] || '')));
-      } catch {
-        return;
-      }
-      if (!['http:', 'https:'].includes(destination.protocol) || destination.username || destination.password) return;
-      event.preventDefault();
-      window.location.assign(destination.href);
-    });
-  });
-}
-
+// IDEA FEATURE: Video previews
 function setupVideoPreviews() {
   const previewPreferenceDisabled = () => document.cookie.split(';').some((cookie) => {
     const [name, ...parts] = cookie.trim().split('=');
@@ -887,6 +894,7 @@ function setupVideoPreviews() {
   });
 }
 
+// IDEA FEATURE: Homepage widgets
 function evaluateArithmetic(source) {
   const input = source.replace(/\s+/gu, '');
   const tokens = input.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/]/gu) || [];
@@ -1184,6 +1192,7 @@ function setupHomepageWidgets() {
   });
 }
 
+// IDEA FEATURE: Live word statistics
 function updateWordStatistics(input) {
   const section = input.closest('[data-live-word-stats]');
   const table = section?.querySelector('.stats-table');
@@ -1244,6 +1253,7 @@ document.querySelectorAll('[data-live-word-input]').forEach((input) => {
   input.addEventListener('input', () => updateWordStatistics(input));
 });
 
+// IDEA FEATURE: Manual page search
 function setupManPageSearch() {
   document.querySelectorAll('[data-man-search]').forEach((input) => input.addEventListener('input', () => document.querySelectorAll('.man-section').forEach((section) => {
     const match = !input.value.trim() || section.textContent.toLocaleLowerCase().includes(input.value.trim().toLocaleLowerCase());
@@ -1251,6 +1261,7 @@ function setupManPageSearch() {
   })));
 }
 
+// IDEA FEATURE: Chmod permission grid
 function setupChmodCalculator() {
   document.querySelectorAll('.chmod-toggle').forEach((input) => input.addEventListener('change', () => {
     const form = input.form;
@@ -1262,6 +1273,7 @@ function setupChmodCalculator() {
   }));
 }
 
+// IDEA FEATURE: Stopwatch and timers
 function setupStopwatchTimers() {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('.stopwatch-start, .stopwatch-stop, .stopwatch-reset, .stopwatch-lap, .timer-start, .timer-pause, .timer-reset'); const widget = button?.closest('.stopwatch-widget, .timer-widget');
@@ -1291,6 +1303,7 @@ function setupStopwatchTimers() {
   });
 }
 
+// IDEA FEATURE: Keyboard shortcuts
 function setupKeyboardShortcuts() {
   if (document.documentElement.dataset.keyboardShortcuts !== 'true') return;
   const helpDialog = document.getElementById('keyboard-help-modal');
@@ -1411,16 +1424,19 @@ function setupKeyboardShortcuts() {
 }
 
 setupDialogTriggers();
-setupImagePreviews();
-setupKeyboardShortcuts();
 registerServiceWorker();
+setupBootRecovery();
 setupInstallPrompt();
 setupNavigationOverflow();
+// PROJECT_FEATURE_INITIALIZERS
+setupImagePreviews();
 setupSearchSuggestions();
 setupCustomBangs();
 setupCustomBangSearch();
 setupSearchHistory();
 setupVideoPreviews();
 setupHomepageWidgets();
-setupBootRecovery();
-setupManPageSearch(); setupChmodCalculator(); setupStopwatchTimers();
+setupKeyboardShortcuts();
+setupManPageSearch();
+setupChmodCalculator();
+setupStopwatchTimers();
