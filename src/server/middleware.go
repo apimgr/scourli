@@ -23,6 +23,7 @@ import (
 	"path"
 	"regexp"
 	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -478,6 +479,7 @@ func (m *Middleware) cors(next http.Handler, routeMethods func(*http.Request) []
 				for index := range names {
 					names[index] = strings.ToLower(strings.TrimSpace(names[index]))
 				}
+				sort.Strings(names)
 				r.Header.Set("Access-Control-Request-Headers", strings.Join(names, ","))
 			}
 		}

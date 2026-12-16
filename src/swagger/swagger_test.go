@@ -538,19 +538,19 @@ func TestOperatorAndOwnerTokenSchemasDescribeScopeAndRawField(t *testing.T) {
 	if listData.Properties["primary"].Type != "object" || listData.Properties["linked"].Type != "array" || listData.Properties["max_linked"].Type != "integer" {
 		t.Errorf("linked-token list schema does not match primary/linked/max_linked shape: %#v", listData.Properties)
 	}
-	for _, suffix := range []string{"{id}/reveal", "{id}/rotate"} {
+	for _, suffix := range []string{"{token_id}/reveal", "{token_id}/rotate"} {
 		operation := spec.Paths[version.APIPrefix+"/server/preferences/tokens/"+suffix].Post
 		data := operation.Responses["200"].Content["application/json"].Schema.Properties["data"]
 		if data.Properties["linked_token"].Type != "string" || data.Properties["token_masked"].Type != "string" {
 			t.Errorf("%s response lacks linked_token or token_masked", suffix)
 		}
 	}
-	updated := spec.Paths[version.APIPrefix+"/server/preferences/tokens/{id}"].Patch
+	updated := spec.Paths[version.APIPrefix+"/server/preferences/tokens/{token_id}"].Patch
 	updatedData := updated.Responses["200"].Content["application/json"].Schema.Properties["data"]
 	if updatedData.Properties["token_masked"].Type != "string" {
 		t.Error("token update response schema omits token_masked")
 	}
-	revoked := spec.Paths[version.APIPrefix+"/server/preferences/tokens/{id}"].Delete
+	revoked := spec.Paths[version.APIPrefix+"/server/preferences/tokens/{token_id}"].Delete
 	if revoked == nil {
 		t.Fatal("linked-token revoke operation is missing")
 	}

@@ -22385,14 +22385,14 @@
         ]
       }
     },
-    "/api/v1/server/preferences/tokens/{id}": {
+    "/api/v1/server/preferences/tokens/{token_id}": {
       "delete": {
         "operationId": "deleteApiV1ServerPreferencesTokensId",
         "summary": "Revoke linked owner token",
         "description": "Revoke linked owner token",
         "parameters": [
           {
-            "name": "id",
+            "name": "token_id",
             "in": "path",
             "description": "UUIDv7 token identifier",
             "required": true,
@@ -22744,7 +22744,7 @@
         "description": "Update linked owner token",
         "parameters": [
           {
-            "name": "id",
+            "name": "token_id",
             "in": "path",
             "description": "UUIDv7 token identifier",
             "required": true,
@@ -23210,14 +23210,14 @@
         ]
       }
     },
-    "/api/v1/server/preferences/tokens/{id}/reveal": {
+    "/api/v1/server/preferences/tokens/{token_id}/reveal": {
       "post": {
         "operationId": "postApiV1ServerPreferencesTokensIdReveal",
         "summary": "Reveal linked owner token",
         "description": "Reveal linked owner token",
         "parameters": [
           {
-            "name": "id",
+            "name": "token_id",
             "in": "path",
             "description": "UUIDv7 token identifier",
             "required": true,
@@ -23662,14 +23662,14 @@
         ]
       }
     },
-    "/api/v1/server/preferences/tokens/{id}/rotate": {
+    "/api/v1/server/preferences/tokens/{token_id}/rotate": {
       "post": {
         "operationId": "postApiV1ServerPreferencesTokensIdRotate",
         "summary": "Rotate linked owner token",
         "description": "Rotate linked owner token",
         "parameters": [
           {
-            "name": "id",
+            "name": "token_id",
             "in": "path",
             "description": "UUIDv7 token identifier",
             "required": true,

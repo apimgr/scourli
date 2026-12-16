@@ -2068,6 +2068,7 @@ func TestMiddlewareCORS(t *testing.T) {
 		req := httptest.NewRequest(http.MethodOptions, version.APIPrefix+"/search", nil)
 		req.Header.Set("Origin", "https://app.example.com")
 		req.Header.Set("Access-Control-Request-Method", "POST")
+		requiredHeaders := []string{"Content-Type", "Accept", "X-Requested-With", "Authorization", "X-CSRF-Token", "X-XSRF-Token", "MCP-Protocol-Version", "Mcp-Method", "Mcp-Name"}
 		req.Header.Set("Access-Control-Request-Headers", "Content-Type, X-CSRF-Token")
 		rec := httptest.NewRecorder()
 		wrapped.ServeHTTP(rec, req)
@@ -2082,8 +2083,26 @@ func TestMiddlewareCORS(t *testing.T) {
 		}
 		// rs/cors v1.11+ echoes requested headers from the explicit allow-list.
 		allowedHeaders := rec.Header().Get("Access-Control-Allow-Headers")
-		if !strings.Contains(strings.ToLower(allowedHeaders), "content-type") {
-			t.Errorf("preflight: Access-Control-Allow-Headers missing Content-Type (got %q)", allowedHeaders)
+		for index, header := range requiredHeaders {
+			headerReq := httptest.NewRequest(http.MethodOptions, version.APIPrefix+"/search", nil)
+			headerReq.Header.Set("Origin", "https://app.example.com")
+			headerReq.Header.Set("Access-Control-Request-Method", "POST")
+			headerReq.Header.Set("Access-Control-Request-Headers", strings.Join(requiredHeaders[:index+1], ", "))
+			headerRec := httptest.NewRecorder()
+			wrapped.ServeHTTP(headerRec, headerReq)
+			if headerRec.Header().Get("Access-Control-Allow-Origin") == "" {
+				t.Errorf("preflight rejected required headers through %s (got status=%d)", header, headerRec.Code)
+				break
+			}
+			allowedHeaderSet := make(map[string]bool)
+			for _, allowedHeader := range strings.Split(headerRec.Header().Get("Access-Control-Allow-Headers"), ",") {
+				allowedHeaderSet[strings.ToLower(strings.TrimSpace(allowedHeader))] = true
+			}
+			for _, requestedHeader := range requiredHeaders[:index+1] {
+				if !allowedHeaderSet[strings.ToLower(requestedHeader)] {
+					t.Errorf("preflight: Access-Control-Allow-Headers missing %s (got %q)", requestedHeader, headerRec.Header().Get("Access-Control-Allow-Headers"))
+				}
+			}
 		}
 		if strings.Contains(strings.ToLower(allowedHeaders), "x-api-key") {
 			t.Errorf("preflight: ignored X-Api-Key must not be allowed by native routes (got %q)", allowedHeaders)

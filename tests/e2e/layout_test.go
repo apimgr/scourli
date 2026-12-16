@@ -153,7 +153,7 @@ func TestBrowserLayoutContract(t *testing.T) {
 			for _, theme := range []string{"dark", "light", "auto"} {
 				for _, language := range []string{"en", "ar"} {
 					for _, path := range paths {
-						if textZoom && (viewport[0] != 320 || (path != "/" && !strings.HasPrefix(path, "/search?"))) {
+						if textZoom && viewport[0] != 320 {
 							continue
 						}
 						zoomLabel := ""

@@ -551,10 +551,10 @@ without rotating the primary token. These routes are never exposed as MCP tools.
 |--------|----------|--------|
 | GET | `/api/v1/server/preferences/tokens` | List masked owner and linked tokens |
 | POST | `/api/v1/server/preferences/tokens` | Create a linked token |
-| PATCH | `/api/v1/server/preferences/tokens/{id}` | Update a linked token's name or expiry |
-| DELETE | `/api/v1/server/preferences/tokens/{id}` | Revoke a linked token |
-| POST | `/api/v1/server/preferences/tokens/{id}/reveal` | Reveal a linked token |
-| POST | `/api/v1/server/preferences/tokens/{id}/rotate` | Rotate a linked token |
+| PATCH | `/api/v1/server/preferences/tokens/{token_id}` | Update a linked token's name or expiry |
+| DELETE | `/api/v1/server/preferences/tokens/{token_id}` | Revoke a linked token |
+| POST | `/api/v1/server/preferences/tokens/{token_id}/reveal` | Reveal a linked token |
+| POST | `/api/v1/server/preferences/tokens/{token_id}/rotate` | Rotate a linked token |
 | POST | `/api/v1/server/preferences/tokens/primary` | Issue the initial primary owner token |
 | POST | `/api/v1/server/preferences/tokens/primary/reveal` | Reveal the primary token |
 | POST | `/api/v1/server/preferences/tokens/primary/rotate` | Rotate the primary token |

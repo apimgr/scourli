@@ -452,7 +452,7 @@ type tokenPath struct {
 }
 
 type ownerTokenIDPath struct {
-	ID string `path:"id" required:"true" format:"uuid" description:"UUIDv7 token identifier"`
+	ID string `path:"token_id" required:"true" format:"uuid" description:"UUIDv7 token identifier"`
 }
 
 type widgetPath struct {

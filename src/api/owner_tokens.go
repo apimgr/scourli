@@ -383,7 +383,7 @@ func formatOwnerTime(value *time.Time) *string {
 }
 
 func (h *Handler) ownerTokenID(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id := strings.TrimSpace(routePathParam(r, "id"))
+	id := strings.TrimSpace(routePathParam(r, "token_id"))
 	parsed, err := uuid.Parse(id)
 	if err != nil || parsed.Version() != 7 {
 		h.errorResponse(w, http.StatusNotFound, "NOT_FOUND", "token not found", r)

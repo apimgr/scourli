@@ -555,7 +555,7 @@ func (s *Server) ownerLinkedAction(w http.ResponseWriter, r *http.Request, actio
 	if !ok {
 		return
 	}
-	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	id := strings.TrimSpace(chi.URLParam(r, "token_id"))
 	if id == "" {
 		http.NotFound(w, r)
 		return
@@ -602,7 +602,7 @@ func (s *Server) handleOwnerLinkedUpdate(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	id := strings.TrimSpace(chi.URLParam(r, "token_id"))
 	if id == "" {
 		http.NotFound(w, r)
 		return
