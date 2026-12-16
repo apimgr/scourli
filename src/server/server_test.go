@@ -698,16 +698,28 @@ func TestServerHEADParityForRenderedPages(t *testing.T) {
 	server := newTestServer(t)
 	handler := server.Handler()
 	paths := []string{
+		"/search?q=head-route-parity-test",
 		"/server/about",
 		"/server/privacy",
+		"/server/dpo",
+		"/server/tracking.js",
 		"/server/help",
 		"/server/terms",
 		"/server/security",
 		"/server/security/policy",
 		"/server/security/thanks",
+		"/server/security/report/head-route-parity-test",
 		"/server/preferences",
+		"/server/preferences/tools",
+		"/server/preferences/tokens",
+		"/server/preferences/sync",
 		"/server/preferences/sync/import?theme=light&lang=en",
+		"/static/css/runtime.css",
+		"/static/css/custom.css",
+		"/static/css/swagger-theme.css",
+		"/static/css/graphql-theme.css",
 		"/server/docs/swagger",
+		"/server/docs/graphql",
 	}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
