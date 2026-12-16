@@ -2081,6 +2081,46 @@ func TestMiddlewareCORS(t *testing.T) {
 	})
 }
 
+func TestCORSPreflightUsesRegisteredRouteMethods(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	server := newTestServer(t)
+	server.config.Web.CORS = "*"
+	handler := server.setupRoutes()
+
+	t.Run("matched route advertises only registered methods", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodOptions, "/search", nil)
+		request.Header.Set("Origin", "https://client.example")
+		request.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+
+		if response.Code != http.StatusNoContent {
+			t.Fatalf("preflight status = %d, want %d", response.Code, http.StatusNoContent)
+		}
+		methods := response.Header().Get("Access-Control-Allow-Methods")
+		if methods != "GET, HEAD, OPTIONS" {
+			t.Errorf("preflight methods = %q, want %q", methods, "GET, HEAD, OPTIONS")
+		}
+	})
+
+	t.Run("unmatched route is a 404 without CORS headers", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodOptions, "/missing-cors-route", nil)
+		request.Header.Set("Origin", "https://client.example")
+		request.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("unmatched preflight status = %d, want %d", response.Code, http.StatusNotFound)
+		}
+		for _, header := range []string{"Access-Control-Allow-Origin", "Access-Control-Allow-Methods", "Access-Control-Allow-Headers"} {
+			if value := response.Header().Get(header); value != "" {
+				t.Errorf("unmatched preflight %s = %q, want absent", header, value)
+			}
+		}
+	})
+}
+
 func TestMiddlewareCORSDefaultAllowsAllOrigins(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	cfg := &config.ServerConfig{}

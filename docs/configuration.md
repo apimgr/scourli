@@ -377,6 +377,10 @@ origin; credentials are not emitted for a wildcard origin. Set `fqdn`,
 value to disable CORS headers. Trusted proxy hosts are handled as specified in
 AI.md PART 16.
 
+Preflight responses advertise the methods registered for the requested route,
+plus `OPTIONS`. A preflight to an unmatched path returns `404` without CORS
+headers.
+
 ```yaml
 web:
   cors: "*"

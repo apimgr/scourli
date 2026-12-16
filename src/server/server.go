@@ -2935,7 +2935,7 @@ func (s *Server) setupRoutes() http.Handler {
 		// 4c. validate Sec-Fetch-* headers (defense-in-depth CSRF/clickjacking)
 		s.middleware.SecFetch,
 		// 4d. CORS (near security headers; handles preflight)
-		s.middleware.CORS,
+		s.middleware.CORSWithRouter(r),
 		// Apply the configured request-body limit before any route parses a body.
 		s.middleware.MaxBodySize,
 		// Add build-scoped validators to rendered HTML without changing private cache policy.

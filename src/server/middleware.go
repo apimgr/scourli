@@ -393,6 +393,29 @@ func appendCSPDirectiveSources(policy, directive, extra string) string {
 // - "a,b,..."  → AllowedOrigins: listed origins; credentials allowed
 // - [""]       → CORS middleware not applied (same-origin only)
 func (m *Middleware) CORS(next http.Handler) http.Handler {
+	return m.cors(next, nil)
+}
+
+// CORSWithRouter resolves preflight methods from the routes registered on the
+// server router, so each path advertises only its own methods.
+func (m *Middleware) CORSWithRouter(router *chi.Mux) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return m.cors(next, func(request *http.Request) []string {
+			methods := make([]string, 0, 7)
+			for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions} {
+				if router.Match(chi.NewRouteContext(), method, request.URL.Path) {
+					methods = append(methods, method)
+				}
+			}
+			if containsString(methods, http.MethodGet) && !containsString(methods, http.MethodHead) {
+				methods = append(methods, http.MethodHead)
+			}
+			return methods
+		})
+	}
+}
+
+func (m *Middleware) cors(next http.Handler, routeMethods func(*http.Request) []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// URL resolution observes only trusted reverse-proxy hosts and updates
 		// the rolling learned-domain state before the CORS allow-list is built.
@@ -451,13 +474,47 @@ func (m *Middleware) CORS(next http.Handler) http.Handler {
 				r.Header.Set("Access-Control-Request-Headers", strings.Join(names, ","))
 			}
 		}
+		allowedMethods := []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
+		if routeMethods != nil && r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			allowedMethods = routeMethods(r)
+			if len(allowedMethods) == 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if !containsString(allowedMethods, http.MethodOptions) {
+				allowedMethods = append(allowedMethods, http.MethodOptions)
+			}
+		}
+		if routeMethods != nil && r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			methodsHeader := strings.Join(allowedMethods, ", ")
+			w = &corsMethodsWriter{ResponseWriter: w, methods: methodsHeader}
+		}
 		cors.New(cors.Options{
 			AllowedOrigins:   allowed,
-			AllowedMethods:   []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions},
+			AllowedMethods:   allowedMethods,
 			AllowedHeaders:   []string{"Content-Type", "Accept", "X-Requested-With", "Authorization", "X-CSRF-Token", "X-XSRF-Token", "MCP-Protocol-Version", "Mcp-Method", "Mcp-Name"},
 			AllowCredentials: allowCredentials, MaxAge: maxAge, OptionsSuccessStatus: http.StatusNoContent,
 		}).Handler(next).ServeHTTP(w, r)
 	})
+}
+
+type corsMethodsWriter struct {
+	http.ResponseWriter
+	methods string
+}
+
+func (w *corsMethodsWriter) WriteHeader(status int) {
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		w.Header().Set("Access-Control-Allow-Methods", w.methods)
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *corsMethodsWriter) Write(body []byte) (int, error) {
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		w.Header().Set("Access-Control-Allow-Methods", w.methods)
+	}
+	return w.ResponseWriter.Write(body)
 }
 
 func (m *Middleware) corsResolutionTier(origin string, legacyPolicy, disabled bool) string {
