@@ -974,8 +974,6 @@ type DNS01Config struct {
 	Provider string `yaml:"provider"`
 	// AES-256-GCM encrypted JSON
 	CredentialsEncrypted string `yaml:"credentials_encrypted"`
-	// Timestamp of last successful validation
-	ValidatedAt string `yaml:"validated_at"`
 }
 
 // BrandingConfig represents branding configuration

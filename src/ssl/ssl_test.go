@@ -1,6 +1,7 @@
 package ssl
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -10,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -21,6 +23,7 @@ import (
 	"time"
 
 	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/search/src/security"
 	"github.com/miekg/dns"
 )
 
@@ -560,6 +563,52 @@ func TestManagerInitManualCertsInvalid(t *testing.T) {
 	// Should not panic, just log error
 	if m.tlsConfig != nil {
 		t.Error("TLS config should be nil for invalid cert files")
+	}
+}
+
+func TestDiscoveredAppCertificateValidatesDNSProviderAtStartup(t *testing.T) {
+	configDir := t.TempDir()
+	config.SetConfigDirOverride(configDir)
+	t.Cleanup(func() { config.SetConfigDirOverride("") })
+
+	appCertDir := filepath.Join(config.GetSSLDir(), "letsencrypt", "localhost")
+	if err := os.MkdirAll(appCertDir, 0o700); err != nil {
+		t.Fatalf("create app certificate directory: %v", err)
+	}
+	fixtureDir := t.TempDir()
+	certPath, keyPath, err := generateTestCert(fixtureDir)
+	if err != nil {
+		t.Fatalf("generate certificate fixture: %v", err)
+	}
+	if err := os.Rename(certPath, filepath.Join(appCertDir, "fullchain.pem")); err != nil {
+		t.Fatalf("install app certificate fixture: %v", err)
+	}
+	if err := os.Rename(keyPath, filepath.Join(appCertDir, "privkey.pem")); err != nil {
+		t.Fatalf("install app key fixture: %v", err)
+	}
+
+	encryptionKey := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	ciphertext, err := security.EncryptAESGCM(encryptionKey, []byte("fixture-token"))
+	if err != nil {
+		t.Fatalf("encrypt provider credential fixture: %v", err)
+	}
+	cfg := &config.SSLConfig{Enabled: true}
+	cfg.LetsEncrypt.Enabled = true
+	cfg.LetsEncrypt.Challenge = "dns-01"
+	cfg.LetsEncrypt.DNSProvider = "unsupported-provider"
+	cfg.LetsEncrypt.DNSCredentials = map[string]string{"CF_DNS_API_TOKEN": "enc:v1:" + ciphertext}
+
+	previousLogger := slog.Default()
+	var logOutput bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logOutput, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+
+	manager := NewManagerForHTTPSListenerWithKeysAndHost(cfg, t.TempDir(), "", encryptionKey, "localhost")
+	if manager.owner != certOwnerApp || manager.tlsConfig == nil {
+		t.Fatalf("discovered certificate state = owner %d, TLS config %t; want app-managed certificate", manager.owner, manager.tlsConfig != nil)
+	}
+	if !strings.Contains(logOutput.String(), "DNS-01 provider validation failed") {
+		t.Fatalf("startup did not report DNS provider validation failure: %s", logOutput.String())
 	}
 }
 
@@ -1386,18 +1435,6 @@ func TestFormatURL(t *testing.T) {
 				t.Errorf("formatURL() = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestValidatedAtNow(t *testing.T) {
-	timestamp := ValidatedAtNow()
-	if timestamp == "" {
-		t.Error("ValidatedAtNow() returned empty string")
-	}
-	// Verify it's valid RFC3339 format
-	_, err := time.Parse(time.RFC3339, timestamp)
-	if err != nil {
-		t.Errorf("ValidatedAtNow() returned invalid RFC3339: %v", err)
 	}
 }
 

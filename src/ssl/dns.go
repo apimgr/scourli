@@ -14,7 +14,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/go-acme/lego/v4/challenge"
 	legoDNS "github.com/go-acme/lego/v4/providers/dns"
@@ -595,11 +594,6 @@ func DecryptCredentials(encrypted string, password string) (map[string]string, e
 	}
 
 	return credentials, nil
-}
-
-// ValidatedAtNow returns the current timestamp for validated_at field
-func ValidatedAtNow() string {
-	return time.Now().UTC().Format(time.RFC3339)
 }
 
 // devOnlyTLDs are TLDs that are only valid in development mode

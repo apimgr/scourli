@@ -288,6 +288,11 @@ func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secret
 		m.owner = owner
 		m.tlsConfig = m.createTLSConfig(cert)
 		m.mu.Unlock()
+		if owner == certOwnerApp && cfg.LetsEncrypt.Enabled && m.challenge == "dns-01" {
+			if _, err := m.configuredDNSProvider(); err != nil {
+				slog.Error("DNS-01 provider validation failed", "err", err)
+			}
+		}
 		if owner == certOwnerApp && !cfg.LetsEncrypt.Enabled {
 			slog.Warn("App-managed certificate found but Let's Encrypt is disabled; automatic renewal is not possible", "fqdn", m.fqdn)
 		}
@@ -724,18 +729,12 @@ func (m *Manager) obtainCertificateDNS01() error {
 
 	// AI.md PART 15: credentials are re-validated before every certificate
 	// request, not only at startup.
-	if m.config.LetsEncrypt.DNSProvider != "" {
-		provider, err := m.configuredDNSProvider()
-		if err != nil {
-			return err
-		}
-		if err := m.legoClient.Challenge.SetDNS01Provider(provider); err != nil {
-			return fmt.Errorf("set DNS provider %s: %w", m.config.LetsEncrypt.DNSProvider, err)
-		}
-	} else if m.config.DNS01.CredentialsEncrypted != "" && m.secretKey != "" {
-		if _, err := m.configuredDNSProvider(); err != nil {
-			return err
-		}
+	provider, err := m.configuredDNSProvider()
+	if err != nil {
+		return err
+	}
+	if err := m.legoClient.Challenge.SetDNS01Provider(provider); err != nil {
+		return fmt.Errorf("set DNS provider %s: %w", m.config.LetsEncrypt.DNSProvider, err)
 	}
 
 	// Request new certificate

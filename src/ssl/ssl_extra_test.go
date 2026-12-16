@@ -712,18 +712,6 @@ func TestIsDevTLDKnownValues(t *testing.T) {
 	}
 }
 
-// TestValidatedAtNowExtra verifies ValidatedAtNow returns a valid RFC3339 timestamp
-// that falls within the current second.
-func TestValidatedAtNowExtra(t *testing.T) {
-	before := time.Now().UTC().Format(time.RFC3339)
-	got := ValidatedAtNow()
-	after := time.Now().UTC().Format(time.RFC3339)
-
-	if got < before || got > after {
-		t.Errorf("ValidatedAtNow() = %q, should be between %q and %q", got, before, after)
-	}
-}
-
 // TestInitDNS01ErrorPaths exercises each early-return error in initDNS01.
 func TestInitDNS01ErrorPaths(t *testing.T) {
 	// Case 1: missing dns01 provider.
