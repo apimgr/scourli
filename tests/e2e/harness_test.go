@@ -774,7 +774,7 @@ func assertInstantAnswerFixture(t *testing.T, typeName, html string) {
 		if !strings.Contains(html, `class="stock-price-chart"`) {
 			t.Error("stock answer is missing its intraday price chart")
 		}
-		if !((strings.Contains(html, "AAPL") && strings.Contains(html, "Apple Inc.")) || (strings.Contains(html, "AMZN") && strings.Contains(html, "Amazon.com, Inc."))) {
+		if (!strings.Contains(html, "AAPL") || !strings.Contains(html, "Apple Inc.")) && (!strings.Contains(html, "AMZN") || !strings.Contains(html, "Amazon.com, Inc.")) {
 			t.Error("stock answer is missing fixture quote")
 		}
 	case "synonym":
@@ -1470,11 +1470,6 @@ func (s *session) postForm(path string, form url.Values, mutate ...func(*http.Re
 	return resp, string(body)
 }
 
-// asOperator attaches the operator bearer token to a request.
-func asOperator(req *http.Request) {
-	req.Header.Set("Authorization", "Bearer "+e2eOperatorToken)
-}
-
 // csrfTokenFor loads path, extracts the csrf_token hidden field, and returns it
 // along with the response cookie of the same name. The CSRF middleware uses a
 // stateless double-submit pattern (PART 11), so a raw client must echo both.
@@ -1538,18 +1533,6 @@ func requireRedirect(t *testing.T, resp *http.Response, wantStatus int, wantLoca
 		t.Errorf("POST %s Location = %q, want %q", ctx, loc, wantLocation)
 	}
 	return resp
-}
-
-// requireCookie returns the named Set-Cookie, failing the test when absent.
-func requireCookie(t *testing.T, resp *http.Response, name string) *http.Cookie {
-	t.Helper()
-	for _, c := range resp.Cookies() {
-		if c.Name == name {
-			return c
-		}
-	}
-	t.Errorf("no %q cookie set by %s", name, resp.Request.URL.Path)
-	return &http.Cookie{Name: name}
 }
 
 // requireContains fails the test with a readable message when body lacks want.

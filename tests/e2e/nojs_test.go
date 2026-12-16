@@ -22,6 +22,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,6 +68,60 @@ func runNoJS(t *testing.T, steps ...chromedp.Action) string {
 		t.Fatalf("chromedp run: %v", err)
 	}
 	return html
+}
+
+func TestNoJSRegisteredPagesRender(t *testing.T) {
+	site := newCoreSearchTestSite(t)
+	ctx := newBrowserContext(t)
+	var responseMu sync.Mutex
+	expectedURL := ""
+	documentStatus := 0
+	chromedp.ListenTarget(ctx, func(event interface{}) {
+		response, ok := event.(*network.EventResponseReceived)
+		if !ok || response.Type != network.ResourceTypeDocument {
+			return
+		}
+		responseMu.Lock()
+		if response.Response.URL == expectedURL {
+			documentStatus = int(response.Response.Status)
+		}
+		responseMu.Unlock()
+	})
+	if err := chromedp.Run(ctx, emulation.SetScriptExecutionDisabled(true), network.Enable()); err != nil {
+		t.Fatalf("disable script execution: %v", err)
+	}
+
+	for _, path := range registeredLayoutPaths() {
+		t.Run(path, func(t *testing.T) {
+			targetURL := site.URL + path
+			responseMu.Lock()
+			expectedURL = targetURL
+			documentStatus = 0
+			responseMu.Unlock()
+
+			var bodyText string
+			if err := chromedp.Run(ctx,
+				chromedp.Navigate(targetURL),
+				chromedp.WaitReady("body", chromedp.ByQuery),
+				chromedp.Text("body", &bodyText, chromedp.ByQuery),
+			); err != nil {
+				t.Fatalf("render %s without JavaScript: %v", path, err)
+			}
+			responseMu.Lock()
+			status := documentStatus
+			responseMu.Unlock()
+			wantStatus := 200
+			if path == "/__layout_not_found__" {
+				wantStatus = 404
+			}
+			if status != wantStatus {
+				t.Errorf("%s returned HTTP %d without JavaScript; want %d", path, status, wantStatus)
+			}
+			if strings.TrimSpace(bodyText) == "" {
+				t.Errorf("%s rendered an empty body without JavaScript", path)
+			}
+		})
+	}
 }
 
 func trustedE2EOriginHeaders(t *testing.T, rawURL string) network.Headers {

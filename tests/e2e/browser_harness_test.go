@@ -309,7 +309,7 @@ func watchForFailures(ctx context.Context) *pageFailures {
 		case *network.EventRequestWillBeSent:
 			requestURLs[e.RequestID] = e.Request.URL
 		case *network.EventResponseReceived:
-			if e.Response.Status >= 400 && !(mainFrame != "" && e.FrameID == mainFrame) {
+			if e.Response.Status >= 400 && (mainFrame == "" || e.FrameID != mainFrame) {
 				pf.addFailedLoad(fmt.Sprintf("%s -> %d", e.Response.URL, e.Response.Status))
 			}
 		case *network.EventLoadingFailed:

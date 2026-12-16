@@ -16,31 +16,8 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-func TestBrowserLayoutContract(t *testing.T) {
-	site := newCoreSearchTestSite(t)
-	ctx := newBrowserContextWithTimeout(t, 45*time.Minute)
-	failures := watchForFailures(ctx)
-	var warningMu sync.Mutex
-	var consoleWarnings []string
-	chromedp.ListenTarget(ctx, func(event interface{}) {
-		called, ok := event.(*runtime.EventConsoleAPICalled)
-		if !ok || called.Type != runtime.APITypeWarning {
-			return
-		}
-		parts := make([]string, 0, len(called.Args))
-		for _, argument := range called.Args {
-			if argument.Value != nil {
-				parts = append(parts, fmt.Sprint(argument.Value))
-			} else if argument.Description != "" {
-				parts = append(parts, argument.Description)
-			}
-		}
-		warningMu.Lock()
-		consoleWarnings = append(consoleWarnings, strings.Join(parts, " "))
-		warningMu.Unlock()
-	})
-	viewports := [][2]int{{320, 640}, {375, 812}, {390, 844}, {639, 800}, {640, 800}, {767, 900}, {768, 1024}, {820, 1180}, {1023, 768}, {1024, 768}, {1279, 800}, {1280, 800}, {1440, 900}, {1920, 1080}}
-	paths := []string{
+func registeredLayoutPaths() []string {
+	return []string{
 		"/",
 		"/search?q=core+search+fixture+layout+contract",
 		"/direct/qr/hello",
@@ -65,6 +42,33 @@ func TestBrowserLayoutContract(t *testing.T) {
 		"/server/docs/graphql",
 		"/__layout_not_found__",
 	}
+}
+
+func TestBrowserLayoutContract(t *testing.T) {
+	site := newCoreSearchTestSite(t)
+	ctx := newBrowserContextWithTimeout(t, 45*time.Minute)
+	failures := watchForFailures(ctx)
+	var warningMu sync.Mutex
+	var consoleWarnings []string
+	chromedp.ListenTarget(ctx, func(event interface{}) {
+		called, ok := event.(*runtime.EventConsoleAPICalled)
+		if !ok || called.Type != runtime.APITypeWarning {
+			return
+		}
+		parts := make([]string, 0, len(called.Args))
+		for _, argument := range called.Args {
+			if argument.Value != nil {
+				parts = append(parts, fmt.Sprint(argument.Value))
+			} else if argument.Description != "" {
+				parts = append(parts, argument.Description)
+			}
+		}
+		warningMu.Lock()
+		consoleWarnings = append(consoleWarnings, strings.Join(parts, " "))
+		warningMu.Unlock()
+	})
+	viewports := [][2]int{{320, 640}, {375, 812}, {390, 844}, {639, 800}, {640, 800}, {767, 900}, {768, 1024}, {820, 1180}, {1023, 768}, {1024, 768}, {1279, 800}, {1280, 800}, {1440, 900}, {1920, 1080}}
+	paths := registeredLayoutPaths()
 	axeSource, err := os.ReadFile("vendor/axe.min.js")
 	if err != nil {
 		t.Fatalf("read pinned axe-core accessibility engine: %v", err)

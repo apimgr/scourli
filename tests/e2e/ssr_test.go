@@ -296,7 +296,7 @@ func TestSSRAlertCreationPreservesFiltersAndUsesRelativeURLsWithoutOrigin(t *tes
 	}
 
 	token, _ := s.csrfTokenFor(path)
-	resp, created := s.postForm("/alerts", url.Values{
+	resp, _ = s.postForm("/alerts", url.Values{
 		"csrf_token":      {token},
 		"query":           {"ssr alert fixture"},
 		"category":        {"files"},
@@ -314,7 +314,7 @@ func TestSSRAlertCreationPreservesFiltersAndUsesRelativeURLsWithoutOrigin(t *tes
 	if location != "/alerts/created" {
 		t.Fatalf("alert creation redirect = %q, want /alerts/created", location)
 	}
-	resp, created = s.get(location)
+	resp, created := s.get(location)
 	requireStatus(t, resp, http.StatusOK)
 	requireContains(t, created, "Your alert is active.", "created alert page")
 	requireContains(t, created, `href="/alerts/manage/`, "relative alert management link")
