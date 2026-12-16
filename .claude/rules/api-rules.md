@@ -11,8 +11,10 @@
 ## CRITICAL - ALWAYS DO
 - Follow the exact health/version responses, API version, route naming, methods, content negotiation, schemas, and status codes from the current PARTs.
 - Keep route and parameter inventories authoritative; update generated OpenAPI/GraphQL and their tests with each API change.
+- Use the methoded route inventories as the source for drift checks; distinguish API, page, and internal routes exactly as PART 14 defines, including aliases and conditional mounts.
 - Keep public GraphQL read-only and limited to the specified public data; operator and owner actions remain REST-only.
 - Make TLS and certificate automation operator-configured, secure, and compatible with the specified ACME/Let's Encrypt flow.
+- Keep DNS-01 credentials in the flat provider-variable map, encrypted in `secrets.yml`; validate by constructing the configured provider and never expose credential values.
 - Validate request size, content type, body, query, and path parameters before handling.
 
 ## KEY DECISIONS (pre-answered)

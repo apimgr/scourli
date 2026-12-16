@@ -5,14 +5,16 @@
 ## CRITICAL - NEVER DO
 - Invent keys, defaults, environment overrides, or precedence.
 - Store secrets in `server.yml`, expose runtime configuration through an API/admin UI, or read unlisted environment variables as overrides.
-- Silently replace an invalid configured value with a different valid value.
+- Turn an invalid configuration value into a startup failure when AI.md defines fallback to a lower layer or the built-in default.
 - Write configuration, secret, cache, or data files outside the specified paths or permissions.
 
 ## CRITICAL - ALWAYS DO
 - Use the exact keys, types, defaults, and allowed values in the current AI.md PART 5 reference.
 - Keep `server.yml`, `server.d/` drop-ins, and `secrets.yml` as the file-only configuration surfaces; reload them using the specified file watcher.
 - Follow AI.md's closed environment-variable list and read-time/precedence rules; every-start variables override files, init-only values seed files once.
-- Validate all values and cross-field constraints at startup and reload; surface configuration errors through the specified health/readiness behavior.
+- Validate values and cross-field constraints at startup and reload; ignore invalid configuration values with the specified single warning and lower-layer fallback, keeping startup available except for the explicitly fatal file permission/path cases.
+- Keep `cache.ttl` separate from the fixed per-content cache TTLs, honor kind-specific `log.*.custom` formats before `log.custom`, and use the documented fallback layout with one warning when a custom format is empty.
+- Treat `MODE=debug` as an explicit mode that defaults the separate debug flag on; explicit `--debug` or non-empty `DEBUG` wins, and every debug route remains operator-token protected.
 - Preserve safe migration behavior and align sample config, docs, schema, and tests.
 - Follow mode-specific behavior from PART 6 and process identity/privilege boundaries from PART 12.
 

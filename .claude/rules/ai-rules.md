@@ -8,6 +8,7 @@
 - Modify AI.md, weaken a requirement, skip a test, or delete behavior to make a change pass.
 - Leave stubs, partial implementations, TODO/FIXME/HACK markers, or commented-out code.
 - Treat existing code, docs, or tracking files as more authoritative than AI.md.
+- Invent a route contract from an IDEA.md route name; an incomplete contract is omitted and tracked until specified.
 
 ## CRITICAL - ALWAYS DO
 - Treat AI.md as the read-only implementation source of truth and IDEA.md as product behavior.
@@ -16,6 +17,8 @@
 - Keep code, server-rendered pages, IDEA.md, README, API descriptions, and docs synchronized.
 - Verify changes against the relevant PARTs and the FINAL CHECKPOINT; report only checks actually run.
 - Record unresolved implementation findings in TODO.AI.md; record only verified internal AI.md contradictions in the separately designated template issue tracker.
+- For an IDEA.md-only route, require its complete contract before building or documenting it; otherwise omit it and report the gap in TODO.AI.md.
+- Route verified AI.md defects to the shared template inbox specified by AI.md, never to TODO.AI.md.
 
 ## KEY DECISIONS (pre-answered)
 | Question | Answer | Spec Reference |

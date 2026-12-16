@@ -10,7 +10,9 @@
 
 ## CRITICAL - ALWAYS DO
 - Implement email and notification channels, configuration, and delivery failures exactly as specified.
+- Include the required maintenance-entered, self-healing-exhausted, and maintenance-recovered templates; send only to `contact.admin.email`, with recovery email controlled by `maintenance.notify.on_exit`.
 - Use the always-running built-in scheduler with persistent task state, startup catch-up, and per-task panic recovery; follow `scheduler_history` and audit rules exactly.
+- Keep scheduled cookie signing key rotation enabled on the documented cadence and driven by `scheduler.cookie_key_rotation.schedule`.
 - Use sapics/ip-location-db's specified release data; never embed it or use a MaxMind fallback. Maintain its databases with the built-in scheduler and fail open as specified.
 - Keep metrics internal and read-only; require each service's separate bearer token by default, allowing unauthenticated access only with the explicit firewalled setting.
 - Keep the Loki endpoint limited to its exact delivery-status contract; it never exposes logs, URLs, tenants, credentials, or raw errors.

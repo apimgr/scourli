@@ -19,6 +19,7 @@
 - Keep state-changing forms functional without JavaScript. The server deduplicates identical in-flight submissions without a hidden submit ID; submit buttons show a busy state without being disabled or losing their submitted value.
 - Use server-rendered form POSTs for theme and consent state. JavaScript may enhance the same POST but never owns the state.
 - Use Go templates, shared components, mobile-first responsive layouts, dark/light/auto themes, accessible names, and WCAG 2.1 AA markup.
+- Keep the mobile footer's overlay-address rows on one line with the address wrapping internally; validate branding image size and SVG content, serve SVG only through `<img>`, and keep branding assets under `{data_dir}/assets/`.
 - Use the shared `path` helper for same-origin links, actions, and assets; apply the required `word-break` rules to long strings.
 - Keep the service worker in `static/js/sw.js`; keep all other project JavaScript in `static/js/app.js` and load only documented vendor tools on their required pages.
 

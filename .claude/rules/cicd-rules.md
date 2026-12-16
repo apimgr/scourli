@@ -14,6 +14,8 @@
 - Use explicit commands, the documented Go/Docker toolchain, `CGO_ENABLED=0`, `GOFLAGS=-buildvcs=false`, and the canonical external cache paths.
 - Use least-privilege job permissions and full-SHA pins for third-party GitHub Actions.
 - Build all required targets and verify release checksums, SBOMs, notes, and provenance where supported.
+- Validate `OFFICIAL_SITE` as a single-line HTTP(S) URL before it enters workflow environment files, build args, or linker flags; apply the same source precedence and validation in every provider.
+- Pin container images in workflow and Compose policy checks, while allowing only the documented build-image placeholders and digest-pinned references.
 - Run secret scanning on code-changing push/PR ranges and the scheduled full-history scan with AI.md's verified/unknown policy and narrow exclusions.
 - Verify CI after every push and resolve failures before reporting completion.
 

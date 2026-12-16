@@ -14,6 +14,7 @@
 - Use local controlled service fixtures for integration tests and place artifacts under the project-scoped temp root outside the checkout.
 - Check generated API/schema output and strict MkDocs/docs validation through their documented gates.
 - Preserve localization parity, language fallback, accessible labels/contrast, responsive layout, and server-rendered behavior.
+- Ensure every message key named by AI.md examples, templates, and rules exists in English and every shipped locale; keep all binaries on the same embedded locale files and use literal named-token interpolation, never printf-style formats.
 - Run browser E2E at the prescribed point and verify no-JavaScript core flows as well as enhanced flows.
 - Keep performance capacity and soak acceptance separate from routine tests and follow the exact resource/time limits.
 
