@@ -271,6 +271,35 @@ func requiresTLSListener(cfg *config.ServerConfig) bool {
 	return cfg != nil && (cfg.Server.SSL.Enabled || cfg.Server.IsDualPortMode() || cfg.Server.Port == 443)
 }
 
+func configureAccessLogger(logger *logging.AccessLogger, cfg *config.ServerConfig) {
+	if logger == nil || cfg == nil {
+		return
+	}
+	format := strings.ToLower(strings.TrimSpace(cfg.Server.Logs.Access.Format))
+	switch format {
+	case "", "apache":
+		logger.SetFormat("apache")
+	case "nginx":
+		logger.SetFormat("nginx")
+	case "json":
+		logger.SetFormat("json")
+	case "custom":
+		custom := strings.TrimSpace(cfg.Server.Logs.Access.Custom)
+		if custom == "" {
+			custom = strings.TrimSpace(cfg.Server.Logs.Defaults.Custom)
+		}
+		if custom == "" {
+			logger.SetFormat("apache")
+			slog.Warn("custom access log format is empty; using apache", "key", "log.access.custom")
+			return
+		}
+		logger.SetCustomFormat(custom)
+	default:
+		logger.SetFormat("apache")
+		slog.Warn("invalid access log format; using apache", "key", "log.access.type", "value", format)
+	}
+}
+
 func validateTLSListenerCertificate(manager *ssl.Manager, required bool) error {
 	if !required || manager != nil && manager.IsEnabled() {
 		return nil
@@ -320,13 +349,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		logMgr.Server().SetLevel(logging.LevelError)
 	}
 
-	// Configure access log format
-	switch cfg.Server.Logs.Access.Format {
-	case "json":
-		logMgr.Access().SetFormat("json")
-	case "common":
-		logMgr.Access().SetFormat("common")
-	}
+	configureAccessLogger(logMgr.Access(), cfg)
 
 	// Create engine registry with default engines
 	registry := engine.DefaultRegistry()
@@ -434,6 +457,9 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 
 	// Create middleware with logging
 	mw := NewMiddleware(cfg, logMgr)
+	cfg.OnReload(func(reloaded *config.ServerConfig) {
+		configureAccessLogger(logMgr.Access(), reloaded)
+	})
 
 	// Wire additional trusted proxies into the httputil trust gate.
 	// Private ranges (loopback, RFC1918, link-local) are always trusted without config.

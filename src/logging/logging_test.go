@@ -182,23 +182,13 @@ func TestFormatVariables(t *testing.T) {
 		}
 	}
 
-	// Privacy: $remote_addr, $http_user_agent and other identifying vars
-	// are intentionally excluded from AvailableFormatVariables. Only check
-	// that non-identifying vars are still present.
-	expectedVars := []string{"$request", "$status", "$time_local", "$request_id"}
+	expectedVars := []string{"{time}", "{remote_ip}", "{query}", "{user_agent}", "{referer}", "{request_id}", "{country}", "{asn}"}
 	for _, expected := range expectedVars {
 		if !found[expected] {
 			t.Errorf("Expected format variable %s not found", expected)
 		}
 	}
 
-	// And explicitly assert the identifying vars are NOT present.
-	forbiddenVars := []string{"$remote_addr", "$http_user_agent", "$http_referer", "$http_host", "$http_x_forwarded_for", "$http_x_real_ip", "$query_string"}
-	for _, forbidden := range forbiddenVars {
-		if found[forbidden] {
-			t.Errorf("Privacy violation: %s must not be in AvailableFormatVariables", forbidden)
-		}
-	}
 }
 
 func TestAccessLogger(t *testing.T) {
@@ -233,7 +223,7 @@ func TestAccessLogger(t *testing.T) {
 func TestAccessLoggerFormats(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	tests := []string{"combined", "common", "json"}
+	tests := []string{"apache", "nginx", "json"}
 	for _, format := range tests {
 		t.Run(format, func(t *testing.T) {
 			path := filepath.Join(tmpDir, format+".log")
@@ -259,6 +249,64 @@ func TestAccessLoggerFormats(t *testing.T) {
 			if len(content) == 0 {
 				t.Error("Log file should not be empty")
 			}
+			if format == "json" {
+				var record map[string]any
+				if err := json.Unmarshal(bytes.TrimSpace(content), &record); err != nil {
+					t.Fatalf("decode JSON access entry: %v", err)
+				}
+				for _, field := range []string{"ip", "time", "method", "path", "status", "size", "ua", "request_id"} {
+					if _, ok := record[field]; !ok {
+						t.Errorf("JSON access entry omitted %q: %#v", field, record)
+					}
+				}
+				if _, ok := record["timestamp"]; ok {
+					t.Error("JSON access entry used the non-canonical timestamp key")
+				}
+			}
+		})
+	}
+}
+
+func TestAccessLoggerEscapesQuotedApacheAndNginxFields(t *testing.T) {
+	for _, test := range []struct {
+		format string
+		want   string
+	}{
+		{
+			format: "apache",
+			want:   `192.0.2.10 - - [10/Oct/2024:13:55:36 +0000] "GET /search/\"query\\value HTTP/1.1" 200 12 "https://example.com/%22path%5Cvalue" "agent/\"one\\two" "request/\"id\\value"`,
+		},
+		{
+			format: "nginx",
+			want:   `192.0.2.10 - - [10/Oct/2024:13:55:36 +0000] "GET /search/\"query\\value HTTP/1.1" 200 12 "request/\"id\\value"`,
+		},
+	} {
+		t.Run(test.format, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "access.log")
+			logger := NewAccessLogger(path)
+			logger.SetFormat(test.format)
+			logger.Log(AccessEntry{
+				Timestamp: time.Date(2024, 10, 10, 13, 55, 36, 0, time.UTC),
+				IP:        "192.0.2.10",
+				Method:    "GET",
+				Path:      `/search/"query\value`,
+				Protocol:  "HTTP/1.1",
+				Status:    http.StatusOK,
+				Size:      12,
+				Referer:   `https://example.com/"path\value`,
+				UserAgent: `agent/"one\two`,
+				RequestID: `request/"id\value`,
+			})
+			if err := logger.Close(); err != nil {
+				t.Fatalf("close access logger: %v", err)
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("read access log: %v", err)
+			}
+			if got := strings.TrimSuffix(string(content), "\n"); got != test.want {
+				t.Fatalf("access log = %q, want %q", got, test.want)
+			}
 		})
 	}
 }
@@ -269,11 +317,12 @@ func TestAccessLoggerCustomFormat(t *testing.T) {
 	logger := NewAccessLogger(path)
 	closeLoggerOnCleanup(t, logger.Close)
 
-	customFormat := "$remote_addr - $status - $request_time_ms"
+	customFormat := "{remote_ip} - {status} - {latency_ms}"
 	logger.SetCustomFormat(customFormat)
 
-	if logger.GetCustomFormat() != customFormat {
-		t.Errorf("GetCustomFormat() = %q, want %q", logger.GetCustomFormat(), customFormat)
+	wantFormat := customFormat + " request_id={request_id}"
+	if logger.GetCustomFormat() != wantFormat {
+		t.Errorf("GetCustomFormat() = %q, want %q", logger.GetCustomFormat(), wantFormat)
 	}
 
 	entry := AccessEntry{
@@ -303,6 +352,13 @@ func TestAccessLoggerLogRequest(t *testing.T) {
 	}
 
 	logger.LogRequest(req, 200, 1024, 50*time.Millisecond)
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read request log: %v", err)
+	}
+	if !strings.Contains(string(content), "192.168.1.1") {
+		t.Errorf("access log omitted the client IP: %s", content)
+	}
 }
 
 func TestAccessLoggerRotate(t *testing.T) {
@@ -324,13 +380,9 @@ func TestValidateFormat(t *testing.T) {
 		format  string
 		wantLen int
 	}{
-		// $remote_addr is no longer in AvailableFormatVariables (privacy),
-		// so it is now reported as unknown alongside any other unknown var.
-		{"$remote_addr - $status", 1},
-		// Unknown
-		{"$unknown_var", 1},
-		// $remote_addr (privacy-excluded) + $unknown = 2 unknown.
-		{"$remote_addr $unknown $status", 2},
+		{"{remote_ip} - {status}", 0},
+		{"{unknown_var}", 1},
+		{"{remote_ip} {unknown} {status}", 1},
 		// No variables
 		{"plain text", 0},
 	}
@@ -873,9 +925,11 @@ func TestAccessLoggerLogRequestWithID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to read log file: %v", err)
 	}
-	// Privacy: server-side logs must NEVER contain client IPs (CLAUDE.md rule #10).
-	if strings.Contains(string(content), "10.0.0.1") {
-		t.Error("Log must NOT contain IP address — privacy is the product")
+	if !strings.Contains(string(content), "10.0.0.1") {
+		t.Error("access log omitted the resolved client IP")
+	}
+	if !strings.Contains(string(content), `"req-12345"`) {
+		t.Error("access log omitted its request ID")
 	}
 }
 
@@ -903,9 +957,9 @@ func TestAccessLoggerLogRequestWithXForwardedFor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to read log file: %v", err)
 	}
-	// Privacy: X-Forwarded-For IPs must never appear in server-side logs.
+	// The raw forwarding header is ignored; the trusted peer is the client identity without a proxy resolver.
 	if strings.Contains(string(content), "203.0.113.1") || strings.Contains(string(content), "70.41.3.18") {
-		t.Error("Log must NOT contain X-Forwarded-For IP — privacy is the product")
+		t.Error("access log used untrusted X-Forwarded-For values")
 	}
 }
 
@@ -938,9 +992,9 @@ func TestAccessLoggerLogRequestWithXRealIP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to read log file: %v", err)
 	}
-	// Privacy: X-Real-IP must never appear in server-side logs.
+	// The raw forwarding header is ignored; the trusted peer is the client identity without a proxy resolver.
 	if strings.Contains(string(content), "198.51.100.1") {
-		t.Error("Log must NOT contain X-Real-IP — privacy is the product")
+		t.Error("access log used untrusted X-Real-IP value")
 	}
 }
 
@@ -1055,7 +1109,7 @@ func TestAccessLoggerFormatWithVariablesEmptyCustomFormat(t *testing.T) {
 	logger := NewAccessLogger(path)
 	closeLoggerOnCleanup(t, logger.Close)
 
-	// Set format to custom but leave customFormat empty - should fallback to combined
+	// Set format to custom but leave customFormat empty - should fall back to Apache.
 	logger.SetFormat("custom")
 	// Note: customFormat is empty by default
 
@@ -1087,36 +1141,28 @@ func TestAccessLoggerFormatWithVariablesAllVariables(t *testing.T) {
 	logger := NewAccessLogger(path)
 	closeLoggerOnCleanup(t, logger.Close)
 
-	// Test comprehensive custom format with all variables
-	customFormat := "$remote_addr $remote_user [$time_local] [$time_iso8601] [$time_unix] [$time_msec] \"$request\" " +
-		"$request_method $request_uri $request_path $query_string $status $body_bytes_sent $bytes_sent " +
-		"\"$http_referer\" \"$http_user_agent\" $http_host $http_x_forwarded_for $http_x_real_ip " +
-		"$server_protocol $request_time $request_time_ms $request_id $connection $connection_requests " +
-		"$ssl_protocol $ssl_cipher $hostname $pid"
+	customFormat := "{time}|{date}|{datetime}|{remote_ip}|{method}|{path}|{query}|{status}|{bytes}|{latency}|{latency_ms}|" +
+		"{user_agent}|{referer}|{request_id}|{fqdn}|{protocol}|{tls_version}|{country}|{asn}"
 	logger.SetCustomFormat(customFormat)
 
 	entry := AccessEntry{
-		Timestamp:          time.Now(),
-		IP:                 "192.168.1.100",
-		Method:             "PUT",
-		Path:               "/api/resource",
-		QueryString:        "id=123&action=update",
-		Protocol:           "HTTP/2.0",
-		Status:             200,
-		Size:               1024,
-		BytesSent:          1224,
-		Referer:            "https://app.example.com/",
-		UserAgent:          "Mozilla/5.0",
-		Latency:            250,
-		RequestID:          "uuid-12345",
-		RemoteUser:         "admin",
-		Host:               "api.example.com",
-		XForwardedFor:      "10.0.0.1",
-		XRealIP:            "10.0.0.2",
-		SSLProtocol:        "TLSv1.3",
-		SSLCipher:          "TLS_AES_256_GCM_SHA384",
-		Connection:         999,
-		ConnectionRequests: 5,
+		Timestamp:       time.Date(2024, 10, 10, 13, 55, 36, 0, time.UTC),
+		IP:              "192.0.2.10",
+		Method:          "PUT",
+		Path:            "/api/resource",
+		QueryString:     "id=123&action=update&token=secret-query",
+		Protocol:        "HTTP/2.0",
+		Status:          200,
+		Size:            1024,
+		Latency:         250,
+		LatencyDuration: 250 * time.Millisecond,
+		RequestID:       "uuid-12345",
+		Referer:         "https://user:secret@app.example.com/?token=secret-referer#private-fragment",
+		UserAgent:       "Mozilla/5.0",
+		Host:            "api.example.com",
+		SSLProtocol:     "TLSv1.3",
+		Country:         "US",
+		ASN:             "64500",
 	}
 	logger.Log(entry)
 
@@ -1128,29 +1174,42 @@ func TestAccessLoggerFormatWithVariablesAllVariables(t *testing.T) {
 		t.Fatalf("Failed to read log file: %v", err)
 	}
 	logContent := string(content)
-	// Privacy: IP, query string, referer, user-agent, host, X-Forwarded-For,
-	// X-Real-IP must NOT appear in the log even if requested in the format
-	// string. The format-rendering layer must drop these identifying values.
-	forbiddenFragments := []string{
-		"192.168.1.100",
-		"id=123",
-		"app.example.com",
-		"Mozilla/5.0",
-		"api.example.com",
-		"10.0.0.1",
-		"10.0.0.2",
-	}
-	for _, frag := range forbiddenFragments {
-		if strings.Contains(logContent, frag) {
-			t.Errorf("Privacy violation: log contains %q", frag)
+	for _, fragment := range []string{"192.0.2.10", "id=123", "action=update", "app.example.com", "Mozilla/5.0", "uuid-12345", "api.example.com", "TLSv1.3", "US", "64500"} {
+		if !strings.Contains(logContent, fragment) {
+			t.Errorf("custom access log omitted %q: %s", fragment, logContent)
 		}
 	}
-	// Non-identifying fields are still expected to render.
-	if !strings.Contains(logContent, "uuid-12345") {
-		t.Error("Log should contain request ID")
+	for _, secret := range []string{"secret-query", "secret-referer", "user:secret", "private-fragment"} {
+		if strings.Contains(logContent, secret) {
+			t.Errorf("custom access log exposed a sensitive token value: %s", secret)
+		}
 	}
-	if !strings.Contains(logContent, "admin") {
-		t.Error("Log should contain remote user")
+}
+
+func TestAccessLoggerKeepsTextASCIIAndSingleLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ascii.log")
+	logger := NewAccessLogger(path)
+	logger.SetCustomFormat("{path}|{user_agent}")
+	logger.Log(AccessEntry{
+		Timestamp: time.Now(),
+		Path:      "/café\nforged-entry",
+		UserAgent: "Agent/1.0\u202e",
+	})
+	if err := logger.Close(); err != nil {
+		t.Fatalf("close access logger: %v", err)
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read access log: %v", err)
+	}
+	if bytes.Count(content, []byte("\n")) != 1 {
+		t.Fatalf("access log has a forged or missing line break: %q", content)
+	}
+	for _, value := range content {
+		if value > 0x7f {
+			t.Fatalf("access log contains non-ASCII byte 0x%02x: %q", value, content)
+		}
 	}
 }
 
@@ -2203,16 +2262,12 @@ func TestValidateFormatEdgeCases(t *testing.T) {
 		wantLen int
 	}{
 		{"empty", "", 0},
-		{"just dollar", "$", 0},
-		{"dollar at end", "text$", 0},
-		{"multiple unknowns", "$foo $bar $baz", 3},
-		// $remote_addr is intentionally rejected — privacy is the product
-		// (see AvailableFormatVariables in logging.go).
-		{"mixed valid invalid", "$remote_addr $invalid $status", 2},
-		{"variable with numbers", "$var123", 1},
-		// First $ is skipped (no name), second is $remote_addr which is
-		// rejected for privacy reasons, so still counts as unknown.
-		{"consecutive dollars", "$$remote_addr", 1},
+		{"just brace", "{", 0},
+		{"missing close", "text{foo", 0},
+		{"multiple unknowns", "{foo} {bar} {baz}", 3},
+		{"mixed valid invalid", "{remote_ip} {invalid} {status}", 1},
+		{"variable with numbers", "{var123}", 1},
+		{"unknown in double braces", "{{unknown}}", 1},
 	}
 
 	for _, tt := range tests {

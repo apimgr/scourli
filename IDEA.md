@@ -2262,7 +2262,7 @@ used by these features.
 ### Business Rules
 
 #### Privacy
-- No server-side logging of user queries or behavior. Error diagnostics may include canonical client IP, request ID, status, path, and method as required by AI.md PART 9; they must not include query content or associate diagnostics with search activity.
+- Search queries are omitted from default access formats. An operator may opt into query-string logging by selecting `{query}` in the custom access format described by AI.md PART 11; sensitive query parameter values are removed before logging. Error diagnostics may include canonical client IP, request ID, status, path, and method as required by AI.md PART 9; they must not include query content or associate diagnostics with search activity.
 - No cookies required for core functionality
 - All user preferences stored client-side only
 - Search queries never associated with user identifiers

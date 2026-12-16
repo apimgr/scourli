@@ -30,6 +30,7 @@ import (
 	"github.com/apimgr/search/src/direct"
 	"github.com/apimgr/search/src/email"
 	"github.com/apimgr/search/src/health"
+	"github.com/apimgr/search/src/logging"
 	"github.com/apimgr/search/src/mode"
 	"github.com/apimgr/search/src/model"
 	"github.com/apimgr/search/src/search"
@@ -2119,6 +2120,24 @@ func TestCORSPreflightUsesRegisteredRouteMethods(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestConfigureAccessLoggerCustomFormatPrecedence(t *testing.T) {
+	logger := logging.NewAccessLogger("")
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Logs.Access.Format = "custom"
+	cfg.Server.Logs.Access.Custom = "{path}"
+	cfg.Server.Logs.Defaults.Custom = "{method}"
+	configureAccessLogger(logger, cfg)
+	if got, want := logger.GetCustomFormat(), "{path} request_id={request_id}"; got != want {
+		t.Fatalf("access-specific custom format = %q, want %q", got, want)
+	}
+
+	cfg.Server.Logs.Access.Custom = ""
+	configureAccessLogger(logger, cfg)
+	if got, want := logger.GetCustomFormat(), "{method} request_id={request_id}"; got != want {
+		t.Fatalf("default custom format = %q, want %q", got, want)
+	}
 }
 
 func TestMiddlewareCORSDefaultAllowsAllOrigins(t *testing.T) {

@@ -2239,7 +2239,7 @@ func TestNewServer_AccessLogFormats(t *testing.T) {
 	origFormat := s.config.Server.Logs.Access.Format
 	t.Cleanup(func() { s.config.Server.Logs.Access.Format = origFormat })
 
-	for _, format := range []string{"json", "common", ""} {
+	for _, format := range []string{"json", "nginx", "custom", ""} {
 		t.Run(format, func(t *testing.T) {
 			s.config.Server.Logs.Access.Format = format
 			if s == nil {

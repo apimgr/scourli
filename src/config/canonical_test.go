@@ -54,6 +54,25 @@ func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 	}
 }
 
+func TestCanonicalAccessCustomFormats(t *testing.T) {
+	var source yaml.Node
+	input := "log:\n  custom: '{method}'\n  access:\n    type: custom\n    custom: '{path}'\n"
+	if err := yaml.Unmarshal([]byte(input), &source); err != nil {
+		t.Fatal(err)
+	}
+	runtimeNode, err := canonicalToRuntimeConfig(&source)
+	if err != nil {
+		t.Fatalf("canonicalToRuntimeConfig() error = %v", err)
+	}
+	var cfg ServerConfig
+	if err := runtimeNode.Decode(&cfg); err != nil {
+		t.Fatalf("decode adapted configuration: %v", err)
+	}
+	if cfg.Server.Logs.Access.Format != "custom" || cfg.Server.Logs.Access.Custom != "{path}" || cfg.Server.Logs.Defaults.Custom != "{method}" {
+		t.Fatalf("custom access formats were not adapted: %#v", cfg.Server.Logs)
+	}
+}
+
 func TestCanonicalDatabaseConnectionFieldsAreSecretsWhereRequired(t *testing.T) {
 	for _, path := range []string{"db.password", "db.token"} {
 		if !configSecretPath(path) {

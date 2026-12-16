@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -258,32 +260,27 @@ type FormatVariable struct {
 	Example     string
 }
 
-// AvailableFormatVariables lists all supported format variables.
-// Privacy: identifying variables ($remote_addr, $query_string,
-// $http_referer, $http_user_agent, $http_host, $http_x_forwarded_for,
-// $http_x_real_ip) are intentionally excluded — privacy is the product.
+// AvailableFormatVariables lists the custom access variables defined by AI.md.
 var AvailableFormatVariables = []FormatVariable{
-	{"$remote_user", "Client user name (from auth)", "-"},
-	{"$time_local", "Local time in Common Log Format", "02/Jan/2006:15:04:05 -0700"},
-	{"$time_iso8601", "ISO 8601 time format", "2006-01-02T15:04:05-07:00"},
-	{"$time_unix", "Unix timestamp in seconds", "1704067200"},
-	{"$time_msec", "Unix timestamp with milliseconds", "1704067200.123"},
-	{"$request", "Full request line (path only, no query string)", "GET /search HTTP/1.1"},
-	{"$request_method", "HTTP method", "GET"},
-	{"$request_path", "Request path (no query string)", "/search"},
-	{"$status", "HTTP response status code", "200"},
-	{"$body_bytes_sent", "Response body size in bytes", "1234"},
-	{"$bytes_sent", "Total bytes sent (headers + body)", "1456"},
-	{"$server_protocol", "Request protocol", "HTTP/1.1"},
-	{"$request_time", "Request processing time in seconds with ms precision", "0.123"},
-	{"$request_time_ms", "Request processing time in milliseconds", "123"},
-	{"$request_id", "Unique request ID (if set)", "550e8400-e29b-41d4-a716-446655440000"},
-	{"$connection", "Connection serial number", "12345"},
-	{"$connection_requests", "Number of requests on this connection", "3"},
-	{"$ssl_protocol", "SSL protocol (TLSv1.2, TLSv1.3, etc.)", "TLSv1.3"},
-	{"$ssl_cipher", "SSL cipher used", "TLS_AES_128_GCM_SHA256"},
-	{"$hostname", "Server hostname", "search.example.com"},
-	{"$pid", "Process ID", "12345"},
+	{"{time}", "Time only", "15:04:05"},
+	{"{date}", "Date only", "2024-10-10"},
+	{"{datetime}", "Date and time", "2024-10-10T13:55:36Z"},
+	{"{remote_ip}", "Client IP address", "192.0.2.1"},
+	{"{method}", "HTTP method", "GET"},
+	{"{path}", "Request path", "/search"},
+	{"{query}", "Query string with sensitive values removed", "q=weather"},
+	{"{status}", "HTTP status code", "200"},
+	{"{bytes}", "Response size in bytes", "1234"},
+	{"{latency}", "Request latency in human-readable form", "12ms"},
+	{"{latency_ms}", "Request latency in milliseconds", "12"},
+	{"{user_agent}", "User agent string", "curl/8.0"},
+	{"{referer}", "Referer header", "https://example.com/"},
+	{"{request_id}", "Request ID", "550e8400-e29b-41d4-a716-446655440000"},
+	{"{fqdn}", "Request host", "search.example.com"},
+	{"{protocol}", "HTTP protocol version", "HTTP/1.1"},
+	{"{tls_version}", "TLS version", "TLSv1.3"},
+	{"{country}", "GeoIP country code", "US"},
+	{"{asn}", "GeoIP autonomous system number", "64500"},
 }
 
 // AccessLogger logs HTTP access in Combined Log Format
@@ -292,7 +289,7 @@ type AccessLogger struct {
 	file   *os.File
 	path   string
 	remote *RemoteDispatcher
-	// "combined", "common", "json", "custom"
+	// "apache", "nginx", "json", "custom"
 	format string
 	// Custom format string with variables
 	customFormat string
@@ -300,34 +297,37 @@ type AccessLogger struct {
 
 // AccessEntry represents an access log entry with all fields for custom formatting
 type AccessEntry struct {
-	Timestamp          time.Time `json:"timestamp"`
-	IP                 string    `json:"ip"`
-	Method             string    `json:"method"`
-	Path               string    `json:"path"`
-	QueryString        string    `json:"query_string,omitempty"`
-	Protocol           string    `json:"protocol"`
-	Status             int       `json:"status"`
-	Size               int64     `json:"size"`
-	BytesSent          int64     `json:"bytes_sent"`
-	Referer            string    `json:"referer"`
-	UserAgent          string    `json:"user_agent"`
-	Latency            int64     `json:"latency_ms"`
-	RequestID          string    `json:"request_id,omitempty"`
-	RemoteUser         string    `json:"remote_user,omitempty"`
-	Host               string    `json:"host,omitempty"`
-	XForwardedFor      string    `json:"x_forwarded_for,omitempty"`
-	XRealIP            string    `json:"x_real_ip,omitempty"`
-	SSLProtocol        string    `json:"ssl_protocol,omitempty"`
-	SSLCipher          string    `json:"ssl_cipher,omitempty"`
-	Connection         int64     `json:"connection,omitempty"`
-	ConnectionRequests int       `json:"connection_requests,omitempty"`
+	Timestamp          time.Time     `json:"time"`
+	IP                 string        `json:"ip"`
+	Method             string        `json:"method"`
+	Path               string        `json:"path"`
+	QueryString        string        `json:"-"`
+	Protocol           string        `json:"protocol"`
+	Status             int           `json:"status"`
+	Size               int64         `json:"size"`
+	BytesSent          int64         `json:"bytes_sent"`
+	Referer            string        `json:"referer"`
+	UserAgent          string        `json:"ua"`
+	Latency            int64         `json:"latency_ms"`
+	LatencyDuration    time.Duration `json:"-"`
+	RequestID          string        `json:"request_id,omitempty"`
+	Country            string        `json:"-"`
+	ASN                string        `json:"-"`
+	RemoteUser         string        `json:"remote_user,omitempty"`
+	Host               string        `json:"-"`
+	XForwardedFor      string        `json:"x_forwarded_for,omitempty"`
+	XRealIP            string        `json:"x_real_ip,omitempty"`
+	SSLProtocol        string        `json:"ssl_protocol,omitempty"`
+	SSLCipher          string        `json:"ssl_cipher,omitempty"`
+	Connection         int64         `json:"connection,omitempty"`
+	ConnectionRequests int           `json:"connection_requests,omitempty"`
 }
 
 // NewAccessLogger creates a new access logger
 func NewAccessLogger(path string) *AccessLogger {
 	l := &AccessLogger{
 		path:   path,
-		format: "combined",
+		format: "apache",
 	}
 	reportLoggingError("open access log", l.openFile())
 	return l
@@ -355,6 +355,18 @@ func (l *AccessLogger) openFile() error {
 func (l *AccessLogger) Log(entry AccessEntry) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	entry.IP = sanitizeAccessValue(orDash(entry.IP))
+	entry.Method = sanitizeAccessValue(entry.Method)
+	entry.Path = sanitizeAccessValue(entry.Path)
+	entry.QueryString = sanitizeAccessValue(redactAccessQuery(entry.QueryString))
+	entry.Protocol = sanitizeAccessValue(entry.Protocol)
+	entry.Referer = sanitizeAccessValue(sanitizeAccessReferer(entry.Referer))
+	entry.UserAgent = sanitizeAccessValue(entry.UserAgent)
+	entry.RequestID = sanitizeAccessValue(orDash(entry.RequestID))
+	entry.Host = sanitizeAccessValue(entry.Host)
+	entry.SSLProtocol = sanitizeAccessValue(orDash(entry.SSLProtocol))
+	entry.Country = sanitizeAccessValue(orDash(entry.Country))
+	entry.ASN = sanitizeAccessValue(orDash(entry.ASN))
 
 	var line string
 
@@ -362,38 +374,22 @@ func (l *AccessLogger) Log(entry AccessEntry) {
 	case "json":
 		data, _ := json.Marshal(entry)
 		line = string(data)
-	case "common":
-		// Common Log Format: host ident authuser date request status bytes
-		line = fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d",
+	case "nginx":
+		line = fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d \"%s\"",
 			entry.IP,
 			entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
-			entry.Method,
-			entry.Path,
-			entry.Protocol,
+			escapeAccessQuotedField(entry.Method),
+			escapeAccessQuotedField(entry.Path),
+			escapeAccessQuotedField(entry.Protocol),
 			entry.Status,
 			entry.Size,
+			escapeAccessQuotedField(entry.RequestID),
 		)
 	case "custom":
 		// Custom format with variable substitution
 		line = l.formatWithVariables(entry)
-	// combined
 	default:
-		// Combined Log Format: host ident authuser date request status bytes referer user-agent
-		referer := entry.Referer
-		if referer == "" {
-			referer = "-"
-		}
-		line = fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d \"%s\" \"%s\"",
-			entry.IP,
-			entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
-			entry.Method,
-			entry.Path,
-			entry.Protocol,
-			entry.Status,
-			entry.Size,
-			referer,
-			entry.UserAgent,
-		)
+		line = formatApacheAccess(entry)
 	}
 
 	if l.file != nil {
@@ -403,72 +399,71 @@ func (l *AccessLogger) Log(entry AccessEntry) {
 	l.remote.Enqueue("access", "info", entry.Timestamp, line)
 }
 
-// formatWithVariables formats an entry using the custom format string
+// formatWithVariables formats an entry using the AI.md custom access variables.
 func (l *AccessLogger) formatWithVariables(entry AccessEntry) string {
 	if l.customFormat == "" {
-		// Fall back to combined format
-		return fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d \"%s\" \"%s\"",
-			entry.IP,
-			entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
-			entry.Method,
-			entry.Path,
-			entry.Protocol,
-			entry.Status,
-			entry.Size,
-			orDash(entry.Referer),
-			entry.UserAgent,
-		)
+		return formatApacheAccess(entry)
 	}
 
 	result := l.customFormat
-
-	// Build full request line (path only — query string is never logged)
-	request := fmt.Sprintf("%s %s %s", entry.Method, entry.Path, entry.Protocol)
-
-	// Define all variable replacements.
-	// Privacy: identifying variables ($remote_addr, $request_uri,
-	// $query_string, $http_referer, $http_user_agent, $http_host,
-	// $http_x_forwarded_for, $http_x_real_ip) are omitted so they cannot
-	// appear in any configured format string.
+	latency := entry.LatencyDuration
+	if latency == 0 {
+		latency = time.Duration(entry.Latency) * time.Millisecond
+	}
 	replacements := map[string]string{
-		"$remote_user":         orDash(entry.RemoteUser),
-		"$time_local":          entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
-		"$time_iso8601":        entry.Timestamp.Format(time.RFC3339),
-		"$time_unix":           fmt.Sprintf("%d", entry.Timestamp.Unix()),
-		"$time_msec":           fmt.Sprintf("%d.%03d", entry.Timestamp.Unix(), entry.Timestamp.Nanosecond()/1000000),
-		"$request":             request,
-		"$request_method":      entry.Method,
-		"$request_path":        entry.Path,
-		"$status":              fmt.Sprintf("%d", entry.Status),
-		"$body_bytes_sent":     fmt.Sprintf("%d", entry.Size),
-		"$bytes_sent":          fmt.Sprintf("%d", entry.BytesSent),
-		"$server_protocol":     entry.Protocol,
-		"$request_time":        fmt.Sprintf("%.3f", float64(entry.Latency)/1000.0),
-		"$request_time_ms":     fmt.Sprintf("%d", entry.Latency),
-		"$request_id":          orDash(entry.RequestID),
-		"$connection":          fmt.Sprintf("%d", entry.Connection),
-		"$connection_requests": fmt.Sprintf("%d", entry.ConnectionRequests),
-		"$ssl_protocol":        orDash(entry.SSLProtocol),
-		"$ssl_cipher":          orDash(entry.SSLCipher),
-		"$hostname":            getHostname(),
-		"$pid":                 fmt.Sprintf("%d", os.Getpid()),
+		"{time}":        entry.Timestamp.Format("15:04:05"),
+		"{date}":        entry.Timestamp.Format("2006-01-02"),
+		"{datetime}":    entry.Timestamp.Format(time.RFC3339),
+		"{remote_ip}":   entry.IP,
+		"{method}":      entry.Method,
+		"{path}":        entry.Path,
+		"{query}":       entry.QueryString,
+		"{status}":      fmt.Sprintf("%d", entry.Status),
+		"{bytes}":       fmt.Sprintf("%d", entry.Size),
+		"{latency}":     latency.String(),
+		"{latency_ms}":  fmt.Sprintf("%d", latency.Milliseconds()),
+		"{user_agent}":  entry.UserAgent,
+		"{referer}":     entry.Referer,
+		"{request_id}":  entry.RequestID,
+		"{fqdn}":        entry.Host,
+		"{protocol}":    entry.Protocol,
+		"{tls_version}": entry.SSLProtocol,
+		"{country}":     entry.Country,
+		"{asn}":         entry.ASN,
 	}
-
-	// Apply replacements (order by length descending to avoid partial matches)
-	// Sort keys by length descending
-	keys := make([]string, 0, len(replacements))
-	for k := range replacements {
-		keys = append(keys, k)
+	pairs := make([]string, 0, len(replacements)*2)
+	for variable, value := range replacements {
+		pairs = append(pairs, variable, value)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		return len(keys[i]) > len(keys[j])
-	})
+	return strings.NewReplacer(pairs...).Replace(result)
+}
 
-	for _, k := range keys {
-		result = strings.ReplaceAll(result, k, replacements[k])
-	}
+func formatApacheAccess(entry AccessEntry) string {
+	return fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d \"%s\" \"%s\" \"%s\"",
+		entry.IP,
+		entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
+		escapeAccessQuotedField(entry.Method),
+		escapeAccessQuotedField(entry.Path),
+		escapeAccessQuotedField(entry.Protocol),
+		entry.Status,
+		entry.Size,
+		escapeAccessQuotedField(orDash(entry.Referer)),
+		escapeAccessQuotedField(orDash(entry.UserAgent)),
+		escapeAccessQuotedField(entry.RequestID),
+	)
+}
 
-	return result
+func escapeAccessQuotedField(value string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value)
+}
+
+func sanitizeAccessValue(value string) string {
+	return strings.Map(func(character rune) rune {
+		if unicode.IsControl(character) || character > 0x7f {
+			return ' '
+		}
+		return character
+	}, value)
 }
 
 // orDash returns the value or "-" if empty
@@ -488,51 +483,18 @@ func getHostname() string {
 	return hostname
 }
 
-// LogRequest logs an HTTP request.
-// Privacy: per CLAUDE.md rule #10 ("privacy is the product"), this server
-// never records IPs, query strings, referers, user-agents, or any
-// proxy-supplied identifiers in server-side logs. We keep only the bare
-// operational fields needed for monitoring (method, path, status, size,
-// latency) and omit identifying data entirely.
+// LogRequest logs an HTTP request using its canonical request ID header.
 func (l *AccessLogger) LogRequest(r *http.Request, status int, size int64, latency time.Duration) {
-	protocol := fmt.Sprintf("HTTP/%d.%d", r.ProtoMajor, r.ProtoMinor)
-
-	// Get TLS info if available (transport-level, not identifying)
-	sslProtocol := ""
-	sslCipher := ""
-	if r.TLS != nil {
-		switch r.TLS.Version {
-		case 0x0301:
-			sslProtocol = "TLSv1.0"
-		case 0x0302:
-			sslProtocol = "TLSv1.1"
-		case 0x0303:
-			sslProtocol = "TLSv1.2"
-		case 0x0304:
-			sslProtocol = "TLSv1.3"
-		}
-		sslCipher = tlsCipherSuiteName(r.TLS.CipherSuite)
-	}
-
-	l.Log(AccessEntry{
-		Timestamp:   time.Now(),
-		IP:          "-",
-		Method:      r.Method,
-		Path:        r.URL.Path,
-		Protocol:    protocol,
-		Status:      status,
-		Size:        size,
-		BytesSent:   size + estimateHeaderSize(status),
-		Latency:     latency.Milliseconds(),
-		SSLProtocol: sslProtocol,
-		SSLCipher:   sslCipher,
-	})
+	l.LogRequestWithIDAndGeoIP(r, status, size, latency, r.Header.Get("X-Request-ID"), "", "")
 }
 
 // LogRequestWithID logs an HTTP request with a request ID.
-// Privacy: same posture as LogRequest — no IPs, query strings, referers,
-// user-agents, or proxy-supplied identifiers are recorded.
 func (l *AccessLogger) LogRequestWithID(r *http.Request, status int, size int64, latency time.Duration, requestID string) {
+	l.LogRequestWithIDAndGeoIP(r, status, size, latency, requestID, "", "")
+}
+
+// LogRequestWithIDAndGeoIP logs an HTTP request with its resolved request and GeoIP metadata.
+func (l *AccessLogger) LogRequestWithIDAndGeoIP(r *http.Request, status int, size int64, latency time.Duration, requestID, country, asn string) {
 	protocol := fmt.Sprintf("HTTP/%d.%d", r.ProtoMajor, r.ProtoMinor)
 
 	// Get TLS info if available (transport-level, not identifying)
@@ -552,20 +514,80 @@ func (l *AccessLogger) LogRequestWithID(r *http.Request, status int, size int64,
 		sslCipher = tlsCipherSuiteName(r.TLS.CipherSuite)
 	}
 
+	path := ""
+	query := ""
+	if r.URL != nil {
+		path = r.URL.Path
+		query = redactAccessQuery(r.URL.RawQuery)
+	}
 	l.Log(AccessEntry{
-		Timestamp:   time.Now(),
-		IP:          "-",
-		Method:      r.Method,
-		Path:        r.URL.Path,
-		Protocol:    protocol,
-		Status:      status,
-		Size:        size,
-		BytesSent:   size + estimateHeaderSize(status),
-		Latency:     latency.Milliseconds(),
-		RequestID:   requestID,
-		SSLProtocol: sslProtocol,
-		SSLCipher:   sslCipher,
+		Timestamp:       time.Now(),
+		IP:              accessRequestIP(r.RemoteAddr),
+		Method:          r.Method,
+		Path:            path,
+		QueryString:     query,
+		Protocol:        protocol,
+		Status:          status,
+		Size:            size,
+		BytesSent:       size + estimateHeaderSize(status),
+		Latency:         latency.Milliseconds(),
+		LatencyDuration: latency,
+		RequestID:       requestID,
+		Referer:         r.Referer(),
+		UserAgent:       r.UserAgent(),
+		Host:            r.Host,
+		SSLProtocol:     sslProtocol,
+		SSLCipher:       sslCipher,
+		Country:         country,
+		ASN:             asn,
 	})
+}
+
+var sensitiveAccessQueryNames = map[string]struct{}{
+	"token": {}, "session": {}, "code": {}, "key": {}, "password": {}, "secret": {},
+	"auth": {}, "pwd": {}, "api_key": {}, "apikey": {}, "access_token": {}, "refresh_token": {},
+}
+
+func redactAccessQuery(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	query, err := url.ParseQuery(raw)
+	if err != nil {
+		return "[redacted]"
+	}
+	for name := range query {
+		if _, sensitive := sensitiveAccessQueryNames[strings.ToLower(name)]; sensitive {
+			query.Del(name)
+		}
+	}
+	return query.Encode()
+}
+
+func sanitizeAccessReferer(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "[redacted]"
+	}
+	parsed.User = nil
+	parsed.RawQuery = redactAccessQuery(parsed.RawQuery)
+	parsed.Fragment = ""
+	parsed.RawFragment = ""
+	return parsed.String()
+}
+
+func accessRequestIP(remoteAddr string) string {
+	remoteAddr = strings.TrimSpace(remoteAddr)
+	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
+		return host
+	}
+	if address := net.ParseIP(strings.Trim(remoteAddr, "[]")); address != nil {
+		return address.String()
+	}
+	return orDash(remoteAddr)
 }
 
 // estimateHeaderSize estimates the response header size
@@ -643,14 +665,20 @@ func (l *AccessLogger) SetFormat(format string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.format = format
+	if format != "custom" {
+		l.customFormat = ""
+	}
 }
 
-// SetCustomFormat sets a custom log format with variables
-// Example: "$remote_addr - $remote_user [$time_local] \"$request\" $status $body_bytes_sent"
+// SetCustomFormat sets a custom format and ensures the request ID is included.
 func (l *AccessLogger) SetCustomFormat(format string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.format = "custom"
+	format = sanitizeAccessValue(format)
+	if !strings.Contains(format, "{request_id}") {
+		format += " request_id={request_id}"
+	}
 	l.customFormat = format
 }
 
@@ -661,35 +689,32 @@ func (l *AccessLogger) GetCustomFormat() string {
 	return l.customFormat
 }
 
-// ValidateFormat validates a custom format string and returns any unknown variables
+// ValidateFormat validates a custom format string and returns unknown placeholders.
 func ValidateFormat(format string) []string {
 	var unknown []string
-	// Find all $variable patterns
-	i := 0
-	for i < len(format) {
-		if format[i] == '$' {
-			// Find the end of the variable name
-			j := i + 1
-			for j < len(format) && (format[j] == '_' || (format[j] >= 'a' && format[j] <= 'z') || (format[j] >= '0' && format[j] <= '9')) {
-				j++
-			}
-			if j > i+1 {
-				varName := format[i:j]
-				found := false
-				for _, v := range AvailableFormatVariables {
-					if v.Name == varName {
-						found = true
-						break
-					}
-				}
-				if !found {
-					unknown = append(unknown, varName)
-				}
-			}
-			i = j
-		} else {
-			i++
+	for offset := 0; offset < len(format); {
+		start := strings.IndexByte(format[offset:], '{')
+		if start < 0 {
+			break
 		}
+		start += offset
+		end := strings.IndexByte(format[start+1:], '}')
+		if end < 0 {
+			break
+		}
+		end += start + 1
+		variable := format[start : end+1]
+		known := false
+		for _, available := range AvailableFormatVariables {
+			if available.Name == variable {
+				known = true
+				break
+			}
+		}
+		if !known {
+			unknown = append(unknown, variable)
+		}
+		offset = end + 1
 	}
 	return unknown
 }

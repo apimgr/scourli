@@ -55,6 +55,13 @@ type contextKey string
 // Set by AllowlistMiddleware; checked by BlocklistMiddleware, RateLimit, and GeoBlock.
 type allowlistedCtxKey struct{}
 
+type accessLogGeoIPContextKey struct{}
+
+type accessLogGeoIPFields struct {
+	country string
+	asn     string
+}
+
 // isAllowlisted returns true if the request IP is in the configured allowlist.
 // Per AI.md PART 5: the flag bypasses blocklist, rate-limit, and GeoIP — NOT auth.
 func isAllowlisted(ctx context.Context) bool {
@@ -1704,6 +1711,11 @@ func (m *Middleware) Logger(next http.Handler) http.Handler {
 		if m.logManager != nil && !suppressHealth {
 			loggedRequest := r.Clone(r.Context())
 			loggedRequest.Method = method
+			clientIP := getClientIP(r, m.config.Server.TrustedProxies.Additional)
+			if m.isTorHost(r) {
+				clientIP = m.circuitIdentity(r)
+			}
+			loggedRequest.RemoteAddr = clientIP
 			loggedURL := *r.URL
 			loggedURL.Path = requestLogPath(r)
 			loggedURL.RawPath = ""
@@ -1712,7 +1724,12 @@ func (m *Middleware) Logger(next http.Handler) http.Handler {
 			if isHEADOnlyRequest(r) {
 				bytesSent = 0
 			}
-			m.logManager.Access().LogRequest(loggedRequest, wrapped.statusCode, int64(bytesSent), duration)
+			geoIPFields, _ := r.Context().Value(accessLogGeoIPContextKey{}).(accessLogGeoIPFields)
+			requestID := requestid.FromContext(r.Context())
+			if requestID == "" {
+				requestID = r.Header.Get(requestid.Header)
+			}
+			m.logManager.Access().LogRequestWithIDAndGeoIP(loggedRequest, wrapped.statusCode, int64(bytesSent), duration, requestID, geoIPFields.country, geoIPFields.asn)
 		}
 
 		// Debug-mode request log — never log client IP (privacy is the product)
@@ -2227,8 +2244,12 @@ func (m *Middleware) GeoBlock(lookup *geoip.Lookup) func(http.Handler) http.Hand
 				localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
 				return
 			}
-
-			next.ServeHTTP(w, r)
+			fields := accessLogGeoIPFields{country: result.CountryCode}
+			if result.ASN > 0 {
+				fields.asn = strconv.FormatUint(uint64(result.ASN), 10)
+			}
+			ctx := context.WithValue(r.Context(), accessLogGeoIPContextKey{}, fields)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

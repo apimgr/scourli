@@ -1134,8 +1134,9 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.level` | string | `""` | No | `debug`, `info`, `warn` or `error`; empty follows the mode |
 | `log.access.type` | string | `apache` | No | Access log layout: `apache`, `nginx`, `json` or `custom` |
 | `log.access.file` | string | `access.log` | No | Access log file name inside `log.dir` |
+| `log.access.custom` | string | `""` | No | Custom access layout using the `{...}` variables in AI.md PART 11; selecting `{query}` opts into logging the query string after sensitive parameter values are removed. This key takes precedence over `log.custom`, and the server appends the request ID if omitted |
 | `log.error.file` | string | `error.log` | No | Error log file name inside `log.dir` |
-| `log.custom` | string | `""` | No | Format string used when a kind's `type` is `custom` |
+| `log.custom` | string | `""` | No | Fallback custom access layout when `log.access.type` is `custom` and `log.access.custom` is empty |
 | `log.rotate` | string | `weekly,50MB` | No | Rotation policy for every log: `{daily\|weekly\|monthly}[,{size}]` |
 | `log.keep` | string | `none` | No | Rotated files kept; `none` keeps what the rotation policy leaves |
 | `log.access.rotate` | string | `monthly` | No | Rotation policy of the access log, overriding `log.rotate` |
