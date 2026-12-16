@@ -67,7 +67,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" --entrypoint sh "$IMAGE" -c \
   "for c in bash curl tor i2pd tini; do command -v \"\$c\" || exit 1; done"
 
-bootstrap_wait=${TOR_WAIT:-180}
+bootstrap_wait=180
 bootstrap_started=$SECONDS
 docker run --rm --detach --name "$app_container" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
@@ -100,11 +100,7 @@ __fetch_health() {
 
 __schedule_next_health_poll() {
   local poll_started="$1"
-  local final_poll_start=$((bootstrap_started + bootstrap_wait - 10))
   next_health_poll=$((poll_started + health_poll_interval))
-  if [ "$next_health_poll" -gt "$final_poll_start" ]; then
-    next_health_poll="$final_poll_start"
-  fi
 }
 
 __sleep_for_health_retry() {
