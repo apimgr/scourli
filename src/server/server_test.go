@@ -339,7 +339,7 @@ func readIDEAPageInventory(t *testing.T) map[string]bool {
 	if start < 0 {
 		t.Fatal("page route drift: IDEA.md is missing the ### Page routes inventory")
 	}
-	return parseRouteTable(lines[start:], 1, 2)
+	return parseInventoryRouteTable(t, "IDEA.md", lines, start)
 }
 
 func readAITemplatePageInventory(t *testing.T) map[string]bool {
@@ -1249,7 +1249,103 @@ func readIDEAAPIInventory(t *testing.T) map[string]bool {
 	if start < 0 {
 		t.Fatal("API route drift: IDEA.md is missing the ### API routes inventory")
 	}
-	return parseRouteTable(lines[start:], 1, 2)
+	return parseInventoryRouteTable(t, "IDEA.md", lines, start)
+}
+
+func TestParseInventoryRouteTableUsesHeaderNames(t *testing.T) {
+	lines := []string{
+		"| Description | Path | Method |",
+		"|-------------|------|--------|",
+		"| Fetch widgets | `/api/{api_version}/widgets` | GET/POST |",
+	}
+
+	got := parseInventoryRouteTable(t, "IDEA.md", lines, 0)
+	want := map[string]bool{
+		"GET /api/v1/widgets":  true,
+		"POST /api/v1/widgets": true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("parseInventoryRouteTable() = %#v, want %#v", got, want)
+	}
+}
+
+func parseInventoryRouteTable(t *testing.T, filename string, lines []string, start int) map[string]bool {
+	t.Helper()
+	operations := make(map[string]bool)
+	pathColumn, methodColumn := -1, -1
+	for index := start; index < len(lines); index++ {
+		trimmed := strings.TrimSpace(lines[index])
+		if strings.HasPrefix(trimmed, "### ") || trimmed == "---" {
+			break
+		}
+		if !strings.HasPrefix(trimmed, "|") {
+			continue
+		}
+		cells := strings.Split(trimmed, "|")
+		if pathColumn < 0 || methodColumn < 0 {
+			for column, cell := range cells {
+				header := strings.ToLower(strings.Trim(strings.TrimSpace(cell), "`* "))
+				switch header {
+				case "path", "endpoint", "route", "api route":
+					pathColumn = column
+				case "method", "methods":
+					methodColumn = column
+				}
+			}
+			if pathColumn >= 0 && methodColumn >= 0 {
+				continue
+			}
+			continue
+		}
+		separator := len(cells) > 1
+		for _, cell := range cells[1:] {
+			cell = strings.TrimSpace(cell)
+			if cell != "" && strings.Trim(cell, "-: ") != "" {
+				separator = false
+				break
+			}
+		}
+		if separator {
+			continue
+		}
+		if pathColumn >= len(cells) || methodColumn >= len(cells) {
+			t.Fatalf("%s:%d route table has no path/method cell: %q", filename, index+1, trimmed)
+		}
+		pathCell := strings.TrimSpace(cells[pathColumn])
+		methodCell := strings.TrimSpace(cells[methodColumn])
+		if pathCell == "" || methodCell == "" {
+			t.Fatalf("%s:%d empty route path/method cell: path=%q method=%q", filename, index+1, pathCell, methodCell)
+		}
+		if !strings.HasPrefix(pathCell, "`") || !strings.HasSuffix(pathCell, "`") || strings.Count(pathCell, "`") != 2 {
+			t.Fatalf("%s:%d malformed route path cell %q", filename, index+1, pathCell)
+		}
+		path := strings.Trim(pathCell, "`")
+		if !strings.HasPrefix(path, "/") || strings.Contains(path, ",") {
+			t.Fatalf("%s:%d invalid route path cell %q", filename, index+1, pathCell)
+		}
+		methods := strings.FieldsFunc(strings.ReplaceAll(methodCell, "/", ","), func(r rune) bool { return r == ',' })
+		if len(methods) == 0 {
+			t.Fatalf("%s:%d empty route method cell %q", filename, index+1, methodCell)
+		}
+		for _, method := range methods {
+			method = strings.ToUpper(strings.TrimSpace(method))
+			switch method {
+			case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			default:
+				t.Fatalf("%s:%d invalid route method cell %q", filename, index+1, methodCell)
+			}
+			path = strings.ReplaceAll(path, "/api/{api_version}", "/api/v1")
+			path = normalizeRoutePath(path)
+			if path == "/api/v1" || path == "/api/v1/" || strings.HasSuffix(path, "/{resource}") {
+				continue
+			}
+			operations[method+" "+path] = true
+		}
+	}
+	if pathColumn < 0 || methodColumn < 0 {
+		t.Fatalf("%s route inventory has no table with Path and Method columns", filename)
+	}
+	return operations
 }
 
 func readAITemplateDebugInventory(t *testing.T) map[string]bool {
