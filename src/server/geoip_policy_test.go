@@ -18,12 +18,12 @@ func TestGeoIPCountryPolicy(t *testing.T) {
 		want    bool
 	}{
 		{name: "unknown defaults allow", config: config.GeoIPConfig{UnknownBehavior: "allow"}},
-		{name: "unknown explicit deny", config: config.GeoIPConfig{UnknownBehavior: "deny"}, want: true},
-		{name: "lookup failure always fails open", failed: true, config: config.GeoIPConfig{UnknownBehavior: "deny"}},
+		{name: "unknown explicit block", config: config.GeoIPConfig{UnknownBehavior: "block"}, want: true},
+		{name: "lookup failure always fails open", failed: true, config: config.GeoIPConfig{UnknownBehavior: "block"}},
 		{name: "known denied country", country: "RU", found: true, config: config.GeoIPConfig{DenyCountries: []string{"RU"}}, want: true},
 		{name: "known allowed country", country: "US", found: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}},
 		{name: "outside allowlist", country: "CA", found: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}, want: true},
-		{name: "unknown behavior is independent of country allowlist", config: config.GeoIPConfig{AllowedCountries: []string{"US"}, UnknownBehavior: "deny"}, want: true},
+		{name: "unknown behavior is independent of country allowlist", config: config.GeoIPConfig{AllowedCountries: []string{"US"}, UnknownBehavior: "block"}, want: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -41,9 +41,9 @@ func TestGeoBlockUsesActiveTorHostBehaviorWithoutGeoIPDatabase(t *testing.T) {
 		requestHost string
 		wantStatus  int
 	}{
-		{name: "explicitly denied active onion host", behavior: "deny", requestHost: "active-example.onion", wantStatus: http.StatusForbidden},
+		{name: "explicitly blocked active onion host", behavior: "block", requestHost: "active-example.onion", wantStatus: http.StatusForbidden},
 		{name: "allowed active onion host", behavior: "allow", requestHost: "active-example.onion", wantStatus: http.StatusNoContent},
-		{name: "other host is not classified as tor", behavior: "deny", requestHost: "clearnet.example", wantStatus: http.StatusNoContent},
+		{name: "other host is not classified as tor", behavior: "block", requestHost: "clearnet.example", wantStatus: http.StatusNoContent},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := config.DefaultServerConfig()

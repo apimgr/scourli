@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/apimgr/search/src/client/clicfg"
+	clientgui "github.com/apimgr/search/src/client/gui"
 	clientpath "github.com/apimgr/search/src/client/path"
 
 	"github.com/apimgr/search/src/client/api"
@@ -191,6 +192,89 @@ func TestHeadlessWithoutCommandReturnsUsageError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), localizedCLIText("Usage:")) || !strings.Contains(err.Error(), "[args] [flags]") {
 		t.Fatalf("headless usage error lacks command syntax: %v", err)
+	}
+}
+
+func TestDumbTerminalDoesNotLaunchConfiguredGUIOrTUI(t *testing.T) {
+	for _, test := range []struct {
+		mode      string
+		message   string
+		wantUsage bool
+	}{
+		{mode: "auto", message: "no search query provided", wantUsage: true},
+		{mode: "gui", message: "no search query provided", wantUsage: true},
+		{mode: "tui", message: "TUI mode requires an interactive terminal"},
+	} {
+		t.Run(test.mode, func(t *testing.T) {
+			clicfg.Reset()
+			t.Cleanup(clicfg.Reset)
+			clicfg.SetCLIConfigValue("display.mode", test.mode)
+			t.Setenv("TERM", "dumb")
+
+			resolveServer := func() (string, bool, []string, error) {
+				return "https://server.example.test", false, nil, nil
+			}
+			runSetup := func() error {
+				t.Fatal("setup wizard ran despite a valid server candidate")
+				return nil
+			}
+			err := runInteractiveWithDependencies(display.DisplayEnv{IsTerminal: true, HasDisplay: true}, resolveServer, runSetup)
+			wantErrText := localizedCLIText(test.message)
+			if err == nil || !strings.Contains(err.Error(), wantErrText) {
+				t.Fatalf("runInteractiveWithDependencies(%q) error = %v, want %q", test.mode, err, wantErrText)
+			}
+			if test.wantUsage && !errors.Is(err, ErrUsage) {
+				t.Fatalf("runInteractiveWithDependencies(%q) error = %v, want usage error", test.mode, err)
+			}
+		})
+	}
+}
+
+func TestDumbTerminalRunsInlineSetupWithoutServerCandidate(t *testing.T) {
+	clicfg.Reset()
+	t.Cleanup(clicfg.Reset)
+	clicfg.SetCLIConfigValue("display.mode", "auto")
+	t.Setenv("TERM", "dumb")
+
+	wizardCalled := false
+	err := runInteractiveWithDependencies(
+		display.DisplayEnv{IsTerminal: true},
+		func() (string, bool, []string, error) { return "", false, nil, nil },
+		func() error {
+			wizardCalled = true
+			return nil
+		},
+	)
+	if err != nil {
+		t.Fatalf("runInteractiveWithDependencies() error = %v, want successful inline setup", err)
+	}
+	if !wizardCalled {
+		t.Fatal("runInteractiveWithDependencies() did not run the setup wizard when no server resolved")
+	}
+}
+
+func TestDefaultClientMapsUnsupportedGUIToHeadlessWithoutTerminal(t *testing.T) {
+	if clientgui.IsGUIAvailable() {
+		t.Skip("GUI-enabled builds open the native application")
+	}
+	clicfg.Reset()
+	t.Cleanup(clicfg.Reset)
+	clicfg.SetCLIConfigValue("display.mode", "auto")
+	t.Setenv("TERM", "xterm")
+
+	err := runInteractiveWithDependencies(
+		display.DisplayEnv{HasDisplay: true},
+		func() (string, bool, []string, error) {
+			t.Fatal("server resolution ran in headless mode")
+			return "", false, nil, nil
+		},
+		func() error {
+			t.Fatal("setup wizard ran without an interactive terminal")
+			return nil
+		},
+	)
+	if !errors.Is(err, ErrUsage) {
+		t.Fatalf("runInteractiveWithDependencies() error = %v, want headless usage error", err)
 	}
 }
 

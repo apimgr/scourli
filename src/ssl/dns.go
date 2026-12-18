@@ -353,17 +353,6 @@ func CreateDNSProviderFromEnv(providerID string, credentials map[string]string) 
 		variables[name] = struct{}{}
 	}
 	original := make(map[string]*string, len(variables))
-	for name := range variables {
-		if value, exists := os.LookupEnv(name); exists {
-			copy := value
-			original[name] = &copy
-		} else {
-			original[name] = nil
-		}
-		if err := os.Unsetenv(name); err != nil {
-			return nil, fmt.Errorf("clear DNS credential variable %s", name)
-		}
-	}
 	defer func() {
 		for name, value := range original {
 			var err error
@@ -378,6 +367,17 @@ func CreateDNSProviderFromEnv(providerID string, credentials map[string]string) 
 			}
 		}
 	}()
+	for name := range variables {
+		if value, exists := os.LookupEnv(name); exists {
+			copy := value
+			original[name] = &copy
+		} else {
+			original[name] = nil
+		}
+		if err := os.Unsetenv(name); err != nil {
+			return nil, fmt.Errorf("clear DNS credential variable %s", name)
+		}
+	}
 	for name, value := range credentials {
 		if err := os.Setenv(name, value); err != nil {
 			return nil, fmt.Errorf("set DNS credential variable %s", name)

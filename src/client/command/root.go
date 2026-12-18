@@ -315,17 +315,41 @@ func compatibilityVerdict(local, remote string) string {
 
 // runInteractive selects the native GUI or terminal UI from display mode.
 func runInteractive() error {
-	env := display.DetectDisplayEnv()
+	return runInteractiveWithEnv(display.DetectDisplayEnv())
+}
+
+func runInteractiveWithEnv(env display.DisplayEnv) error {
+	return runInteractiveWithDependencies(env, resolveVerifiedServerAddress, setup.RunSetupWizard)
+}
+
+func runInteractiveWithDependencies(
+	env display.DisplayEnv,
+	resolveServer func() (string, bool, []string, error),
+	runSetup func() error,
+) error {
 	mode := env.DetectDisplayMode()
 	override := strings.ToLower(strings.TrimSpace(clicfg.GetString("display.mode")))
+	dumbTerminal := os.Getenv("TERM") == "dumb"
 	switch override {
 	case "", "auto":
 	case "gui":
-		mode = display.DisplayModeGUI
+		if !dumbTerminal {
+			mode = display.DisplayModeGUI
+		}
 	case "tui":
+		if dumbTerminal {
+			return fmt.Errorf("%s", localizedCLIText("TUI mode requires an interactive terminal"))
+		}
 		mode = display.DisplayModeTUI
 	default:
 		return fmt.Errorf("%s", localizedCLITextf("invalid display.mode {mode} in cli.yml; use auto, gui, or tui", "mode", override))
+	}
+	if mode == display.DisplayModeGUI && override != "gui" && !gui.IsGUIAvailable() {
+		if env.IsTerminal && !dumbTerminal {
+			mode = display.DisplayModeTUI
+		} else {
+			mode = display.DisplayModeHeadless
+		}
 	}
 	switch mode {
 	case display.DisplayModeGUI:
@@ -351,6 +375,15 @@ func runInteractive() error {
 		}
 		return runTUI()
 	default:
+		if dumbTerminal && env.IsTerminal {
+			serverAddr, _, _, err := resolveServer()
+			if err != nil {
+				return err
+			}
+			if serverAddr == "" {
+				return runSetup()
+			}
+		}
 		return fmt.Errorf("%w: %s\n%s\n  %s [args] [flags]", ErrUsage, localizedCLIText("no search query provided"), localizedCLIText("Usage:"), getBinaryName())
 	}
 }

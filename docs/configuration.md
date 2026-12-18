@@ -1432,8 +1432,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `i2p.sam_address` | string | `""` | No | External SAM bridge `host:port`, used only when no `i2pd` binary exists |
 | `geoip.deny_countries` | list | `[]` | No | Block these ISO country codes |
 | `geoip.allow_countries` | list | `[]` | No | Allow only these ISO country codes (wins over deny) |
-| `geoip.unknown_behavior` | string | `allow` | No | Keep these unrestricted even when an allowlist is set unless overridden |
-| `geoip.tor_behavior` | string | `allow` | No | `allow` or `deny` requests classified as Tor by the active onion Host |
+| `geoip.unknown_behavior` | string | `allow` | No | `allow` or `block` requests whose successful lookup has no country |
+| `geoip.tor_behavior` | string | `allow` | No | `allow` or `block` requests classified as Tor by the active onion Host |
 | `geoip.content_restrictions` | map | `{}` | No | Map of ISO country code or `UNKNOWN`/`TOR` selector to denied stable content IDs |
 | `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny |
 | `privacy.data.sold` | boolean | `false` | No | Declare that user data is sold (true selects the sale notice) |

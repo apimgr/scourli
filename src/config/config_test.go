@@ -333,6 +333,24 @@ func TestLoadCanonicalRootBrandingAndSEO(t *testing.T) {
 	}
 }
 
+func TestLoadExplicitEmptyWebCORSDisablesCORS(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	if err := os.WriteFile(configPath, []byte("web:\n  cors: \"\"\n"), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	loaded, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if len(loaded.Server.CORS.AllowedOrigins) != 0 {
+		t.Fatalf("AllowedOrigins = %#v, want no origins for explicit empty web.cors", loaded.Server.CORS.AllowedOrigins)
+	}
+	if loaded.Server.CORS.AllowCredentials {
+		t.Fatal("AllowCredentials = true, want false when CORS is disabled")
+	}
+}
+
 func hasLanguage(languages []string, code string) bool {
 	for _, language := range languages {
 		if language == code {
@@ -2210,18 +2228,29 @@ func TestGeoIPUnknownAndTorBehaviorsDefaultAllow(t *testing.T) {
 	if cfg.Server.GeoIP.UnknownBehavior != "allow" {
 		t.Fatalf("unknown_behavior = %q, want allow", cfg.Server.GeoIP.UnknownBehavior)
 	}
-	if cfg.Server.GeoIP.TorBehavior != "deny" {
-		t.Fatalf("tor_behavior = %q, want deny", cfg.Server.GeoIP.TorBehavior)
+	if cfg.Server.GeoIP.TorBehavior != "allow" {
+		t.Fatalf("tor_behavior = %q, want allow after rejecting deny", cfg.Server.GeoIP.TorBehavior)
 	}
-	if len(warnings) == 0 {
-		t.Fatal("invalid unknown_behavior did not produce a validation warning")
-	}
+	warned := make(map[string]bool)
 	for _, warning := range warnings {
-		if warning.Field == "server.geoip.unknown_behavior" {
-			return
+		warned[warning.Field] = true
+	}
+	for _, field := range []string{"server.geoip.unknown_behavior", "server.geoip.tor_behavior"} {
+		if !warned[field] {
+			t.Errorf("validation warnings did not identify %s", field)
 		}
 	}
-	t.Fatal("validation warning did not identify server.geoip.unknown_behavior")
+
+	blocked := &ServerConfig{Server: ServerSettings{GeoIP: GeoIPConfig{UnknownBehavior: "block", TorBehavior: "block"}}}
+	blockWarnings := blocked.ValidateAndApplyDefaults()
+	if blocked.Server.GeoIP.UnknownBehavior != "block" || blocked.Server.GeoIP.TorBehavior != "block" {
+		t.Fatalf("block values were not preserved: unknown=%q tor=%q", blocked.Server.GeoIP.UnknownBehavior, blocked.Server.GeoIP.TorBehavior)
+	}
+	for _, warning := range blockWarnings {
+		if warning.Field == "server.geoip.unknown_behavior" || warning.Field == "server.geoip.tor_behavior" {
+			t.Errorf("valid block value produced warning: %+v", warning)
+		}
+	}
 }
 
 func TestValidateAndApplyDefaultsHTTPSPort(t *testing.T) {

@@ -3764,7 +3764,8 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 	cfg.Server.SEO = cfg.SEO
 	legacyCORS := strings.TrimSpace(cfg.Web.CORS)
 	if legacyCORS == "" {
-		cfg.Server.CORS.AllowedOrigins = []string{"*"}
+		cfg.Server.CORS.AllowedOrigins = nil
+		cfg.Server.CORS.AllowCredentials = false
 	} else {
 		cfg.Server.CORS.AllowedOrigins = nil
 		for _, origin := range strings.Split(legacyCORS, ",") {
@@ -7045,9 +7046,9 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		if *behavior.value == "" {
 			*behavior.value = "allow"
 		}
-		if *behavior.value != "allow" && *behavior.value != "deny" {
+		if *behavior.value != "allow" && *behavior.value != "block" {
 			warnings = append(warnings, ValidationWarning{
-				Field: behavior.key, Message: "Expected allow or deny; using allow", Default: "allow",
+				Field: behavior.key, Message: "Expected allow or block; using allow", Default: "allow",
 			})
 			*behavior.value = "allow"
 		}

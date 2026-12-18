@@ -396,10 +396,8 @@ func appendCSPDirectiveSources(policy, directive, extra string) string {
 }
 
 // CORS handles Cross-Origin Resource Sharing via github.com/rs/cors per AI.md PART 16.
-// Config key: server.cors.allowed_origins. Default: "*" (all origins, no credentials).
-// - "*"        → AllowedOrigins: ["*"] (no credentials per CORS spec)
-// - "a,b,..."  → AllowedOrigins: listed origins; credentials allowed
-// - [""]       → CORS middleware not applied (same-origin only)
+// The operator config key is web.cors. The runtime CORS fields are derived
+// from it; matching an explicit origin enables credentials, while "*" never does.
 func (m *Middleware) CORS(next http.Handler) http.Handler {
 	return m.cors(next, nil)
 }
@@ -549,9 +547,6 @@ func (m *Middleware) corsResolutionTier(origin string, legacyPolicy, disabled bo
 	for _, domain := range config.GetAllDomains() {
 		domainOrigins = append(domainOrigins, "https://"+domain)
 	}
-	if wildcard := httputil.GetWildcardDomain(); wildcard != "" {
-		domainOrigins = append(domainOrigins, "https://"+wildcard)
-	}
 	if corsOriginAllowed(origin, domainOrigins) {
 		return "domain_env"
 	}
@@ -655,7 +650,7 @@ func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool,
 		return nil, false, true
 	}
 	if len(configured) == 0 && strings.TrimSpace(m.config.Web.CORS) == "" {
-		return []string{"*"}, false, false
+		return nil, false, true
 	}
 	origins = append(origins, configured...)
 	legacyPolicy = len(origins) == 0
@@ -669,16 +664,13 @@ func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool,
 	for _, domain := range config.GetAllDomains() {
 		origins = append(origins, "https://"+domain)
 	}
-	if wildcard := httputil.GetWildcardDomain(); wildcard != "" {
-		origins = append(origins, "https://"+wildcard)
-	}
 	m.corsMu.RLock()
 	for origin := range m.learnedCORS {
 		origins = append(origins, origin)
 	}
 	m.corsMu.RUnlock()
 	if len(origins) == 0 {
-		origins = []string{"*"}
+		return nil, false, true
 	}
 	return origins, legacyPolicy, false
 }
@@ -2210,7 +2202,7 @@ func (m *Middleware) GeoBlock(lookup *geoip.Lookup) func(http.Handler) http.Hand
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if m.isTorHost(r) {
-				if m.config.Server.GeoIP.TorBehavior == "deny" {
+				if m.config.Server.GeoIP.TorBehavior == "block" {
 					m.logGeoIPBlock(r, "TOR")
 					localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
 					return
@@ -2266,7 +2258,7 @@ func geoIPCountryDenied(country string, found, lookupFailed bool, cfg config.Geo
 		return false
 	}
 	if !found || country == "" {
-		return cfg.UnknownBehavior == "deny"
+		return cfg.UnknownBehavior == "block"
 	}
 	for _, denied := range cfg.DenyCountries {
 		if strings.EqualFold(country, denied) {

@@ -2173,8 +2173,7 @@ func TestConfigureAccessLoggerCustomFormatPrecedence(t *testing.T) {
 
 func TestMiddlewareCORSDefaultAllowsAllOrigins(t *testing.T) {
 	t.Setenv("DOMAIN", "")
-	cfg := &config.ServerConfig{}
-	cfg.Web.CORS = ""
+	cfg := config.DefaultServerConfig()
 	mw := NewMiddleware(cfg, nil)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2199,7 +2198,8 @@ func TestMiddlewareCORSDefaultAllowsAllOrigins(t *testing.T) {
 
 func TestMiddlewareCORSExplicitlyDisabled(t *testing.T) {
 	cfg := config.DefaultServerConfig()
-	cfg.Server.CORS.AllowedOrigins = []string{""}
+	cfg.Server.CORS.AllowedOrigins = nil
+	cfg.Web.CORS = ""
 	mw := NewMiddleware(cfg, nil)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("OK"))
@@ -2210,6 +2210,23 @@ func TestMiddlewareCORSExplicitlyDisabled(t *testing.T) {
 	mw.CORS(handler).ServeHTTP(rec, req)
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Errorf("disabled CORS origin = %q, want absent", got)
+	}
+}
+
+func TestMiddlewareCORSCommaOnlyListDoesNotAllowAllOrigins(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	cfg := config.DefaultServerConfig()
+	cfg.Server.CORS.AllowedOrigins = nil
+	cfg.Web.CORS = ","
+	mw := NewMiddleware(cfg, nil)
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set("Origin", "https://example.com")
+	response := httptest.NewRecorder()
+	mw.CORS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(response, request)
+	if got := response.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("comma-only CORS list allowed origin %q, want no CORS header", got)
 	}
 }
 

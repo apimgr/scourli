@@ -1117,6 +1117,20 @@ func TestCreateDNSProviderFromEnvRestoresCredentialEnvironment(t *testing.T) {
 	}
 }
 
+func TestCreateDNSProviderFromEnvRestoresEnvironmentAfterInvalidCredentialName(t *testing.T) {
+	t.Setenv("CF_DNS_API_TOKEN", "ambient-value")
+	_, err := CreateDNSProviderFromEnv("cloudflare", map[string]string{
+		"CF_DNS_API_TOKEN": "temporary-value",
+		"INVALID\x00NAME":  "invalid-value",
+	})
+	if err == nil {
+		t.Fatal("CreateDNSProviderFromEnv() accepted an invalid credential environment name")
+	}
+	if got := os.Getenv("CF_DNS_API_TOKEN"); got != "ambient-value" {
+		t.Fatalf("CF_DNS_API_TOKEN after failed provider construction = %q, want ambient value restored", got)
+	}
+}
+
 func TestNamecheapProviderUsesDiscoveredPublicIPv4(t *testing.T) {
 	SetDiscoveredPublicIPs("1.1.1.1", "")
 	t.Cleanup(func() { SetDiscoveredPublicIPs("", "") })

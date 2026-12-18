@@ -9,7 +9,7 @@ import (
 	"github.com/apimgr/search/src/config"
 )
 
-func TestTrustedProxyDomainLearningAddsWildcardCORSOrigin(t *testing.T) {
+func TestInferredDomainWildcardDoesNotBroadenCORSOrigins(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.CORS.AllowedOrigins = []string{"https://configured.example"}
@@ -26,19 +26,19 @@ func TestTrustedProxyDomainLearningAddsWildcardCORSOrigin(t *testing.T) {
 		request.Header.Set("X-Forwarded-Proto", "https")
 		httputil.GetURLVars(request)
 	}
+	if wildcard := httputil.GetWildcardDomain(); wildcard != "*.example.com" {
+		t.Fatalf("GetWildcardDomain() = %q, want inferred wildcard", wildcard)
+	}
 
 	middleware := NewMiddleware(cfg, nil)
 	origins, _, _ := middleware.resolvedCORSOrigins()
-	if !containsString(origins, "https://*.example.com") {
-		t.Fatalf("CORS origins = %v, want learned wildcard", origins)
+	if containsString(origins, "https://*.example.com") {
+		t.Fatalf("CORS origins = %v, want no inferred wildcard origin", origins)
 	}
-	if !corsOriginAllowed("https://search.example.com", origins) {
-		t.Fatal("learned wildcard did not authorize a matching subdomain")
+	if !corsOriginAllowed("https://configured.example", origins) {
+		t.Fatal("configured origin was not preserved")
 	}
-	if corsOriginAllowed("https://example.com", []string{"https://*.example.com"}) {
-		t.Fatal("learned wildcard unexpectedly authorized the apex domain")
-	}
-	if corsOriginAllowed("https://attackerexample.com", []string{"https://*.example.com"}) {
-		t.Fatal("learned wildcard matched a suffix without a label boundary")
+	if corsOriginAllowed("https://search.example.com", origins) {
+		t.Fatal("inferred wildcard authorized an origin absent from the configured list")
 	}
 }
