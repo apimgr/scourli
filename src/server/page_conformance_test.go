@@ -1968,8 +1968,13 @@ func assertHealthPageStructure(t *testing.T, html string) {
 	if !strings.Contains(html, "<title>"+config.ProjectName+" - Health Status</title>") {
 		t.Error("health page is missing its page-specific document title")
 	}
-	if got := strings.Count(html, `class="info-list"`); got != 3 {
+	if got := strings.Count(html, `class="info-list`); got != 3 {
 		t.Errorf("health page has %d info-list blocks, want 3 for version, runtime and stats", got)
+	}
+	for _, marker := range []string{`class="info-list stats-grid"`, `<a href="">Refresh</a>`, `Last checked: <time datetime=`, `<template id="health-auto-refresh-template"><p class="auto-refresh">Auto-refreshing in <span id="countdown">30</span>s`, `data-health-refresh-toggle data-pause-label="Pause" data-resume-label="Resume" aria-pressed="false">Pause</button></p></template>`} {
+		if !strings.Contains(html, marker) {
+			t.Errorf("health page is missing refresh/statistics contract %q", marker)
+		}
 	}
 	if !strings.Contains(html, `class="feature-list"`) {
 		t.Error("health page is missing the required feature list")
@@ -2189,6 +2194,32 @@ func TestAppJSDoesNotHardcodeAPIVersion(t *testing.T) {
 	}
 	if strings.Contains(string(data), "/api/v1/") {
 		t.Fatal("app.js hardcodes the API version instead of using the SSR API base path")
+	}
+}
+
+func TestHealthAutoRefreshIsAccessibleAndProgressive(t *testing.T) {
+	app, err := EmbeddedFS.ReadFile("static/js/app.js")
+	if err != nil {
+		t.Fatalf("read embedded app.js: %v", err)
+	}
+	for _, marker := range []string{
+		"function setupHealthRefresh()",
+		"template.content.cloneNode(true)",
+		"mount.append(template.content.cloneNode(true))",
+		"window.matchMedia('(prefers-reduced-motion: reduce)').matches",
+		"let paused = reducedMotion",
+		"toggle.dataset.resumeLabel",
+		"toggle.dataset.pauseLabel",
+		"toggle.setAttribute('aria-pressed', String(paused))",
+		"window.setInterval(() => {",
+		"window.location.reload()",
+	} {
+		if !strings.Contains(string(app), marker) {
+			t.Errorf("health refresh enhancement is missing %q", marker)
+		}
+	}
+	if strings.Contains(string(app), "aria-live") {
+		t.Error("health refresh countdown must not be announced as a live region")
 	}
 }
 

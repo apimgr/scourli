@@ -2660,7 +2660,10 @@ func TestHandleContact_SuccessParam(t *testing.T) {
 
 // TestHandleReadyz returns 200.
 func TestHandleReadyz(t *testing.T) {
+	config.SetDataDirOverride(t.TempDir())
+	t.Cleanup(func() { config.SetDataDirOverride("") })
 	s := newTestServer(t)
+	s.refreshCoreHealth()
 	req := httptest.NewRequest(http.MethodGet, "/server/readyz", nil)
 	rec := httptest.NewRecorder()
 	s.handleReadyz(rec, req)
@@ -2697,7 +2700,10 @@ func TestHandleNotFound(t *testing.T) {
 
 // TestHandleHealthz_PlainText returns 200 with text/plain content.
 func TestHandleHealthz_PlainText(t *testing.T) {
+	config.SetDataDirOverride(t.TempDir())
+	t.Cleanup(func() { config.SetDataDirOverride("") })
 	s := newTestServer(t)
+	s.refreshCoreHealth()
 	req := httptest.NewRequest(http.MethodGet, "/server/healthz", nil)
 	req.Header.Set("Accept", "text/plain")
 	rec := httptest.NewRecorder()

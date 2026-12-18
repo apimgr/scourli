@@ -1073,7 +1073,7 @@
     "mode": "מצב",
     "mode_production": "פרודקשן",
     "mode_development": "פיתוח",
-    "last_check": "בדיקה אחרונה",
+    "last_check": "הבדיקה האחרונה",
     "component_status_heading": "מצב רכיבים",
     "component_operational": "פעיל",
     "component_error": "שגיאה",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "אסימון מפעיל השרת אינו תקין.",
       "secrets_unreadable": "לא ניתן לקרוא את קובץ הסודות.",
       "config_conflict": "מפתחות התצורה הישנים והסותרים נשמרו."
-    }
+    },
+    "refresh": "רענון",
+    "pause": "השהיה",
+    "resume": "המשך"
   },
   "widgets_ui": {
     "unavailable": "הווידג׳ט הזה אינו זמין כרגע.",

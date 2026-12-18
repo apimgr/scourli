@@ -1073,7 +1073,7 @@
     "mode": "Modus",
     "mode_production": "Productie",
     "mode_development": "Ontwikkeling",
-    "last_check": "Laatste controle",
+    "last_check": "Laatst gecontroleerd",
     "component_status_heading": "Componentstatus",
     "component_operational": "Operationeel",
     "component_error": "Fout",
@@ -1097,7 +1097,7 @@
     "requests_24h": "Verzoeken (24 u)",
     "active_connections": "Actieve verbindingen",
     "last_updated": "Laatst bijgewerkt:",
-    "auto_refresh_in": "Automatisch verversen over",
+    "auto_refresh_in": "Automatisch vernieuwen over",
     "mode_debug": "Debug",
     "unavailable": "Niet beschikbaar",
     "lifecycle_state": "Levenscyclusstatus",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "Het serverbeheertoken is ongeldig.",
       "secrets_unreadable": "Het geheimenbestand kon niet worden gelezen.",
       "config_conflict": "Conflicterende oude configuratiesleutels zijn behouden."
-    }
+    },
+    "refresh": "Vernieuwen",
+    "pause": "Pauzeren",
+    "resume": "Hervatten"
   },
   "widgets_ui": {
     "unavailable": "Deze widget is momenteel niet beschikbaar.",

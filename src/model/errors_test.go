@@ -19,6 +19,8 @@ func TestErrorCodes(t *testing.T) {
 		{ErrCodeAccountLocked, "ACCOUNT_LOCKED"},
 		{ErrCodeNotFound, "NOT_FOUND"},
 		{ErrCodeMethodNotAllowed, "METHOD_NOT_ALLOWED"},
+		{ErrCodeNotAcceptable, "NOT_ACCEPTABLE"},
+		{ErrCodeUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE"},
 		{ErrCodeConflict, "CONFLICT"},
 		{ErrCodeUnprocessable, "UNPROCESSABLE"},
 		{ErrCodeRateLimit, "RATE_LIMITED"},
@@ -50,6 +52,8 @@ func TestHTTPStatusCode(t *testing.T) {
 		{ErrCodeAccountLocked, 403},
 		{ErrCodeNotFound, 404},
 		{ErrCodeMethodNotAllowed, 405},
+		{ErrCodeNotAcceptable, 406},
+		{ErrCodeUnsupportedMediaType, 415},
 		{ErrCodeConflict, 409},
 		{ErrCodeUnprocessable, 422},
 		{ErrCodeRateLimit, 429},
@@ -80,6 +84,8 @@ func TestErrorCodeFromHTTP(t *testing.T) {
 		{403, ErrCodeForbidden},
 		{404, ErrCodeNotFound},
 		{405, ErrCodeMethodNotAllowed},
+		{406, ErrCodeNotAcceptable},
+		{415, ErrCodeUnsupportedMediaType},
 		{409, ErrCodeConflict},
 		{422, ErrCodeUnprocessable},
 		{429, ErrCodeRateLimit},
@@ -120,6 +126,8 @@ func TestErrorCodeToHTTPMap(t *testing.T) {
 		ErrCodeAccountLocked,
 		ErrCodeNotFound,
 		ErrCodeMethodNotAllowed,
+		ErrCodeNotAcceptable,
+		ErrCodeUnsupportedMediaType,
 		ErrCodeConflict,
 		ErrCodeUnprocessable,
 		ErrCodeRateLimit,
@@ -136,7 +144,7 @@ func TestErrorCodeToHTTPMap(t *testing.T) {
 
 func TestHTTPToErrorCodeMap(t *testing.T) {
 	// Verify expected HTTP statuses have mappings
-	statuses := []int{400, 401, 403, 404, 405, 409, 413, 422, 429, 500, 503}
+	statuses := []int{400, 401, 403, 404, 405, 406, 409, 413, 415, 422, 429, 500, 503}
 
 	for _, status := range statuses {
 		if _, ok := HTTPToErrorCode[status]; !ok {

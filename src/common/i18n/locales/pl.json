@@ -1073,7 +1073,7 @@
     "mode": "Tryb",
     "mode_production": "Produkcyjny",
     "mode_development": "Deweloperski",
-    "last_check": "Ostatnia kontrola",
+    "last_check": "Ostatnie sprawdzenie",
     "component_status_heading": "Stan komponentow",
     "component_operational": "Dziala",
     "component_error": "Blad",
@@ -1097,7 +1097,7 @@
     "requests_24h": "Zadania (24 h)",
     "active_connections": "Aktywne polaczenia",
     "last_updated": "Ostatnia aktualizacja:",
-    "auto_refresh_in": "Automatyczne odswiezanie za",
+    "auto_refresh_in": "Automatyczne odświeżenie za",
     "mode_debug": "Debugowanie",
     "unavailable": "Niedostępne",
     "lifecycle_state": "Stan cyklu życia",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "Token operatora serwera jest nieprawidłowy.",
       "secrets_unreadable": "Nie można odczytać pliku z sekretami.",
       "config_conflict": "Zachowano sprzeczne starsze klucze konfiguracji."
-    }
+    },
+    "refresh": "Odśwież",
+    "pause": "Wstrzymaj",
+    "resume": "Wznów"
   },
   "widgets_ui": {
     "unavailable": "Ten widżet jest obecnie niedostępny.",

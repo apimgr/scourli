@@ -1073,7 +1073,7 @@
     "mode": "حالت",
     "mode_production": "توليد",
     "mode_development": "توسعه",
-    "last_check": "اخرين بررسي",
+    "last_check": "آخرین بررسی",
     "component_status_heading": "وضعيت اجزا",
     "component_operational": "عملياتي",
     "component_error": "خطا",
@@ -1097,7 +1097,7 @@
     "requests_24h": "درخواست ها (24 ساعت)",
     "active_connections": "اتصالات فعال",
     "last_updated": "اخرين به روزرساني:",
-    "auto_refresh_in": "نوسازي خودکار در",
+    "auto_refresh_in": "تازه‌سازی خودکار تا",
     "mode_debug": "اشکال‌زدایی",
     "unavailable": "در دسترس نیست",
     "lifecycle_state": "وضعیت چرخه عمر",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "توکن اپراتور سرور نامعتبر است.",
       "secrets_unreadable": "خواندن فایل اسرار ممکن نبود.",
       "config_conflict": "کلیدهای پیکربندی قدیمیِ متعارض حفظ شدند."
-    }
+    },
+    "refresh": "تازه‌سازی",
+    "pause": "مکث",
+    "resume": "ادامه"
   },
   "widgets_ui": {
     "unavailable": "این ابزارک در حال حاضر در دسترس نیست.",
@@ -2212,7 +2215,7 @@
         "ip": "Your current IP address",
         "zip": "جست‌وجوی کد پستی آمریکا",
         "color": "Color preview and conversion",
-        "alt": "جایگزین\u200cهای نرم\u200cافزاری را در ارائه\u200cدهندگان پیکربندی\u200cشده جست\u200cوجو کنید"
+        "alt": "جایگزین‌های نرم‌افزاری را در ارائه‌دهندگان پیکربندی‌شده جست‌وجو کنید"
       }
     },
     "more_title": "راهنمای بیشتر"

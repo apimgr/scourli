@@ -82,11 +82,13 @@ if [ -z "$health_port" ]; then
   echo "FAILED: $IMAGE did not publish its health port" >&2
   exit 1
 fi
-health_url="http://127.0.0.1:$health_port/api/v1/server/healthz"
+health_url="http://127.0.0.1:80/api/v1/server/healthz"
 health_poll_interval=30
 health_response_file="$runtime_dir/health-response.json"
 health_headers_file="$runtime_dir/health-response.headers"
 health_status_file="$runtime_dir/health-response.status"
+container_health_response_file="/tmp/$app_container-health-response.json"
+container_health_headers_file="/tmp/$app_container-health-response.headers"
 health_http_status=''
 health_retry_after=0
 
@@ -100,9 +102,13 @@ __fetch_health() {
   : >"$health_response_file"
   : >"$health_headers_file"
   : >"$health_status_file"
-  curl -q --noproxy '*' -LSs --max-time "$request_timeout" -D "$health_headers_file" \
-    -H 'Accept: application/json' -o "$health_response_file" -w '%{http_code}' \
-    "$health_url" >"$health_status_file" 2>/dev/null || true
+  timeout -k 5 "$((request_timeout + 5))" docker exec "$app_container" \
+    curl -q --noproxy '*' -LSs --max-time "$request_timeout" \
+    -D "$container_health_headers_file" -H 'Accept: application/json' \
+    -o "$container_health_response_file" -w '%{http_code}' "$health_url" \
+    >"$health_status_file" 2>/dev/null || true
+  docker cp "$app_container:$container_health_response_file" "$health_response_file" >/dev/null 2>&1 || true
+  docker cp "$app_container:$container_health_headers_file" "$health_headers_file" >/dev/null 2>&1 || true
   health_http_status=$(<"$health_status_file")
   health_retry_after=$(awk 'tolower($1) == "retry-after:" && $2 ~ /^[0-9]+$/ { gsub("\r", "", $2); value = $2 } END { print value + 0 }' "$health_headers_file")
 }

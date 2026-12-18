@@ -1073,7 +1073,7 @@
     "mode": "Mode",
     "mode_production": "Production",
     "mode_development": "Development",
-    "last_check": "Last Check",
+    "last_check": "Last checked",
     "component_status_heading": "Component Status",
     "component_operational": "Operational",
     "component_error": "Error",
@@ -1097,7 +1097,7 @@
     "requests_24h": "Requests (24h)",
     "active_connections": "Active Connections",
     "last_updated": "Last updated:",
-    "auto_refresh_in": "Auto-refresh in",
+    "auto_refresh_in": "Auto-refreshing in",
     "mode_debug": "Debug",
     "unavailable": "Unavailable",
     "lifecycle_state": "Lifecycle state",
@@ -1136,7 +1136,10 @@
     "self_healing_exhausted": "Attempts exhausted",
     "self_healing_attempts": "Recovery attempts",
     "last_attempt": "Last attempt",
-    "next_attempt": "Next attempt"
+    "next_attempt": "Next attempt",
+    "refresh": "Refresh",
+    "pause": "Pause",
+    "resume": "Resume"
   },
   "widgets_ui": {
     "javascript_required": "Widgets need JavaScript; the search form remains available without it.",

@@ -1073,7 +1073,7 @@
     "mode": "الوضع",
     "mode_production": "الانتاج",
     "mode_development": "التطوير",
-    "last_check": "اخر فحص",
+    "last_check": "آخر تحقق",
     "component_status_heading": "حالة المكونات",
     "component_operational": "يعمل",
     "component_error": "خطا",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "رمز مشغل الخادم غير صالح.",
       "secrets_unreadable": "تعذرت قراءة ملف الأسرار.",
       "config_conflict": "تم الإبقاء على مفاتيح الإعدادات القديمة المتعارضة."
-    }
+    },
+    "refresh": "تحديث",
+    "pause": "إيقاف",
+    "resume": "استئناف"
   },
   "widgets_ui": {
     "unavailable": "هذه الأداة غير متاحة حاليًا.",

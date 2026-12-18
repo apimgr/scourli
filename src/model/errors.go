@@ -42,6 +42,10 @@ const (
 	// 405 Method Not Allowed
 	// HTTP method not supported
 	ErrCodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
+	// No representation matches the Accept header
+	ErrCodeNotAcceptable = "NOT_ACCEPTABLE"
+	// Request content type is not supported
+	ErrCodeUnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE"
 
 	// 409 Conflict
 	// Resource already exists or version conflict
@@ -74,26 +78,28 @@ const (
 
 // ErrorCodeToHTTP maps error codes to HTTP status codes
 var ErrorCodeToHTTP = map[string]int{
-	ErrCodeBadRequest:       400,
-	ErrCodeContentTooLarge:  413,
-	ErrCodeValidation:       400,
-	ErrCodeUnauthorized:     401,
-	ErrCodeTokenExpired:     401,
-	ErrCodeTokenInvalid:     401,
-	ErrCode2FARequired:      401,
-	ErrCode2FAInvalid:       401,
-	ErrCodeForbidden:        403,
-	ErrCodeAccountLocked:    403,
-	ErrCodeCSRFFailed:       403,
-	ErrCodeNotFound:         404,
-	ErrCodeMethodNotAllowed: 405,
-	ErrCodeConflict:         409,
-	ErrCodeGone:             410,
-	ErrCodeUnprocessable:    422,
-	ErrCodeRateLimit:        429,
-	ErrCodeInternal:         500,
-	ErrCodeBadGateway:       502,
-	ErrCodeMaintenance:      503,
+	ErrCodeBadRequest:           400,
+	ErrCodeContentTooLarge:      413,
+	ErrCodeValidation:           400,
+	ErrCodeUnauthorized:         401,
+	ErrCodeTokenExpired:         401,
+	ErrCodeTokenInvalid:         401,
+	ErrCode2FARequired:          401,
+	ErrCode2FAInvalid:           401,
+	ErrCodeForbidden:            403,
+	ErrCodeAccountLocked:        403,
+	ErrCodeCSRFFailed:           403,
+	ErrCodeNotFound:             404,
+	ErrCodeMethodNotAllowed:     405,
+	ErrCodeNotAcceptable:        406,
+	ErrCodeUnsupportedMediaType: 415,
+	ErrCodeConflict:             409,
+	ErrCodeGone:                 410,
+	ErrCodeUnprocessable:        422,
+	ErrCodeRateLimit:            429,
+	ErrCodeInternal:             500,
+	ErrCodeBadGateway:           502,
+	ErrCodeMaintenance:          503,
 }
 
 // HTTPStatusCode returns the HTTP status code for an error code
@@ -114,6 +120,8 @@ var HTTPToErrorCode = map[int]string{
 	403: ErrCodeForbidden,
 	404: ErrCodeNotFound,
 	405: ErrCodeMethodNotAllowed,
+	406: ErrCodeNotAcceptable,
+	415: ErrCodeUnsupportedMediaType,
 	409: ErrCodeConflict,
 	410: ErrCodeGone,
 	422: ErrCodeUnprocessable,

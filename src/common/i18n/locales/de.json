@@ -1073,7 +1073,7 @@
     "mode": "Modus",
     "mode_production": "Produktion",
     "mode_development": "Entwicklung",
-    "last_check": "Letzte Prufung",
+    "last_check": "Zuletzt geprüft",
     "component_status_heading": "Komponentenstatus",
     "component_operational": "Betriebsbereit",
     "component_error": "Fehler",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "Das Server-Operator-Token ist ungültig.",
       "secrets_unreadable": "Die Geheimnisdatei konnte nicht gelesen werden.",
       "config_conflict": "Widersprüchliche alte Konfigurationsschlüssel wurden beibehalten."
-    }
+    },
+    "refresh": "Aktualisieren",
+    "pause": "Pause",
+    "resume": "Fortsetzen"
   },
   "widgets_ui": {
     "unavailable": "Dieses Widget ist derzeit nicht verfügbar.",

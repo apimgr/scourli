@@ -8,26 +8,14 @@ import (
 	"os/exec"
 
 	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/search/src/svcmgr"
 )
 
 // restartService restarts the service on Linux.
-// Per AI.md PART 22: systemd is preferred; other supervisors (runit, s6,
-// OpenRC) are reached through the generic service command.
+// Per AI.md PART 22, restart through the host's detected service manager.
 func restartService() error {
-	if _, err := exec.LookPath("systemctl"); err == nil {
-		cmd := exec.Command("systemctl", "restart", config.ProjectName)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("systemctl restart %s failed: %w: %s", config.ProjectName, err, string(out))
-		}
-		return nil
-	}
-
-	if _, err := exec.LookPath("service"); err != nil {
-		return fmt.Errorf("no service manager found to restart %s", config.ProjectName)
-	}
-	cmd := exec.Command("service", config.ProjectName, "restart")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("service %s restart failed: %w: %s", config.ProjectName, err, string(out))
+	if err := svcmgr.NewServiceManager(config.DefaultServerConfig()).RestartAllServices(); err != nil {
+		return fmt.Errorf("restart service %s: %w", config.InternalName, err)
 	}
 	return nil
 }

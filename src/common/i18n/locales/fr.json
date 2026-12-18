@@ -1073,7 +1073,7 @@
     "mode": "Mode",
     "mode_production": "Production",
     "mode_development": "Developpement",
-    "last_check": "Derniere verification",
+    "last_check": "Dernière vérification",
     "component_status_heading": "Etat des composants",
     "component_operational": "Operationnel",
     "component_error": "Erreur",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "Le jeton opérateur du serveur est invalide.",
       "secrets_unreadable": "Le fichier des secrets n’a pas pu être lu.",
       "config_conflict": "Les anciennes clés de configuration contradictoires ont été conservées."
-    }
+    },
+    "refresh": "Actualiser",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre"
   },
   "widgets_ui": {
     "unavailable": "Ce widget est actuellement indisponible.",

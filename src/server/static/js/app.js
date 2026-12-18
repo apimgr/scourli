@@ -421,6 +421,41 @@ function setupNavigationOverflow() {
 }
 
 // PROJECT_FEATURES_BEGIN
+// IDEA FEATURE: Health page refresh
+function setupHealthRefresh() {
+  const mount = document.getElementById('health-auto-refresh');
+  const template = document.getElementById('health-auto-refresh-template');
+  if (!mount || !template) return;
+
+  mount.append(template.content.cloneNode(true));
+  const countdown = mount.querySelector('#countdown');
+  const toggle = mount.querySelector('[data-health-refresh-toggle]');
+  if (!countdown || !toggle) return;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let remaining = 30;
+  let paused = reducedMotion;
+  const update = () => {
+    countdown.textContent = String(remaining);
+    toggle.textContent = paused ? toggle.dataset.resumeLabel : toggle.dataset.pauseLabel;
+    toggle.setAttribute('aria-pressed', String(paused));
+  };
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    update();
+  });
+  update();
+  window.setInterval(() => {
+    if (paused) return;
+    remaining -= 1;
+    if (remaining <= 0) {
+      window.location.reload();
+      return;
+    }
+    update();
+  }, 1000);
+}
+
 // IDEA FEATURE: Keyboard shortcuts
 function setupKeyboardShortcuts() {
   if (document.documentElement.dataset.keyboardShortcuts !== 'true') return;
@@ -544,6 +579,7 @@ function setupKeyboardShortcuts() {
 setupDialogTriggers();
 registerServiceWorker();
 setupBootRecovery();
+setupHealthRefresh();
 setupInstallPrompt();
 setupNavigationOverflow();
 

@@ -1073,7 +1073,7 @@
     "mode": "モード",
     "mode_production": "本番",
     "mode_development": "開発",
-    "last_check": "最終チェック",
+    "last_check": "最終確認",
     "component_status_heading": "コンポーネント状態",
     "component_operational": "稼働中",
     "component_error": "エラー",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "サーバー運営者トークンが無効です。",
       "secrets_unreadable": "シークレットファイルを読み取れませんでした。",
       "config_conflict": "競合する旧設定キーは保持されました。"
-    }
+    },
+    "refresh": "更新",
+    "pause": "一時停止",
+    "resume": "再開"
   },
   "widgets_ui": {
     "unavailable": "このウィジェットは現在利用できません。",

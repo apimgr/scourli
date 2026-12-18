@@ -1136,7 +1136,10 @@
       "server_token_invalid": "服务器操作员令牌无效。",
       "secrets_unreadable": "无法读取密钥文件。",
       "config_conflict": "冲突的旧版配置键已保留。"
-    }
+    },
+    "refresh": "刷新",
+    "pause": "暂停",
+    "resume": "继续"
   },
   "widgets_ui": {
     "unavailable": "此小组件当前不可用。",

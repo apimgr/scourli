@@ -1073,7 +1073,7 @@
     "mode": "موڈ",
     "mode_production": "پروڈکشن",
     "mode_development": "ڈويلپمنٹ",
-    "last_check": "آخری جانچ",
+    "last_check": "آخری جانچ",
     "component_status_heading": "اجزا کی حالت",
     "component_operational": "چالو",
     "component_error": "خرابی",
@@ -1097,7 +1097,7 @@
     "requests_24h": "درخواستيں (24 گھنٹے)",
     "active_connections": "فعال روابط",
     "last_updated": "آخری اپ ڈیٹ:",
-    "auto_refresh_in": "خودکار تازہ کاری ميں",
+    "auto_refresh_in": "خودکار تازہ کاری میں",
     "mode_debug": "ڈیبگ",
     "unavailable": "دستیاب نہیں",
     "lifecycle_state": "لائف سائیکل کی حالت",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "سرور آپریٹر ٹوکن درست نہیں ہے۔",
       "secrets_unreadable": "سیکرٹس فائل پڑھی نہیں جا سکی۔",
       "config_conflict": "متضاد پرانی ترتیب کی کنجیوں کو محفوظ رکھا گیا۔"
-    }
+    },
+    "refresh": "تازہ کریں",
+    "pause": "روکیں",
+    "resume": "جاری رکھیں"
   },
   "widgets_ui": {
     "unavailable": "یہ ویجٹ فی الحال دستیاب نہیں۔",

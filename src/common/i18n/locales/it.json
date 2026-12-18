@@ -1136,7 +1136,10 @@
       "server_token_invalid": "Il token operatore del server non è valido.",
       "secrets_unreadable": "Impossibile leggere il file dei segreti.",
       "config_conflict": "Le chiavi di configurazione precedenti in conflitto sono state conservate."
-    }
+    },
+    "refresh": "Aggiorna",
+    "pause": "Pausa",
+    "resume": "Riprendi"
   },
   "widgets_ui": {
     "unavailable": "Questo widget non è al momento disponibile.",

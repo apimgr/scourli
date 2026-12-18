@@ -67,13 +67,13 @@ func mapHTTPStatusToCode(status int) string {
 	case http.StatusNotFound:
 		return "NOT_FOUND"
 	case http.StatusMethodNotAllowed:
-		return "METHOD_NOT_ALLOWED"
+		return model.ErrCodeMethodNotAllowed
 	case http.StatusNotAcceptable:
-		return "NOT_ACCEPTABLE"
+		return model.ErrCodeNotAcceptable
 	case http.StatusRequestEntityTooLarge:
 		return model.ErrCodeContentTooLarge
 	case http.StatusUnsupportedMediaType:
-		return "UNSUPPORTED_MEDIA_TYPE"
+		return model.ErrCodeUnsupportedMediaType
 	case http.StatusUnprocessableEntity:
 		return "VALIDATION_FAILED"
 	case http.StatusConflict:

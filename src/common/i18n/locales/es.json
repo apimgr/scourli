@@ -1073,7 +1073,7 @@
     "mode": "Modo",
     "mode_production": "Produccion",
     "mode_development": "Desarrollo",
-    "last_check": "Ultima comprobacion",
+    "last_check": "Última comprobación",
     "component_status_heading": "Estado de componentes",
     "component_operational": "Operativo",
     "component_error": "Error",
@@ -1097,7 +1097,7 @@
     "requests_24h": "Solicitudes (24 h)",
     "active_connections": "Conexiones activas",
     "last_updated": "Ultima actualizacion:",
-    "auto_refresh_in": "Actualizacion automatica en",
+    "auto_refresh_in": "Actualización automática en",
     "mode_debug": "Depuración",
     "unavailable": "No disponible",
     "lifecycle_state": "Estado del ciclo de vida",
@@ -1136,7 +1136,10 @@
       "server_token_invalid": "El token del operador del servidor no es válido.",
       "secrets_unreadable": "No se pudo leer el archivo de secretos.",
       "config_conflict": "Se conservaron las claves de configuración antiguas en conflicto."
-    }
+    },
+    "refresh": "Actualizar",
+    "pause": "Pausar",
+    "resume": "Reanudar"
   },
   "widgets_ui": {
     "unavailable": "Este widget no está disponible ahora.",
