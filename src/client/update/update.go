@@ -119,7 +119,7 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 			resultErr = errors.Join(resultErr, classifiedFileError("remove client update temp directory", err))
 		}
 	}()
-	tempPath := filepath.Join(tempDir, "cli.update.tmp")
+	tempPath := filepath.Join(tempDir, config.InternalName+"-cli.update.tmp")
 	f, err := os.OpenFile(tempPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return "", classifiedFileError("create staged update", err)
@@ -164,22 +164,11 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 }
 
 func createUpdateTempDir() (string, error) {
-	tempRoot := strings.TrimSpace(os.Getenv("TMPDIR"))
-	if tempRoot == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve home for update temp directory: %w", err)
-		}
-		tempRoot = filepath.Join(home, ".local", "tmp")
+	root, err := config.EnsureTempDir()
+	if err != nil {
+		return "", fmt.Errorf("prepare project update temp root: %w", err)
 	}
-	root := filepath.Join(tempRoot, config.ProjectOrg, config.InternalName, "runs")
-	if err := os.MkdirAll(root, 0700); err != nil {
-		return "", fmt.Errorf("create project update temp root: %w", err)
-	}
-	if err := os.Chmod(root, 0700); err != nil {
-		return "", fmt.Errorf("protect project update temp root: %w", err)
-	}
-	return os.MkdirTemp(root, "run-")
+	return os.MkdirTemp(root, config.InternalName+"-client-update-")
 }
 
 func writeBounded(dst io.Writer, src io.Reader, digest hash.Hash, limit int64) (int64, error) {

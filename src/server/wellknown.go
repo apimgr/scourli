@@ -95,11 +95,15 @@ func (s *Server) handleRobotsTxt(w http.ResponseWriter, r *http.Request) {
 // Required fields: Contact, Expires
 // Optional fields: Encryption, Preferred-Languages, Canonical
 // Per AI.md PART 11 "Security Reports — Coordinated Disclosure Pipeline", three
-// Contact: lines are emitted in RFC 9116 preference order: the project's
-// primary vulnerability-reporting channel (report_url), the rotating
-// {security_id} contact-form URL, then the mailto: fallback.
+// Clearnet Contact lines use RFC 9116 preference order: report_url, the
+// rotating contact-form URL, then the mailto fallback. Tor requests use the
+// dedicated overlay-safe variant below.
 func (s *Server) handleSecurityTxtEnhanced(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if overlay, ok := httputil.OverlayURLFromRequest(r); ok && overlay.Kind == "tor" {
+		s.handleTorSecurityTxt(w, r)
+		return
+	}
 	// Cache for 1 day per AI.md spec
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 
@@ -174,6 +178,38 @@ func (s *Server) handleSecurityTxtEnhanced(w http.ResponseWriter, r *http.Reques
 	if canonicalURL, ok := httputil.BuildAbsoluteURL(r, "/.well-known/security.txt"); ok {
 		writeResponseFormatted(w, "Canonical: %s\n", canonicalURL)
 	}
+}
+
+func (s *Server) handleTorSecurityTxt(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	contacts := make([]string, 0, 2)
+	if s.config.Server.Pages.Contact.Enabled {
+		securityID := security.GenerateSecurityID(s.config.Server.Security.InstallationSecret, time.Now().Unix())
+		if contactURL := httputil.BuildURL(r, "/server/contact?security_id="+url.QueryEscape(securityID)); contactURL != "" {
+			contacts = append(contacts, contactURL)
+		}
+	}
+	if contactEmail := strings.TrimSpace(s.config.Server.Tor.ContactEmail); contactEmail != "" {
+		if !strings.HasPrefix(strings.ToLower(contactEmail), "mailto:") {
+			contactEmail = "mailto:" + contactEmail
+		}
+		contacts = append(contacts, contactEmail)
+	}
+	if len(contacts) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	for _, contact := range contacts {
+		writeResponseFormatted(w, "Contact: %s\n", contact)
+	}
+	if policyURL := httputil.BuildURL(r, "/server/security/policy"); policyURL != "" {
+		writeResponseFormatted(w, "Policy: %s\n", policyURL)
+	}
+	expires := s.config.Web.Security.Expires
+	if expires == "" {
+		expires = time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)
+	}
+	writeResponseFormatted(w, "Expires: %s\n", expires)
 }
 
 // handlePGPKeyAsc serves the project's PGP public key per AI.md PART 11

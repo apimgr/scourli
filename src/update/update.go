@@ -136,7 +136,7 @@ func NewManager() *Manager {
 		buildEpoch:     epoch,
 		binaryPath:     binaryPath,
 		backupDir:      config.GetBackupDir(),
-		tempDir:        filepath.Join(os.TempDir(), config.ProjectOrg),
+		tempDir:        config.GetTempDir(),
 		dataDir:        config.GetDataDir(),
 	}
 }
@@ -524,12 +524,18 @@ func (m *Manager) DownloadUpdate(downloadURL string, progressFn func(downloaded,
 		return "", fmt.Errorf("download returned status %d", resp.StatusCode)
 	}
 
-	// Keep update artifacts in a project-scoped, owner-only temporary directory.
+	// Keep update artifacts in the application's private cache temporary directory.
 	orgDir := m.tempDir
 	if orgDir == "" {
-		orgDir = filepath.Join(os.TempDir(), config.ProjectOrg)
+		orgDir = config.GetTempDir()
 	}
-	if err := os.MkdirAll(orgDir, 0755); err != nil {
+	if orgDir == config.GetTempDir() {
+		var err error
+		orgDir, err = config.EnsureTempDir()
+		if err != nil {
+			return "", fmt.Errorf("prepare update temp namespace: %w", err)
+		}
+	} else if err := os.MkdirAll(orgDir, 0700); err != nil {
 		return "", fmt.Errorf("failed to create update temp namespace: %w", err)
 	}
 	tempDir, err := os.MkdirTemp(orgDir, config.InternalName+"-")
@@ -544,7 +550,7 @@ func (m *Manager) DownloadUpdate(downloadURL string, progressFn func(downloaded,
 			}
 		}
 	}()
-	tempFile, err := os.CreateTemp(tempDir, "update-*")
+	tempFile, err := os.CreateTemp(tempDir, config.InternalName+"-update-*")
 	if err != nil {
 		return "", fmt.Errorf("failed to create temp file: %w", err)
 	}
@@ -1122,12 +1128,11 @@ func hashUpdateFile(path string) (string, error) {
 }
 
 func cleanupUpdateDownload(downloadPath string) {
-	if !strings.HasPrefix(filepath.Base(downloadPath), "update-") {
+	if !strings.HasPrefix(filepath.Base(downloadPath), config.InternalName+"-update-") {
 		return
 	}
 	tempDir := filepath.Dir(downloadPath)
-	orgDir := filepath.Join(os.TempDir(), config.ProjectOrg)
-	if filepath.Dir(tempDir) != orgDir || !strings.HasPrefix(filepath.Base(tempDir), config.InternalName+"-") {
+	if filepath.Dir(tempDir) != config.GetTempDir() || !strings.HasPrefix(filepath.Base(tempDir), config.InternalName+"-") {
 		return
 	}
 	if err := os.RemoveAll(tempDir); err != nil {

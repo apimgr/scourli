@@ -23,6 +23,9 @@ var canonicalRuntimeSections = map[string]string{
 }
 
 func canonicalConfigPath(path string) string {
+	if path == "metrics.loki.token" {
+		return "metrics.loki.token.push"
+	}
 	if path == "server.logs" || strings.HasPrefix(path, "server.logs.") {
 		path = "log" + strings.TrimPrefix(path, "server.logs")
 		for _, kind := range []string{"access", "server", "error", "audit", "security", "debug"} {
@@ -401,6 +404,10 @@ func discardNonIdentityServerKeys(node *yaml.Node) []string {
 
 func canonicalMetricsToRuntime(value *yaml.Node) (*yaml.Node, *yaml.Node) {
 	out := cloneYAMLNode(value)
+	if legacyToken := configPathValue(out, "loki.token"); legacyToken != nil && legacyToken.Kind != yaml.MappingNode {
+		removeConfigPath(out, "loki.token")
+		setConfigPath(out, "loki.token.push", cloneYAMLNode(legacyToken))
+	}
 	moveNodePath(out, "prometheus.token", "auth.tokens.prometheus")
 	moveNodePath(out, "grafana.token", "auth.tokens.grafana")
 	moveNodePath(out, "loki.token.pull", "auth.tokens.loki")

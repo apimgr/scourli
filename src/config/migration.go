@@ -273,6 +273,13 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 		moveConfigNode(document, path, value)
 		return true
 	}
+	if legacyToken := configPathValue(document, "metrics.loki.token"); legacyToken != nil && legacyToken.Kind != yaml.MappingNode {
+		if hasHigherPrecedenceConfigPath(higherPaths, "metrics.loki.token.push") {
+			remove("metrics.loki.token")
+		} else {
+			move("metrics.loki.token", "metrics.loki.token.push")
+		}
+	}
 	remove("server.cluster")
 
 	if logging := configPathValue(document, "server.logging"); logging != nil && logging.Kind == yaml.MappingNode {
@@ -462,7 +469,7 @@ func migrateLegacyKeysWithHigherPaths(document *yaml.Node, encryptionKey string,
 		"privacy": "privacy", "import": "import", "third_party": "third_party",
 		"user": "user", "users": "user", "org": "org", "orgs": "org",
 		"proxy_chains": "proxy.chains",
-		"cache": "cache", "ssl": "ssl", "compression": "compression",
+		"cache":        "cache", "ssl": "ssl", "compression": "compression",
 		"security": "security", "compliance": "compliance", "restore": "restore", "backup": "backup",
 		"maintenance": "maintenance", "update": "update", "debug": "debug",
 		"healthz": "healthz", "geoip": "geoip", "contact": "contact",
@@ -991,6 +998,12 @@ func moveConfigPath(document *yaml.Node, oldPath, newPath string) bool {
 	value := configPathValue(document, oldPath)
 	if value == nil {
 		return false
+	}
+	if strings.HasPrefix(newPath, oldPath+".") {
+		value = cloneYAMLNode(value)
+		removeConfigPath(document, oldPath)
+		moveConfigNode(document, newPath, value)
+		return true
 	}
 	moveConfigNode(document, newPath, value)
 	removeConfigPath(document, oldPath)

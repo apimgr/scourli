@@ -782,3 +782,78 @@ func TestMigrateLegacyHTTPSPort(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrateLegacyLokiTokenIntoSecrets(t *testing.T) {
+	for _, test := range []struct {
+		name, input, want string
+	}{
+		{
+			name:  "renames old token",
+			input: "metrics:\n  loki:\n    token: legacy-push\n",
+			want:  "legacy-push",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			serverPath := filepath.Join(dir, "server.yml")
+			if err := os.WriteFile(serverPath, []byte(test.input), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			changed, err := migrateLegacyConfiguration(serverPath)
+			if err != nil || !changed {
+				t.Fatalf("migrateLegacyConfiguration() = %t, %v, want migration", changed, err)
+			}
+			serverDocument, err := yamlNodeFromConfig(serverPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if token := configPathValue(serverDocument, "metrics.loki.token"); token != nil && (token.Kind != yaml.MappingNode || len(token.Content) != 0) {
+				t.Fatalf("Loki push credential was not moved out of server.yml: %#v", serverDocument)
+			}
+			if configPathValue(serverDocument, "metrics.loki.token.push") != nil {
+				t.Fatalf("Loki push credential remained in server.yml: %#v", serverDocument)
+			}
+			secretsDocument, err := yamlNodeFromConfig(filepath.Join(dir, "secrets.yml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := configScalarValue(secretsDocument, "metrics.loki.token.push"); got != test.want {
+				t.Fatalf("secrets.yml Loki push token = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestMigrateLegacyLokiTokenLosesToHigherPrecedencePushToken(t *testing.T) {
+	dir := t.TempDir()
+	dropInDir := filepath.Join(dir, "server.d")
+	if err := os.MkdirAll(dropInDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	serverPath := filepath.Join(dir, "server.yml")
+	if err := os.WriteFile(serverPath, []byte("metrics:\n  loki:\n    token: legacy-push\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dropInPath := filepath.Join(dropInDir, "20-loki.yml")
+	if err := os.WriteFile(dropInPath, []byte("metrics:\n  loki:\n    token:\n      push: canonical-push\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := migrateLegacyConfiguration(serverPath)
+	if err != nil || !changed {
+		t.Fatalf("migrateLegacyConfiguration() = %t, %v, want migration", changed, err)
+	}
+	serverDocument, err := yamlNodeFromConfig(serverPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configPathValue(serverDocument, "metrics.loki.token") != nil {
+		t.Fatalf("legacy token remained in server.yml: %#v", serverDocument)
+	}
+	secretsDocument, err := yamlNodeFromConfig(filepath.Join(dir, "secrets.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := configScalarValue(secretsDocument, "metrics.loki.token.push"); got != "canonical-push" {
+		t.Fatalf("secrets.yml Loki push token = %q, want higher-precedence canonical token", got)
+	}
+}

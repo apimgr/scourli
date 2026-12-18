@@ -310,71 +310,54 @@ func verifyBackupPGPKeypair(backupPath, password string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read backup contents for PGP key check: %w", err)
 	}
-	baseDir := filepath.Join(os.TempDir(), config.ProjectOrg)
-	if err := os.MkdirAll(baseDir, 0o700); err != nil {
-		return false, fmt.Errorf("create private backup-test directory: %w", err)
-	}
-	workDir, err := os.MkdirTemp(baseDir, config.InternalName+"-backup-test-")
+	tempDir, err := config.EnsureTempDir()
 	if err != nil {
 		return false, fmt.Errorf("create private backup-test directory: %w", err)
 	}
-	defer func() {
-		if err := os.RemoveAll(workDir); err != nil {
-			slog.Warn("failed to remove backup test directory", "error", err)
-		}
-	}()
-	if err := extractBackupPGPFiles(archive, workDir); err != nil {
+	extracted, err := extractBackupPGPFiles(archive, tempDir)
+	if err != nil {
 		return false, err
 	}
-	privatePath := filepath.Join(workDir, "config", "security", security.PGPEncryptedPrivateKeyFilename)
-	publicPath := filepath.Join(workDir, "config", "security", security.PGPPublicKeyFilename)
-	_, privateErr := os.Stat(privatePath)
-	_, publicErr := os.Stat(publicPath)
-	if os.IsNotExist(privateErr) && os.IsNotExist(publicErr) {
+	defer func() {
+		for _, path := range []string{extracted.privateKey, extracted.publicKey, extracted.database} {
+			if path != "" {
+				if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("failed to remove backup test file", "path", path, "err", err)
+				}
+			}
+		}
+	}()
+	if extracted.privateKey == "" && extracted.publicKey == "" {
 		return false, nil
 	}
-	if privateErr != nil || publicErr != nil {
+	if extracted.privateKey == "" || extracted.publicKey == "" {
 		return false, fmt.Errorf("backup contains an incomplete PGP keypair")
 	}
-	publicBytes, err := os.ReadFile(publicPath)
+	publicBytes, err := os.ReadFile(extracted.publicKey)
 	if err != nil {
 		return false, fmt.Errorf("read backed-up PGP public key: %w", err)
 	}
-	privateBytes, err := os.ReadFile(privatePath)
+	privateBytes, err := os.ReadFile(extracted.privateKey)
 	if err != nil {
 		return false, fmt.Errorf("read backed-up PGP private key: %w", err)
 	}
-	dataDir := filepath.Join(workDir, "data")
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return false, fmt.Errorf("prepare backup database: %w", err)
+	if extracted.database == "" {
+		return false, fmt.Errorf("backup PGP keypair has no server database containing installation_secret")
 	}
-	databasePath := filepath.Join(dataDir, "server.db")
-	if _, err := os.Stat(databasePath); os.IsNotExist(err) {
-		alternate := filepath.Join(workDir, "database", "server.db")
-		if _, altErr := os.Stat(alternate); altErr != nil {
-			return false, fmt.Errorf("backup PGP keypair has no server database containing installation_secret")
-		}
-		data, readErr := os.ReadFile(alternate)
-		if readErr != nil {
-			return false, fmt.Errorf("read backed-up server database: %w", readErr)
-		}
-		if err := os.WriteFile(databasePath, data, 0o600); err != nil {
-			return false, fmt.Errorf("stage backed-up server database: %w", err)
-		}
-	}
-	dm, err := database.NewDatabaseManager(&database.DatabaseConfig{Driver: "sqlite", DataDir: dataDir, MaxOpen: 2, MaxIdle: 1, Lifetime: 60})
+	db, err := sql.Open("sqlite", extracted.database+"?mode=ro&_pragma=query_only(1)")
 	if err != nil {
 		return false, fmt.Errorf("open backed-up server database: %w", err)
 	}
-	secret, secretErr := database.GetSecret(context.Background(), dm.ServerDB(), database.SecretInstallation)
-	closeErr := dm.Close()
+	var installationSecret string
+	secretErr := db.QueryRowContext(context.Background(), "SELECT value FROM app_secrets WHERE name = ?", database.SecretInstallation).Scan(&installationSecret)
+	closeErr := db.Close()
 	if secretErr != nil {
 		return false, fmt.Errorf("read installation_secret from backed-up server database: %w", secretErr)
 	}
 	if closeErr != nil {
 		return false, fmt.Errorf("close backed-up server database: %w", closeErr)
 	}
-	privateKey, err := security.UnlockPrivateKey(string(privateBytes), secret.Value)
+	privateKey, err := security.UnlockPrivateKey(string(privateBytes), installationSecret)
 	if err != nil {
 		return false, fmt.Errorf("decrypt backed-up PGP private key: %w", err)
 	}
@@ -407,51 +390,103 @@ func readBackupArchive(path, password string) ([]byte, error) {
 	return data, nil
 }
 
-func extractBackupPGPFiles(data []byte, workDir string) error {
+type extractedBackupPGPFiles struct {
+	privateKey string
+	publicKey  string
+	database   string
+}
+
+func extractBackupPGPFiles(data []byte, tempDir string) (files extractedBackupPGPFiles, err error) {
 	gzReader, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return fmt.Errorf("open backup archive: %w", err)
+		return files, fmt.Errorf("open backup archive: %w", err)
 	}
 	defer func() {
 		if err := gzReader.Close(); err != nil {
 			slog.Warn("failed to close backup test gzip reader", "error", err)
 		}
 	}()
+	var created []string
+	databaseRank := 0
+	defer func() {
+		if err != nil {
+			for _, path := range created {
+				if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+					err = errors.Join(err, removeErr)
+				}
+			}
+		}
+	}()
 	tarReader := tar.NewReader(gzReader)
 	for {
 		header, err := tarReader.Next()
 		if err == io.EOF {
-			return nil
+			return files, nil
 		}
 		if err != nil {
-			return fmt.Errorf("read backup archive: %w", err)
+			return files, fmt.Errorf("read backup archive: %w", err)
 		}
 		name := filepath.ToSlash(filepath.Clean(header.Name))
-		isPGPKey := name == "config/security/"+security.PGPEncryptedPrivateKeyFilename || name == "config/security/"+security.PGPPublicKeyFilename
-		isDataDB := strings.HasPrefix(name, "data/") && filepath.Base(name) == "server.db"
-		isDatabaseDB := name == "database/server.db"
-		if (!isPGPKey && !isDataDB && !isDatabaseDB) || header.Typeflag != tar.TypeReg {
+		kind, prefix := "", ""
+		switch name {
+		case "config/security/" + security.PGPEncryptedPrivateKeyFilename:
+			kind, prefix = "private", config.InternalName+"-backup-pgp-private-"
+		case "config/security/" + security.PGPPublicKeyFilename:
+			kind, prefix = "public", config.InternalName+"-backup-pgp-public-"
+		case "database/server.db":
+			kind, prefix = "database", config.InternalName+"-backup-pgp-database-"
+		default:
+			if strings.HasPrefix(name, "data/") && filepath.Base(name) == "server.db" {
+				kind, prefix = "database", config.InternalName+"-backup-pgp-database-"
+			}
+		}
+		if kind == "" || header.Typeflag != tar.TypeReg {
 			continue
 		}
-		targetName := name
-		if isDataDB {
-			targetName = "data/server.db"
+		file, createErr := os.CreateTemp(tempDir, prefix)
+		if createErr != nil {
+			return files, fmt.Errorf("create prefixed backup-test file: %w", createErr)
 		}
-		target := filepath.Join(workDir, filepath.FromSlash(targetName))
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return fmt.Errorf("create backup-test path: %w", err)
+		path := file.Name()
+		created = append(created, path)
+		if _, copyErr := io.Copy(file, tarReader); copyErr != nil {
+			_ = file.Close()
+			return files, fmt.Errorf("extract backup test file: %w", copyErr)
 		}
-		file, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			return fmt.Errorf("create extracted backup file: %w", err)
+		if closeErr := file.Close(); closeErr != nil {
+			return files, fmt.Errorf("close extracted backup test file: %w", closeErr)
 		}
-		_, copyErr := io.Copy(file, tarReader)
-		closeErr := file.Close()
-		if copyErr != nil {
-			return fmt.Errorf("extract backup file: %w", copyErr)
-		}
-		if closeErr != nil {
-			return fmt.Errorf("close extracted backup file: %w", closeErr)
+		switch kind {
+		case "private":
+			if files.privateKey != "" {
+				if removeErr := os.Remove(files.privateKey); removeErr != nil {
+					return files, fmt.Errorf("replace extracted PGP private key: %w", removeErr)
+				}
+			}
+			files.privateKey = path
+		case "public":
+			if files.publicKey != "" {
+				if removeErr := os.Remove(files.publicKey); removeErr != nil {
+					return files, fmt.Errorf("replace extracted PGP public key: %w", removeErr)
+				}
+			}
+			files.publicKey = path
+		case "database":
+			rank := 1
+			if strings.HasPrefix(name, "data/") {
+				rank = 2
+			}
+			if rank >= databaseRank {
+				if files.database != "" {
+					if removeErr := os.Remove(files.database); removeErr != nil {
+						return files, fmt.Errorf("replace extracted backup database: %w", removeErr)
+					}
+				}
+				files.database = path
+				databaseRank = rank
+			} else if removeErr := os.Remove(path); removeErr != nil {
+				return files, fmt.Errorf("remove unused extracted backup database: %w", removeErr)
+			}
 		}
 	}
 }

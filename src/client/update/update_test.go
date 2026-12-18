@@ -77,7 +77,9 @@ func TestWriteBoundedAcceptsStreamAtLimit(t *testing.T) {
 }
 
 func TestCreateUpdateTempDirUsesProjectScopedRunPath(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
+	cacheDir := t.TempDir()
+	config.SetCacheDirOverride(cacheDir)
+	t.Cleanup(func() { config.SetCacheDirOverride("") })
 	tempDir, err := createUpdateTempDir()
 	if err != nil {
 		t.Fatalf("createUpdateTempDir() error = %v", err)
@@ -87,8 +89,8 @@ func TestCreateUpdateTempDirUsesProjectScopedRunPath(t *testing.T) {
 			t.Errorf("remove update temp directory: %v", err)
 		}
 	})
-	wantParent := filepath.Join(os.Getenv("TMPDIR"), config.ProjectOrg, config.InternalName, "runs")
-	if filepath.Dir(tempDir) != wantParent || !strings.HasPrefix(filepath.Base(tempDir), "run-") {
+	wantParent := filepath.Join(cacheDir, "tmp")
+	if filepath.Dir(tempDir) != wantParent || !strings.HasPrefix(filepath.Base(tempDir), config.InternalName+"-client-update-") {
 		t.Fatalf("update temp dir = %q, want run directory under %q", tempDir, wantParent)
 	}
 	info, err := os.Stat(tempDir)

@@ -732,6 +732,9 @@ type diskLowState struct {
 }
 
 func (s *Server) checkDiskLow(ctx context.Context) error {
+	if err := cleanupApplicationTempFiles(ctx, config.GetTempDir(), time.Now()); err != nil {
+		slog.Warn("application temporary file cleanup failed", "err", err)
+	}
 	if s.config == nil || !s.config.Server.Notifications.DiskLow.Enabled {
 		return nil
 	}
@@ -822,6 +825,65 @@ func (s *Server) checkDiskLow(ctx context.Context) error {
 				errs = append(errs, err)
 			}
 		}
+	}
+	return errors.Join(errs...)
+}
+
+func cleanupApplicationTempFiles(ctx context.Context, root string, now time.Time) error {
+	info, err := os.Lstat(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect temporary directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return fmt.Errorf("resolve temporary directory: %w", err)
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return fmt.Errorf("resolve temporary directory symlinks: %w", err)
+	}
+	if filepath.Clean(resolvedRoot) != filepath.Clean(absRoot) {
+		return errors.New("temporary directory path contains a symbolic link")
+	}
+	cutoff := now.Add(-24 * time.Hour)
+	var errs []error
+	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			errs = append(errs, walkErr)
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		if path == root || entry.Type()&os.ModeSymlink != 0 || entry.IsDir() {
+			return nil
+		}
+		if !strings.HasPrefix(entry.Name(), config.InternalName+"-") {
+			return nil
+		}
+		fileInfo, err := os.Lstat(path)
+		if err != nil {
+			errs = append(errs, err)
+			return nil
+		}
+		if !fileInfo.Mode().IsRegular() || !fileInfo.ModTime().Before(cutoff) {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			errs = append(errs, fmt.Errorf("remove %s: %w", path, err))
+		}
+		return nil
+	})
+	if err != nil {
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }

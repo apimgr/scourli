@@ -197,27 +197,42 @@ func (d *RemoteDispatcher) prepareSyslog() error {
 	transport := strings.ToLower(options.Transport)
 	if transport == "" {
 		transport = "udp"
-		d.options.Syslog.Transport = transport
 	}
+	d.options.Syslog.Transport = transport
+	options.Transport = transport
 	if transport != "udp" && transport != "tcp" && transport != "tls" {
 		return errors.New("remote syslog transport must be udp, tcp, or tls")
 	}
-	host, port, err := net.SplitHostPort(options.Address)
-	if err != nil {
-		port := "514"
+	address := strings.TrimSpace(options.Address)
+	if filepath.IsAbs(address) {
 		if transport == "tls" {
-			port = "6514"
+			return errors.New("remote syslog TLS does not support Unix socket paths")
 		}
-		host = strings.Trim(options.Address, "[]")
-		if host == "" || strings.ContainsAny(host, "/\\@ \t\r\n") || strings.Contains(host, "://") {
-			return errors.New("remote syslog address host must not be empty")
+		if address != filepath.Clean(address) || strings.ContainsRune(address, 0) {
+			return errors.New("remote syslog Unix socket path must be clean and absolute")
 		}
-		d.options.Syslog.Address = net.JoinHostPort(host, port)
-		options.Address = d.options.Syslog.Address
+		d.options.Syslog.Address = address
+		options.Address = address
 	} else {
-		portNumber, parseErr := strconv.Atoi(port)
-		if host == "" || parseErr != nil || portNumber < 1 || portNumber > 65535 {
-			return errors.New("remote syslog address must use a valid host and port")
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			port := "514"
+			if transport == "tls" {
+				port = "6514"
+			}
+			host = strings.Trim(address, "[]")
+			if host == "" || strings.ContainsAny(host, "/\\@ \t\r\n") || strings.Contains(host, "://") {
+				return errors.New("remote syslog address host must not be empty")
+			}
+			d.options.Syslog.Address = net.JoinHostPort(host, port)
+			options.Address = d.options.Syslog.Address
+		} else {
+			portNumber, parseErr := strconv.Atoi(port)
+			if host == "" || parseErr != nil || portNumber < 1 || portNumber > 65535 {
+				return errors.New("remote syslog address must use a valid host and port")
+			}
+			d.options.Syslog.Address = address
+			options.Address = address
 		}
 	}
 	if _, err := formatRFC5424(options.Facility, "info", "localhost", options.AppName, time.Now(), ""); err != nil {
@@ -619,6 +634,12 @@ func (d *RemoteDispatcher) sendSyslog(event remoteEvent) error {
 	protocol := options.Transport
 	if protocol == "tls" {
 		protocol = "tcp"
+	} else if filepath.IsAbs(options.Address) {
+		if protocol == "udp" {
+			protocol = "unixgram"
+		} else {
+			protocol = "unix"
+		}
 	}
 	message, err := formatRFC5424(options.Facility, event.level, d.hostname, options.AppName, event.timestamp, event.line)
 	if err != nil {

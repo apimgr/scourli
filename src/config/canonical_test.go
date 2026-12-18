@@ -278,6 +278,30 @@ func TestLegacyLokiSettingsMigrateFromLogsToMetrics(t *testing.T) {
 	}
 }
 
+func TestCanonicalLegacyLokiTokenIsPushToken(t *testing.T) {
+	if got := canonicalConfigPath("metrics.loki.token"); got != "metrics.loki.token.push" {
+		t.Fatalf("canonicalConfigPath(metrics.loki.token) = %q, want metrics.loki.token.push", got)
+	}
+	if got := canonicalConfigPath("metrics.loki.token.pull"); got != "metrics.loki.token.pull" {
+		t.Fatalf("canonicalConfigPath(metrics.loki.token.pull) = %q, want unchanged pull token", got)
+	}
+	var source yaml.Node
+	if err := yaml.Unmarshal([]byte("metrics:\n  loki:\n    token: legacy-push\n"), &source); err != nil {
+		t.Fatal(err)
+	}
+	runtimeNode, err := canonicalToRuntimeConfig(&source)
+	if err != nil {
+		t.Fatalf("canonicalToRuntimeConfig() error = %v", err)
+	}
+	var cfg ServerConfig
+	if err := runtimeNode.Decode(&cfg); err != nil {
+		t.Fatalf("decode adapted configuration: %v", err)
+	}
+	if got := cfg.Server.Logs.Remote.Loki.Auth.BearerToken; got != "legacy-push" {
+		t.Fatalf("runtime Loki push token = %q, want legacy token", got)
+	}
+}
+
 func TestCanonicalLogAliasesAreRejectedBeforeRuntimeAdaptation(t *testing.T) {
 	var document yaml.Node
 	if err := yaml.Unmarshal([]byte("log:\n  access:\n    format: apache\n    filename: access.log\n  remote:\n    loki:\n      push_url: https://loki.example.test/api/v1/push\n"), &document); err != nil {

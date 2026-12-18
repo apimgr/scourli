@@ -196,15 +196,11 @@ func ExecuteClientSurfaceCommand(ctx context.Context, client *api.Client, comman
 
 	args := []string{"--server", client.BaseURL, "--output", "plain"}
 	if client.Token != "" {
-		projectTempDir, err := projectTempRoot()
+		projectTempDir, err := config.EnsureTempDir()
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", Text("client.surface.create_token_directory"), err)
 		}
-		runsDir := filepath.Join(projectTempDir, "runs")
-		if err := os.MkdirAll(runsDir, 0700); err != nil {
-			return "", fmt.Errorf("%s: %w", Text("client.surface.create_token_directory"), err)
-		}
-		tempDir, err := os.MkdirTemp(runsDir, config.InternalName+"-client-ui-")
+		tempDir, err := os.MkdirTemp(projectTempDir, config.InternalName+"-client-ui-")
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", Text("client.surface.create_token_file_directory"), err)
 		}
@@ -216,7 +212,7 @@ func ExecuteClientSurfaceCommand(ctx context.Context, client *api.Client, comman
 		if err := os.Chmod(tempDir, 0700); err != nil {
 			return "", fmt.Errorf("%s: %w", Text("client.surface.secure_token_directory"), err)
 		}
-		tokenFile := filepath.Join(tempDir, "token")
+		tokenFile := filepath.Join(tempDir, config.InternalName+"-client-token")
 		if err := os.WriteFile(tokenFile, []byte(client.Token), 0600); err != nil {
 			return "", fmt.Errorf("%s: %w", Text("client.surface.write_token_file"), err)
 		}
@@ -243,25 +239,7 @@ func ExecuteClientSurfaceCommand(ctx context.Context, client *api.Client, comman
 }
 
 func projectTempRoot() (string, error) {
-	if root := os.Getenv("PROJECT_TMP_DIR"); root != "" {
-		if err := os.MkdirAll(root, 0700); err != nil {
-			return "", fmt.Errorf("create project temp root: %w", err)
-		}
-		return root, nil
-	}
-	base := os.Getenv("TMPDIR")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve home directory for temp root: %w", err)
-		}
-		base = filepath.Join(home, ".local", "tmp")
-	}
-	root := filepath.Join(base, config.InternalOrg, config.InternalName)
-	if err := os.MkdirAll(root, 0700); err != nil {
-		return "", fmt.Errorf("create project temp root: %w", err)
-	}
-	return root, nil
+	return config.EnsureTempDir()
 }
 
 func withoutTokenEnvironment(environment []string) []string {

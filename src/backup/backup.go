@@ -741,11 +741,11 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 
 	databaseSnapshot := ""
 	if m.serverDB != nil {
-		base := filepath.Join(os.TempDir(), config.InternalOrg)
-		if err := os.MkdirAll(base, 0o700); err != nil {
+		base, err := config.EnsureTempDir()
+		if err != nil {
 			return nil, fmt.Errorf("create backup snapshot temp root: %w", err)
 		}
-		snapshotDir, err := os.MkdirTemp(base, config.InternalName+"-")
+		snapshotDir, err := os.MkdirTemp(base, config.InternalName+"-backup-snapshot-")
 		if err != nil {
 			return nil, fmt.Errorf("create backup snapshot temp directory: %w", err)
 		}
@@ -754,7 +754,7 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 				slog.Warn("failed to remove backup snapshot temp directory", "path", snapshotDir, "err", err)
 			}
 		}()
-		databaseSnapshot = filepath.Join(snapshotDir, "server.db")
+		databaseSnapshot = filepath.Join(snapshotDir, config.InternalName+"-server.db")
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		err = m.serverDB.SnapshotTo(ctx, databaseSnapshot)
 		cancel()
@@ -3207,19 +3207,10 @@ func (m *Manager) verifyContentAndDatabase(data []byte, expectedFiles []BackupFi
 	contentValid = true
 	databaseValid = true
 
-	base := filepath.Join(os.TempDir(), config.ProjectOrg)
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return false, true, []string{fmt.Sprintf("content extraction failed: %v", err)}
-	}
-	extractDir, err := os.MkdirTemp(base, config.InternalName+"-verify-")
+	tempDir, err := config.EnsureTempDir()
 	if err != nil {
 		return false, true, []string{fmt.Sprintf("content extraction failed: %v", err)}
 	}
-	defer func() {
-		if err := os.RemoveAll(extractDir); err != nil {
-			slog.Warn("failed to remove backup verification directory", "error", err)
-		}
-	}()
 
 	reader := bytes.NewReader(data)
 	gzReader, err := gzip.NewReader(reader)
@@ -3256,26 +3247,17 @@ func (m *Manager) verifyContentAndDatabase(data []byte, expectedFiles []BackupFi
 			errs = append(errs, fmt.Sprintf("content extraction failed: unsafe path in archive: %s", header.Name))
 			continue
 		}
-		targetPath := filepath.Join(extractDir, cleanName)
-
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(targetPath, 0o755); err != nil {
-				contentValid = false
-				errs = append(errs, fmt.Sprintf("content extraction failed: %v", err))
-			}
+			continue
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-				contentValid = false
-				errs = append(errs, fmt.Sprintf("content extraction failed: %v", err))
-				continue
-			}
-			out, err := os.OpenFile(targetPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+			out, err := os.CreateTemp(tempDir, config.InternalName+"-backup-verify-")
 			if err != nil {
 				contentValid = false
 				errs = append(errs, fmt.Sprintf("content extraction failed: %v", err))
 				continue
 			}
+			targetPath := out.Name()
 			digest := sha256.New()
 			written, copyErr := io.Copy(io.MultiWriter(out, digest), tarReader)
 			if copyErr != nil {
@@ -3307,6 +3289,10 @@ func (m *Manager) verifyContentAndDatabase(data []byte, expectedFiles []BackupFi
 					databaseValid = false
 					errs = append(errs, "database integrity check failed: server.db is not a valid SQLite file")
 				}
+			}
+			if err := os.Remove(targetPath); err != nil {
+				contentValid = false
+				errs = append(errs, fmt.Sprintf("content extraction cleanup failed: %v", err))
 			}
 		}
 	}

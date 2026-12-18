@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -219,35 +218,36 @@ func flattenLocale(prefix string, value interface{}, result map[string]string) {
 }
 
 func TestProjectTempRootUsesStableProjectPath(t *testing.T) {
-	t.Setenv("PROJECT_TMP_DIR", "")
-	t.Setenv("TMPDIR", t.TempDir())
+	cacheDir := t.TempDir()
+	config.SetCacheDirOverride(cacheDir)
+	t.Cleanup(func() { config.SetCacheDirOverride("") })
 	root, err := projectTempRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(os.Getenv("TMPDIR"), config.InternalOrg, config.InternalName)
+	want := filepath.Join(cacheDir, "tmp")
 	if root != want {
 		t.Fatalf("projectTempRoot() = %q, want %q", root, want)
 	}
-	if runtime.GOOS != "windows" {
-		info, err := os.Stat(root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := info.Mode().Perm(); got != 0700 {
-			t.Errorf("project temp root mode = %04o, want 0700", got)
-		}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0700 {
+		t.Errorf("project temp root mode = %04o, want 0700", got)
 	}
 }
 
-func TestProjectTempRootHonorsExplicitOverride(t *testing.T) {
-	rootOverride := filepath.Join(t.TempDir(), "project-temp")
-	t.Setenv("PROJECT_TMP_DIR", rootOverride)
+func TestProjectTempRootIgnoresGenericTempOverrides(t *testing.T) {
+	cacheDir := t.TempDir()
+	config.SetCacheDirOverride(cacheDir)
+	t.Cleanup(func() { config.SetCacheDirOverride("") })
+	t.Setenv("PROJECT_TMP_DIR", filepath.Join(t.TempDir(), "outside"))
 	root, err := projectTempRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root != rootOverride {
-		t.Fatalf("projectTempRoot() = %q, want override %q", root, rootOverride)
+	if want := filepath.Join(cacheDir, "tmp"); root != want {
+		t.Fatalf("projectTempRoot() = %q, want %q", root, want)
 	}
 }

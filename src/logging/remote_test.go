@@ -355,6 +355,101 @@ func TestRemoteSyslogUDPUsesOneRFC5424DatagramAndDefaultPort(t *testing.T) {
 	defaultPort.Close()
 }
 
+func TestRemoteSyslogUnixSockets(t *testing.T) {
+	t.Run("datagram", func(t *testing.T) {
+		address := unixSyslogTestSocket(t)
+		listener, err := net.ListenPacket("unixgram", address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		dispatcher, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
+			Enabled: true, Address: address, Transport: "udp", AppName: "search", Facility: "user",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dispatcher.Enqueue("security", "warning", time.Now(), "socket datagram")
+		dispatcher.Close()
+		_ = listener.SetReadDeadline(time.Now().Add(time.Second))
+		buffer := make([]byte, 2048)
+		count, _, err := listener.ReadFrom(buffer)
+		if err != nil {
+			t.Fatalf("read Unix syslog datagram: %v", err)
+		}
+		if got := string(buffer[:count]); !strings.HasPrefix(got, "<12>1 ") || !strings.HasSuffix(got, "socket datagram") {
+			t.Fatalf("unexpected Unix syslog datagram: %q", got)
+		}
+	})
+
+	t.Run("stream", func(t *testing.T) {
+		address := unixSyslogTestSocket(t)
+		listener, err := net.Listen("unix", address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		received := make(chan string, 1)
+		go func() {
+			connection, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				received <- ""
+				return
+			}
+			defer connection.Close()
+			line, _ := io.ReadAll(io.LimitReader(connection, 2048))
+			received <- string(line)
+		}()
+		dispatcher, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
+			Enabled: true, Address: address, Transport: "tcp", AppName: "search", Facility: "user",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dispatcher.Enqueue("security", "warning", time.Now(), "socket stream")
+		dispatcher.Close()
+		line := <-received
+		separator := strings.IndexByte(line, ' ')
+		if separator < 1 || separator+1 >= len(line) || line[separator+1] != '<' {
+			t.Fatalf("Unix TCP syslog frame is not octet-counted: %q", line)
+		}
+		if line[:separator] != strconv.Itoa(len(line[separator+1:])) {
+			t.Fatalf("Unix TCP octet count does not match payload length: %q", line)
+		}
+	})
+
+	t.Run("TLS rejects socket", func(t *testing.T) {
+		_, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
+			Enabled: true, Address: filepath.Join(t.TempDir(), "syslog.sock"),
+			Transport: "tls", AppName: "search", Facility: "user",
+		}})
+		if err == nil || !strings.Contains(err.Error(), "does not support Unix socket paths") {
+			t.Fatalf("TLS Unix socket error = %v", err)
+		}
+	})
+}
+
+func unixSyslogTestSocket(t *testing.T) string {
+	t.Helper()
+	root := os.TempDir()
+	if projectTemp := os.Getenv("PROJECT_TMP_DIR"); projectTemp != "" {
+		root = filepath.Join(projectTemp, "runs")
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(root, "search-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove Unix syslog socket test directory: %v", err)
+		}
+	})
+	return filepath.Join(dir, "syslog.sock")
+}
+
 func TestRemoteLokiDropsNewestWhenBoundedQueueIsFull(t *testing.T) {
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})

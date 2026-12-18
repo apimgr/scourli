@@ -485,6 +485,30 @@ func GetCacheDir() string {
 	}
 }
 
+// GetTempDir returns the application's temporary-file directory under its cache directory.
+func GetTempDir() string {
+	return filepath.Join(GetCacheDir(), "tmp")
+}
+
+// EnsureTempDir creates the application's private temporary-file directory.
+func EnsureTempDir() (string, error) {
+	dir := GetTempDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("create application temporary directory: %w", err)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("inspect application temporary directory: %w", err)
+	}
+	if !info.IsDir() {
+		return "", errors.New("application temporary directory is not a real directory")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", fmt.Errorf("protect application temporary directory: %w", err)
+	}
+	return dir, nil
+}
+
 // GetBackupDir resolves an explicit override first, then a writable system
 // backup location, and finally a mode-appropriate fallback. The startup
 // privilege state is captured before privilege dropping so paths stay stable.
