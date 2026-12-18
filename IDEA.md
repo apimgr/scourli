@@ -2220,7 +2220,7 @@ used by these features.
 
 #### User Preferences
 - theme: string - dark, light, auto; visitor-device cookie and portable preference sync
-- lang: string - automatic or a supported locale; visitor-device cookie and portable preference sync
+- lang: string - automatic or a supported locale; an explicit locale uses a visitor-device cookie and can be included in portable preference sync
 - safe_search: string - off, moderate, strict; visitor-device cookie, exported as the validated sync value
 - default_category: string - Default search category; visitor-device cookie and portable preference sync
 - results_per_page: int - 10, 20, 30, 50, 100; visitor-device cookie and portable preference sync
@@ -2236,7 +2236,7 @@ used by these features.
 - custom_bangs: map[string]string - Custom bang shortcuts stored only in browser `localStorage`; excluded from preference sync
 - homepage_widgets: []string - Enabled and ordered widget types stored in the visitor-device `search_widgets` cookie with preference consent; excluded from preference sync
 
-Preference sync transfers only the allowlisted values above; it creates no server-side preference record. Search filters, OpenSearch settings, and history remain browser-local and are not exported.
+Preference sync transfers only the allowlisted values marked portable above; it creates no server-side preference record. Search filters, OpenSearch settings, and history remain browser-local and are not exported.
 
 #### Search Alert
 - id: string - Unique alert identifier
