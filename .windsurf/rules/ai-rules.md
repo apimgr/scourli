@@ -15,6 +15,7 @@ description: "Apply ai rules when its AI.md topics are relevant."
 
 ## CRITICAL - ALWAYS DO
 - Treat AI.md as the read-only implementation source of truth and IDEA.md as product behavior.
+- Before editing, inventory the whole topic: list its terms, synonyms, paths, numbers, limits, and defining wording; search the project and AI.md; read every hit; classify it as change, keep (with reason), or reference; update every statement; search again and report the inventory and intentional keeps.
 - Keep implementation, IDEA.md, README, API descriptions, and docs synchronized.
 - Finish the current section before following references, then return to the original section.
 - Verify changes against the relevant PARTs and FINAL CHECKPOINT.

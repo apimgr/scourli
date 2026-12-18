@@ -33,6 +33,11 @@ publicly available, with no license or copyright claimed.
 
 `search` aggregates results from primary search engines (Google, Bing, DuckDuckGo, Brave, Yahoo, Yandex, Baidu) plus specialized engines (Wikipedia, YouTube, Reddit, StackOverflow, GitHub, Hacker News, arXiv, PubMed, OpenStreetMap). The full feature inventory lives in `### Features` below. Wolfram Alpha, Qwant, Mojeek, and Startpage are not implemented as search engines — Wolfram Alpha's page is JS-rendered with no open API without a key, Qwant's public API is hard-blocked by DataDome anti-bot (403 CAPTCHA on every request), Mojeek returns an explicit bot-block 403 and only offers a paid commercial Search API, and Startpage serves an Anubis proof-of-work anti-bot challenge page with no public API at all; all four were removed entirely rather than kept as dead code.
 
+Operator-authored links in `branding.content` stay clickable when relative or
+when they point to the active overlay host. On Tor and I2P pages, links to
+clearnet hosts render as plain text so the visitor's browser stays on the
+current overlay.
+
 Reddit search uses its OAuth API and requires a registered Reddit application, its client ID and secret, and the operator's Reddit username. Reddit requires explicit approval before API access; commercial use requires written permission and a contract. Review Reddit's current [developer access policy](https://support.reddithelp.com/hc/en-us/articles/14945211791892-Developer-Platform-Accessing-Reddit-Data) and [Responsible Builder Policy](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy) for eligibility, terms, and rate limits. Reddit becomes available automatically when those credentials are configured; there is no manual engine enable/disable setting.
 
 **Non-goals:**
@@ -240,20 +245,20 @@ This inventory records the search, alert, and project-specific preferences pages
 
 ### JavaScript features
 
-| Feature | User action | Why HTML and CSS cannot do it |
-|---|---|---|
-| Live word statistics | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
-| Search suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
-| Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
-| Custom bangs | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
-| Homepage widgets | Use local tools, manage browser-local quick links and notes, and request data-backed widget updates. | Time, timers, calculations, and browser-local data need browser APIs; non-location data widgets are fetched and rendered by the server after a native form submission. Weather requires browser geolocation after a user action, then uses the selected coordinates to request its forecast. |
-| OpenSearch URL preview | Enter an optional display name and copy the matching OpenSearch installation URL. | The preview changes as the name field is edited; HTML and CSS cannot interpolate the input value into the server-rendered URL. |
-| Keyboard shortcuts | Use configured keyboard keys to focus search, open settings or help, navigate results, and toggle the theme through its form when available. | HTML and CSS cannot bind single-key and sequence shortcuts to document-level keyboard events. |
-| Image preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |
-| Video previews | Preview supported clips on desktop hover and mobile tap, scrub by touch, and open the full video on a double tap. | Playback is user-triggered, time-limited, and coordinated with pointer and touch gestures. |
-| Stopwatch and timers | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
-| Chmod permission grid | Toggle permission bits and immediately recalculate octal, symbolic, command, and warning output. | HTML and CSS cannot derive the combined output from multiple checkbox states. |
-| Manual page search | Filter manual sections as the visitor types and open matching sections. | The search applies to the rendered manual content held in the current document. |
+| Feature | File | Page or component | User action | Why HTML and CSS cannot do it |
+|---|---|---|---|---|
+| Live word statistics | `static/js/pages/direct.js` | Direct answer page | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
+| Search suggestions | `static/js/components/search-form-and-suggestions.js` | Search form and suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
+| Search history | `static/js/components/search-history.js` | Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
+| Custom bangs | `static/js/components/search-form-and-suggestions.js` | Search form and suggestions | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
+| Homepage widgets | `static/js/components/homepage-widget-panels.js` | Homepage widget panels | Use local tools, manage browser-local quick links and notes, and request data-backed widget updates. | Time, timers, calculations, and browser-local data need browser APIs; non-location data widgets are fetched and rendered by the server after a native form submission. Weather requires browser geolocation after a user action, then uses the selected coordinates to request its forecast. |
+| OpenSearch URL preview | `static/js/pages/preferences_tools.js` | Preferences tools page | Enter an optional display name and copy the matching OpenSearch installation URL. | The preview changes as the name field is edited; HTML and CSS cannot interpolate the input value into the server-rendered URL. |
+| Keyboard shortcuts | `app.js` | Shared page shell | Use configured keyboard keys to focus search, open settings or help, navigate results, and toggle the theme through its form when available. | HTML and CSS cannot bind single-key and sequence shortcuts to document-level keyboard events. |
+| Image preview | `static/js/components/image-results-and-preview.js` | Image results and preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |
+| Video previews | `static/js/components/video-results-and-preview.js` | Video results and preview | Preview supported clips on desktop hover and mobile tap, scrub by touch, and open the full video on a double tap. | Playback is user-triggered, time-limited, and coordinated with pointer and touch gestures. |
+| Stopwatch and timers | `static/js/pages/direct.js` | Direct answer page | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
+| Chmod permission grid | `static/js/pages/direct.js` | Direct answer page | Toggle permission bits and immediately recalculate octal, symbolic, command, and warning output. | HTML and CSS cannot derive the combined output from multiple checkbox states. |
+| Manual page search | `static/js/pages/direct.js` | Direct answer page | Filter manual sections as the visitor types and open matching sections. | The search applies to the rendered manual content held in the current document. |
 
 #### Reliability ("Always Works")
 

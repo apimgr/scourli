@@ -25,6 +25,7 @@ Ask only when: a business/product decision is missing; two implementations diffe
 2. Does this follow the spec EXACTLY? (If unsure → check spec)
 3. Am I guessing or do I KNOW from the spec? (If guessing → read spec)
 4. Would this pass the compliance checklist? (AI.md FINAL section)
+5. Have I inventoried the whole topic across project files and AI.md, read every hit, changed every statement, and searched again?
 
 **WHEN IN DOUBT: READ THE SPEC. DO NOT GUESS.**
 

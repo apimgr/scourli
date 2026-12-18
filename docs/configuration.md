@@ -201,6 +201,10 @@ body is limited to 256 KiB and sanitized before it renders. Custom footer HTML
 appears before the Application Footer rows. The default "Made with" branding
 and version row remains visible when custom content is set.
 
+On Tor and I2P pages, relative links and absolute links to the active overlay
+host remain clickable. Links to clearnet hosts render as plain text, keeping
+the visitor's browser on the overlay.
+
 `branding.logo`, `branding.favicon`, and `seo.og_image`
 accept an HTTPS URL, a `data:` image URI, or a filename directly inside
 `{data_dir}/assets/`. The one source limit is 256 KiB per image for remote
@@ -1070,6 +1074,10 @@ that visitor and server-rendered announcement banners configured under
 Operator events are written to structured logs and may be sent by email when
 the event's `notify.email.events_*` switch is enabled and SMTP is available;
 there is no notification center, history, or server-side notification store.
+Scheduled task failures email immediately, then at most once per task every
+24 hours while failures continue. A successful run resets the limit, and
+retries do not send separate emails. Backup and SSL renewal failures use their
+dedicated email templates instead of `scheduler_error`.
 
 ### Complete Configuration Defaults
 
@@ -1145,7 +1153,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.audit.enabled` | boolean | `true` | No | Write the audit log |
 | `log.audit.type` | string | `json` | No | Audit log format |
 | `log.audit.rotate` | string | `daily` | No | Rotation policy of the audit log |
-| `log.audit.compress` | boolean | `false` | No | Compress rotated logs (only useful if keep > 0) |
+| `log.audit.compress` | boolean or empty | `""` | No | `true` or `false` overrides compression for the audit log; empty follows `log.compress` (only useful if audit retention is enabled) |
 | `log.security.type` | string | `fail2ban` | No | Security log format |
 | `log.debug.enabled` | boolean | `false` | No | Debug log has an enabled flag since it's for troubleshooting only |
 | `log.debug.type` | string | `text` | No | Debug log format |
@@ -1364,7 +1372,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `scheduler.backup_daily.schedule` | string | `"0 2 * * *"` | No | Cron expression or `@every {duration}` |
 | `scheduler.ssl_renewal.enabled` | boolean | `true` | No | Run the ssl renewal task |
 | `scheduler.ssl_renewal.schedule` | string | `"0 3 * * *"` | No | Cron expression or `@every {duration}` |
-| `scheduler.healthcheck_self.enabled` | boolean | `true` | No | Run the healthcheck self task |
+| `scheduler.healthcheck_self.enabled` | boolean | `true` | No | GET the server health endpoint over the bound loopback listener every five minutes (200 and maintenance 503 succeed; 10-second timeout) |
 | `scheduler.healthcheck_self.schedule` | string | `"@every 5m"` | No | Cron expression or `@every {duration}` |
 | `scheduler.tor_health.enabled` | boolean | `true` | No | Run the tor health task |
 | `scheduler.tor_health.schedule` | string | `"@every 10m"` | No | Cron expression or `@every {duration}` |

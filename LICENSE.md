@@ -44,9 +44,9 @@ GeoIP City database attribution: <a href="https://db-ip.com/">IP Geolocation by 
 | filippo.io/edwards25519 | v1.2.0 | BSD-3-Clause | 2009 The Go Authors |
 | github.com/ProtonMail/gopenpgp/v2 | v2.10.0 | MIT | 2020 Proton AG |
 | github.com/alicebob/miniredis/v2 | v2.38.0 | MIT | 2014 Harmen |
-| github.com/charmbracelet/bubbles | v1.0.0 | MIT | 2020-present Charm |
-| github.com/charmbracelet/bubbletea | v1.3.10 | MIT | 2020-present Charm |
-| github.com/charmbracelet/lipgloss | v1.1.0 | MIT | 2021-present Charm |
+| charm.land/bubbles/v2 | v2.2.2 | MIT | 2020-present Charmbracelet Inc. |
+| charm.land/bubbletea/v2 | v2.4.1 | MIT | 2020-present Charmbracelet Inc. |
+| charm.land/lipgloss/v2 | v2.1.1 | MIT | 2021-present Charmbracelet Inc. |
 | github.com/cretz/bine | v0.2.0 | MIT | 2018 Chad Retz |
 | github.com/fsnotify/fsnotify | v1.10.1 | BSD-3-Clause | 2012 The Go Authors, 2012-2019 fsnotify Authors |
 | github.com/go-acme/lego/v4 | v4.35.2 | MIT | 2015-2019 Sebastian Erhart |
@@ -153,10 +153,10 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 | `github.com/cenkalti/backoff/v4` | MIT | [license file](https://github.com/cenkalti/backoff/blob/v4.3.0/LICENSE) |
 | `github.com/cenkalti/backoff/v5` | MIT | [license file](https://github.com/cenkalti/backoff/blob/v5.0.3/LICENSE) |
 | `github.com/cespare/xxhash/v2` | MIT | [license file](https://github.com/cespare/xxhash/blob/v2.3.0/LICENSE.txt) |
-| `github.com/charmbracelet/bubbles` | MIT | [license file](https://github.com/charmbracelet/bubbles/blob/v1.0.0/LICENSE) |
-| `github.com/charmbracelet/bubbletea` | MIT | [license file](https://github.com/charmbracelet/bubbletea/blob/v1.3.10/LICENSE) |
+| `charm.land/bubbles/v2` | MIT | [license file](https://github.com/charmbracelet/bubbles/blob/v2.2.2/LICENSE) |
+| `charm.land/bubbletea/v2` | MIT | [license file](https://github.com/charmbracelet/bubbletea/blob/v2.4.1/LICENSE) |
 | `github.com/charmbracelet/colorprofile` | MIT | [license file](https://github.com/charmbracelet/colorprofile/blob/v0.4.1/LICENSE) |
-| `github.com/charmbracelet/lipgloss` | MIT | [license file](https://github.com/charmbracelet/lipgloss/blob/v1.1.0/LICENSE) |
+| `charm.land/lipgloss/v2` | MIT | [license file](https://github.com/charmbracelet/lipgloss/blob/v2.1.1/LICENSE) |
 | `github.com/charmbracelet/x/ansi` | MIT | [license file](https://github.com/charmbracelet/x/blob/ansi/v0.11.6/ansi/LICENSE) |
 | `github.com/charmbracelet/x/cellbuf` | MIT | [license file](https://github.com/charmbracelet/x/blob/cellbuf/v0.0.15/cellbuf/LICENSE) |
 | `github.com/charmbracelet/x/term` | MIT | [license file](https://github.com/charmbracelet/x/blob/term/v0.2.2/term/LICENSE) |

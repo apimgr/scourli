@@ -308,8 +308,11 @@ manager when a service is present; a standalone process re-executes itself.
 Update checks are unprivileged. Installing requires write access to the binary;
 run system installs with the appropriate elevated account.
 
-The stable channel accepts `vMAJOR.MINOR.PATCH` releases and selects the highest
-SemVer version. Beta releases use `YYYYMMDDHHMMSS-beta` tags. The beta channel
+The stable channel accepts `MAJOR.MINOR.PATCH` releases with an optional `v` or
+`V` prefix and selects the highest SemVer version. Beta releases use either
+`YYYYMMDDHHMMSS-beta` or `MAJOR.MINOR.PATCH-beta`, with an optional `v` or `V`
+prefix on the SemVer form. Beta candidates compare within their tag format;
+different beta formats compare by GitHub publication time. The beta channel
 compares the highest stable release with the newest beta release by GitHub
 publication time, with stable winning an exact tie. The devel channel selects
 the newest published candidate across devel, beta, and stable releases. The
