@@ -370,7 +370,8 @@ CA certificates. `make docker` runs `tests/docker-image-check.sh` for the local
 production image; CI runs the same check for each production and development
 image. The check creates temporary config, data,
 and database mounts, verifies required commands, then probes
-`/api/v1/server/healthz` for JSON through a loopback-published port. It waits
+`/api/v1/server/healthz` for JSON from inside the running container after
+verifying health-port publication. It waits
 up to `HEALTH_WAIT` seconds (30 by default) for the health endpoint and up to
 `TOR_WAIT` seconds (180 by default)
 for Tor health. A remaining `starting` or `unavailable` status is skipped only

@@ -568,8 +568,9 @@ make docker
 The production and development images both include `bash`, `curl`, `tor`,
 `i2pd`, `tini`, `tzdata`, and CA certificates. `make docker` and each CI image
 pipeline run `tests/docker-image-check.sh`, which verifies required commands
-and probes `/api/v1/server/healthz` for JSON through a loopback-published port
-using temporary runtime mounts. A remaining `starting` or `unavailable` status
+and health-port publication, then probes `/api/v1/server/healthz` for JSON from
+inside the running container using temporary runtime mounts. A remaining
+`starting` or `unavailable` status
 is skipped only when an outbound connectivity probe also fails; with network
 access it fails. `REQUIRE_OVERLAY=1` makes a healthy Tor status mandatory even
 without network access. The development image sets

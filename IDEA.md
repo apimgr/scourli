@@ -254,6 +254,7 @@ This inventory records the search, alert, and project-specific preferences pages
 | Homepage widgets | `static/js/components/homepage-widget-panels.js` | Homepage widget panels | Use local tools, manage browser-local quick links and notes, and request data-backed widget updates. | Time, timers, calculations, and browser-local data need browser APIs; non-location data widgets are fetched and rendered by the server after a native form submission. Weather requires browser geolocation after a user action, then uses the selected coordinates to request its forecast. |
 | OpenSearch URL preview | `static/js/pages/preferences_tools.js` | Preferences tools page | Enter an optional display name and copy the matching OpenSearch installation URL. | The preview changes as the name field is edited; HTML and CSS cannot interpolate the input value into the server-rendered URL. |
 | Keyboard shortcuts | `app.js` | Shared page shell | Use configured keyboard keys to focus search, open settings or help, navigate results, and toggle the theme through its form when available. | HTML and CSS cannot bind single-key and sequence shortcuts to document-level keyboard events. |
+| Health page refresh | `app.js` | Health status page | Refresh the health page every 30 seconds with a countdown; visitors can pause or resume, and reduced-motion visitors start paused. | Automatic refresh timing and an interactive pause control require JavaScript. |
 | Image preview | `static/js/components/image-results-and-preview.js` | Image results and preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |
 | Video previews | `static/js/components/video-results-and-preview.js` | Video results and preview | Preview supported clips on desktop hover and mobile tap, scrub by touch, and open the full video on a double tap. | Playback is user-triggered, time-limited, and coordinated with pointer and touch gestures. |
 | Stopwatch and timers | `static/js/pages/direct.js` | Direct answer page | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
@@ -2218,14 +2219,24 @@ used by these features.
 - embed_url: string - Embeddable player URL
 
 #### User Preferences
-- theme: string - dark, light, auto
-- safe_search: string - off, moderate, strict
-- default_category: string - Default search category
-- results_per_page: int - 10, 20, 30, 50, 100
-- new_tab: bool - Open results in new tab
-- keyboard_shortcuts: bool - Enable keyboard navigation
-- custom_bangs: map[string]string - Custom bang shortcuts
-- homepage_widgets: []string - Enabled homepage widget types
+- theme: string - dark, light, auto; visitor-device cookie and portable preference sync
+- lang: string - automatic or a supported locale; visitor-device cookie and portable preference sync
+- safe_search: string - off, moderate, strict; visitor-device cookie, exported as the validated sync value
+- default_category: string - Default search category; visitor-device cookie and portable preference sync
+- results_per_page: int - 10, 20, 30, 50, 100; visitor-device cookie and portable preference sync
+- measurement_units: string - metric, imperial; visitor-device cookie and portable preference sync
+- weather_units: string - auto, metric, imperial; visitor-device cookie and portable preference sync
+- new_tab: bool - Open results in new tab; visitor-device cookie and portable preference sync
+- keyboard_shortcuts: bool - Enable keyboard navigation; visitor-device cookie and portable preference sync
+- save_history: bool - Save search history locally; visitor-device cookie and portable preference sync
+- font_size: string - small, medium, large; visitor-device cookie and portable preference sync
+- results_density: string - compact, comfortable, spacious; visitor-device cookie and portable preference sync
+- accent_color: string - Six-digit hexadecimal color; visitor-device cookie and portable preference sync
+- custom_css: string - Up to 64 characters; visitor-device cookie and portable preference sync
+- custom_bangs: map[string]string - Custom bang shortcuts stored only in browser `localStorage`; excluded from preference sync
+- homepage_widgets: []string - Enabled and ordered widget types stored in the visitor-device `search_widgets` cookie with preference consent; excluded from preference sync
+
+Preference sync transfers only the allowlisted values above; it creates no server-side preference record. Search filters, OpenSearch settings, and history remain browser-local and are not exported.
 
 #### Search Alert
 - id: string - Unique alert identifier
