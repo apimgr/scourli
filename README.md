@@ -84,6 +84,8 @@ search --port 64080
 ### Docker
 
 ```bash
+# Run from a deployment directory outside the source checkout
+mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
 docker run -d \
   --name search \
   -p 172.17.0.1:64580:80 \

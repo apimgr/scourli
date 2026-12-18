@@ -515,7 +515,10 @@ Remote log delivery is disabled by default and runs asynchronously so collector
 outages do not block requests. Loki sends batches to a full
 `/loki/api/v1/push` URL; bearer tokens and Basic credentials belong in
 `secrets.yml`, never in the URL. Syslog supports RFC 5424 over UDP, octet-counted
-TCP, and TLS. TLS verifies the peer by default. Referenced CA and client
+TCP, and TLS. Its address accepts a host, `host:port`, or an absolute Unix
+socket path. A missing port defaults to `514` for UDP/TCP or `6514` for TLS;
+Unix sockets use datagrams for UDP and streams for TCP, and are rejected with
+TLS. TLS verifies the peer by default. Referenced CA and client
 certificate files live under `config_dir/ssl/`; the client key must be mode
 `0600` and is included in backups whenever configured. Each sink uses a bounded
 queue and drops the newest event when full. Remote forwarding redacts sensitive
@@ -1159,7 +1162,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.debug.type` | string | `text` | No | Debug log format |
 | `log.syslog.enabled` | boolean | `false` | No | requires a valid address when enabled |
 | `log.syslog.forward_debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
-| `log.syslog.address` | string | `""` | No | Syslog target `host:port` or Unix socket path; empty = no syslog |
+| `log.syslog.address` | string | `""` | No | Syslog target: `host`, `host:port` (IPv6 literals use brackets), or an absolute Unix socket path; a missing port defaults to UDP/TCP `514` or TLS `6514`. Unix sockets support UDP datagrams and TCP streams only; empty disables syslog |
 | `log.syslog.transport` | string | `udp` | No | `udp`, `tcp` or `tls` |
 | `log.syslog.app_name` | string | `"{project_name}"` | No | Syslog APP-NAME |
 | `log.syslog.facility` | string | `user` | No | Syslog facility |

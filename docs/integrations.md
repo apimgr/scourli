@@ -261,4 +261,7 @@ configuration.
 Search serves a `/.well-known/security.txt` file for responsible disclosure.
 Operators configure the contact and PGP publication settings under
 `web.security` in `server.yml` or any `server.d/` drop-in. Manage the keypair with
-`search --maintenance pgp`; see [Security](security.md) for details.
+`search --maintenance pgp`; see [Security](security.md) for details. On Tor,
+the file contains the onion contact form and optional `tor.contact_email` only;
+if both are unavailable, Search returns `404` instead of publishing clearnet
+contacts.

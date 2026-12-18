@@ -11,6 +11,8 @@ deployment machine.
 The easiest way to run Search is using Docker:
 
 ```bash
+# Run from a deployment directory outside the source checkout
+mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
 docker run -d \
   --name search \
   -p 172.17.0.1:64580:80 \
@@ -160,6 +162,7 @@ IndexedDB for offline access and are removed when site data is reset.
 ### Docker
 
 ```bash
+mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
 docker pull ghcr.io/apimgr/search:latest
 docker stop search
 docker rm search
