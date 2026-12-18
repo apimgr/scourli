@@ -8,8 +8,9 @@ on:
       - 'docs/**'
       - '.claude/**'
     tags:
-      - 'v*'
       - '*.*.*'
+      - 'v*.*.*'
+      - 'V*.*.*'
       - '*-beta'
   schedule:
     # 4am UTC daily — rebuild the devel image even without new commits
@@ -67,15 +68,15 @@ jobs:
           echo "YYMM=$(date +"%y%m")" >> "$GITEA_ENV"
           if [[ "${{ gitea.ref }}" == refs/tags/*-beta ]]; then
             VERSION="$GITEA_REF_NAME"
-            if [[ ! "$VERSION" =~ ^[0-9]{14}-beta$ ]]; then
-              echo "ERROR: beta tag must match YYYYMMDDHHMMSS-beta" >&2
+            if [[ ! "$VERSION" =~ ^([0-9]{14}|[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-beta$ ]]; then
+              echo "ERROR: beta tag must be YYYYMMDDHHMMSS-beta or MAJOR.MINOR.PATCH-beta (optional v/V prefix)" >&2
               exit 2
             fi
-            echo "VERSION=${VERSION}" >> "$GITEA_ENV"
+            echo "VERSION=${VERSION#[vV]}" >> "$GITEA_ENV"
             echo "IS_TAG=false" >> "$GITEA_ENV"
           elif [[ "${{ gitea.ref }}" == refs/tags/* ]]; then
-            VERSION="${GITEA_REF_NAME}"
-            echo "VERSION=${VERSION#v}" >> "$GITEA_ENV"
+            VERSION="${GITEA_REF_NAME#[vV]}"
+            echo "VERSION=${VERSION#[vV]}" >> "$GITEA_ENV"
             echo "IS_TAG=true" >> "$GITEA_ENV"
           else
             echo "VERSION=$(git rev-parse --short=7 HEAD)" >> "$GITEA_ENV"
@@ -207,15 +208,15 @@ jobs:
           echo "YYMM=$(date +"%y%m")" >> "$GITEA_ENV"
           if [[ "${{ gitea.ref }}" == refs/tags/*-beta ]]; then
             VERSION="$GITEA_REF_NAME"
-            if [[ ! "$VERSION" =~ ^[0-9]{14}-beta$ ]]; then
-              echo "ERROR: beta tag must match YYYYMMDDHHMMSS-beta" >&2
+            if [[ ! "$VERSION" =~ ^([0-9]{14}|[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-beta$ ]]; then
+              echo "ERROR: beta tag must be YYYYMMDDHHMMSS-beta or MAJOR.MINOR.PATCH-beta (optional v/V prefix)" >&2
               exit 2
             fi
-            echo "VERSION=${VERSION}" >> "$GITEA_ENV"
+            echo "VERSION=${VERSION#[vV]}" >> "$GITEA_ENV"
             echo "IS_TAG=false" >> "$GITEA_ENV"
           elif [[ "${{ gitea.ref }}" == refs/tags/* ]]; then
-            VERSION="${GITEA_REF_NAME}"
-            echo "VERSION=${VERSION#v}" >> "$GITEA_ENV"
+            VERSION="${GITEA_REF_NAME#[vV]}"
+            echo "VERSION=${VERSION#[vV]}" >> "$GITEA_ENV"
             echo "IS_TAG=true" >> "$GITEA_ENV"
           else
             echo "VERSION=$(git rev-parse --short=7 HEAD)" >> "$GITEA_ENV"

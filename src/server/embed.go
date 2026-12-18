@@ -26,6 +26,7 @@ import (
 	"github.com/apimgr/search/src/api"
 	"github.com/apimgr/search/src/cache"
 	localizedformat "github.com/apimgr/search/src/common/format"
+	"github.com/apimgr/search/src/common/httputil"
 	"github.com/apimgr/search/src/common/i18n"
 	"github.com/apimgr/search/src/common/output"
 	"github.com/apimgr/search/src/common/theme"
@@ -711,6 +712,7 @@ type PageData struct {
 	TorStatus                string
 	OnionAddress             string
 	I2PAddress               string
+	OverlayURL               httputil.OverlayURL
 	WidgetsEnabled           bool
 	MCPEnabled               bool
 	EnabledWidgets           []string

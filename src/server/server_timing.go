@@ -86,32 +86,39 @@ func (writer *serverTimingWriter) Unwrap() http.ResponseWriter { return writer.R
 
 // ServerTiming emits request-local subsystem timings only in explicit debug mode.
 func ServerTiming(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		started := time.Now()
-		tracker := timing.NewTracker()
-		request = request.WithContext(timing.WithTracker(request.Context(), tracker))
-		debug := mode.IsDebugEnabled()
-		wrapped := &serverTimingWriter{
-			ResponseWriter: response,
-			tracker:        tracker,
-			started:        started,
-			minimum:        minimumResponseDuration(request),
-			debug:          debug,
-		}
-		if !debug {
-			wrapped.Header().Del("Server-Timing")
-		}
-		defer func() {
-			if !wrapped.wrote {
-				status := wrapped.status
-				if status == 0 {
-					status = http.StatusOK
-				}
-				wrapped.emit(status)
+	return ServerTimingWithPolicy(true)(next)
+}
+
+// ServerTimingWithPolicy disables timing headers entirely when policy is false.
+func ServerTimingWithPolicy(enabled bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+			started := time.Now()
+			tracker := timing.NewTracker()
+			request = request.WithContext(timing.WithTracker(request.Context(), tracker))
+			debug := enabled && mode.IsDebugEnabled()
+			wrapped := &serverTimingWriter{
+				ResponseWriter: response,
+				tracker:        tracker,
+				started:        started,
+				minimum:        minimumResponseDuration(request),
+				debug:          debug,
 			}
-		}()
-		next.ServeHTTP(wrapped, request)
-	})
+			if !debug {
+				wrapped.Header().Del("Server-Timing")
+			}
+			defer func() {
+				if !wrapped.wrote {
+					status := wrapped.status
+					if status == 0 {
+						status = http.StatusOK
+					}
+					wrapped.emit(status)
+				}
+			}()
+			next.ServeHTTP(wrapped, request)
+		})
+	}
 }
 
 func minimumResponseDuration(request *http.Request) time.Duration {

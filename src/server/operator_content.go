@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/apimgr/search/src/common/httputil"
 	"github.com/apimgr/search/src/common/i18n"
 	"github.com/apimgr/search/src/common/version"
 	xhtml "golang.org/x/net/html"
@@ -21,6 +22,9 @@ import (
 
 func (s *Server) operatorHTML(r *http.Request, name string) template.HTML {
 	page := NewPageData(s.config, "", name)
+	if overlay, ok := httputil.OverlayURLFromRequest(r); ok {
+		page.OverlayURL = overlay
+	}
 	page.Lang = i18n.RequestLanguage(r)
 	if s.torService != nil && s.torService.IsRunning() {
 		page.OnionAddress = s.torService.GetOnionAddress()
@@ -65,7 +69,7 @@ func loadOperatorHTML(name, lang string, page PageData) template.HTML {
 		case "txt":
 			contents = operatorTextHTML(contents)
 		}
-		result := sanitizeOperatorHTMLWithHeadingFloor(contents, name == "header" || name == "footer", operatorContentHeadingFloor(name))
+		result := sanitizeOperatorHTMLWithOverlay(contents, name == "header" || name == "footer", operatorContentHeadingFloor(name), page.OverlayURL)
 		logOperatorContentPreview(name, rawContents, contents, string(result))
 		return result
 	}
@@ -180,6 +184,10 @@ func sanitizeOperatorHTML(source string, strict bool) template.HTML {
 }
 
 func sanitizeOperatorHTMLWithHeadingFloor(source string, strict bool, headingFloor int) template.HTML {
+	return sanitizeOperatorHTMLWithOverlay(source, strict, headingFloor, httputil.OverlayURL{})
+}
+
+func sanitizeOperatorHTMLWithOverlay(source string, strict bool, headingFloor int, overlay httputil.OverlayURL) template.HTML {
 	document, err := xhtml.Parse(strings.NewReader(source))
 	if err != nil {
 		return template.HTML(stdhtml.EscapeString(source))
@@ -201,11 +209,12 @@ func sanitizeOperatorHTMLWithHeadingFloor(source string, strict bool, headingFlo
 			if len(outputElement) == 2 && outputElement[0] == 'h' && outputElement[1] >= '1' && outputElement[1] <= '6' && int(outputElement[1]-'0') < headingFloor {
 				outputElement = "h" + strconv.Itoa(headingFloor)
 			}
-			if operatorAllowedElement(node.Data, strict) {
+			plainOverlayLink := node.Data == "a" && overlay.Kind != "" && !operatorLinkStaysOnOverlay(node, overlay)
+			if operatorAllowedElement(node.Data, strict) && !plainOverlayLink {
 				output.WriteByte('<')
 				output.WriteString(outputElement)
 				for _, attribute := range node.Attr {
-					value, keep := operatorAllowedAttribute(node.Data, attribute.Key, attribute.Val, strict)
+					value, keep := operatorAllowedOverlayAttribute(node.Data, attribute.Key, attribute.Val, strict, overlay)
 					if keep {
 						fmt.Fprintf(&output, " %s=\"%s\"", attribute.Key, stdhtml.EscapeString(value))
 					}
@@ -218,7 +227,7 @@ func sanitizeOperatorHTMLWithHeadingFloor(source string, strict bool, headingFlo
 			for child := node.FirstChild; child != nil; child = child.NextSibling {
 				render(child)
 			}
-			if operatorAllowedElement(node.Data, strict) && node.Data != "br" && node.Data != "hr" && node.Data != "img" {
+			if operatorAllowedElement(node.Data, strict) && !plainOverlayLink && node.Data != "br" && node.Data != "hr" && node.Data != "img" {
 				output.WriteString("</" + outputElement + ">")
 			}
 		case xhtml.DocumentNode:
@@ -229,6 +238,34 @@ func sanitizeOperatorHTMLWithHeadingFloor(source string, strict bool, headingFlo
 	}
 	render(document)
 	return template.HTML(output.String())
+}
+
+func operatorLinkStaysOnOverlay(node *xhtml.Node, overlay httputil.OverlayURL) bool {
+	for _, attribute := range node.Attr {
+		if !strings.EqualFold(attribute.Key, "href") {
+			continue
+		}
+		value := strings.TrimSpace(attribute.Val)
+		parsed, err := url.Parse(value)
+		if err != nil || !safeOperatorLinkURL(value, false) {
+			return false
+		}
+		if parsed.Scheme == "" && parsed.Host == "" {
+			return true
+		}
+		return strings.EqualFold(parsed.Hostname(), overlay.Host)
+	}
+	return true
+}
+
+func operatorAllowedOverlayAttribute(element, name, value string, strict bool, overlay httputil.OverlayURL) (string, bool) {
+	if element == "a" && strings.EqualFold(name, "href") && overlay.Kind != "" && !strings.Contains(strings.ToLower(value), "/server/contact") {
+		parsed, err := url.Parse(strings.TrimSpace(value))
+		if err == nil && parsed.Hostname() != "" && strings.EqualFold(parsed.Hostname(), overlay.Host) && safeOperatorLinkURL(value, false) {
+			return value, true
+		}
+	}
+	return operatorAllowedAttribute(element, name, value, strict)
 }
 
 func relevelOperatorHeadings(root *xhtml.Node, floor int) {

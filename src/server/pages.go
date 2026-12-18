@@ -14,7 +14,6 @@ import (
 	"net/http/httptest"
 	"net/mail"
 	"net/url"
-	"os"
 	"runtime"
 	"sort"
 	"strconv"
@@ -829,10 +828,8 @@ func (s *Server) contactHostAllowed(r *http.Request, host string, blockedDomains
 	if base, err := url.Parse(s.getBaseURL(r)); err == nil && base.Hostname() != "" {
 		allowed[strings.ToLower(base.Hostname())] = true
 	}
-	for _, domain := range strings.Split(os.Getenv("DOMAIN"), ",") {
-		if domain = strings.TrimSpace(strings.ToLower(domain)); domain != "" {
-			allowed[strings.TrimSuffix(domain, ".")] = true
-		}
+	for _, domain := range config.GetAllDomains() {
+		allowed[domain] = true
 	}
 	requestHost := httputil.GetHostFromRequest(r)
 	if parsedRequestHost, err := url.Parse("//" + requestHost); err == nil && parsedRequestHost.Hostname() != "" {

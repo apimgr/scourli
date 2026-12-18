@@ -31,7 +31,6 @@ import (
 	"github.com/apimgr/search/src/client/surface"
 	"github.com/apimgr/search/src/client/tui"
 	clientupdate "github.com/apimgr/search/src/client/update"
-	"github.com/apimgr/search/src/common/banner"
 	"github.com/apimgr/search/src/common/display"
 	"github.com/apimgr/search/src/config"
 )
@@ -361,7 +360,7 @@ func runGUI() error {
 	if err := initClient(); err != nil {
 		return fmt.Errorf("%s: %w", localizedCLIText("failed to initialize client"), err)
 	}
-	lines := printClientStartupBanner()
+	lines := clientTitleLines()
 	return gui.Launch(apiClient, lines...)
 }
 
@@ -372,20 +371,15 @@ func runTUI() error {
 	if err := initClient(); err != nil {
 		return fmt.Errorf("%s: %w", localizedCLIText("failed to initialize client"), err)
 	}
-	lines := printClientStartupBanner()
+	lines := clientTitleLines()
 	return tui.RunTUIApp(apiClient, clicfg.GetString("tui.theme"), debugMode, lines...)
 }
 
-func printClientStartupBanner() []string {
-	lines := []string{
+func clientTitleLines() []string {
+	return []string{
 		localizedCLITextf("{binary}: {version}", "binary", getBinaryName(), "version", Version),
 		localizedCLITextf("Server: {address}", "address", apiClient.BaseURL),
 	}
-	banner.PrintStartupBanner(banner.Banner{Lines: []banner.Line{
-		{Icon: "🚀", Plain: lines[0]},
-		{Icon: "📡", Plain: lines[1]},
-	}})
-	return lines
 }
 
 // runSearch performs a search with the given query

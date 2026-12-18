@@ -2267,9 +2267,9 @@ func TestConsentAndCCPACookiesAreServerOwned(t *testing.T) {
 }
 
 func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
-	app, err := EmbeddedFS.ReadFile("static/js/app.js")
+	app, err := EmbeddedFS.ReadFile("static/js/components/homepage-widget-panels.js")
 	if err != nil {
-		t.Fatalf("read embedded app.js: %v", err)
+		t.Fatalf("read embedded homepage widget script: %v", err)
 	}
 	for _, marker := range []string{
 		"function setupWeatherLocation(widget, apiBase)",
@@ -2279,7 +2279,7 @@ func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
 		"url.searchParams.set('lon', String(position.coords.longitude))",
 	} {
 		if !strings.Contains(string(app), marker) {
-			t.Errorf("app.js is missing one-time geolocation contract %q", marker)
+			t.Errorf("homepage widget script is missing one-time geolocation contract %q", marker)
 		}
 	}
 	for _, forbidden := range []string{
@@ -2291,7 +2291,7 @@ func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
 		"position.coords.longitude.toFixed",
 	} {
 		if strings.Contains(string(app), forbidden) {
-			t.Errorf("app.js retains or displays precise coordinates through %q", forbidden)
+			t.Errorf("homepage widget script retains or displays precise coordinates through %q", forbidden)
 		}
 	}
 	privacy, err := EmbeddedFS.ReadFile("template/page/privacy.tmpl")
@@ -2304,9 +2304,9 @@ func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
 }
 
 func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
-	app, err := EmbeddedFS.ReadFile("static/js/app.js")
+	app, err := EmbeddedFS.ReadFile("static/js/components/homepage-widget-panels.js")
 	if err != nil {
-		t.Fatalf("read embedded app.js: %v", err)
+		t.Fatalf("read embedded homepage widget script: %v", err)
 	}
 	for _, marker := range []string{
 		"indexedDB.open('search-offline-data', 1)",
@@ -2316,11 +2316,11 @@ func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
 		"textarea.addEventListener('input'",
 	} {
 		if !strings.Contains(string(app), marker) {
-			t.Errorf("app.js is missing IndexedDB notes-storage contract %q", marker)
+			t.Errorf("homepage widget script is missing IndexedDB notes-storage contract %q", marker)
 		}
 	}
 	if strings.Contains(string(app), "localStorage.setItem('notes'") {
-		t.Fatal("app.js persists note content in localStorage")
+		t.Fatal("homepage widget script persists note content in localStorage")
 	}
 }
 
@@ -2925,6 +2925,16 @@ func assertBodyChromeConformance(t *testing.T, path string, document *xhtml.Node
 		if children[index].Data == "script" {
 			scriptCount++
 			scriptSeen = true
+			deferred := false
+			for _, attribute := range children[index].Attr {
+				if attribute.Key == "defer" {
+					deferred = true
+					break
+				}
+			}
+			if htmlNodeAttributeValue(children[index], "src") == "" || !deferred {
+				t.Errorf("%s has a page script without an external deferred source", path)
+			}
 			continue
 		}
 		if scriptSeen {
@@ -2953,8 +2963,8 @@ func assertBodyChromeConformance(t *testing.T, path string, document *xhtml.Node
 	if children[len(children)-1].Data != "script" {
 		t.Errorf("%s body does not end with its page scripts", path)
 	}
-	if scriptCount != 1 {
-		t.Errorf("%s body has %d direct script elements, want one", path, scriptCount)
+	if scriptCount == 0 {
+		t.Errorf("%s body has no external page scripts", path)
 	}
 }
 

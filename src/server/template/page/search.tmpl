@@ -7,8 +7,9 @@
     <form action="{{ path "/search" }}" method="GET" class="search-form search-results-search" role="search">
       <div class="search-form-row">
         <label class="visually-hidden" for="results-search-query">{{t "common.search"}}</label>
-        <input class="input search-form-input" id="results-search-query" name="q" type="search" value="{{.Query}}" list="results-search-suggestions" placeholder="{{t "home.search_placeholder"}}" enterkeyhint="search">
+        <input class="input search-form-input search-input" id="results-search-query" name="q" type="search" value="{{.Query}}" list="results-search-suggestions" placeholder="{{t "home.search_placeholder"}}" enterkeyhint="search">
         <datalist id="results-search-suggestions">
+          <option data-suggestion-template value=""></option>
           {{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}
         </datalist>
         <button class="btn btn-primary" type="submit" data-loading-text="{{t "common.loading"}}">{{t "search.button"}}</button>
@@ -255,5 +256,15 @@
   </section>
   {{end}}
 </div>
-{{/* Per AI.md PART 16: NO inline JS - all scripts in app.js */}}
+{{/* Per AI.md PART 16: scripts are external and requested by the page template. */}}
+{{end}}
+{{define "scoped_scripts"}}
+<script src="{{asset "/static/js/components/search-form-and-suggestions.js"}}" defer></script>
+<script src="{{asset "/static/js/components/search-history.js"}}" defer></script>
+{{if eq .Category "images"}}
+<script src="{{asset "/static/js/components/image-results-and-preview.js"}}" defer></script>
+{{end}}
+{{if eq .Category "videos"}}
+<script src="{{asset "/static/js/components/video-results-and-preview.js"}}" defer></script>
+{{end}}
 {{end}}

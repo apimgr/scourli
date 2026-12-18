@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/apimgr/search/src/client/api"
 	"github.com/apimgr/search/src/client/clicfg"
@@ -37,7 +37,7 @@ type setupModel struct {
 
 func runTUIWizard() error {
 	model := newSetupModel()
-	program := tea.NewProgram(model, tea.WithAltScreen())
+	program := tea.NewProgram(model)
 	result, err := program.Run()
 	if err != nil {
 		return err
@@ -59,12 +59,12 @@ func newSetupModel() *setupModel {
 	server := textinput.New()
 	server.Placeholder = surface.Text("client.setup.server_url_prompt")
 	server.SetValue("https://")
-	server.Width = 40
+	server.SetWidth(40)
 	server.Focus()
 
 	token := textinput.New()
 	token.Placeholder = surface.Text("client.setup.token_prompt")
-	token.Width = 40
+	token.SetWidth(40)
 	token.EchoMode = textinput.EchoPassword
 	token.EchoCharacter = '•'
 	token.Blur()
@@ -86,10 +86,10 @@ func (m *setupModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if fieldWidth < 20 {
 			fieldWidth = 20
 		}
-		m.inputs[setupURL].Width = fieldWidth
-		m.inputs[setupToken].Width = fieldWidth
+		m.inputs[setupURL].SetWidth(fieldWidth)
+		m.inputs[setupToken].SetWidth(fieldWidth)
 		return m, nil
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		key := msg.String()
 		switch key {
 		case "ctrl+c", "esc":
@@ -157,7 +157,7 @@ func (m *setupModel) moveFocus(key string) {
 	}
 }
 
-func (m *setupModel) View() string {
+func (m *setupModel) View() tea.View {
 	var view strings.Builder
 	lineWidth := m.width - 2
 	if lineWidth < 20 {
@@ -180,7 +180,9 @@ func (m *setupModel) View() string {
 	fmt.Fprintln(&view, divider)
 	fmt.Fprintln(&view, m.status)
 	fmt.Fprintln(&view, surface.Text("client.setup.tui_keyboard_help"))
-	return view.String()
+	result := tea.NewView(view.String())
+	result.AltScreen = true
+	return result
 }
 
 func (m *setupModel) fieldView(index int) string {

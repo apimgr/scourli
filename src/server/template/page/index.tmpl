@@ -58,3 +58,12 @@
   {{end}}
 </div>
 {{end}}
+{{define "scoped_scripts"}}
+{{if eq (homepageComponent .Homepage.LeadComponent) "Search form and suggestions"}}
+<script src="{{asset "/static/js/components/search-form-and-suggestions.js"}}" defer></script>
+{{end}}
+<script src="{{asset "/static/js/components/search-history.js"}}" defer></script>
+{{if and .WidgetsEnabled (gt (len .EnabledWidgets) 0)}}
+<script src="{{asset "/static/js/components/homepage-widget-panels.js"}}" defer></script>
+{{end}}
+{{end}}

@@ -249,14 +249,14 @@ func (s *Server) replaceMailer(mailer *email.Mailer) *email.Mailer {
 
 // NewServer creates a new server instance with the production public-IP providers.
 func NewServer(cfg *config.ServerConfig) *Server {
-	return newServer(cfg, append([]string(nil), publicIPProviders...), true)
+	return newServer(cfg, append([]string(nil), publicIPProviders...), true, true)
 }
 
 // NewMaintenanceServer creates the runtime dependencies and persistent
 // scheduler state needed by a local maintenance command without starting the
 // scheduler dispatch loop or accepting HTTP requests.
 func NewMaintenanceServer(cfg *config.ServerConfig) *Server {
-	return newServer(cfg, append([]string(nil), publicIPProviders...), false)
+	return newServer(cfg, append([]string(nil), publicIPProviders...), false, true)
 }
 
 // NewServerWithPublicIPProviders creates a server with an explicit public-IP
@@ -264,7 +264,7 @@ func NewMaintenanceServer(cfg *config.ServerConfig) *Server {
 // useful for deterministic tests and deployments that supply this value by
 // another mechanism.
 func NewServerWithPublicIPProviders(cfg *config.ServerConfig, providers []string) *Server {
-	return newServer(cfg, append([]string{}, providers...), true)
+	return newServer(cfg, append([]string{}, providers...), true, true)
 }
 
 func requiresTLSListener(cfg *config.ServerConfig) bool {
@@ -311,7 +311,9 @@ func validateTLSListenerCertificate(manager *ssl.Manager, required bool) error {
 	return fmt.Errorf("configured HTTPS listener requires a valid TLS certificate; checked paths: %s", strings.Join(checkedPaths, ", "))
 }
 
-func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool) *Server {
+// newServer's loadGeoIPDatabases option lets tests cover setup without outbound
+// database downloads.
+func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loadGeoIPDatabases bool) *Server {
 	httputil.ConfigureStartupURLResolver(cfg)
 	if cfg != nil {
 		mode.SetProfilingRates(cfg.Server.Debug.BlockProfileRate, cfg.Server.Debug.MutexProfileFraction)
@@ -604,25 +606,28 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler bool
 		tlsMgr = ssl.NewManagerForHTTPSListenerWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN)
 	}
 
-	// Create the always-active GeoIP lookup using MMDBs from ip-location-db.
-	// Per AI.md PART 19, the directory defaults to {data_dir}/security/geoip.
-	geoDir := cfg.Server.GeoIP.Dir
-	if geoDir == "" {
-		geoDir = config.GetGeoIPDir()
-	}
-	geoLookup := geoip.NewLookup(&geoip.GeoIPConfig{
-		Dir:              geoDir,
-		DenyCountries:    cfg.Server.GeoIP.DenyCountries,
-		AllowedCountries: cfg.Server.GeoIP.AllowedCountries,
-		ASN:              true,
-		Country:          true,
-		City:             true,
-	})
-	if err := geoLookup.LoadDatabases(); err != nil {
-		slog.Warn("GeoIP database load failed", "err", err)
-		geoLookup = nil
-	} else {
-		slog.Info("GeoIP databases loaded", "dir", geoDir)
+	var geoLookup *geoip.Lookup
+	if loadGeoIPDatabases {
+		// Create the always-active GeoIP lookup using MMDBs from ip-location-db.
+		// Per AI.md PART 19, the directory defaults to {data_dir}/security/geoip.
+		geoDir := cfg.Server.GeoIP.Dir
+		if geoDir == "" {
+			geoDir = config.GetGeoIPDir()
+		}
+		geoLookup = geoip.NewLookup(&geoip.GeoIPConfig{
+			Dir:              geoDir,
+			DenyCountries:    cfg.Server.GeoIP.DenyCountries,
+			AllowedCountries: cfg.Server.GeoIP.AllowedCountries,
+			ASN:              true,
+			Country:          true,
+			City:             true,
+		})
+		if err := geoLookup.LoadDatabases(); err != nil {
+			slog.Warn("GeoIP database load failed", "err", err)
+			geoLookup = nil
+		} else {
+			slog.Info("GeoIP databases loaded", "dir", geoDir)
+		}
 	}
 
 	// Create widget manager and register fetchers
@@ -1657,7 +1662,7 @@ func shouldBlockDuringDatabaseSync(r *http.Request) bool {
 	}
 	switch r.URL.Path {
 	case "/server/preferences", "/server/preferences/widgets", "/server/preferences/sync",
-		"/server/consent", "/server/ccpa", "/api/v1/server/preferences":
+		"/server/consent", "/server/ccpa", api.APIBasePath() + "/server/preferences":
 		return false
 	default:
 		return true
@@ -2424,6 +2429,9 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 		cfg = config.DefaultServerConfig()
 	}
 	data := NewPageData(cfg, title, page)
+	if overlay, ok := httputil.OverlayURLFromRequest(r); ok {
+		data.OverlayURL = overlay
+	}
 	if s.instantManager != nil {
 		data.InstantAnswerCompletions = s.instantManager.CompletionSuggestions("#")
 	}
@@ -2943,7 +2951,7 @@ func (s *Server) setupRoutes() http.Handler {
 		// the configured gzip level, MIME allow-list, and size threshold.
 		s.middleware.Compress,
 		// Timing wraps recovery so every response, including recovered errors, is covered.
-		ServerTiming,
+		ServerTimingWithPolicy(s.config.Web.Headers.ServerTimingInDebugOnly),
 		// outermost: catches all panics
 		s.middleware.Recovery,
 		// 1. Normalize URLs before any request processing.

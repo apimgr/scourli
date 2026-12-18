@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/apimgr/search/src/client/api"
 	"github.com/apimgr/search/src/client/surface"
@@ -20,7 +20,7 @@ func TestTUIHeaderShowsSharedClientBannerLines(t *testing.T) {
 	lines := []string{"search-cli: 1.2.3", "server: https://search.example.test"}
 	m := initialModel(&api.Client{}, false, lines...)
 	m.layout.ShowHeader = true
-	view := m.View()
+	view := m.View().Content
 	for _, line := range lines {
 		if !strings.Contains(view, line) {
 			t.Errorf("TUI header does not contain %q: %s", line, view)
@@ -209,8 +209,8 @@ func TestInitialModel(t *testing.T) {
 	if !m.input.Focused() {
 		t.Error("input should be focused initially")
 	}
-	if m.input.Width != 50 {
-		t.Errorf("input.Width = %d, want 50", m.input.Width)
+	if m.input.Width() != 50 {
+		t.Errorf("input.Width() = %d, want 50", m.input.Width())
 	}
 }
 
@@ -224,7 +224,7 @@ func TestInitialModelWithNilClient(t *testing.T) {
 
 func TestTUISlashEntersSearchMode(t *testing.T) {
 	m := initialModel(&api.Client{}, false)
-	next, _, handled := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	next, _, handled := m.handleKey(tea.KeyPressMsg{Code: '/'})
 	if !handled || next.commandMode || !next.inputFocused {
 		t.Fatalf("slash key state = handled:%t commandMode:%t inputFocused:%t", handled, next.commandMode, next.inputFocused)
 	}
@@ -262,12 +262,12 @@ func TestModelUpdateQuit(t *testing.T) {
 
 	for _, key := range keys {
 		t.Run(key, func(t *testing.T) {
-			msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
+			msg := tea.KeyPressMsg{Code: 'q'}
 			switch key {
 			case "ctrl+c":
-				msg = tea.KeyMsg{Type: tea.KeyCtrlC}
+				msg = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 			case "q":
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+				msg = tea.KeyPressMsg{Code: 'q'}
 			}
 
 			_, cmd := m.Update(msg)
@@ -293,7 +293,7 @@ func TestModelUpdateEnterWithQuery(t *testing.T) {
 	m := searchModeModel(client)
 	m.input.SetValue("test query")
 
-	msg := tea.KeyMsg{Type: tea.KeyEnter}
+	msg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, cmd := m.Update(msg)
 
 	updatedModel := newModel.(model)
@@ -310,7 +310,7 @@ func TestModelUpdateEnterWithoutQuery(t *testing.T) {
 	m := initialModel(client, false)
 	m.input.SetValue("")
 
-	msg := tea.KeyMsg{Type: tea.KeyEnter}
+	msg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, _ := m.Update(msg)
 
 	updatedModel := newModel.(model)
@@ -331,7 +331,7 @@ func TestModelUpdateEsc(t *testing.T) {
 
 	// First Esc: leave the input, but keep the query, results and error so
 	// the user can browse what they just searched for.
-	blurred, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	blurred, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	blurredModel := blurred.(model)
 	if blurredModel.inputFocused {
 		t.Error("first Esc should blur the input")
@@ -344,7 +344,7 @@ func TestModelUpdateEsc(t *testing.T) {
 	}
 
 	// Second Esc: clear the search state and refocus for a new query.
-	cleared, _ := blurredModel.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	cleared, _ := blurredModel.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	clearedModel := cleared.(model)
 	if clearedModel.input.Value() != "" {
 		t.Error("second Esc should clear input")
@@ -547,9 +547,7 @@ func TestModelView(t *testing.T) {
 	m.width = 80
 	m.height = 24
 
-	view := m.View()
-
-	if view == "" {
+	if view := m.View().Content; view == "" {
 		t.Error("View() should not return empty string")
 	}
 }
@@ -561,9 +559,7 @@ func TestModelViewSearching(t *testing.T) {
 	m.height = 24
 	m.searching = true
 
-	view := m.View()
-
-	if view == "" {
+	if view := m.View().Content; view == "" {
 		t.Error("View() should not return empty string while searching")
 	}
 }
@@ -577,9 +573,7 @@ func TestModelViewWithResults(t *testing.T) {
 		{Title: "Test", URL: "https://example.com"},
 	}
 
-	view := m.View()
-
-	if view == "" {
+	if view := m.View().Content; view == "" {
 		t.Error("View() should not return empty string with results")
 	}
 }
@@ -591,9 +585,7 @@ func TestModelViewWithError(t *testing.T) {
 	m.height = 24
 	m.err = &testError{msg: "test error"}
 
-	view := m.View()
-
-	if view == "" {
+	if view := m.View().Content; view == "" {
 		t.Error("View() should not return empty string with error")
 	}
 }
@@ -666,7 +658,7 @@ func TestModelInputClearOnEsc(t *testing.T) {
 	m.input.SetValue("test")
 	m.inputFocused = false
 
-	newModel, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newModel, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 
 	updatedModel := newModel.(model)
 	if updatedModel.input.Value() != "" {
@@ -688,10 +680,10 @@ func TestTUIResultNavigationClampsSelectionAndScrolls(t *testing.T) {
 	resized, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 10})
 	m = resized.(model)
 
-	for _, key := range []tea.KeyMsg{
-		{Type: tea.KeyRunes, Runes: []rune{'j'}},
-		{Type: tea.KeyRunes, Runes: []rune{'j'}},
-		{Type: tea.KeyRunes, Runes: []rune{'j'}},
+	for _, key := range []tea.KeyPressMsg{
+		{Code: 'j'},
+		{Code: 'j'},
+		{Code: 'j'},
 	} {
 		next, _, handled := m.handleKey(key)
 		if !handled {
@@ -706,7 +698,7 @@ func TestTUIResultNavigationClampsSelectionAndScrolls(t *testing.T) {
 		t.Fatalf("result offset = %d, want selection to scroll into view", m.offset)
 	}
 
-	m, _, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
+	m, _, _ = m.handleKey(tea.KeyPressMsg{Code: 'g'})
 	if m.selected != 0 || m.offset != 0 {
 		t.Fatalf("top navigation state = selection:%d offset:%d, want 0,0", m.selected, m.offset)
 	}
@@ -737,7 +729,7 @@ func TestModelStateTransitions(t *testing.T) {
 
 	// Set input and press Enter
 	m.input.SetValue("test")
-	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
+	enterMsg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, _ := m.Update(enterMsg)
 	m = newModel.(model)
 
@@ -758,7 +750,7 @@ func TestModelStateTransitions(t *testing.T) {
 	}
 
 	// First Esc leaves the input so the results can be browsed.
-	escMsg := tea.KeyMsg{Type: tea.KeyEsc}
+	escMsg := tea.KeyPressMsg{Code: tea.KeyEsc}
 	newModel, _ = m.Update(escMsg)
 	m = newModel.(model)
 

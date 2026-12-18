@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/apimgr/search/src/apiroute"
+	"github.com/apimgr/search/src/common/version"
 )
 
 type routeMethodRouter interface {
@@ -392,7 +393,7 @@ func OpenAPIOperation(route Route) *Operation {
 			if parameter.Name == "service" && strings.Contains(route.Path, "/metrics/{service}") && parameter.Schema != nil {
 				parameter.Schema.Enum = []interface{}{"prometheus", "grafana", "loki"}
 			}
-			if route.Path == "/api/v1/server/reports/{name}" && parameter.Name == "name" && parameter.Schema != nil {
+			if route.Path == version.APIPrefix+"/server/reports/{name}" && parameter.Name == "name" && parameter.Schema != nil {
 				parameter.Schema.Enum = []interface{}{"csp", "nel", "default"}
 			}
 		}
@@ -410,7 +411,7 @@ func OpenAPIOperation(route Route) *Operation {
 			},
 		}}
 	}
-	if route.Method == http.MethodPost && route.Path == "/api/v1/server/reports/{name}" {
+	if route.Method == http.MethodPost && route.Path == version.APIPrefix+"/server/reports/{name}" {
 		operation.RequestBody = &RequestBody{Content: map[string]MediaType{
 			"application/csp-report":   {Schema: &Schema{Type: "object"}},
 			"application/reports+json": {Schema: &Schema{Type: "array", Items: &Schema{Type: "object"}}},

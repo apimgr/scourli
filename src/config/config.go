@@ -223,6 +223,8 @@ type WebConfig struct {
 
 // WebHeadersConfig contains the supported privacy and security header settings.
 type WebHeadersConfig struct {
+	// ServerTimingInDebugOnly permits Server-Timing only in explicit debug mode.
+	ServerTimingInDebugOnly bool `yaml:"server_timing_in_debug_only"`
 	// HonorDNT opts into the PART 11 legacy Do Not Track privacy signal.
 	HonorDNT bool `yaml:"honor_dnt"`
 	// ClearSiteDataOnTokenRevocation emits Clear-Site-Data on token revocation.
@@ -2682,6 +2684,7 @@ func DefaultServerConfig() *ServerConfig {
 		},
 		Web: WebConfig{
 			Headers: WebHeadersConfig{
+				ServerTimingInDebugOnly:          true,
 				ClearSiteDataOnTokenRevocation:   true,
 				ClearSiteDataOnConsentWithdrawal: true,
 				ClearSiteDataExecutionContexts:   false,

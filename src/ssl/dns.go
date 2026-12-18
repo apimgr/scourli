@@ -638,8 +638,7 @@ func GetHostFromRequest(r *http.Request, projectName string, devMode bool) strin
 func GetFQDN(projectName string, devMode bool) string {
 	// 1. DOMAIN env var (explicit user override, comma-separated)
 	if domain := os.Getenv("DOMAIN"); domain != "" {
-		for _, candidate := range strings.Split(domain, ",") {
-			candidate = strings.TrimSpace(candidate)
+		for _, candidate := range config.GetAllDomains() {
 			if IsOverlayAddress(candidate) {
 				continue
 			}
@@ -809,18 +808,7 @@ func getGlobalIPv4() string {
 // GetAllDomains returns all domains from DOMAIN env var
 // Used for CORS configuration and SSL certificates
 func GetAllDomains() []string {
-	domain := os.Getenv("DOMAIN")
-	if domain == "" {
-		return nil
-	}
-	parts := strings.Split(domain, ",")
-	domains := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if d := strings.TrimSpace(p); d != "" {
-			domains = append(domains, d)
-		}
-	}
-	return domains
+	return config.GetAllDomains()
 }
 
 // GetWildcardDomain infers wildcard from DOMAIN list or learned patterns

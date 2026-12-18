@@ -1460,10 +1460,12 @@ func TestSchedulerTaskFailureNotification(t *testing.T) {
 	s := NewScheduler(nil, "node1")
 
 	var notificationReceived bool
+	var notifiedAttempts int
 	var mu sync.Mutex
 	s.SetNotifyFunc(func(n *TaskFailureNotification) {
 		mu.Lock()
 		notificationReceived = true
+		notifiedAttempts = n.Attempts
 		mu.Unlock()
 	})
 
@@ -1494,6 +1496,9 @@ func TestSchedulerTaskFailureNotification(t *testing.T) {
 	defer mu.Unlock()
 	if !notificationReceived {
 		t.Error("Failure notification should have been received")
+	}
+	if notifiedAttempts != 1 {
+		t.Errorf("notification Attempts = %d, want first failed attempt", notifiedAttempts)
 	}
 }
 
@@ -2123,11 +2128,13 @@ func TestSchedulerTaskRetryAllExhausted(t *testing.T) {
 
 	var attempts int32
 	var notificationReceived bool
+	var notificationCount int
 	var mu sync.Mutex
 
 	s.SetNotifyFunc(func(n *TaskFailureNotification) {
 		mu.Lock()
 		notificationReceived = true
+		notificationCount++
 		mu.Unlock()
 	})
 
@@ -2162,8 +2169,8 @@ func TestSchedulerTaskRetryAllExhausted(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	if !notificationReceived {
-		t.Error("Failure notification should be received after all retries exhausted")
+	if !notificationReceived || notificationCount != 1 {
+		t.Errorf("failure notifications = %d, want one at the start of the failed run", notificationCount)
 	}
 }
 

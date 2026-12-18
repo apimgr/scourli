@@ -966,8 +966,13 @@ func TestCheckForUpdatesBetaComparesBestStableWithNewestBeta(t *testing.T) {
 	}
 }
 
-func TestMatchesBranchRejectsNonTimestampBetaTag(t *testing.T) {
-	for _, tag := range []string{"v1.5.0-beta", "20261301120000-beta", "20260230120000-beta"} {
+func TestMatchesBranchAcceptsAndRejectsBetaTagForms(t *testing.T) {
+	for _, tag := range []string{"v1.5.0-beta", "20251216100000-beta"} {
+		if !matchesBranch(Release{TagName: tag, Prerelease: true}, BranchBeta) {
+			t.Errorf("matchesBranch rejected valid beta tag %q", tag)
+		}
+	}
+	for _, tag := range []string{"20261301120000-beta", "20260230120000-beta"} {
 		if matchesBranch(Release{TagName: tag, Prerelease: true}, BranchBeta) {
 			t.Errorf("matchesBranch accepted invalid beta tag %q", tag)
 		}

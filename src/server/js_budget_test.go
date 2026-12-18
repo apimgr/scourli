@@ -40,41 +40,88 @@ func TestJavaScriptBudgetsAndIDEASections(t *testing.T) {
 	t.Logf("app.js line budget: shared=%d/600 total=%d/1500", sharedLines, totalLines)
 
 	declared := readIDEAJavaScriptFeatures(t, string(idea))
-	sections := make(map[string]int)
-	for index, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if !strings.HasPrefix(trimmed, projectFeatureMarker) {
+	featureFiles := make(map[string]bool)
+	for name, file := range declared {
+		if name == "" || file == "" {
+			t.Errorf("IDEA.md contains an empty JavaScript feature or file")
 			continue
 		}
-		name := strings.TrimSpace(strings.TrimPrefix(trimmed, projectFeatureMarker))
-		if name == "" {
-			t.Errorf("app.js has an empty IDEA feature section at line %d", index+1)
+		featureFiles[file] = true
+		if !strings.HasPrefix(file, "static/js/pages/") && !strings.HasPrefix(file, "static/js/components/") && file != "app.js" {
+			t.Errorf("IDEA.md JavaScript feature %q has unsupported file %q", name, file)
 			continue
 		}
-		if _, exists := sections[name]; exists {
-			t.Errorf("app.js declares IDEA feature section %q more than once", name)
+		path := file
+		if file == "app.js" {
+			path = "static/js/app.js"
+		}
+		content, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Errorf("IDEA.md JavaScript feature %q references missing %s: %v", name, file, readErr)
 			continue
 		}
-		end := initializersStart
-		for next := index + 1; next < initializersStart; next++ {
-			if strings.HasPrefix(strings.TrimSpace(lines[next]), projectFeatureMarker) {
-				end = next
+		if !strings.Contains(string(content), projectFeatureMarker+name) {
+			t.Errorf("IDEA.md JavaScript feature %q has no marker in %s", name, file)
+		}
+		if file != "app.js" && countJavaScriptCodeLines(strings.Split(string(content), "\n")) > 300 {
+			t.Errorf("%s exceeds the 300 nonblank, noncomment line budget", file)
+		}
+	}
+
+	for _, directory := range []string{"static/js/pages", "static/js/components"} {
+		entries, readErr := os.ReadDir(directory)
+		if readErr != nil {
+			t.Fatalf("read scoped JavaScript directory %s: %v", directory, readErr)
+		}
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".js") {
+				continue
+			}
+			file := directory + "/" + entry.Name()
+			if !featureFiles[file] {
+				t.Errorf("scoped JavaScript file %s has no IDEA.md row", file)
+			}
+		}
+	}
+
+	for name, file := range declared {
+		if file == "app.js" {
+			continue
+		}
+		assetPath := "/" + file
+		matched := false
+		for _, template := range []string{"template/page/index.tmpl", "template/page/search.tmpl", "template/page/direct.tmpl", "template/page/preferences_tools.tmpl"} {
+			content, readErr := os.ReadFile(template)
+			if readErr != nil {
+				t.Fatalf("read page template %s: %v", template, readErr)
+			}
+			if strings.Contains(string(content), assetPath) {
+				matched = true
 				break
 			}
 		}
-		sections[name] = countJavaScriptCodeLines(lines[index+1 : end])
-	}
-
-	for name := range declared {
-		if count, exists := sections[name]; !exists {
-			t.Errorf("IDEA.md JavaScript feature %q has no app.js section", name)
-		} else if count == 0 {
-			t.Errorf("app.js IDEA feature section %q has no code", name)
+		if !matched {
+			t.Errorf("IDEA.md JavaScript feature %q file %s is not requested by a page template", name, file)
 		}
 	}
-	for name := range sections {
-		if !declared[name] {
-			t.Errorf("app.js IDEA feature section %q is not declared in IDEA.md", name)
+
+	appFeatures := make(map[string]bool)
+	for index, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, projectFeatureMarker) {
+			name := strings.TrimSpace(strings.TrimPrefix(trimmed, projectFeatureMarker))
+			appFeatures[name] = true
+			if declared[name] != "app.js" {
+				t.Errorf("app.js feature %q is not declared for app.js in IDEA.md", name)
+			}
+			if countJavaScriptCodeLines(lines[index+1:initializersStart]) == 0 {
+				t.Errorf("app.js IDEA feature section %q has no code", name)
+			}
+		}
+	}
+	for name, file := range declared {
+		if file == "app.js" && !appFeatures[name] {
+			t.Errorf("IDEA.md JavaScript feature %q has no app.js section", name)
 		}
 	}
 }
@@ -181,7 +228,7 @@ func TestCountJavaScriptCodeLinesPreservesCodeAroundComments(t *testing.T) {
 	}
 }
 
-func readIDEAJavaScriptFeatures(t *testing.T, content string) map[string]bool {
+func readIDEAJavaScriptFeatures(t *testing.T, content string) map[string]string {
 	t.Helper()
 	lines := strings.Split(content, "\n")
 	start := -1
@@ -195,7 +242,7 @@ func readIDEAJavaScriptFeatures(t *testing.T, content string) map[string]bool {
 		t.Fatal("IDEA.md is missing ### JavaScript features")
 	}
 
-	features := make(map[string]bool)
+	features := make(map[string]string)
 	for _, line := range lines[start:] {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "#### ") {
@@ -205,12 +252,13 @@ func readIDEAJavaScriptFeatures(t *testing.T, content string) map[string]bool {
 			continue
 		}
 		columns := strings.Split(trimmed, "|")
-		if len(columns) < 3 {
+		if len(columns) < 6 {
 			continue
 		}
 		name := strings.TrimSpace(columns[1])
+		file := strings.TrimSpace(columns[2])
 		if name != "" {
-			features[name] = true
+			features[name] = strings.Trim(file, "`")
 		}
 	}
 	if len(features) == 0 {

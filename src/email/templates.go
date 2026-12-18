@@ -155,9 +155,11 @@ func (et *EmailTemplate) Render(templateType TemplateType, vars map[string]strin
 // RenderLocalized renders a configured or embedded email template using the
 // requested locale for the embedded subject and body strings.
 func (et *EmailTemplate) RenderLocalized(templateType TemplateType, lang string, vars map[string]string) (subject string, body string, err error) {
+	knownVars := previewVariableNamesForLocale(lang, vars["app_name"], vars["app_url"])
+	renderVars := templateVarsWithNA(vars, knownVars)
 	text, ok := loadCustomTemplate(templateType)
 	if ok {
-		rendered := ReplaceVars(text, vars)
+		rendered := replaceTemplateVars(text, renderVars)
 		if unresolvedTemplateVariable.MatchString(rendered) {
 			ok = false
 		} else if subject, body, err = parseTemplate(rendered); err == nil {
@@ -172,13 +174,13 @@ func (et *EmailTemplate) RenderLocalized(templateType TemplateType, lang string,
 			return "", "", fmt.Errorf("template %s not found", templateType)
 		}
 	}
-	localizedVars := make(map[string]string, len(vars)+2)
-	for key, value := range vars {
+	localizedVars := make(map[string]string, len(renderVars)+2)
+	for key, value := range renderVars {
 		localizedVars[key] = value
 	}
-	localizedVars["subject"] = localizedEmailString(lang, templateType, "subject", vars)
-	localizedVars["body"] = localizedEmailString(lang, templateType, "body", vars)
-	rendered := ReplaceVars(text, localizedVars)
+	localizedVars["subject"] = localizedEmailString(lang, templateType, "subject", renderVars)
+	localizedVars["body"] = localizedEmailString(lang, templateType, "body", renderVars)
+	rendered := replaceTemplateVars(text, localizedVars)
 	if unresolvedTemplateVariable.MatchString(rendered) {
 		return "", "", fmt.Errorf("template %s has an unknown variable", templateType)
 	}
@@ -229,6 +231,29 @@ func ReplaceVars(text string, vars map[string]string) string {
 		text = strings.ReplaceAll(text, "{"+key+"}", val)
 	}
 	return text
+}
+
+func templateVarsWithNA(vars, knownVars map[string]string) map[string]string {
+	completed := make(map[string]string, len(vars)+len(knownVars))
+	for key, value := range vars {
+		completed[key] = value
+	}
+	for key := range knownVars {
+		if strings.TrimSpace(completed[key]) == "" {
+			completed[key] = "n/a"
+		}
+	}
+	return completed
+}
+
+func replaceTemplateVars(text string, vars map[string]string) string {
+	return unresolvedTemplateVariable.ReplaceAllStringFunc(text, func(variable string) string {
+		name := strings.TrimSuffix(strings.TrimPrefix(variable, "{"), "}")
+		if value, ok := vars[name]; ok {
+			return value
+		}
+		return variable
+	})
 }
 
 // parseTemplate splits the rendered template text into subject and body.
@@ -531,15 +556,16 @@ func previewVariableNamesForLocale(lang, siteName, siteURL string) map[string]st
 		"free": "4.2 GB", "threshold_percent": "85", "next_run": localizeEmailTimestamp("2026-06-14 03:00:00 UTC", lang),
 		"alert_type": previewText("alert_type"), "alert_level": "warning", "message": previewText("message"),
 		"period_start": "2026-06-06", "period_end": "2026-06-13", "total_searches": "15000",
-		"error_count": "12", "current_version": "1.0.0", "new_version": "1.1.0",
+		"error_count": "12", "current_version": "1.0.0", "new_version": "1.1.0", "channel": "stable",
 		"release_date": localizeEmailDate("2026-06-13", lang), "release_notes": previewText("release_notes"),
 		"update_url": siteURL + "/update", "scheduled_at": localizeEmailTimestamp("2026-06-14 02:00:00 UTC", lang),
-		"duration": "30 minutes", "reason": previewText("reason"), "cause": previewText("cause"), "affected_services": "search",
+		"duration": "30 minutes", "stage": "replace", "reason": previewText("reason"), "cause": previewText("cause"), "affected_services": "search",
 		"attempts":           "3",
 		"breach_description": previewText("breach_description"), "affected_users": "0", "ip_addresses": "192.168.1.100",
 		"sent_at": localizedformat.FormatTimeInZone(time.Now(), lang, localizedformat.ServerLocation()), "notification_reply_to": "",
 		"onion_url": "", "onion_address": "", "i2p_url": "", "i2p_address": "",
-		"tracking_id": "sec_0123456789abcdef", "status": "Triaged",
+		"tracking_id": "sec_0123456789abcdef", "status": "Triaged", "status_url": siteURL + "/status",
+		"recovered_at": localizedformat.FormatTimeInZone(time.Now(), lang, localizedformat.ServerLocation()),
 	}
 }
 

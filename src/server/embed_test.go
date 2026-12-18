@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/apimgr/search/src/common/httputil"
 	"github.com/apimgr/search/src/config"
 )
 
@@ -106,6 +107,47 @@ func TestOperatorHTMLResolvesAndSanitizesPrivacyExtension(t *testing.T) {
 	got := string(server.operatorHTML(request, "privacy"))
 	if strings.Contains(got, "<script") || !strings.Contains(got, "<p>search</p>") {
 		t.Fatalf("operatorHTML() = %q, want sanitized resolved privacy extension", got)
+	}
+}
+
+func TestOperatorContentLinksStayOnOverlayOrigin(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Branding.Content = map[string]config.BrandingPageContent{
+		"about":  {Format: "html", Body: `<p><a href="https://search.example.test/policy">Clearnet policy</a> <a href="http://siteexample.onion/about">Onion page</a> <a href="/privacy">Relative page</a></p>`},
+		"footer": {Format: "html", Body: `<p><a href="https://search.example.test/policy">Clearnet policy</a> <a href="http://siteexample.onion/footer">Onion footer</a> <a href="/privacy">Relative page</a></p>`},
+	}
+	request := httptest.NewRequest("GET", "http://siteexample.onion/about", nil)
+	request.Host = "siteexample.onion"
+	request = httputil.WithOverlayURLContext(request, "siteexample.onion", "", false)
+	server := &Server{config: cfg}
+	got := string(server.operatorHTML(request, "about"))
+	if strings.Contains(got, `href="https://search.example.test/policy"`) || strings.Contains(got, `<a>Clearnet policy</a>`) {
+		t.Fatalf("overlay response retained a clearnet link: %s", got)
+	}
+	for _, expected := range []string{`Clearnet policy`, `href="http://siteexample.onion/about"`, `href="/privacy"`} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("overlay response %q is missing %q", got, expected)
+		}
+	}
+	footer := string(server.operatorHTML(request, "footer"))
+	for _, expected := range []string{`Clearnet policy`, `href="http://siteexample.onion/footer"`, `href="/privacy"`} {
+		if !strings.Contains(footer, expected) {
+			t.Errorf("overlay footer %q is missing %q", footer, expected)
+		}
+	}
+	if strings.Contains(footer, `href="https://search.example.test/policy"`) {
+		t.Fatalf("overlay footer retained a clearnet link: %s", footer)
+	}
+}
+
+func TestNewPageDataCarriesOverlayOrigin(t *testing.T) {
+	request := httptest.NewRequest("GET", "http://siteexample.b32.i2p/", nil)
+	request.Host = "siteexample.b32.i2p"
+	request = httputil.WithOverlayURLContext(request, "", "siteexample.b32.i2p", true)
+	server := &Server{config: config.DefaultServerConfig()}
+	page := server.newPageData(httptest.NewRecorder(), request, "", "home")
+	if page.OverlayURL.Kind != "i2p" || page.OverlayURL.Host != "siteexample.b32.i2p" {
+		t.Fatalf("newPageData() overlay = %+v, want I2P request origin", page.OverlayURL)
 	}
 }
 

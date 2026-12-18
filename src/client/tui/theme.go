@@ -1,11 +1,12 @@
 package tui
 
 import (
+	"image/color"
 	"os"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/apimgr/search/src/common/theme"
 )
@@ -13,15 +14,15 @@ import (
 // TUITheme maps semantic TUI roles to ANSI indices, never literal hex colors.
 type TUITheme struct {
 	Name       string
-	Background lipgloss.Color
-	Foreground lipgloss.Color
-	Primary    lipgloss.Color
-	Secondary  lipgloss.Color
-	Accent     lipgloss.Color
-	Error      lipgloss.Color
-	Success    lipgloss.Color
-	Warning    lipgloss.Color
-	Muted      lipgloss.Color
+	Background color.Color
+	Foreground color.Color
+	Primary    color.Color
+	Secondary  color.Color
+	Accent     color.Color
+	Error      color.Color
+	Success    color.Color
+	Warning    color.Color
+	Muted      color.Color
 }
 
 func tuiThemeFromPalette(name string, palette theme.TerminalPalette) TUITheme {

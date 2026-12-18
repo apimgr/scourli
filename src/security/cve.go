@@ -267,15 +267,31 @@ func (m *CVEManager) parseSource(sourceName string, data []byte) (int, error) {
 		if response.Vulnerabilities == nil && response.TotalResults != 0 {
 			return 0, fmt.Errorf("parse NVD feed: missing vulnerabilities")
 		}
+		pageValid := 0
+		skipped := 0
+		firstSkippedID := ""
 		for _, item := range response.Vulnerabilities {
-			entry, ok := normalizeNVDEntry(item.CVE)
+			entry, ok, invalidTimestamp := normalizeNVDEntry(item.CVE)
+			if invalidTimestamp {
+				skipped++
+				if firstSkippedID == "" {
+					firstSkippedID = strings.ToUpper(strings.TrimSpace(item.CVE.ID))
+				}
+			}
 			if !ok {
 				continue
 			}
+			pageValid++
 			if _, exists := m.entries[entry.ID]; !exists {
 				count++
 			}
 			m.entries[entry.ID] = entry
+		}
+		if len(response.Vulnerabilities) > 0 && pageValid == 0 {
+			return 0, fmt.Errorf("parse NVD feed: no valid records")
+		}
+		if skipped > 0 {
+			slog.Warn("skipped NVD records with invalid timestamps", "count", skipped, "first_cve_id", firstSkippedID)
 		}
 	case "cisa_known_exploited":
 		var response CISAResponse

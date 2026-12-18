@@ -2,10 +2,14 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,6 +21,7 @@ import (
 	"github.com/apimgr/search/src/backup"
 	localizedformat "github.com/apimgr/search/src/common/format"
 	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/search/src/common/version"
 	"github.com/apimgr/search/src/config"
 	"github.com/apimgr/search/src/database"
 	"github.com/apimgr/search/src/logging"
@@ -27,6 +32,49 @@ import (
 	"github.com/apimgr/search/src/svcmgr"
 	"github.com/apimgr/search/src/update"
 )
+
+const scheduledFailureEmailRepeat = 24 * time.Hour
+
+type scheduledFailureEmailTracker struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+var scheduledFailureEmails scheduledFailureEmailTracker
+
+func (t *scheduledFailureEmailTracker) allow(taskID string, now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if previous, ok := t.last[taskID]; ok && now.Sub(previous) < scheduledFailureEmailRepeat {
+		return false
+	}
+	if t.last == nil {
+		t.last = make(map[string]time.Time)
+	}
+	t.last[taskID] = now
+	return true
+}
+
+func (t *scheduledFailureEmailTracker) reset(taskID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.last, taskID)
+}
+
+func (s *Server) scheduledFailureEmailEnabled(taskID string) bool {
+	if s == nil || s.config == nil {
+		return true
+	}
+	events := s.config.Server.Notifications.Email.Events
+	switch scheduler.TaskID(taskID) {
+	case scheduler.TaskBackupDaily, scheduler.TaskBackupHourly:
+		return events.BackupFailed
+	case scheduler.TaskSSLRenewal:
+		return events.SSLRenewalFailed
+	default:
+		return events.SchedulerError
+	}
+}
 
 // updateNotifyTracker remembers every release the update_check task has
 // surfaced during this process lifetime.
@@ -233,7 +281,14 @@ func (s *Server) initScheduler(db *database.DB, start bool) {
 	// Failed tasks trigger notifications (if configured)
 	sched.SetNotifyFunc(s.handleTaskFailureNotification)
 	sched.SetAuditFunc(func(execution *scheduler.TaskExecution) {
-		if execution == nil || execution.Status != scheduler.StatusFailed {
+		if execution == nil {
+			return
+		}
+		if execution.Status == scheduler.StatusSuccess {
+			scheduledFailureEmails.reset(execution.TaskID)
+			return
+		}
+		if execution.Status != scheduler.StatusFailed {
 			return
 		}
 		// Backup failures already write the more specific backup.failed event.
@@ -607,13 +662,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 
 		// Healthcheck Self - verify own health
 		HealthcheckSelf: func(ctx context.Context) error {
-			if s.aggregator != nil {
-				if err := s.aggregator.RefreshEngineHealth(ctx); err != nil {
-					return err
-				}
-			}
-			slog.Info("self health check passed")
-			return nil
+			return s.checkSelfHealth(ctx)
 		},
 
 		// Tor Health - check Tor connectivity
@@ -934,6 +983,72 @@ func (s *Server) RunSchedulerTask(taskID string) error {
 	return s.scheduler.RunNow(scheduler.TaskID(taskID))
 }
 
+func (s *Server) checkSelfHealth(ctx context.Context) error {
+	var listener net.Listener
+	var server *http.Server
+	if s.httpsServerReload != nil {
+		listener = s.httpsServerReload.listener
+		server = s.httpsServer
+	} else if s.httpServerReload != nil {
+		listener = s.httpServerReload.listener
+		server = s.httpServer
+	}
+	if listener == nil || listener.Addr() == nil {
+		return errors.New("self health check listener is unavailable")
+	}
+
+	host, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		return fmt.Errorf("read self health check listener address: %w", err)
+	}
+	loopback := "127.0.0.1"
+	if address := net.ParseIP(host); address != nil && address.To4() == nil {
+		loopback = "::1"
+	}
+	address := net.JoinHostPort(loopback, port)
+	scheme := "http"
+	if s.httpsServerReload != nil || server != nil && server.TLSConfig != nil {
+		scheme = "https"
+	}
+	baseURL := ""
+	if s.config != nil {
+		baseURL = effectiveBaseURL(s.config.Server.BaseURL)
+	}
+	base, err := url.Parse(baseURL)
+	if err != nil {
+		return fmt.Errorf("parse self health check base URL: %w", err)
+	}
+	path := strings.TrimRight(base.Path, "/") + version.APIPrefix + "/server/healthz"
+	endpoint := (&url.URL{Scheme: scheme, Host: address, Path: path}).String()
+	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	transport := &http.Transport{Proxy: nil}
+	if scheme == "https" {
+		// Verification is skipped because the request is loopback-only.
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+	client := &http.Client{Transport: transport, Timeout: 10 * time.Second}
+	defer transport.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(checkCtx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return fmt.Errorf("create self health check request: %w", err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return fmt.Errorf("self health check request failed: %w", err)
+	}
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			slog.Debug("self health response body close failed", "error", closeErr)
+		}
+	}()
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusServiceUnavailable {
+		return fmt.Errorf("self health check returned HTTP %d", response.StatusCode)
+	}
+	slog.Info("self health check passed", "status", response.StatusCode)
+	return nil
+}
+
 // StartBlocklistUpdateIfMissing queues the first external-data refresh after
 // the listener starts, without delaying server startup when feeds are down.
 func (s *Server) StartBlocklistUpdateIfMissing() {
@@ -993,7 +1108,7 @@ func (s *Server) handleTaskFailureNotification(notification *scheduler.TaskFailu
 
 	// Send email notification if mailer is configured
 	// Per AI.md PART 17 "Default Templates" -> scheduler_error.
-	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() {
+	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() && s.scheduledFailureEmailEnabled(notification.TaskID) && scheduledFailureEmails.allow(notification.TaskID, time.Now()) {
 		nextRun := ""
 		if s.scheduler != nil {
 			if info, err := s.scheduler.GetTask(scheduler.TaskID(notification.TaskID)); err == nil {
@@ -1029,7 +1144,7 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 	backupFailure := func(filename string, err error, event string) error {
 		slog.Error("scheduled backup failed", "type", backupType, "err", err)
 		s.logAuditEvent(event, fmt.Sprintf("%s backup failed: %v", backupType, err))
-		s.sendBackupFailedNotification(filename, err)
+		s.sendBackupFailedNotification(backupType, filename, err)
 		return err
 	}
 	if err := mgr.PrepareScheduledBackup(); err != nil {
@@ -1222,8 +1337,12 @@ func (s *Server) sendBackupCompletedNotification(backupPath string) {
 // Templates" → backup_failed. Per PART 17 "Suppression", this suppresses the
 // generic scheduler_error email for the same backup task execution (handled
 // in handleTaskFailureNotification).
-func (s *Server) sendBackupFailedNotification(filename string, backupErr error) {
-	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() {
+func (s *Server) sendBackupFailedNotification(backupType, filename string, backupErr error) {
+	taskID := string(scheduler.TaskBackupDaily)
+	if backupType == "hourly" {
+		taskID = string(scheduler.TaskBackupHourly)
+	}
+	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() && s.scheduledFailureEmailEnabled(taskID) && scheduledFailureEmails.allow(taskID, time.Now()) {
 		if err := mailer.SendBackupFailed(filename, backupErr.Error()); err != nil {
 			slog.Error("failed to send backup failed notification email", "err", err)
 		}
@@ -1274,7 +1393,7 @@ func (s *Server) formatServerDate(value time.Time) string {
 // handleTaskFailureNotification). nextRetry is the next scheduled run of the
 // SSLRenewal task (daily 03:00 per PART 18 Built-in Tasks).
 func (s *Server) sendSSLRenewalFailedNotification(domain, errMsg string, daysLeft int, nextRetry time.Time) {
-	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() {
+	if mailer := s.currentMailer(); mailer != nil && mailer.IsEnabled() && s.scheduledFailureEmailEnabled(string(scheduler.TaskSSLRenewal)) && scheduledFailureEmails.allow(string(scheduler.TaskSSLRenewal), time.Now()) {
 		if err := mailer.SendSSLRenewalFailed(domain, errMsg, daysLeft, nextRetry.Format(time.RFC3339)); err != nil {
 			slog.Error("failed to send SSL renewal failed notification email", "err", err)
 		}

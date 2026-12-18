@@ -37,6 +37,23 @@ func TestJenkinsCredentialsAreScopedToTrustedPublishingStages(t *testing.T) {
 	}
 }
 
+func TestJenkinsAcceptsOnlySupportedReleaseTags(t *testing.T) {
+	data, err := os.ReadFile("../Jenkinsfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup := stageBody(t, string(data), "Setup", "Generate API artifacts")
+	for _, required := range []string{
+		`env.TAG_NAME ==~ /^(\d{14}|[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-beta$/`,
+		`env.TAG_NAME ==~ /^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/`,
+		`error("Unsupported release tag '${env.TAG_NAME}'")`,
+	} {
+		if !strings.Contains(setup, required) {
+			t.Errorf("Jenkins Setup does not enforce supported release tags with %q", required)
+		}
+	}
+}
+
 func stageBody(t *testing.T, source, name, nextName string) string {
 	t.Helper()
 	marker := "stage('" + name + "')"

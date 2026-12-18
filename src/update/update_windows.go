@@ -12,6 +12,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func readStagedVersionSelector(string) (string, error) {
+	return "", errors.New("staged updates are not supported on Windows")
+}
+
+func copyStagedBinaryToProtectedTemp(string, string) (string, error) {
+	return "", errors.New("staged updates are not supported on Windows")
+}
+
 var scheduleOldBinaryForDeletion = func(path string) error {
 	pathPtr, err := windows.UTF16PtrFromString(path)
 	if err != nil {

@@ -204,7 +204,7 @@ func TestHandlerInitializesOnceForConcurrentRequests(t *testing.T) {
 	cfg.Scheduler.DatabaseCheck.Enabled = false
 	cfg.Scheduler.DiskCheck.Enabled = false
 	cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-	server := NewMaintenanceServer(cfg)
+	server := newServer(cfg, append([]string(nil), publicIPProviders...), false, false)
 	t.Cleanup(func() {
 		if err := server.CloseMaintenance(); err != nil {
 			t.Errorf("close isolated handler server: %v", err)

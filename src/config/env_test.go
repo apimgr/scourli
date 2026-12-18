@@ -518,6 +518,46 @@ func TestGetAllDomainsWithEnvVar(t *testing.T) {
 	}
 }
 
+func TestNormalizeDomainEntry(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+		valid bool
+	}{
+		{name: "HTTPS URL with path query fragment and port", input: "https://MyApp.com:443/path?mode=private#top", want: "myapp.com", valid: true},
+		{name: "HTTP URL with trailing dot", input: "HTTP://WWW.MyApp.COM.:8080/", want: "www.myapp.com", valid: true},
+		{name: "bare host with port", input: "MyApp.com:8443", want: "myapp.com", valid: true},
+		{name: "unsupported scheme", input: "ftp://myapp.com/path", valid: false},
+		{name: "userinfo", input: "https://user:secret@myapp.com/path", valid: false},
+		{name: "empty", input: "  ", valid: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, valid := NormalizeDomainEntry(tt.input)
+			if got != tt.want || valid != tt.valid {
+				t.Fatalf("NormalizeDomainEntry(%q) = (%q, %t), want (%q, %t)", tt.input, got, valid, tt.want, tt.valid)
+			}
+		})
+	}
+}
+
+func TestGetAllDomainsNormalizesAndDeduplicates(t *testing.T) {
+	t.Setenv("DOMAIN", "https://MyApp.com/path, myapp.com., http://WWW.MyApp.com:8080/?q=x")
+
+	got := GetAllDomains()
+	want := []string{"myapp.com", "www.myapp.com"}
+	if len(got) != len(want) {
+		t.Fatalf("GetAllDomains() = %v, want %v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("GetAllDomains() = %v, want %v", got, want)
+		}
+	}
+}
+
 func TestParseDurationEdgeCases(t *testing.T) {
 	tests := []struct {
 		name    string

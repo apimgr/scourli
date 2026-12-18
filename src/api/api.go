@@ -1927,11 +1927,12 @@ func (h *Handler) errorResponseWithDebug(w http.ResponseWriter, status int, mess
 }
 
 func queryBearingErrorRoute(route string) bool {
+	prefix := APIBasePath()
 	switch route {
-	case "/api/v1/search", "/api/v1/autocomplete", "/api/v1/instant", "/api/v1/search/related":
+	case prefix + "/search", prefix + "/autocomplete", prefix + "/instant", prefix + "/search/related":
 		return true
 	default:
-		return strings.HasPrefix(route, "/api/v1/direct/")
+		return strings.HasPrefix(route, prefix+"/direct/")
 	}
 }
 

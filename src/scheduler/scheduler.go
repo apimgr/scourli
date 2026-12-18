@@ -773,7 +773,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 			TaskType:    TaskTypeLocal,
 			Run:         handlers.HealthcheckSelf,
 			Skippable:   false,
-			RunOnStart:  true,
+			RunOnStart:  false,
 			Enabled:     true,
 		})
 	}
@@ -1143,6 +1143,7 @@ func (s *Scheduler) runTask(task *Task) {
 
 	// Execute with retry logic
 	var lastErr error
+	notificationSent := false
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
 			// Exponential backoff: 5m, 10m, 20m per spec
@@ -1211,6 +1212,24 @@ func (s *Scheduler) runTask(task *Task) {
 		}
 
 		slog.Warn("Task attempt failed", "task", task.ID, "attempt", attempt+1, "max_attempts", maxRetries+1, "err", lastErr)
+		if !notificationSent {
+			s.mu.RLock()
+			notifyFn := s.notifyFunc
+			lastRun := task.LastRun
+			failCount := task.FailCount + 1
+			s.mu.RUnlock()
+			if notifyFn != nil {
+				notifyFn(&TaskFailureNotification{
+					TaskID:    string(task.ID),
+					TaskName:  task.Name,
+					Error:     lastErr.Error(),
+					Attempts:  attempt + 1,
+					LastRun:   lastRun,
+					FailCount: failCount,
+				})
+			}
+			notificationSent = true
+		}
 	}
 
 	// All retries exhausted - task failed
@@ -1220,9 +1239,7 @@ func (s *Scheduler) runTask(task *Task) {
 	task.LastError = lastErr.Error()
 	task.RetryCount = 0
 	task.FailCount++
-	failCount := task.FailCount
 	task.NextRun = s.calculateNextRunLocked(task.Schedule)
-	notifyFn := s.notifyFunc
 	s.mu.Unlock()
 
 	if s.databaseReader() != nil {
@@ -1234,17 +1251,6 @@ func (s *Scheduler) runTask(task *Task) {
 
 	slog.Error("Task failed after all attempts", "task", task.ID, "attempts", maxRetries+1, "err", lastErr)
 
-	// Per AI.md PART 18: Failed tasks trigger notifications (if configured)
-	if notifyFn != nil {
-		notifyFn(&TaskFailureNotification{
-			TaskID:    string(task.ID),
-			TaskName:  task.Name,
-			Error:     lastErr.Error(),
-			Attempts:  maxRetries + 1,
-			LastRun:   task.LastRun,
-			FailCount: failCount,
-		})
-	}
 }
 
 // calculateNextRun calculates the next run time from a cron expression or

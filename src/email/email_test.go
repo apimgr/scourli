@@ -1216,8 +1216,30 @@ func TestEmailTemplateRenderInvalidType(t *testing.T) {
 func TestEmailTemplateRenderNilData(t *testing.T) {
 	et := NewEmailTemplate()
 
-	if _, _, err := et.Render(TemplateTest, nil); err == nil {
-		t.Fatal("Render() accepted missing required template variables")
+	_, _, err := et.Render(TemplateTest, nil)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+}
+
+func TestEmailTemplateMissingVariablesRenderAsNA(t *testing.T) {
+	configDir := t.TempDir()
+	config.SetConfigDirOverride(configDir)
+	t.Cleanup(func() { config.SetConfigDirOverride("") })
+
+	for _, templateType := range AllTemplateTypes {
+		t.Run(string(templateType), func(t *testing.T) {
+			subject, body, err := NewEmailTemplate().RenderLocalized(templateType, "en", nil)
+			if err != nil {
+				t.Fatalf("RenderLocalized() error = %v", err)
+			}
+			if strings.Contains(subject, "{") || strings.Contains(body, "{") {
+				t.Errorf("rendered template contains an unresolved placeholder: subject=%q body=%q", subject, body)
+			}
+			if !strings.Contains(subject+body, "n/a") {
+				t.Errorf("rendered template has no n/a value for missing variables: subject=%q body=%q", subject, body)
+			}
+		})
 	}
 }
 
@@ -1987,8 +2009,12 @@ func TestEmailTemplateRenderPartialVars(t *testing.T) {
 		"app_name": "TestApp",
 	}
 
-	if _, _, err := et.Render(TemplateSecurityAlert, vars); err == nil {
-		t.Fatal("Render() accepted unresolved template variables")
+	_, body, err := et.Render(TemplateSecurityAlert, vars)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+	if strings.Contains(body, "{") || !strings.Contains(body, "n/a") {
+		t.Fatalf("Render() did not replace missing variables: %q", body)
 	}
 }
 
@@ -1997,8 +2023,12 @@ func TestEmailTemplateRenderPartialVars(t *testing.T) {
 func TestEmailTemplateRenderEmptyVars(t *testing.T) {
 	et := NewEmailTemplate()
 
-	if _, _, err := et.Render(TemplateTest, map[string]string{}); err == nil {
-		t.Fatal("Render() accepted unresolved template variables")
+	_, body, err := et.Render(TemplateTest, map[string]string{})
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+	if strings.Contains(body, "{") || !strings.Contains(body, "n/a") {
+		t.Fatalf("Render() did not replace missing variables: %q", body)
 	}
 }
 

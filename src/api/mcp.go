@@ -14,13 +14,13 @@ import (
 
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/search/src/config"
 
 	"github.com/apimgr/search/src/common/i18n"
 	"github.com/apimgr/search/src/common/output"
@@ -533,12 +533,7 @@ func (h *Handler) validMCPOrigin(r *http.Request) bool {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return false
 	}
-	domains := strings.Split(os.Getenv("DOMAIN"), ",")
-	for _, domain := range domains {
-		domain = strings.TrimSpace(domain)
-		if domain == "" {
-			continue
-		}
+	for _, domain := range config.GetAllDomains() {
 		allowed, err := url.Parse("https://" + domain)
 		if err == nil && allowed.Host != "" && allowed.User == nil && allowed.Path == "" && sameOrigin(parsed, allowed) {
 			return true

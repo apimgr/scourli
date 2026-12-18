@@ -378,10 +378,11 @@ func (m *Manager) certificateDomains() []string {
 
 	out := make([]string, 0, len(domains))
 	for _, domain := range domains {
-		domain = strings.TrimSpace(domain)
-		if domain == "" {
+		normalized, valid := config.NormalizeDomainEntry(domain)
+		if !valid {
 			continue
 		}
+		domain = normalized
 		if IsOverlayAddress(domain) {
 			slog.Info("Skipping overlay address for certificate issuance", "domain", domain)
 			continue

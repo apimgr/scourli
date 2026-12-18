@@ -3,7 +3,9 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - '*.*.*'
+      - 'v*.*.*'
+      - 'V*.*.*'
 
 permissions:
   contents: read
@@ -64,6 +66,10 @@ jobs:
             exit 1
           fi
           tag="${ref#refs/tags/}"
+          if [[ ! "$tag" =~ ^[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Stable tag must be MAJOR.MINOR.PATCH with an optional v or V prefix." >&2
+            exit 1
+          fi
           if printf '%s' "$tag" | grep -qP '[[:space:][:cntrl:]]'; then
             echo "::error::Tag '$tag' contains whitespace or control characters and is not a valid GitHub tag name."
             exit 1
@@ -80,7 +86,7 @@ jobs:
       - name: Set build info
         run: |
           {
-            echo "VERSION=${GITHUB_REF_NAME#v}"
+            echo "VERSION=${GITHUB_REF_NAME#[vV]}"
             echo "COMMIT_ID=${GITHUB_SHA:0:7}"
             echo "BUILD_EPOCH=$(date -u +%s)"
             if [ -f site.txt ]; then
@@ -176,6 +182,10 @@ jobs:
             exit 1
           fi
           tag="${ref#refs/tags/}"
+          if [[ ! "$tag" =~ ^[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Stable tag must be MAJOR.MINOR.PATCH with an optional v or V prefix." >&2
+            exit 1
+          fi
           if printf '%s' "$tag" | grep -qP '[[:space:][:cntrl:]]'; then
             echo "::error::Tag '$tag' contains whitespace or control characters and is not a valid GitHub tag name."
             exit 1
@@ -195,11 +205,11 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           # VERSION for version.txt (strip v if present)
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#[vV]}" >> "$GITHUB_ENV"
           # RELEASE_TAG: add v prefix only if semver without v
-          if [[ "$TAG" == v* ]]; then
+          if [[ "$TAG" == [vV]* ]]; then
             echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          elif [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+          elif [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "RELEASE_TAG=v$TAG" >> "$GITHUB_ENV"
           else
             echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"

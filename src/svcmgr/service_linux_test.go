@@ -127,11 +127,33 @@ func TestServiceManagerGetRunitActiveDir(t *testing.T) {
 	// Should be one of the expected paths
 	validPaths := map[string]bool{
 		"/var/service": true,
+		"/etc/service": true,
 		"/service":     true,
 	}
 
 	if !validPaths[dir] {
 		t.Errorf("getRunitActiveDir() = %q, want one of %v", dir, validPaths)
+	}
+}
+
+func TestRunitScanDirFromCmdline(t *testing.T) {
+	tests := []struct {
+		name    string
+		cmdline string
+		want    string
+		ok      bool
+	}{
+		{name: "first non-option argument", cmdline: "runsvdir\x00-P\x00/run/runit/service\x00", want: "/run/runit/service", ok: true},
+		{name: "no scan directory", cmdline: "runsvdir\x00-P\x00", want: "/var/service", ok: true},
+		{name: "different process", cmdline: "runsv\x00/run/runit/service\x00", ok: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := runitScanDirFromCmdline([]byte(test.cmdline))
+			if got != test.want || ok != test.ok {
+				t.Fatalf("runitScanDirFromCmdline() = (%q, %t), want (%q, %t)", got, ok, test.want, test.ok)
+			}
+		})
 	}
 }
 
@@ -765,14 +787,13 @@ func TestDisableRunitBranch(t *testing.T) {
 	_ = err
 }
 
-// TestGetRunitActiveDirNoServiceDirs verifies the default fallback path of
-// getRunitActiveDir when neither /var/service nor /service exist.
+// TestGetRunitActiveDirNoServiceDirs verifies the default fallback path when no
+// runit scan directory exists.
 func TestGetRunitActiveDirNoServiceDirs(t *testing.T) {
-	if _, err := os.Stat("/var/service"); err == nil {
-		t.Skip("/var/service exists")
-	}
-	if _, err := os.Stat("/service"); err == nil {
-		t.Skip("/service exists")
+	for _, dir := range []string{"/var/service", "/etc/service", "/service"} {
+		if _, err := os.Stat(dir); err == nil {
+			t.Skipf("%s exists", dir)
+		}
 	}
 
 	cfg := config.DefaultServerConfig()

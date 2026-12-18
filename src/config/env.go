@@ -2,11 +2,18 @@ package config
 
 import (
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 )
+
+var normalizedDomainMu sync.Mutex
+var normalizedDomainEntries = make(map[string]struct{})
+var invalidDomainEntries sync.Map
 
 // EnvConfig holds environment variable values per AI.md PART 5, grouped by
 // runtime, directory, and first-run initialization scope.
@@ -320,15 +327,63 @@ func ParseDuration(val string) (int, error) {
 // Per AI.md PART 5: DOMAIN env var for FQDN override (highest priority)
 // Returns first domain if comma-separated list
 func GetDomain() string {
-	domain := os.Getenv("DOMAIN")
-	if domain == "" {
+	domains := GetAllDomains()
+	if len(domains) == 0 {
 		return ""
 	}
-	// Return first domain as primary if comma-separated
-	if idx := strings.Index(domain, ","); idx > 0 {
-		return strings.TrimSpace(domain[:idx])
+	return domains[0]
+}
+
+// NormalizeDomainEntry removes URL presentation details from a configured host.
+func NormalizeDomainEntry(value string) (string, bool) {
+	entry := strings.TrimSpace(value)
+	if entry == "" {
+		return "", false
 	}
-	return strings.TrimSpace(domain)
+	original := entry
+	var parsed *url.URL
+	var err error
+	if strings.Contains(entry, "://") {
+		parsed, err = url.Parse(entry)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
+			return "", false
+		}
+	} else {
+		parsed, err = url.Parse("//" + entry)
+		if err != nil || parsed.User != nil {
+			return "", false
+		}
+	}
+	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
+	if host == "" || strings.ContainsAny(host, " /\\\t\r\n") || net.ParseIP(host) != nil || !validDomainLabels(host) {
+		return "", false
+	}
+	if original != host {
+		normalizedDomainMu.Lock()
+		if _, logged := normalizedDomainEntries[original]; !logged {
+			normalizedDomainEntries[original] = struct{}{}
+			slog.Info("Normalized DOMAIN entry", "from", original, "to", host)
+		}
+		normalizedDomainMu.Unlock()
+	}
+	return host, true
+}
+
+func validDomainLabels(host string) bool {
+	if len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, char := range label {
+			if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // GetAllDomains returns all domains from DOMAIN env var
@@ -341,10 +396,20 @@ func GetAllDomains() []string {
 
 	parts := strings.Split(domain, ",")
 	domains := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
 	for _, d := range parts {
-		d = strings.TrimSpace(d)
-		if d != "" {
-			domains = append(domains, d)
+		if normalized, valid := NormalizeDomainEntry(d); valid {
+			if _, exists := seen[normalized]; !exists {
+				seen[normalized] = struct{}{}
+				domains = append(domains, normalized)
+			}
+		} else {
+			entry := strings.TrimSpace(d)
+			if entry != "" {
+				if _, logged := invalidDomainEntries.LoadOrStore(entry, struct{}{}); !logged {
+					slog.Warn("skipping invalid DOMAIN entry")
+				}
+			}
 		}
 	}
 	return domains

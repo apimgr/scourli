@@ -52,14 +52,16 @@ pipeline {
                     env.GO_CACHE = "${env.PROJECT_TMP_DIR}/go/mod"
                     env.GO_BUILD = "${env.PROJECT_TMP_DIR}/go/build"
                     // Determine build type and version
-                    if (env.TAG_NAME && env.TAG_NAME ==~ /^\d{14}-beta$/) {
-                        // Beta identity is the pushed YYYYMMDDHHMMSS-beta tag.
+                    if (env.TAG_NAME && env.TAG_NAME ==~ /^(\d{14}|[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-beta$/) {
+                        // Beta identity follows the pushed timestamp or SemVer beta tag.
                         env.BUILD_TYPE = 'beta'
-                        env.VERSION = env.TAG_NAME
-                    } else if (env.TAG_NAME) {
+                        env.VERSION = env.TAG_NAME.replaceFirst('^[vV]', '')
+                    } else if (env.TAG_NAME && env.TAG_NAME ==~ /^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/) {
                         // Release build (tag push) - matches release.yml
                         env.BUILD_TYPE = 'release'
-                        env.VERSION = env.TAG_NAME.replaceFirst('^v', '')
+                        env.VERSION = env.TAG_NAME.replaceFirst('^[vV]', '')
+                    } else if (env.TAG_NAME) {
+                        error("Unsupported release tag '${env.TAG_NAME}'")
                     } else if (env.BRANCH_NAME == 'main') {
                         // Devel build - matches devel.yml
                         // Devel identity is the commit being built, not a timestamp

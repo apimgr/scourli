@@ -6,10 +6,10 @@ import (
 	"log"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/apimgr/search/src/client/api"
 	"github.com/apimgr/search/src/client/surface"
@@ -61,7 +61,7 @@ func refreshStyles() {
 
 type model struct {
 	client        *api.Client
-	bannerLines   []string
+	titleLines    []string
 	input         textinput.Model
 	commandInputs []textinput.Model
 	viewport      viewport.Model
@@ -110,16 +110,16 @@ type commandResultMsg struct {
 // Views returns TUI views in CLI help order.
 func Views() []surface.Command { return surface.Commands() }
 
-func initialModel(client *api.Client, debug bool, bannerLines ...string) model {
+func initialModel(client *api.Client, debug bool, titleLines ...string) model {
 	ti := textinput.New()
 	ti.Placeholder = surface.Text("client.surface.enter_value")
 	ti.Focus()
-	ti.Width = 50
+	ti.SetWidth(50)
 
 	mode := terminal.GetSize().Mode
 	return model{
 		client:       client,
-		bannerLines:  append([]string(nil), bannerLines...),
+		titleLines:   append([]string(nil), titleLines...),
 		input:        ti,
 		commands:     Views(),
 		commandMode:  true,
@@ -139,7 +139,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		next, cmd, handled := m.handleKey(msg)
 		if handled {
 			return next, cmd
@@ -152,7 +152,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Per AI.md PART 32: responsive breakpoint tier for the current size.
 		m.sizeMode = terminal.SizeFor(msg.Width, msg.Height).Mode
 		m.layout = GetLayoutConfig(m.sizeMode)
-		m.viewport = viewport.New(msg.Width, m.contentHeight())
+		m.viewport = viewport.New(viewport.WithWidth(msg.Width), viewport.WithHeight(m.contentHeight()))
 		m.viewport.SetContent(m.renderContent())
 		// Per AI.md PART 32 window resize example: debug-mode diagnostics.
 		if m.debug {
@@ -367,7 +367,7 @@ func (m model) openCommand() model {
 	for i := range m.commands[m.commandIndex].Arguments {
 		field := textinput.New()
 		field.Placeholder = surface.Text("client.surface.enter_value")
-		field.Width = 50
+		field.SetWidth(50)
 		m.commandInputs[i] = field
 	}
 	m.commandFocus = 0
@@ -543,7 +543,7 @@ func (m model) renderContent() string {
 	if !m.commandView {
 		sb.WriteString(titleStyle.Render(surface.Text("client.surface.menu_title")))
 		sb.WriteString("\n\n")
-		start, end := visibleCommandRange(m.commandIndex, len(m.commands), m.viewport.Height)
+		start, end := visibleCommandRange(m.commandIndex, len(m.commands), m.viewport.Height())
 		for i := start; i < end; i++ {
 			command := m.commands[i]
 			line := fmt.Sprintf("%s %-24s %s", " ", command.Name(), surface.DescriptionText(command))
@@ -679,9 +679,11 @@ func (m model) renderFooter() string {
 	return helpStyle.Render(surface.Text("client.surface.footer.menu"))
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	if m.showHelp {
-		return m.renderHelp()
+		view := tea.NewView(m.renderHelp())
+		view.AltScreen = true
+		return view
 	}
 
 	var sb strings.Builder
@@ -698,7 +700,9 @@ func (m model) View() string {
 			sb.WriteString("\n")
 			sb.WriteString(m.renderFooter())
 		}
-		return sb.String()
+		view := tea.NewView(sb.String())
+		view.AltScreen = true
+		return view
 	}
 
 	if m.layout.ShowHeader {
@@ -726,15 +730,17 @@ func (m model) View() string {
 		sb.WriteString(m.renderFooter())
 	}
 
-	return sb.String()
+	view := tea.NewView(sb.String())
+	view.AltScreen = true
+	return view
 }
 
 func (m model) renderBannerHeader() string {
-	if len(m.bannerLines) == 0 {
+	if len(m.titleLines) == 0 {
 		return titleStyle.Render(surface.Text("client.surface.title")) + "\n\n"
 	}
 	var header strings.Builder
-	for _, line := range m.bannerLines {
+	for _, line := range m.titleLines {
 		header.WriteString(titleStyle.Render(line))
 		header.WriteString("\n")
 	}
@@ -745,11 +751,11 @@ func (m model) renderBannerHeader() string {
 // RunTUIApp starts the TUI application.
 // themeName selects the active TUITheme (dark, light, or system - see SetTUITheme).
 // debug enables verbose window-resize/diagnostic logging per AI.md PART 32.
-func RunTUIApp(client *api.Client, themeName string, debug bool, bannerLines ...string) error {
+func RunTUIApp(client *api.Client, themeName string, debug bool, titleLines ...string) error {
 	SetTUITheme(themeName)
 	refreshStyles()
 
-	p := tea.NewProgram(initialModel(client, debug, bannerLines...), tea.WithAltScreen())
+	p := tea.NewProgram(initialModel(client, debug, titleLines...))
 	_, err := p.Run()
 	return err
 }

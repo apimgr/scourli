@@ -590,13 +590,56 @@ func (sm *ServiceManager) getRunitServiceDir() string {
 }
 
 func (sm *ServiceManager) getRunitActiveDir() string {
-	if _, err := os.Stat("/var/service"); err == nil {
-		return "/var/service"
+	if dir, ok := runitScannerProcess(); ok {
+		return dir
 	}
-	if _, err := os.Stat("/service"); err == nil {
-		return "/service"
+	for _, dir := range []string{"/var/service", "/etc/service", "/service"} {
+		if _, err := os.Stat(dir); err == nil {
+			return dir
+		}
 	}
 	return "/var/service"
+}
+
+func runitScannerProcess() (string, bool) {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return "", false
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if _, err := fmt.Sscanf(entry.Name(), "%d", new(int)); err != nil {
+			continue
+		}
+		cmdline, err := os.ReadFile(filepath.Join("/proc", entry.Name(), "cmdline"))
+		if err != nil {
+			continue
+		}
+		if dir, ok := runitScanDirFromCmdline(cmdline); ok {
+			return dir, true
+		}
+	}
+	return "", false
+}
+
+func runitScanDirFromCmdline(cmdline []byte) (string, bool) {
+	args := strings.Split(strings.TrimRight(string(cmdline), "\x00"), "\x00")
+	if len(args) == 0 || filepath.Base(args[0]) != "runsvdir" {
+		return "", false
+	}
+	for _, arg := range args[1:] {
+		if arg != "" && !strings.HasPrefix(arg, "-") {
+			return arg, true
+		}
+	}
+	for _, dir := range []string{"/var/service", "/etc/service", "/service"} {
+		if _, err := os.Stat(dir); err == nil {
+			return dir, true
+		}
+	}
+	return "/var/service", true
 }
 
 // systemdTemplate follows AI.md PART 24 so startup can create the service

@@ -545,12 +545,9 @@ func (m *Middleware) corsResolutionTier(origin string, legacyPolicy, disabled bo
 			return "legacy_config"
 		}
 	}
-	domainValue := os.Getenv("DOMAIN")
 	domainOrigins := make([]string, 0)
-	for _, domain := range strings.Split(domainValue, ",") {
-		if domain = strings.TrimSpace(domain); domain != "" {
-			domainOrigins = append(domainOrigins, "https://"+domain)
-		}
+	for _, domain := range config.GetAllDomains() {
+		domainOrigins = append(domainOrigins, "https://"+domain)
 	}
 	if wildcard := httputil.GetWildcardDomain(); wildcard != "" {
 		domainOrigins = append(domainOrigins, "https://"+wildcard)
@@ -669,11 +666,8 @@ func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool,
 			}
 		}
 	}
-	domainEntries := strings.Split(os.Getenv("DOMAIN"), ",")
-	for _, domain := range domainEntries {
-		if domain = strings.TrimSpace(domain); domain != "" {
-			origins = append(origins, "https://"+domain)
-		}
+	for _, domain := range config.GetAllDomains() {
+		origins = append(origins, "https://"+domain)
 	}
 	if wildcard := httputil.GetWildcardDomain(); wildcard != "" {
 		origins = append(origins, "https://"+wildcard)
@@ -722,9 +716,7 @@ func mcpOwnOriginAllowed(cfg *config.ServerConfig, r *http.Request, origin *url.
 			return true
 		}
 	}
-	domainEntries := strings.Split(os.Getenv("DOMAIN"), ",")
-	for _, domain := range domainEntries {
-		domain = strings.TrimSpace(domain)
+	for _, domain := range config.GetAllDomains() {
 		if domain == "" || strings.HasSuffix(strings.ToLower(domain), ".onion") || strings.HasSuffix(strings.ToLower(domain), ".i2p") {
 			continue
 		}
@@ -1019,7 +1011,7 @@ func isBrowserReportPath(path string) bool {
 
 func (m *Middleware) rateClass(r *http.Request, cfg *config.RateLimitConfig) (string, int, int) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
-	for _, suffix := range []string{"/healthz", "/server/healthz", "/api/healthz", "/api/v1/health", "/api/v1/healthz", "/api/v1/server/healthz"} {
+	for _, suffix := range []string{"/healthz", "/server/healthz", "/api/healthz", api.APIBasePath() + "/health", api.APIBasePath() + "/healthz", api.APIBasePath() + "/server/healthz"} {
 		if path == suffix || strings.HasSuffix(path, suffix) {
 			return "health", cfg.Health.Requests, cfg.Health.Window
 		}

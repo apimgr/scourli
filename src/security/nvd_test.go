@@ -15,7 +15,7 @@ import (
 func TestCVEManagerNVDFullSyncPersistsAndReloads(t *testing.T) {
 	payload := `{"resultsPerPage":2,"startIndex":0,"totalResults":2,"vulnerabilities":[
 		{"cve":{"id":"CVE-2024-0001","published":"2024-01-01T00:00:00.000","lastModified":"2024-01-02T00:00:00.000","descriptions":[{"lang":"fr","value":"français"},{"lang":"en","value":"English description"}],"metrics":{"cvssMetricV31":[{"cvssData":{"baseScore":8.8,"baseSeverity":"HIGH"}}]},"configurations":[{"nodes":[{"cpeMatch":[{"criteria":"cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*","versionEndExcluding":"2.4.0"}]}]}],"references":[{"url":"https://vendor.example/advisory"}]}},
-		{"cve":{"id":"CVE-2024-0002","descriptions":[{"lang":"en","value":"second record"}]}}
+		{"cve":{"id":"CVE-2024-0002","published":"2024-01-03T00:00:00.000","lastModified":"2024-01-03T00:00:00.000","descriptions":[{"lang":"en","value":"second record"}]}}
 	]}`
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("resultsPerPage") != strconv.Itoa(nvdPageSize) {
@@ -62,8 +62,8 @@ func TestCVEManagerNVDFullSyncPersistsAndReloads(t *testing.T) {
 
 func TestCVEManagerNVDIncrementalSyncKeepsUnchangedRecords(t *testing.T) {
 	responses := []string{
-		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","descriptions":[{"lang":"en","value":"before"}]}}]}`,
-		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","lastModified":"2024-02-02T00:00:00.000","descriptions":[{"lang":"en","value":"after"}]}}]}`,
+		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","published":"2024-02-01T00:00:00.000","lastModified":"2024-02-01T00:00:00.000","descriptions":[{"lang":"en","value":"before"}]}}]}`,
+		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","published":"2024-02-01T00:00:00.000Z","lastModified":"2024-02-02T00:00:00.000+00:00","descriptions":[{"lang":"en","value":"after"}]}}]}`,
 	}
 	calls := 0
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -92,6 +92,23 @@ func TestCVEManagerNVDIncrementalSyncKeepsUnchangedRecords(t *testing.T) {
 	entry, ok := manager.Lookup("CVE-2024-1111")
 	if !ok || entry.Description != "after" || manager.Count() != 1 {
 		t.Fatalf("incremental NVD record/count = %#v/%d", entry, manager.Count())
+	}
+}
+
+func TestNormalizeNVDTimestamp(t *testing.T) {
+	for _, test := range []struct {
+		value string
+		want  string
+		ok    bool
+	}{
+		{value: "1988-10-01T04:00:00.000", want: "1988-10-01T04:00:00Z", ok: true},
+		{value: "2024-01-01T03:00:00+03:00", want: "2024-01-01T00:00:00Z", ok: true},
+		{value: "invalid", ok: false},
+	} {
+		got, ok := normalizeNVDTimestamp(test.value)
+		if got != test.want || ok != test.ok {
+			t.Errorf("normalizeNVDTimestamp(%q) = (%q, %t), want (%q, %t)", test.value, got, ok, test.want, test.ok)
+		}
 	}
 }
 

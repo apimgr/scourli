@@ -46,7 +46,7 @@ func sharedServer() *Server {
 		cfg.Scheduler.DatabaseCheck.Enabled = false
 		cfg.Scheduler.DiskCheck.Enabled = false
 		cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-		sharedServerInst = NewServer(cfg)
+		sharedServerInst = newServer(cfg, append([]string(nil), publicIPProviders...), true, false)
 	})
 	return sharedServerInst
 }

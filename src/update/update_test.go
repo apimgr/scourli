@@ -100,16 +100,19 @@ func TestStageUpdateVerifiesAndStoresRelease(t *testing.T) {
 	if strings.TrimSpace(string(gotChecksum)) != checksum {
 		t.Fatalf("staged checksum = %q, want %q", gotChecksum, checksum)
 	}
-	metadata, err := os.ReadFile(filepath.Join(updateDir, "search.json"))
+	selector, err := os.ReadFile(filepath.Join(updateDir, "search.new.version"))
 	if err != nil {
-		t.Fatalf("ReadFile(staged metadata) error = %v", err)
+		t.Fatalf("ReadFile(staged version selector) error = %v", err)
 	}
-	var stagedRelease stagedVersion
-	if err := json.Unmarshal(metadata, &stagedRelease); err != nil {
-		t.Fatalf("unmarshal staged metadata: %v", err)
+	if string(selector) != "1.1.0\n" {
+		t.Fatalf("staged version selector = %q, want %q", selector, "1.1.0\n")
 	}
-	if stagedRelease.Version != "1.1.0" || !stagedRelease.PublishedAt.Equal(published) {
-		t.Fatalf("staged metadata = %+v, want version 1.1.0 published at %s", stagedRelease, published)
+	selectorInfo, err := os.Stat(filepath.Join(updateDir, "search.new.version"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selectorInfo.Mode().Perm() != 0o600 {
+		t.Fatalf("staged selector mode = %04o, want 0600", selectorInfo.Mode().Perm())
 	}
 }
 
@@ -119,7 +122,7 @@ func TestDiscardStagedUpdateRemovesBinaryAndMetadata(t *testing.T) {
 	if err := os.MkdirAll(updateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"search.new", "search.sha256", "search.json"} {
+	for _, name := range []string{"search.new", "search.sha256", "search.new.version"} {
 		if err := os.WriteFile(filepath.Join(updateDir, name), []byte("staged"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -248,8 +251,11 @@ func TestIsValidBranch(t *testing.T) {
 
 func TestMatchesBranchIsCumulative(t *testing.T) {
 	stable := Release{TagName: "v1.2.3", Prerelease: false}
+	upperStable := Release{TagName: "V1.2.3", Prerelease: false}
+	unprefixedStable := Release{TagName: "1.2.3", Prerelease: false}
 	textRelease := Release{TagName: "release", Prerelease: false}
 	beta := Release{TagName: "20251205143022-beta", Prerelease: true}
+	semverBeta := Release{TagName: "V1.2.4-beta", Prerelease: true}
 	devel := Release{TagName: DevelTag, Prerelease: true}
 	otherPre := Release{TagName: "v2.0.0-rc1", Prerelease: true}
 
@@ -262,10 +268,13 @@ func TestMatchesBranchIsCumulative(t *testing.T) {
 		{"stable release on stable channel", stable, BranchStable, true},
 		{"stable release on beta channel", stable, BranchBeta, true},
 		{"stable release on devel channel", stable, BranchDevel, true},
+		{"uppercase stable release", upperStable, BranchStable, true},
+		{"unprefixed stable release", unprefixedStable, BranchStable, true},
 		{"non-semver release on stable channel", textRelease, BranchStable, false},
 		{"beta release on stable channel", beta, BranchStable, false},
 		{"beta release on beta channel", beta, BranchBeta, true},
 		{"beta release on devel channel", beta, BranchDevel, true},
+		{"semver beta release", semverBeta, BranchBeta, true},
 		{"devel release on stable channel", devel, BranchStable, false},
 		{"devel release on beta channel", devel, BranchBeta, false},
 		{"devel release on devel channel", devel, BranchDevel, true},
@@ -282,7 +291,7 @@ func TestMatchesBranchIsCumulative(t *testing.T) {
 }
 
 func TestIsSemverTag(t *testing.T) {
-	semver := []string{"1.0.0", "v1.0.0", "v10.20.30"}
+	semver := []string{"1.0.0", "v1.0.0", "V1.0.0", "v10.20.30"}
 	for _, tag := range semver {
 		if !isSemverTag(tag) {
 			t.Errorf("isSemverTag(%q) = false, want true", tag)
@@ -294,6 +303,40 @@ func TestIsSemverTag(t *testing.T) {
 		if isSemverTag(tag) {
 			t.Errorf("isSemverTag(%q) = true, want false", tag)
 		}
+	}
+}
+
+func TestValidChannelVersion(t *testing.T) {
+	tests := []struct {
+		version string
+		branch  string
+		want    bool
+	}{
+		{"1.2.3", BranchStable, true},
+		{"V1.2.3", BranchStable, true},
+		{"1.2.3-beta", BranchBeta, true},
+		{"20261218120000-beta", BranchDevel, true},
+		{"devel", BranchDevel, true},
+		{"1.2.3-beta", BranchStable, false},
+		{"devel", BranchBeta, false},
+		{"v01.2.3", BranchStable, false},
+	}
+	for _, tt := range tests {
+		if got := validChannelVersion(tt.version, tt.branch); got != tt.want {
+			t.Errorf("validChannelVersion(%q, %q) = %v, want %v", tt.version, tt.branch, got, tt.want)
+		}
+	}
+}
+
+func TestSelectReleaseCandidateOrdersBetaForms(t *testing.T) {
+	semverBeta := &Release{TagName: "1.9.0-beta", PublishedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	newerTimestamp := &Release{TagName: "20270101000000-beta", PublishedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}
+	if got := selectReleaseCandidate([]*Release{semverBeta, newerTimestamp}, BranchBeta); got != newerTimestamp {
+		t.Fatalf("selected %q, want cross-format later publication %q", got.TagName, newerTimestamp.TagName)
+	}
+	olderSemver := &Release{TagName: "1.8.0-beta", PublishedAt: time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)}
+	if got := selectReleaseCandidate([]*Release{semverBeta, olderSemver}, BranchBeta); got != semverBeta {
+		t.Fatalf("selected %q, want highest SemVer beta %q", got.TagName, semverBeta.TagName)
 	}
 }
 

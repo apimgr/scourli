@@ -81,6 +81,22 @@ func TestServerTimingIsAbsentOutsideDebugIncludingErrorResponses(t *testing.T) {
 	}
 }
 
+func TestServerTimingPolicyFalseSuppressesDebugHeader(t *testing.T) {
+	previousDebug := mode.IsDebugEnabled()
+	mode.SetDebugEnabled(true)
+	defer mode.SetDebugEnabled(previousDebug)
+
+	handler := ServerTimingWithPolicy(false)(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Server-Timing", "secret;dur=99")
+		writer.WriteHeader(http.StatusOK)
+	}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	if value := response.Header().Get("Server-Timing"); value != "" {
+		t.Fatalf("debug Server-Timing with policy disabled = %q, want absent", value)
+	}
+}
+
 func TestServerTimingEmitsForEmptyResponsesAndDoesNotShareRequestSpans(t *testing.T) {
 	previousDebug := mode.IsDebugEnabled()
 	mode.SetDebugEnabled(true)

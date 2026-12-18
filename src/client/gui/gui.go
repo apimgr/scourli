@@ -85,7 +85,7 @@ func showMessageDialog(ui *app.App, request dialogRequest, theme *material3.Them
 }
 
 // Launch opens the native Search client window.
-func Launch(client *api.Client, bannerLines ...string) error {
+func Launch(client *api.Client, titleLines ...string) error {
 	if client == nil {
 		return fmt.Errorf("%s", surface.Text("client.surface.api_client_missing"))
 	}
@@ -191,15 +191,15 @@ func Launch(client *api.Client, bannerLines ...string) error {
 	form := primitives.Box(fields...).Gap(8)
 	result := scrollview.New(primitives.TextFn(func() string { return status.Get() }).FontSize(fontSize(14)), scrollview.DirectionOpt(scrollview.Vertical))
 	runButton = button.New(button.TextOpt(surface.Text("client.surface.run")), button.A11yHint(surface.Text("client.surface.run_accessibility")), button.OnClick(run), button.PainterOpt(material3.ButtonPainter{Theme: theme}))
-	headerItems := make([]widget.Widget, 0, len(bannerLines)+2)
-	for index, line := range bannerLines {
+	headerItems := make([]widget.Widget, 0, len(titleLines)+2)
+	for index, line := range titleLines {
 		font := fontSize(20)
 		if index == 0 {
 			font = fontSize(28)
 		}
 		headerItems = append(headerItems, primitives.Text(line).FontSize(font).Bold())
 	}
-	if len(bannerLines) == 0 {
+	if len(titleLines) == 0 {
 		headerItems = append(headerItems, primitives.Text(surface.Text("client.surface.title")).FontSize(fontSize(28)).Bold())
 	}
 	headerItems = append(headerItems, primitives.Text(surface.Text("client.surface.instructions")).FontSize(fontSize(15)))

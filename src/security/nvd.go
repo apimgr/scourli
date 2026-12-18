@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/search/src/common/requestid"
 )
 
 const (
@@ -103,6 +103,8 @@ func (m *CVEManager) updateNVD(ctx context.Context, source CVESource) (int, erro
 		}
 	}
 	total, start := 0, 0
+	skippedTimestampCount := 0
+	firstSkippedID := ""
 	for {
 		if err := ctx.Err(); err != nil {
 			return 0, err
@@ -128,10 +130,22 @@ func (m *CVEManager) updateNVD(ctx context.Context, source CVESource) (int, erro
 		if len(response.Vulnerabilities) == 0 && start < total {
 			return 0, fmt.Errorf("NVD returned an incomplete page at offset %d", start)
 		}
+		pageValid := 0
 		for _, item := range response.Vulnerabilities {
-			if entry, ok := normalizeNVDEntry(item.CVE); ok {
-				entries[entry.ID] = entry
+			entry, ok, invalidTimestamp := normalizeNVDEntry(item.CVE)
+			if invalidTimestamp {
+				skippedTimestampCount++
+				if firstSkippedID == "" {
+					firstSkippedID = strings.ToUpper(strings.TrimSpace(item.CVE.ID))
+				}
 			}
+			if ok {
+				entries[entry.ID] = entry
+				pageValid++
+			}
+		}
+		if len(response.Vulnerabilities) > 0 && pageValid == 0 {
+			return 0, fmt.Errorf("NVD page at offset %d contained no valid records", start)
 		}
 		start += len(response.Vulnerabilities)
 		if start >= total {
@@ -140,6 +154,9 @@ func (m *CVEManager) updateNVD(ctx context.Context, source CVESource) (int, erro
 		if err := waitDuration(ctx, 6*time.Second); err != nil {
 			return 0, err
 		}
+	}
+	if skippedTimestampCount > 0 {
+		slog.Warn("skipped NVD records with invalid timestamps", "count", skippedTimestampCount, "first_cve_id", firstSkippedID)
 	}
 	cache := nvdCache{LastUpdated: now, Entries: make([]CVEEntry, 0, len(entries))}
 	for _, entry := range entries {
@@ -288,12 +305,17 @@ func (w *nvdBoundedWriter) Write(data []byte) (int, error) {
 	return n, err
 }
 
-func normalizeNVDEntry(cve nvdCVE) (CVEEntry, bool) {
+func normalizeNVDEntry(cve nvdCVE) (CVEEntry, bool, bool) {
 	id := strings.ToUpper(strings.TrimSpace(cve.ID))
 	if !validCVEID(id) {
-		return CVEEntry{}, false
+		return CVEEntry{}, false, false
 	}
-	entry := CVEEntry{ID: id, Published: cve.Published, Modified: cve.LastModified}
+	published, publishedOK := normalizeNVDTimestamp(cve.Published)
+	modified, modifiedOK := normalizeNVDTimestamp(cve.LastModified)
+	if !publishedOK || !modifiedOK {
+		return CVEEntry{}, false, true
+	}
+	entry := CVEEntry{ID: id, Published: published, Modified: modified}
 	for _, d := range cve.Descriptions {
 		if d.Lang == "en" && d.Value != "" {
 			entry.Description = d.Value
@@ -342,7 +364,22 @@ func normalizeNVDEntry(cve nvdCVE) (CVEEntry, bool) {
 			walk(node)
 		}
 	}
-	return entry, true
+	return entry, true, false
+}
+
+func normalizeNVDTimestamp(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", false
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		parsed, err = time.ParseInLocation("2006-01-02T15:04:05.999999999", value, time.UTC)
+	}
+	if err != nil {
+		return "", false
+	}
+	return parsed.UTC().Format(time.RFC3339Nano), true
 }
 
 func readNVDCache(path string) (nvdCache, error) {

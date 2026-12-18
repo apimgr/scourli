@@ -171,11 +171,14 @@ func safeStartupBasePath(value string) (string, bool) {
 func resolveStartupHost(domain, systemHostname, hostEnv string, addresses []net.Addr, development bool) string {
 	if strings.TrimSpace(domain) != "" {
 		primary := strings.TrimSpace(strings.Split(domain, ",")[0])
+		if normalized, valid := config.NormalizeDomainEntry(primary); valid {
+			primary = normalized
+		}
 		if host, ok := validStartupHostname(primary, development); ok {
 			return host
 		}
 		if _, loaded := invalidDomainWarnings.LoadOrStore(primary, struct{}{}); !loaded {
-			slog.Warn("invalid DOMAIN hostname; continuing URL detection", "domain", primary)
+			slog.Warn("invalid DOMAIN hostname; continuing URL detection")
 		}
 	}
 	for _, candidate := range []string{systemHostname, hostEnv} {
