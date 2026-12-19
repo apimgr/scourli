@@ -187,10 +187,8 @@ var TUISymbolsASCII = SymbolSet{
 }
 
 // GetTUISymbols selects the Unicode or ASCII symbol set for the environment.
-// Per AI.md PART 32: fall back to ASCII when the terminal cannot render
-// Unicode or when emoji/rich output is disabled.
 func GetTUISymbols(env display.DisplayEnv) SymbolSet {
-	if !env.IsTerminal || !display.IsEmojiOutputEnabled() {
+	if !env.SupportsUnicode() {
 		return TUISymbolsASCII
 	}
 	return TUISymbols

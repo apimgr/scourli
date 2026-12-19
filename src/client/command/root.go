@@ -405,7 +405,7 @@ func runTUI() error {
 		return fmt.Errorf("%s: %w", localizedCLIText("failed to initialize client"), err)
 	}
 	lines := clientTitleLines()
-	return tui.RunTUIApp(apiClient, clicfg.GetString("tui.theme"), debugMode, lines...)
+	return tui.RunTUIApp(apiClient, clicfg.GetString("tui.theme"), clicfg.GetBool("tui.unicode"), debugMode, lines...)
 }
 
 func clientTitleLines() []string {

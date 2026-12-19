@@ -133,6 +133,10 @@ type DisplayEnv struct {
 	// Terminal state
 	// stdout is a TTY
 	IsTerminal bool
+	// UnicodeEnabled is the user's tui.unicode preference.
+	UnicodeEnabled bool
+	// UTF8Encoding reports whether the platform output encoding supports UTF-8.
+	UTF8Encoding bool
 	// Terminal columns (0 if no terminal)
 	Cols int
 	// Terminal rows (0 if no terminal)
@@ -162,6 +166,7 @@ func DetectDisplayEnv() DisplayEnv {
 
 	// Terminal detection
 	env.IsTerminal = isTerminalFunc(int(os.Stdout.Fd()))
+	env.UTF8Encoding = platformSupportsUTF8()
 	if env.IsTerminal {
 		cols, rows, err := getSizeFunc(int(os.Stdout.Fd()))
 		if err == nil {
@@ -180,6 +185,11 @@ func DetectDisplayEnv() DisplayEnv {
 	env.detectPlatformDisplay()
 
 	return env
+}
+
+// SupportsUnicode reports whether the configured TUI can safely render Unicode symbols.
+func (e DisplayEnv) SupportsUnicode() bool {
+	return e.UnicodeEnabled && e.IsTerminal && os.Getenv("TERM") != "dumb" && e.UTF8Encoding
 }
 
 // DetectDisplayMode determines the appropriate display mode based on environment.

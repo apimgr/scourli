@@ -60,6 +60,35 @@ func TestEnvFields(t *testing.T) {
 	_ = env.IsTmux
 }
 
+func TestPlatformSupportsUTF8UsesFirstNonemptyUnixLocale(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses the console output code page")
+	}
+
+	tests := []struct {
+		name    string
+		lcAll   string
+		lcCtype string
+		lang    string
+		want    bool
+	}{
+		{name: "LC_ALL wins even when it is not UTF-8", lcAll: "C", lcCtype: "en_US.UTF-8", lang: "en_US.UTF-8"},
+		{name: "LC_CTYPE UTF8 marker", lcCtype: "en_US.utf8", lang: "C", want: true},
+		{name: "LANG UTF-8 marker", lang: "en_US.UTF-8", want: true},
+		{name: "missing encoding", lang: "C"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("LC_ALL", test.lcAll)
+			t.Setenv("LC_CTYPE", test.lcCtype)
+			t.Setenv("LANG", test.lang)
+			if got := platformSupportsUTF8(); got != test.want {
+				t.Fatalf("platformSupportsUTF8() = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 // Tests for DisplayMode.String()
 
 func TestModeString(t *testing.T) {

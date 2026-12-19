@@ -111,12 +111,18 @@ type commandResultMsg struct {
 func Views() []surface.Command { return surface.Commands() }
 
 func initialModel(client *api.Client, debug bool, titleLines ...string) model {
+	return initialModelWithUnicode(client, debug, true, titleLines...)
+}
+
+func initialModelWithUnicode(client *api.Client, debug, unicodeEnabled bool, titleLines ...string) model {
 	ti := textinput.New()
 	ti.Placeholder = surface.Text("client.surface.enter_value")
 	ti.Focus()
 	ti.SetWidth(50)
 
 	mode := terminal.GetSize().Mode
+	displayEnv := display.DetectDisplayEnv()
+	displayEnv.UnicodeEnabled = unicodeEnabled
 	return model{
 		client:       client,
 		titleLines:   append([]string(nil), titleLines...),
@@ -126,7 +132,7 @@ func initialModel(client *api.Client, debug bool, titleLines ...string) model {
 		debug:        debug,
 		sizeMode:     mode,
 		layout:       GetLayoutConfig(mode),
-		symbols:      GetTUISymbols(display.DetectDisplayEnv()),
+		symbols:      GetTUISymbols(displayEnv),
 		inputFocused: false,
 	}
 }
@@ -751,11 +757,11 @@ func (m model) renderBannerHeader() string {
 // RunTUIApp starts the TUI application.
 // themeName selects the active TUITheme (dark, light, or system - see SetTUITheme).
 // debug enables verbose window-resize/diagnostic logging per AI.md PART 32.
-func RunTUIApp(client *api.Client, themeName string, debug bool, titleLines ...string) error {
+func RunTUIApp(client *api.Client, themeName string, unicodeEnabled, debug bool, titleLines ...string) error {
 	SetTUITheme(themeName)
 	refreshStyles()
 
-	p := tea.NewProgram(initialModel(client, debug, titleLines...))
+	p := tea.NewProgram(initialModelWithUnicode(client, debug, unicodeEnabled, titleLines...))
 	_, err := p.Run()
 	return err
 }

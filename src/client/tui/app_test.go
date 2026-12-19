@@ -12,6 +12,7 @@ import (
 
 	"github.com/apimgr/search/src/client/api"
 	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/search/src/common/display"
 	"github.com/apimgr/search/src/common/terminal"
 	"github.com/apimgr/search/src/common/theme"
 )
@@ -89,6 +90,33 @@ func TestGetSpacingForModeMatchesResponsiveScale(t *testing.T) {
 	for _, test := range tests {
 		if got := GetSpacingForMode(test.mode); got != test.want {
 			t.Errorf("GetSpacingForMode(%s) = %d, want %d", test.mode, got, test.want)
+		}
+	}
+}
+
+func TestGetTUISymbolsUsesConfiguredTerminalCapabilities(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("NO_COLOR", "")
+
+	capable := display.DisplayEnv{IsTerminal: true, UnicodeEnabled: true, UTF8Encoding: true}
+	if got := GetTUISymbols(capable); got.Success != TUISymbols.Success {
+		t.Fatalf("GetTUISymbols(Unicode-capable terminal) = %q, want %q", got.Success, TUISymbols.Success)
+	}
+
+	t.Setenv("NO_COLOR", "1")
+	if got := GetTUISymbols(capable); got.Success != TUISymbols.Success {
+		t.Fatalf("GetTUISymbols(NO_COLOR) = %q, want Unicode symbol %q", got.Success, TUISymbols.Success)
+	}
+
+	t.Setenv("TERM", "dumb")
+	for name, env := range map[string]display.DisplayEnv{
+		"dumb terminal":       capable,
+		"disabled preference": {IsTerminal: true, UnicodeEnabled: false, UTF8Encoding: true},
+		"redirected stdout":   {UnicodeEnabled: true, UTF8Encoding: true},
+		"unknown encoding":    {IsTerminal: true, UnicodeEnabled: true},
+	} {
+		if got := GetTUISymbols(env); got.Success != TUISymbolsASCII.Success {
+			t.Errorf("GetTUISymbols(%s) = %q, want ASCII symbol %q", name, got.Success, TUISymbolsASCII.Success)
 		}
 	}
 }

@@ -6,6 +6,7 @@ package display
 import (
 	"os"
 	"runtime"
+	"strings"
 )
 
 var getGOOSFunc = func() string { return runtime.GOOS }
@@ -18,6 +19,18 @@ func (e *DisplayEnv) detectPlatformDisplay() {
 	default:
 		e.detectUnixDisplay()
 	}
+}
+
+func platformSupportsUTF8() bool {
+	for _, name := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		locale := os.Getenv(name)
+		if locale == "" {
+			continue
+		}
+		locale = strings.ToUpper(locale)
+		return strings.Contains(locale, "UTF-8") || strings.Contains(locale, "UTF8")
+	}
+	return false
 }
 
 // detectUnixDisplay detects display on Linux/BSD systems

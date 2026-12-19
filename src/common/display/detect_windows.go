@@ -6,6 +6,8 @@ package display
 import (
 	"os"
 	"strings"
+
+	"golang.org/x/sys/windows"
 )
 
 // detectPlatformDisplay detects display availability on Windows
@@ -28,6 +30,11 @@ func (e *DisplayEnv) detectPlatformDisplay() {
 	// Windows always has a display in interactive sessions
 	e.HasDisplay = true
 	e.DisplayType = DisplayTypeWindows
+}
+
+func platformSupportsUTF8() bool {
+	codePage, err := windows.GetConsoleOutputCP()
+	return err == nil && codePage == 65001
 }
 
 // isWindowsService attempts to detect if running as a Windows Service
