@@ -182,6 +182,10 @@ runner rejects more than 28,000 connections per source address, a ramp above
 the existing `/server/healthz` path. It does not change server or per-IP
 limits.
 
+The container entrypoint raises the server process's soft `nofile` limit to
+its inherited hard ceiling before the server starts. It does not change that
+hard ceiling or any host limit; the report records both server-process limits.
+
 The report captures the shared host CPU count, total and available memory,
 kernel connection settings from the host network namespace, and the generator
 network namespace settings. It also captures each process's RSS, open
