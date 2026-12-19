@@ -318,6 +318,14 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		// Try with dot
 		if mime, ok := extToMIME["."+term]; ok {
 			term = mime
+		} else {
+			// The descriptions are the handler's bundled common names.
+			for mime, info := range mimeDB {
+				if strings.EqualFold(info.Description, term) {
+					term = mime
+					break
+				}
+			}
 		}
 	}
 

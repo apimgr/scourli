@@ -466,6 +466,7 @@ func TestMIMEHandler(t *testing.T) {
 		{"png"},
 		{"mp4"},
 		{"application/json"},
+		{"PDF document"},
 	}
 
 	for _, tt := range tests {
@@ -479,6 +480,9 @@ func TestMIMEHandler(t *testing.T) {
 			}
 			if answer.Content == "" {
 				t.Error("Answer content is empty")
+			}
+			if tt.input == "PDF document" && answer.Title != "application/pdf" {
+				t.Errorf("common-name lookup title = %q, want application/pdf", answer.Title)
 			}
 		})
 	}
