@@ -1,7 +1,6 @@
 package httputil
 
 import (
-	"context"
 	"mime"
 	"net"
 	"net/http"
@@ -10,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/apimgr/search/src/config"
 	"golang.org/x/net/publicsuffix"
@@ -275,25 +273,11 @@ func acceptsExplicitMediaType(accept, mediaType string) bool {
 // additionalTrustedProxies holds extra IPs/CIDRs beyond always-trusted private ranges.
 // Set once at startup via SetAdditionalTrustedProxies.
 var (
-	additionalTrustedProxies    []*net.IPNet
-	additionalTrustedProxyNames []string
-	listenTrustedProxies        []*net.IPNet
-	clientIPHeader              = "auto"
-	additionalTrustedProxiesMu  sync.RWMutex
-	trustedProxyDNSMu           sync.Mutex
-	trustedProxyDNSCache        = map[string]trustedProxyDNSResult{}
-	trustedProxyLookupIP        = func(ctx context.Context, host string) ([]net.IP, error) {
-		return net.DefaultResolver.LookupIP(ctx, "ip", host)
-	}
-	trustedProxyNow = time.Now
+	additionalTrustedProxies   []*net.IPNet
+	listenTrustedProxies       []*net.IPNet
+	clientIPHeader             = "auto"
+	additionalTrustedProxiesMu sync.RWMutex
 )
-
-type trustedProxyDNSResult struct {
-	nets    []*net.IPNet
-	updated time.Time
-}
-
-const trustedProxyDNSRefresh = 5 * time.Minute
 
 // alwaysTrustedCIDRs lists private and loopback ranges that are always trusted.
 // Per AI.md PART 12: loopback, RFC1918, fc00::/7, link-local always trusted.
@@ -327,7 +311,7 @@ var alwaysTrustedCIDRs = func() []*net.IPNet {
 }()
 
 // SetAdditionalTrustedProxies configures extra IPs/CIDRs beyond always-trusted private ranges.
-// Call once at startup with server.trusted_proxies.additional from config.
+// Call once at startup with proxy.trusted from config.
 // Plain IPs are auto-expanded to /32 (IPv4) or /128 (IPv6).
 func SetAdditionalTrustedProxies(additional []string) {
 	setTrustedProxySettings(additional, "auto", "")
@@ -341,7 +325,6 @@ func SetTrustedProxySettings(additional []string, header, listenAddress string) 
 
 func setTrustedProxySettings(additional []string, header, listenAddress string) {
 	parsed := make([]*net.IPNet, 0, len(additional))
-	names := make([]string, 0, len(additional))
 	for _, s := range additional {
 		s = strings.TrimSpace(s)
 		if s == "" {
@@ -356,10 +339,6 @@ func setTrustedProxySettings(additional []string, header, listenAddress string) 
 		// Try as plain IP, expand to /32 (IPv4) or /128 (IPv6)
 		ip := net.ParseIP(s)
 		if ip == nil {
-			if strings.ContainsAny(s, "/:@[] \t\r\n") {
-				continue
-			}
-			names = append(names, strings.TrimSuffix(strings.ToLower(s), "."))
 			continue
 		}
 		cidr := s + "/32"
@@ -380,11 +359,9 @@ func setTrustedProxySettings(additional []string, header, listenAddress string) 
 	}
 	additionalTrustedProxiesMu.Lock()
 	additionalTrustedProxies = parsed
-	additionalTrustedProxyNames = names
 	listenTrustedProxies = listenNetworks
 	clientIPHeader = strings.ToLower(strings.TrimSpace(header))
 	additionalTrustedProxiesMu.Unlock()
-	refreshTrustedProxyNames(names)
 }
 
 func validClientIPHeader(header string) bool {
@@ -450,14 +427,11 @@ func isTrustedProxy(remoteAddr string) bool {
 			return true
 		}
 	}
-	additionalTrustedProxiesMu.RLock()
-	names := append([]string(nil), additionalTrustedProxyNames...)
-	additionalTrustedProxiesMu.RUnlock()
-	return trustedProxyNameMatches(ip, names)
+	return false
 }
 
 // IsTrustedProxyWithAdditional reports whether an address is in an always-
-// trusted network or a configured IP, CIDR, or DNS-name proxy entry.
+// trusted network or a configured IP or CIDR proxy entry.
 func IsTrustedProxyWithAdditional(ipAddress string, additional []string) bool {
 	address, ok := normalizeClientAddress(ipAddress)
 	if !ok {
@@ -477,7 +451,6 @@ func IsTrustedProxyWithAdditional(ipAddress string, additional []string) bool {
 			return true
 		}
 	}
-	var names []string
 	for _, entry := range additional {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
@@ -495,59 +468,8 @@ func IsTrustedProxyWithAdditional(ipAddress string, additional []string) bool {
 			}
 			continue
 		}
-		if !strings.ContainsAny(entry, "/:@[] \t\r\n") {
-			names = append(names, strings.TrimSuffix(strings.ToLower(entry), "."))
-		}
-	}
-	return trustedProxyNameMatches(ip, names)
-}
-
-func trustedProxyNameMatches(ip net.IP, names []string) bool {
-	for _, name := range names {
-		for _, network := range resolveTrustedProxyName(name) {
-			if network.Contains(ip) {
-				return true
-			}
-		}
 	}
 	return false
-}
-
-func resolveTrustedProxyName(name string) []*net.IPNet {
-	trustedProxyDNSMu.Lock()
-	entry, exists := trustedProxyDNSCache[name]
-	if exists && trustedProxyNow().Sub(entry.updated) < trustedProxyDNSRefresh {
-		trustedProxyDNSMu.Unlock()
-		return entry.nets
-	}
-	trustedProxyDNSMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	addresses, err := trustedProxyLookupIP(ctx, name)
-	var networks []*net.IPNet
-	if err == nil {
-		for _, ip := range addresses {
-			bits := 128
-			if ip.To4() != nil {
-				bits = 32
-			}
-			mask := net.CIDRMask(bits, bits)
-			networks = append(networks, &net.IPNet{IP: ip, Mask: mask})
-		}
-	}
-	trustedProxyDNSMu.Lock()
-	trustedProxyDNSCache[name] = trustedProxyDNSResult{nets: networks, updated: trustedProxyNow()}
-	trustedProxyDNSMu.Unlock()
-	if err != nil {
-		return nil
-	}
-	return networks
-}
-
-func refreshTrustedProxyNames(names []string) {
-	for _, name := range names {
-		_ = resolveTrustedProxyName(name)
-	}
 }
 
 // GetClientIP extracts the canonical client IP using configured proxy trust.

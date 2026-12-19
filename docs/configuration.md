@@ -123,13 +123,14 @@ permissions cannot be fixed is ignored. Read-only files with restrictive
 permissions are used with one warning. Drop-in symlinks are followed only
 when their targets remain inside `server.d/`.
 
-`proxy.additional` accepts IP addresses, CIDR ranges, and DNS names for
-upstream proxies. `proxy.client_ip_header` defaults
+`proxy.trusted` accepts individual IP addresses and CIDR ranges for upstream
+proxies. DNS names and malformed entries are ignored with a configuration
+warning; resolve hostnames outside the server and configure their IP addresses
+or CIDR ranges. `proxy.ip_header` defaults
 to `auto`, which selects the first present header in this order:
 `X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`, `True-Client-IP`,
 `X-Real-IP`, and `X-Client-IP`. It may instead pin one of those header names;
-only the pinned header is then read. DNS names are resolved during startup and
-refreshed after five minutes. Forwarded headers are honored only when the
+only the pinned header is then read. Forwarded headers are honored only when the
 immediate TCP peer matches one of these trusted proxies, an always-trusted
 private network, or the configured listen address's `/24` (IPv4) or `/64`
 (IPv6). Supported URL headers include

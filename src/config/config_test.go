@@ -2222,6 +2222,26 @@ func TestTrustedProxyClientIPHeaderValidation(t *testing.T) {
 	t.Fatal("invalid client IP header did not produce a configuration warning")
 }
 
+func TestTrustedProxyAdditionalAcceptsOnlyIPsAndCIDRs(t *testing.T) {
+	cfg := &ServerConfig{Server: ServerSettings{TrustedProxies: TrustedProxiesConfig{
+		Additional: []string{"203.0.113.7", "proxy.example.test", "198.51.100.0/24", "not-an-ip"},
+	}}}
+	warnings := cfg.ValidateAndApplyDefaults()
+	got := cfg.Server.TrustedProxies.Additional
+	if len(got) != 2 || got[0] != "203.0.113.7" || got[1] != "198.51.100.0/24" {
+		t.Fatalf("trusted proxy entries = %v, want [203.0.113.7 198.51.100.0/24]", got)
+	}
+	warned := make(map[string]bool)
+	for _, warning := range warnings {
+		warned[warning.Field] = true
+	}
+	for _, field := range []string{"proxy.trusted[1]", "proxy.trusted[3]"} {
+		if !warned[field] {
+			t.Errorf("invalid entry warning missing field %q", field)
+		}
+	}
+}
+
 func TestGeoIPUnknownAndTorBehaviorsDefaultAllow(t *testing.T) {
 	cfg := &ServerConfig{Server: ServerSettings{GeoIP: GeoIPConfig{UnknownBehavior: "invalid", TorBehavior: "deny"}}}
 	warnings := cfg.ValidateAndApplyDefaults()

@@ -740,7 +740,7 @@ func (c *ServerConfig) StartWatcher(ctx context.Context) error {
 // TrustedProxiesConfig holds the trusted proxy configuration.
 // Built-in and listen-address subnets are trusted; additional lists add proxies.
 type TrustedProxiesConfig struct {
-	// Additional IPs, CIDRs, or DNS names to trust beyond built-in ranges.
+	// Additional IPs or CIDRs to trust beyond built-in ranges.
 	// Format: IPv4/CIDR, IPv6/CIDR, or plain IP (auto-expands to /32 or /128).
 	Additional []string `yaml:"additional"`
 	// ClientIPHeader is auto or one supported proxy header name.
@@ -6776,6 +6776,21 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 	} else {
 		c.Server.PIDFile = pidFileValue
 	}
+	additionalTrustedProxies := make([]string, 0, len(c.Server.TrustedProxies.Additional))
+	for index, entry := range c.Server.TrustedProxies.Additional {
+		entry = strings.TrimSpace(entry)
+		if net.ParseIP(entry) == nil {
+			if _, _, err := net.ParseCIDR(entry); err != nil {
+				warnings = append(warnings, ValidationWarning{
+					Field:   fmt.Sprintf("proxy.trusted[%d]", index),
+					Message: "Invalid trusted proxy entry; expected an IP address or CIDR, skipping",
+				})
+				continue
+			}
+		}
+		additionalTrustedProxies = append(additionalTrustedProxies, entry)
+	}
+	c.Server.TrustedProxies.Additional = additionalTrustedProxies
 	clientIPHeader := strings.ToLower(strings.TrimSpace(c.Server.TrustedProxies.ClientIPHeader))
 	if clientIPHeader == "" {
 		clientIPHeader = "auto"
