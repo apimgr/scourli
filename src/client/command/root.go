@@ -937,28 +937,36 @@ func versionLessThan(a, b string) bool {
 	switch kindA {
 	case "stable":
 		return semver.Compare(normalizeSemver(a), normalizeSemver(b)) < 0
-	case "beta":
-		return a < b
+	case "beta-semver":
+		baseA := normalizeSemver(strings.TrimSuffix(a, "-beta"))
+		baseB := normalizeSemver(strings.TrimSuffix(b, "-beta"))
+		return semver.Compare(baseA, baseB) < 0
+	case "beta-timestamp":
+		return a[:14] < b[:14]
 	default:
 		return a != b
 	}
 }
 
 func normalizeSemver(value string) string {
-	if !strings.HasPrefix(value, "v") {
-		return "v" + value
-	}
-	return value
+	value = strings.TrimPrefix(strings.TrimPrefix(value, "v"), "V")
+	return "v" + value
 }
 
 func versionKind(value string) string {
-	if semver.IsValid(normalizeSemver(value)) {
-		return "stable"
-	}
 	if len(value) == 19 && strings.HasSuffix(value, "-beta") {
 		if _, err := time.Parse("20060102150405", value[:14]); err == nil {
-			return "beta"
+			return "beta-timestamp"
 		}
+	}
+	if strings.HasSuffix(value, "-beta") {
+		base := normalizeSemver(strings.TrimSuffix(value, "-beta"))
+		if semver.IsValid(base) && semver.Prerelease(base) == "" && semver.Build(base) == "" {
+			return "beta-semver"
+		}
+	}
+	if normalized := normalizeSemver(value); semver.IsValid(normalized) && semver.Prerelease(normalized) == "" {
+		return "stable"
 	}
 	if len(value) == 7 {
 		for _, character := range value {
