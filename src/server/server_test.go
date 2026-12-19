@@ -5198,7 +5198,7 @@ func TestAlertEngineOptionsNilRegistry(t *testing.T) {
 	}
 }
 
-func TestSafeAlertURLKeepsPrivateOriginsAndFallsBackToPath(t *testing.T) {
+func TestSafeAlertURLKeepsPrivateOriginsAndUsesStaticFQDNFallback(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	const path = "/alerts/token.rss"
 
@@ -5207,14 +5207,15 @@ func TestSafeAlertURLKeepsPrivateOriginsAndFallsBackToPath(t *testing.T) {
 		t.Errorf("safeAlertURL(private origin) = %q, want private LAN URL", got)
 	}
 
+	t.Setenv("DOMAIN", "fallback.example.com")
 	unresolvedOrigin := httptest.NewRequest(http.MethodGet, "http://0.0.0.0:64580/", nil)
-	if got := safeAlertURL(unresolvedOrigin, path); got != path {
-		t.Errorf("safeAlertURL(unresolved origin) = %q, want %q", got, path)
+	if got, want := safeAlertURL(unresolvedOrigin, path), "http://fallback.example.com"+path; got != want {
+		t.Errorf("safeAlertURL(unresolved origin) = %q, want static fallback %q", got, want)
 	}
 
 	localHostname := httptest.NewRequest(http.MethodGet, "http://service.localhost:64580/", nil)
-	if got := safeAlertURL(localHostname, path); got != path {
-		t.Errorf("safeAlertURL(local hostname) = %q, want %q", got, path)
+	if got, want := safeAlertURL(localHostname, path), "http://fallback.example.com"+path; got != want {
+		t.Errorf("safeAlertURL(local hostname) = %q, want static fallback %q", got, want)
 	}
 }
 
@@ -5792,16 +5793,18 @@ func TestHandleOpenSearchCustomName(t *testing.T) {
 	}
 }
 
-func TestHandleOpenSearchOmitsURLsWithoutResolvedOrigin(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+func TestHandleOpenSearchUsesStaticFQDNFallback(t *testing.T) {
+	t.Setenv("DOMAIN", "fallback.example.com")
 	cfg := &config.ServerConfig{}
 	s := &Server{config: cfg, i18nManager: i18n.NewManager("en", []string{"en"})}
 	request := httptest.NewRequest(http.MethodGet, "/opensearch.xml", nil)
 	request.Host = "localhost:8080"
 	response := httptest.NewRecorder()
 	s.handleOpenSearch(response, request)
-	if strings.Contains(response.Body.String(), "<Url") || strings.Contains(response.Body.String(), "localhost") {
-		t.Errorf("OpenSearch response emitted URLs without a resolved origin: %s", response.Body.String())
+	if !strings.Contains(response.Body.String(), "http://fallback.example.com/search?q={searchTerms}") ||
+		!strings.Contains(response.Body.String(), "http://fallback.example.com/api/v1/autocomplete?q={searchTerms}") ||
+		strings.Contains(response.Body.String(), "localhost") {
+		t.Errorf("OpenSearch response did not use the static FQDN fallback: %s", response.Body.String())
 	}
 }
 

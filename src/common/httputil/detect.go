@@ -757,6 +757,11 @@ func parseForwardedProto(fwd string) string {
 // Per AI.md PART 12: X-Forwarded headers only honored from trusted proxies.
 // Priority: X-Forwarded-Host → X-Real-Host → X-Original-Host → Host header
 func GetHostFromRequest(r *http.Request) string {
+	return GetHostFromRequestFor(r, config.ProjectName, learningDevelopmentMode())
+}
+
+// GetHostFromRequestFor resolves a request host using the configured project identity.
+func GetHostFromRequestFor(r *http.Request, projectName string, devMode bool) string {
 	if overlay, ok := OverlayURLFromRequest(r); ok {
 		return overlay.Host
 	}
@@ -774,12 +779,7 @@ func GetHostFromRequest(r *http.Request) string {
 	if host, port, ok := parseRequestHost(r.Host); ok && (requestHostAllowed(host, domains) || learnedHostAllowed(host, domains)) {
 		return formatRequestHost(host, port)
 	}
-	if domain := config.GetDomain(); domain != "" {
-		if host, port, ok := parseRequestHost(domain); ok && (net.ParseIP(host) != nil || config.IsValidHost(host, learningDevelopmentMode(), config.ProjectName)) {
-			return formatRequestHost(host, port)
-		}
-	}
-	return ""
+	return GetFQDN(projectName, devMode)
 }
 
 func firstHeaderValue(values []string) string {

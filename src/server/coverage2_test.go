@@ -315,16 +315,18 @@ func TestHandleLlmsTxt(t *testing.T) {
 	}
 }
 
-func TestHandleLlmsTxtOmitsAbsoluteURLsWithoutResolvedOrigin(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+func TestHandleLlmsTxtUsesStaticFQDNFallback(t *testing.T) {
+	t.Setenv("DOMAIN", "llms.example.com")
 	s := newTestServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/llms.txt", nil)
 	request.Host = "localhost"
 	response := httptest.NewRecorder()
 	s.handleLlmsTxt(response, request)
 	body := response.Body.String()
-	if strings.Contains(body, "Base URL:") || strings.Contains(body, "MCP: http") || strings.Contains(body, "security@localhost") {
-		t.Errorf("llms.txt emitted an absolute URL from an unresolved host: %s", body)
+	if !strings.Contains(body, "Base URL: http://llms.example.com/api/v1") ||
+		!strings.Contains(body, "MCP: http://llms.example.com/mcp") ||
+		strings.Contains(body, "localhost") {
+		t.Errorf("llms.txt did not use the static FQDN fallback: %s", body)
 	}
 	if strings.Contains(body, "Source:") {
 		t.Error("llms.txt emitted an undocumented hardcoded source URL")

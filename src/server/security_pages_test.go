@@ -63,8 +63,8 @@ func TestSecurityOverviewPageOmitsAbsoluteLinksWithoutResolvedOrigin(t *testing.
 	}
 }
 
-func TestSecurityTxtOmitsCanonicalWithoutResolvedOrigin(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+func TestSecurityTxtUsesStaticFQDNFallback(t *testing.T) {
+	t.Setenv("DOMAIN", "security.example.com")
 	s := newTestServer(t)
 	s.config.Server.Pages.Contact.Enabled = true
 	s.config.Web.Security.PublishPGPKey = false
@@ -72,8 +72,8 @@ func TestSecurityTxtOmitsCanonicalWithoutResolvedOrigin(t *testing.T) {
 	request.Host = "localhost"
 	response := httptest.NewRecorder()
 	s.handleSecurityTxtEnhanced(response, request)
-	if strings.Contains(response.Body.String(), "Canonical:") || strings.Contains(response.Body.String(), "localhost") {
-		t.Errorf("security.txt emitted an absolute URL from an unresolved host: %s", response.Body.String())
+	if !strings.Contains(response.Body.String(), "Canonical: http://security.example.com/.well-known/security.txt") || strings.Contains(response.Body.String(), "localhost") {
+		t.Errorf("security.txt did not use the static FQDN fallback: %s", response.Body.String())
 	}
 }
 

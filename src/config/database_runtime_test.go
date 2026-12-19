@@ -12,6 +12,9 @@ func TestDatabaseRuntimeConfig(t *testing.T) {
 		if got.Driver != "sqlite" || got.DataDir != "/var/lib/search/db" || got.DSN != "/var/lib/search/db/server.db" {
 			t.Fatalf("DatabaseRuntimeConfig(default) = %#v", got)
 		}
+		if got.MaxOpen != 25 || got.MaxIdle != 5 {
+			t.Fatalf("DatabaseRuntimeConfig(default pool) = (%d, %d), want (25, 5)", got.MaxOpen, got.MaxIdle)
+		}
 		if got.MirrorPath != "/var/lib/search/db/cache.db" || got.MirrorSyncInterval.String() != "30s" || got.MirrorMaxAge.String() != "1h0m0s" {
 			t.Fatalf("DatabaseRuntimeConfig(default mirror) = %#v", got)
 		}

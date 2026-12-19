@@ -24,6 +24,7 @@ import (
 	"github.com/go-acme/lego/v4/providers/dns/rfc2136"
 	"github.com/go-acme/lego/v4/providers/dns/route53"
 
+	commonhttputil "github.com/apimgr/search/src/common/httputil"
 	"github.com/apimgr/search/src/config"
 	appdata "github.com/apimgr/search/src/data"
 	"golang.org/x/crypto/argon2"
@@ -32,19 +33,10 @@ import (
 
 var legoDNSProviderCatalog = appdata.DNSProviderCatalog
 
-var discoveredPublicIPs = struct {
-	sync.RWMutex
-	ipv4 string
-	ipv6 string
-}{}
-
 // SetDiscoveredPublicIPs shares the server's refreshed public addresses with
 // certificate and DNS provider resolution.
 func SetDiscoveredPublicIPs(ipv4, ipv6 string) {
-	discoveredPublicIPs.Lock()
-	discoveredPublicIPs.ipv4 = ipv4
-	discoveredPublicIPs.ipv6 = ipv6
-	discoveredPublicIPs.Unlock()
+	commonhttputil.SetDiscoveredPublicIPs(ipv4, ipv6)
 }
 
 type legoProviderDefinition struct {
@@ -614,92 +606,24 @@ var devOnlyTLDs = map[string]bool{
 	"private":     true,
 }
 
-// GetHostFromRequest resolves the host from an HTTP request
-// Per AI.md PART 21: use this for request-time host resolution (preferred)
+// GetHostFromRequest resolves a request host using the shared trusted-peer rules.
 func GetHostFromRequest(r *http.Request, projectName string, devMode bool) string {
-	// 1. Reverse proxy headers (highest priority - we prefer to be behind a proxy)
-	for _, header := range []string{"X-Forwarded-Host", "X-Real-Host", "X-Original-Host"} {
-		if host := r.Header.Get(header); host != "" {
-			// Strip port if present (we handle port separately)
-			if h, _, err := net.SplitHostPort(host); err == nil {
-				return h
-			}
-			return host
-		}
+	host := commonhttputil.GetHostFromRequestFor(r, projectName, devMode)
+	if parsedHost, _, err := net.SplitHostPort(host); err == nil {
+		return parsedHost
 	}
-
-	// 2. Fall back to static resolution
-	return GetFQDN(projectName, devMode)
+	return host
 }
 
 // GetFQDN resolves the Fully Qualified Domain Name
 // Per AI.md PART 21: use this when no request context available (startup, background tasks)
 // Returns first domain from DOMAIN env var (comma-separated list supported)
 func GetFQDN(projectName string, devMode bool) string {
-	// 1. DOMAIN env var (explicit user override, comma-separated)
-	if domain := os.Getenv("DOMAIN"); domain != "" {
-		for _, candidate := range config.GetAllDomains() {
-			if IsOverlayAddress(candidate) {
-				continue
-			}
-			if hostname, ok := validResolvedHostname(candidate, devMode, projectName); ok {
-				return hostname
-			}
-		}
-	}
-
-	// 2. os.Hostname() - cross-platform (Linux, macOS, Windows, BSD)
-	if hostname, err := os.Hostname(); err == nil {
-		if resolved, ok := validResolvedHostname(hostname, devMode, projectName); ok {
-			return resolved
-		}
-	}
-
-	// 3. $HOSTNAME env var (skip loopback)
-	if hostname := os.Getenv("HOSTNAME"); hostname != "" {
-		if resolved, ok := validResolvedHostname(hostname, devMode, projectName); ok {
-			return resolved
-		}
-	}
-
-	// 4. Global IPv6 (preferred for modern networks)
-	if ipv6 := getGlobalIPv6(); ipv6 != "" {
-		return ipv6
-	}
-
-	// 5. Global IPv4 from local NICs (works on bare metal with a public IP)
-	if ipv4 := getGlobalIPv4(); ipv4 != "" {
-		return ipv4
-	}
-
-	return ""
+	return commonhttputil.GetFQDN(projectName, devMode)
 }
 
-func validResolvedHostname(value string, development bool, projectName string) (string, bool) {
-	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
-	if host == "" || host == "localhost" || net.ParseIP(host) != nil ||
-		strings.HasSuffix(host, ".onion") || strings.HasSuffix(host, ".i2p") || strings.HasSuffix(host, ".exit") ||
-		!validDNSLabels(host) || !config.IsValidHost(host, development, projectName) {
-		return "", false
-	}
-	return host, true
-}
-
-func validDNSLabels(host string) bool {
-	if len(host) > 253 {
-		return false
-	}
-	for _, label := range strings.Split(host, ".") {
-		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return false
-		}
-		for _, character := range label {
-			if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '-' {
-				return false
-			}
-		}
-	}
-	return true
+func validResolvedHostname(value string, devMode bool, projectName string) (string, bool) {
+	return commonhttputil.ValidResolvedHostname(value, devMode, projectName)
 }
 
 // isLoopback checks if a hostname is loopback
@@ -738,71 +662,18 @@ func IsDevTLD(host, projectName string) bool {
 	return false
 }
 
-// overlayTLDs are overlay-network suffixes. AI.md PART 15 forbids issuing or
-// self-signing any certificate for these — the overlay layer already provides
-// end-to-end encryption and Let's Encrypt does not support them.
-var overlayTLDs = []string{".onion", ".i2p", ".exit"}
-
 // IsOverlayAddress reports whether host is a Tor or I2P overlay address.
 // Overlay hosts are always served over plain HTTP and never get a certificate.
 func IsOverlayAddress(host string) bool {
-	lower := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
-	for _, tld := range overlayTLDs {
-		if strings.HasSuffix(lower, tld) {
-			return true
-		}
-	}
-	return false
+	return commonhttputil.IsOverlayAddress(host)
 }
 
-// getGlobalIPv6 returns first public IPv6 address
-// Excludes: loopback (::1), link-local (fe80::/10), unique local (fc00::/7)
 func getGlobalIPv6() string {
-	discoveredPublicIPs.RLock()
-	cached := discoveredPublicIPs.ipv6
-	discoveredPublicIPs.RUnlock()
-	if cached != "" {
-		return cached
-	}
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return ""
-	}
-	for _, addr := range addrs {
-		if ipnet, ok := addr.(*net.IPNet); ok {
-			ip := ipnet.IP
-			// Must be IPv6 (not IPv4), globally routable, and not private
-			if ip.To4() == nil && ip.IsGlobalUnicast() && !ip.IsPrivate() {
-				return ip.String()
-			}
-		}
-	}
-	return ""
+	return commonhttputil.GetGlobalIPv6()
 }
 
-// getGlobalIPv4 returns first public IPv4 address
-// Excludes: loopback (127.0.0.0/8), private (10/8, 172.16/12, 192.168/16), link-local (169.254/16)
 func getGlobalIPv4() string {
-	discoveredPublicIPs.RLock()
-	cached := discoveredPublicIPs.ipv4
-	discoveredPublicIPs.RUnlock()
-	if cached != "" {
-		return cached
-	}
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return ""
-	}
-	for _, addr := range addrs {
-		if ipnet, ok := addr.(*net.IPNet); ok {
-			ip := ipnet.IP
-			// Must be IPv4, globally routable, and not private
-			if ip4 := ip.To4(); ip4 != nil && ip.IsGlobalUnicast() && !ip.IsPrivate() {
-				return ip4.String()
-			}
-		}
-	}
-	return ""
+	return commonhttputil.GetGlobalIPv4()
 }
 
 // GetAllDomains returns all domains from DOMAIN env var

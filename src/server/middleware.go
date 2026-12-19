@@ -1415,8 +1415,10 @@ func (c *CSRFMiddleware) validateToken(r *http.Request) (bool, string) {
 
 func csrfOriginMatchesRequest(r *http.Request) bool {
 	resolvedOrigin, absolute := httputil.BuildAbsoluteURL(r, "/")
-	if !absolute {
-		resolvedOrigin = loopbackRequestOrigin(r)
+	if loopbackOrigin := loopbackRequestOrigin(r); loopbackOrigin != "" {
+		resolvedOrigin = loopbackOrigin
+	} else if !absolute {
+		resolvedOrigin = ""
 	}
 	wantURL, err := url.Parse(resolvedOrigin)
 	if err != nil || wantURL.Scheme == "" || wantURL.Host == "" {

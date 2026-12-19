@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,6 +139,74 @@ func TestQueryObserverUsesBoundedOperationAndTableLabels(t *testing.T) {
 		if got.operation != expected.operation || got.table != expected.table || (got.err != nil) != expected.failed {
 			t.Errorf("observation %d = (%q, %q, %v), want (%q, %q, failed=%t)", i, got.operation, got.table, got.err, expected.operation, expected.table, expected.failed)
 		}
+	}
+}
+
+func TestWriteCallbackFailureLeavesConnectionUsable(t *testing.T) {
+	db := newInMemoryDB(t)
+	if _, err := db.Exec(context.Background(), `CREATE TABLE write_recovery (value INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	wantErr := errors.New("callback failed")
+	if err := db.Write(context.Background(), func(Tx) error { return wantErr }); !errors.Is(err, wantErr) {
+		t.Fatalf("Write() error = %v, want %v", err, wantErr)
+	}
+	if err := db.Write(context.Background(), func(tx Tx) error {
+		_, err := tx.Exec(`INSERT INTO write_recovery (value) VALUES (1)`)
+		return err
+	}); err != nil {
+		t.Fatalf("Write() after callback failure: %v", err)
+	}
+}
+
+func TestWriteCommitFailureLeavesConnectionUsable(t *testing.T) {
+	db := newInMemoryDB(t)
+	if _, err := db.Exec(context.Background(), `CREATE TABLE write_recovery (value INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	err := db.Write(ctx, func(tx Tx) error {
+		if _, err := tx.Exec(`INSERT INTO write_recovery (value) VALUES (1)`); err != nil {
+			return err
+		}
+		cancel()
+		return nil
+	})
+	if err == nil {
+		t.Fatal("Write() error = nil, want commit failure after context cancellation")
+	}
+	if err := db.Write(context.Background(), func(tx Tx) error {
+		_, err := tx.Exec(`INSERT INTO write_recovery (value) VALUES (2)`)
+		return err
+	}); err != nil {
+		t.Fatalf("Write() after commit failure: %v", err)
+	}
+}
+
+func TestSQLiteFileURLAndAbsolutePathOpenSameDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.db")
+	urlDB, err := NewDB(&DatabaseConfig{Driver: "sqlite", DSN: "file://" + path})
+	if err != nil {
+		t.Fatalf("NewDB(file URL): %v", err)
+	}
+	t.Cleanup(func() { _ = urlDB.Close() })
+	if _, err := urlDB.Exec(context.Background(), `CREATE TABLE path_probe (value INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := urlDB.Exec(context.Background(), `INSERT INTO path_probe (value) VALUES (42)`); err != nil {
+		t.Fatal(err)
+	}
+	pathDB, err := NewDB(&DatabaseConfig{Driver: "sqlite", DSN: path})
+	if err != nil {
+		t.Fatalf("NewDB(absolute path): %v", err)
+	}
+	t.Cleanup(func() { _ = pathDB.Close() })
+	var got int
+	if err := pathDB.QueryRow(context.Background(), `SELECT value FROM path_probe`).Scan(&got); err != nil {
+		t.Fatalf("read through absolute path: %v", err)
+	}
+	if got != 42 {
+		t.Fatalf("value through absolute path = %d, want 42", got)
 	}
 }
 
@@ -352,8 +421,8 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.DataDir == "" {
 		t.Error("DataDir must not be empty")
 	}
-	if cfg.MaxOpen <= 0 {
-		t.Errorf("MaxOpen = %d, want > 0", cfg.MaxOpen)
+	if cfg.MaxOpen != 25 {
+		t.Errorf("MaxOpen = %d, want 25", cfg.MaxOpen)
 	}
 	if cfg.MaxIdle <= 0 {
 		t.Errorf("MaxIdle = %d, want > 0", cfg.MaxIdle)

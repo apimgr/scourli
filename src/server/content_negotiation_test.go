@@ -234,13 +234,18 @@ func TestMCPRootAliasSkipsFrontendContentNegotiation(t *testing.T) {
 
 func TestOperationalAPIAliasesMatchCanonicalResponses(t *testing.T) {
 	server := newTestServer(t)
+	const lokiToken = "loki-alias-parity-token"
+	server.config.Server.Metrics.Auth.Tokens.Loki = lokiToken
 	handler := server.Handler()
 	csrfResponse := httptest.NewRecorder()
 	csrfRequest := contentNegotiationRequest(http.MethodGet, "/", nil)
 	csrfToken := server.getCSRFToken(csrfResponse, csrfRequest)
 	csrfCookies := csrfResponse.Result().Cookies()
-	request := func(method, path, body, contentType string) *httptest.ResponseRecorder {
+	request := func(method, path, body, contentType, bearerToken string) *httptest.ResponseRecorder {
 		req := contentNegotiationRequest(method, path, strings.NewReader(body))
+		if bearerToken != "" {
+			req.Header.Set("Authorization", "Bearer "+bearerToken)
+		}
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
 		}
@@ -262,20 +267,22 @@ func TestOperationalAPIAliasesMatchCanonicalResponses(t *testing.T) {
 		method      string
 		body        string
 		contentType string
+		bearerToken string
 	}{
 		{name: "swagger", canonical: "/api/v1/server/swagger", alias: "/api/swagger", method: http.MethodGet},
 		{name: "healthz", canonical: "/api/v1/server/healthz", alias: "/api/healthz", method: http.MethodGet},
 		{name: "metrics", canonical: "/api/v1/server/metrics", alias: "/api/metrics", method: http.MethodGet},
 		{name: "metrics-prometheus", canonical: "/api/v1/server/metrics/prometheus", alias: "/api/metrics/prometheus", method: http.MethodGet},
 		{name: "metrics-grafana", canonical: "/api/v1/server/metrics/grafana", alias: "/api/metrics/grafana", method: http.MethodGet},
+		{name: "metrics-loki", canonical: "/api/v1/server/metrics/loki", alias: "/api/metrics/loki", method: http.MethodGet, bearerToken: lokiToken},
 		{name: "graphql-post", canonical: "/api/v1/server/graphql", alias: "/api/graphql", method: http.MethodPost, body: `{"query":"{ __typename }"}`},
 		{name: "graphql-form-post", canonical: "/api/v1/server/graphql", alias: "/api/graphql", method: http.MethodPost, body: "query=%7B+__typename+%7D", contentType: "application/x-www-form-urlencoded"},
 		{name: "graphql-get", canonical: "/api/v1/server/graphql?query=%7B__typename%7D", alias: "/api/graphql?query=%7B__typename%7D", method: http.MethodGet},
 		{name: "graphql-get-usage", canonical: "/api/v1/server/graphql", alias: "/api/graphql", method: http.MethodGet},
 	} {
 		t.Run(pair.name, func(t *testing.T) {
-			canonical := request(pair.method, pair.canonical, pair.body, pair.contentType)
-			alias := request(pair.method, pair.alias, pair.body, pair.contentType)
+			canonical := request(pair.method, pair.canonical, pair.body, pair.contentType, pair.bearerToken)
+			alias := request(pair.method, pair.alias, pair.body, pair.contentType, pair.bearerToken)
 			if alias.Code != canonical.Code {
 				t.Fatalf("alias status = %d, canonical status = %d", alias.Code, canonical.Code)
 			}
@@ -291,8 +298,8 @@ func TestOperationalAPIAliasesMatchCanonicalResponses(t *testing.T) {
 	}
 
 	for _, aliasPath := range []string{"/api/mcp", "/mcp"} {
-		canonical := request(http.MethodPost, "/api/v1/server/mcp", `{}`, "application/json")
-		alias := request(http.MethodPost, aliasPath, `{}`, "application/json")
+		canonical := request(http.MethodPost, "/api/v1/server/mcp", `{}`, "application/json", "")
+		alias := request(http.MethodPost, aliasPath, `{}`, "application/json", "")
 		if alias.Code != canonical.Code || !reflect.DeepEqual(withoutRequestID(t, alias.Body.String()), withoutRequestID(t, canonical.Body.String())) {
 			t.Errorf("MCP alias %s response differs from canonical response after removing per-request IDs", aliasPath)
 		}

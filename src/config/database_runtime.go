@@ -24,6 +24,12 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 	}
 	dataDir := defaultDir
 	pool := settings.Pool
+	if pool.MaxOpen == 0 {
+		pool.MaxOpen = 25
+	}
+	if pool.MaxIdle == 0 {
+		pool.MaxIdle = 5
+	}
 	mirrorPath := strings.TrimSpace(settings.Cache.Path)
 	if mirrorPath == "" {
 		mirrorPath = filepath.Join(defaultDir, "cache.db")

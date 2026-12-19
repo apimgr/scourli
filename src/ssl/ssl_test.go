@@ -907,6 +907,28 @@ func TestManagerInitDNS01InvalidProvider(t *testing.T) {
 	}
 }
 
+func TestConfiguredDNSProviderRevalidatesChangedCredentials(t *testing.T) {
+	encryptionKey := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	ciphertext, err := security.EncryptAESGCM(encryptionKey, []byte("fixture-token"))
+	if err != nil {
+		t.Fatalf("encrypt provider credential fixture: %v", err)
+	}
+	cfg := &config.SSLConfig{}
+	cfg.LetsEncrypt.DNSProvider = "cloudflare"
+	cfg.LetsEncrypt.DNSCredentials = map[string]string{
+		"CF_DNS_API_TOKEN": "enc:v1:" + ciphertext,
+	}
+	manager := &Manager{config: cfg, encryptionKey: encryptionKey}
+	if _, err := manager.configuredDNSProvider(); err != nil {
+		t.Fatalf("initial DNS provider validation failed: %v", err)
+	}
+
+	cfg.LetsEncrypt.DNSCredentials["CF_DNS_API_TOKEN"] = "enc:v1:invalid"
+	if _, err := manager.configuredDNSProvider(); err == nil {
+		t.Fatal("changed invalid DNS credentials passed revalidation")
+	}
+}
+
 func TestStartHTTPSRedirect(t *testing.T) {
 	// Start redirect server on random port
 	server := StartHTTPSRedirect(":0", 443)
@@ -1710,56 +1732,70 @@ func TestGetHostFromRequest(t *testing.T) {
 		name        string
 		headers     map[string]string
 		projectName string
+		remoteAddr  string
 		wantHost    string
 	}{
 		{
 			name:        "X-Forwarded-Host header",
 			headers:     map[string]string{"X-Forwarded-Host": "proxy.example.com"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "proxy.example.com",
 		},
 		{
 			name:        "X-Forwarded-Host with port",
 			headers:     map[string]string{"X-Forwarded-Host": "proxy.example.com:8080"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "proxy.example.com",
 		},
 		{
 			name:        "X-Real-Host header",
 			headers:     map[string]string{"X-Real-Host": "real.example.com"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "real.example.com",
 		},
 		{
 			name:        "X-Real-Host with port",
 			headers:     map[string]string{"X-Real-Host": "real.example.com:443"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "real.example.com",
 		},
 		{
 			name:        "X-Original-Host header",
 			headers:     map[string]string{"X-Original-Host": "original.example.com"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "original.example.com",
 		},
 		{
 			name:        "X-Original-Host with port",
 			headers:     map[string]string{"X-Original-Host": "original.example.com:9000"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "original.example.com",
 		},
 		{
 			name:        "Header priority - X-Forwarded-Host first",
 			headers:     map[string]string{"X-Forwarded-Host": "forwarded.com", "X-Real-Host": "real.com"},
 			projectName: "test",
+			remoteAddr:  "127.0.0.1:1234",
 			wantHost:    "forwarded.com",
 		},
 		{
-			name:        "No proxy headers - falls back to GetFQDN",
+			name:        "untrusted forwarding header is ignored",
+			headers:     map[string]string{"X-Forwarded-Host": "attacker.example.net"},
+			projectName: "test",
+			remoteAddr:  "198.51.100.9:1234",
+			wantHost:    "fallback.com",
+		},
+		{
+			name:        "No proxy headers falls back to GetFQDN",
 			headers:     map[string]string{},
 			projectName: "test",
-			// Will be determined by GetFQDN
-			wantHost: "",
+			wantHost:    "fallback.com",
 		},
 	}
 
@@ -1769,25 +1805,16 @@ func TestGetHostFromRequest(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/", nil)
+			req := httptest.NewRequest("GET", "http://placeholder/", nil)
+			req.RemoteAddr = tt.remoteAddr
 			for k, v := range tt.headers {
 				req.Header.Set(k, v)
 			}
 
-			if tt.wantHost != "" {
-				// Set a fallback
-				os.Setenv("DOMAIN", "fallback.com")
-				got := GetHostFromRequest(req, tt.projectName, false)
-				if got != tt.wantHost {
-					t.Errorf("GetHostFromRequest() = %q, want %q", got, tt.wantHost)
-				}
-			} else {
-				// No expected host - just make sure it returns something
-				os.Setenv("DOMAIN", "fallback.com")
-				got := GetHostFromRequest(req, tt.projectName, false)
-				if got == "" {
-					t.Error("GetHostFromRequest() returned empty string")
-				}
+			os.Setenv("DOMAIN", "fallback.com")
+			got := GetHostFromRequest(req, tt.projectName, false)
+			if got != tt.wantHost {
+				t.Errorf("GetHostFromRequest() = %q, want %q", got, tt.wantHost)
 			}
 		})
 	}

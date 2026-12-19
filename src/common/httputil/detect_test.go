@@ -409,16 +409,17 @@ func TestProxyURLHeadersRejectMalformedValues(t *testing.T) {
 func TestGetHostFromRequest(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	tests := []struct {
-		name          string
-		forwardedHost string
-		requestHost   string
-		want          string
+		name               string
+		forwardedHost      string
+		requestHost        string
+		want               string
+		wantStaticFallback bool
 	}{
-		{"X-Forwarded-Host single", "example.com", "", "example.com"},
-		{"X-Forwarded-Host multiple takes first", "example.com, proxy.internal", "", "example.com"},
-		{"X-Forwarded-Host with port", "example.com:8443", "", "example.com:8443"},
-		{"rejects loopback host", "", "localhost:8080", ""},
-		{"no headers no host", "", "", ""},
+		{"X-Forwarded-Host single", "example.com", "", "example.com", false},
+		{"X-Forwarded-Host multiple takes first", "example.com, proxy.internal", "", "example.com", false},
+		{"X-Forwarded-Host with port", "example.com:8443", "", "example.com:8443", false},
+		{name: "rejects loopback host", requestHost: "localhost:8080", wantStaticFallback: true},
+		{name: "no headers no host", wantStaticFallback: true},
 	}
 
 	for _, tt := range tests {
@@ -432,10 +433,29 @@ func TestGetHostFromRequest(t *testing.T) {
 			// httptest.NewRequest sets r.Host from the URL; override it explicitly
 			req.Host = tt.requestHost
 			got := GetHostFromRequest(req)
-			if got != tt.want {
-				t.Errorf("GetHostFromRequest() = %q, want %q", got, tt.want)
+			want := tt.want
+			if tt.wantStaticFallback {
+				want = GetFQDN(config.ProjectName, learningDevelopmentMode())
+			}
+			if got != want {
+				t.Errorf("GetHostFromRequest() = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestGetHostFromRequestFallsBackToStaticFQDN(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	originalHostname := fqdnOSHostname
+	fqdnOSHostname = func() (string, error) { return "static.example.com", nil }
+	t.Cleanup(func() { fqdnOSHostname = originalHostname })
+
+	request := httptest.NewRequest(http.MethodGet, "http://placeholder/", nil)
+	request.RemoteAddr = "198.51.100.9:1234"
+	request.Host = "localhost"
+	request.Header.Set("X-Forwarded-Host", "attacker.example.net")
+	if got, want := GetHostFromRequest(request), "static.example.com"; got != want {
+		t.Fatalf("GetHostFromRequest() = %q, want static FQDN %q", got, want)
 	}
 }
 

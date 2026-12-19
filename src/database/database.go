@@ -938,7 +938,7 @@ func DefaultDatabaseConfig() *DatabaseConfig {
 	return &DatabaseConfig{
 		Driver:   "sqlite",
 		DataDir:  "/data/db/sqlite",
-		MaxOpen:  10,
+		MaxOpen:  25,
 		MaxIdle:  5,
 		Lifetime: 300,
 		IdleTime: 60,
