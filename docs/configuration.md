@@ -412,6 +412,12 @@ For DNS-01, set `dns_provider` to any provider supported by lego and put its
 flat environment-variable-to-string credential map in `dns_credentials`.
 Credential values are encrypted at rest in `secrets.yml`.
 
+Search validates the provider credentials when the TLS manager starts and
+reconstructs the provider immediately before each DNS-01 issuance. A startup
+validation error is logged without preventing an existing valid certificate
+from loading. If credentials are missing, cannot be decrypted, or become
+invalid, issuance fails closed and does not switch to another ACME challenge.
+
 TLS stays off by default. A certificate lookup runs only when HTTPS is active:
 `ssl.enabled: true`, a single listener on port `443`, or the HTTPS listener in
 the dual-port `server.port` form. Selecting port `443` or a dual-port value
