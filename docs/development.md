@@ -166,8 +166,10 @@ tests/e2e.sh         # browser end-to-end, on demand
 
 ### Manual connection-capacity and soak acceptance
 
-The connection-capacity check and 24-hour soak are explicit manual runs; they
-are never part of `make test`. `tests/performance` opens real HTTP/1.1
+The connection-capacity check and its 2-minute steady-load soak are one
+explicit manual acceptance run. The separate 24-hour long soak runs only when
+the user explicitly requests it. Neither run is part of `make test`.
+`tests/performance` opens real HTTP/1.1
 connections to the existing `/server/healthz` endpoint, asks for JSON, and
 requires a successful health response on every connection. It also measures
 the p99 at 1% of the selected target, caps connection creation at 5,000 per
@@ -235,10 +237,12 @@ The generator accepts the following run-specific flags: `-connections`,
 `-baseline`, `-ramp-per-second`, `-hold`, `-baseline-hold`, `-warmup`,
 `-request-interval`, `-idle-timeout`, `-server-pid`, `-url`, `-source-ips`,
 `-host-kernel-settings`, and `-report`. Point the kernel-settings flag at the
-sidecar created in the run directory. The 500,000-connection run uses 500,000
-connections, a 5,000 connection baseline, a 30-minute hold, a 3-minute
-warm-up, and the default
-5,000-per-second ramp. The separate 24-hour soak uses 50,000 connections, a
+sidecar created in the run directory. The 500,000-connection acceptance uses
+500,000 connections, a 5,000 connection baseline, a 3-minute hold by default
+(the allowed range is 2–3 minutes), an 18-second warm-up (the first 10% of the
+default hold), and the default 5,000-per-second ramp. It is followed by the
+required 2-minute steady-load soak at 10% of the connection target by default.
+The separate 24-hour long soak, only when explicitly requested, uses 50,000 connections, a
 500 connection baseline, a 24-hour hold, a 2-hour-24-minute warm-up, and the
 same capped ramp. With a 120-second idle timeout, set the request interval to
 30 seconds; its 15–45 second jitter stays below half the idle timeout.
