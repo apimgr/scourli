@@ -1684,14 +1684,28 @@ func serverDatabaseIdentity(manager *database.DatabaseManager) (string, string) 
 		return "unknown", "unknown"
 	}
 	databaseHandle := manager.ServerDB()
-	databaseType := databaseHandle.Driver()
-	if databaseType != "sqlite" && databaseType != "libsql" {
-		return "unknown", "unknown"
-	}
+	databaseType := healthDatabaseType(databaseHandle.Driver())
 	if databaseHandle.IsRemote() {
 		return databaseType, "remote"
 	}
 	return databaseType, "local"
+}
+
+func healthDatabaseType(driver string) string {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "sqlite", "sqlite2", "sqlite3":
+		return "sqlite"
+	case "libsql", "turso":
+		return "libsql"
+	case "pgx", "postgres", "pgsql", "postgresql":
+		return "postgres"
+	case "mysql", "mariadb":
+		return "mysql"
+	case "sqlserver", "mssql":
+		return "mssql"
+	default:
+		return "unknown"
+	}
 }
 
 func (s *Server) refreshHealthResponseSnapshot() {

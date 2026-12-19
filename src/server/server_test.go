@@ -864,6 +864,24 @@ func TestHealthResponseSerializesRegisteredChecksAndStatsInOrder(t *testing.T) {
 	}
 }
 
+func TestHealthDatabaseTypeUsesPublicEngineFamilies(t *testing.T) {
+	tests := map[string]string{
+		"sqlite": "sqlite", "sqlite2": "sqlite", "sqlite3": "sqlite",
+		"libsql": "libsql", "turso": "libsql",
+		"pgx": "postgres", "postgres": "postgres", "pgsql": "postgres", "postgresql": "postgres",
+		"mysql": "mysql", "mariadb": "mysql",
+		"sqlserver": "mssql", "mssql": "mssql",
+		"unknown-driver": "unknown",
+	}
+	for driver, want := range tests {
+		t.Run(driver, func(t *testing.T) {
+			if got := healthDatabaseType(driver); got != want {
+				t.Errorf("healthDatabaseType(%q) = %q, want %q", driver, got, want)
+			}
+		})
+	}
+}
+
 func TestSanitizedHealthResponseRetainsRegisteredChecksAndStats(t *testing.T) {
 	response := HealthResponse{
 		Checks: ChecksInfo{Extra: []health.Check{{Key: "engine_duckduckgo", Status: "ok"}}},

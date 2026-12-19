@@ -302,6 +302,54 @@ func init() {
 	}
 }
 
+type mimeLookupDetails struct {
+	CommonSoftware []string
+	RelatedTypes []string
+}
+
+var mimeLookupDetailsByType = map[string]mimeLookupDetails{
+	"application/json": {CommonSoftware: []string{"Web browsers", "APIs", "text editors"}, RelatedTypes: []string{"application/ld+json", "application/manifest+json"}},
+	"application/xml": {CommonSoftware: []string{"XML editors", "Web services"}, RelatedTypes: []string{"text/xml", "application/soap+xml"}},
+	"application/pdf": {CommonSoftware: []string{"Adobe Acrobat", "web browsers"}},
+	"application/zip": {CommonSoftware: []string{"Archive utilities"}, RelatedTypes: []string{"application/gzip", "application/x-tar", "application/x-7z-compressed", "application/x-rar-compressed"}},
+	"application/gzip": {CommonSoftware: []string{"GNU gzip", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/x-tar"}},
+	"application/x-tar": {CommonSoftware: []string{"GNU tar", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/gzip"}},
+	"application/x-rar-compressed": {CommonSoftware: []string{"RAR archive utilities"}, RelatedTypes: []string{"application/zip", "application/x-7z-compressed"}},
+	"application/x-7z-compressed": {CommonSoftware: []string{"7-Zip"}, RelatedTypes: []string{"application/zip", "application/x-rar-compressed"}},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {CommonSoftware: []string{"Microsoft Word", "LibreOffice Writer"}, RelatedTypes: []string{"application/msword"}},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {CommonSoftware: []string{"Microsoft Excel", "LibreOffice Calc"}, RelatedTypes: []string{"application/vnd.ms-excel"}},
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {CommonSoftware: []string{"Microsoft PowerPoint", "LibreOffice Impress"}, RelatedTypes: []string{"application/vnd.ms-powerpoint"}},
+	"image/jpeg": {RelatedTypes: []string{"image/png", "image/webp", "image/avif"}},
+	"image/png": {RelatedTypes: []string{"image/jpeg", "image/webp", "image/avif", "image/gif"}},
+	"image/gif": {RelatedTypes: []string{"image/png", "image/webp"}},
+	"image/webp": {RelatedTypes: []string{"image/jpeg", "image/png", "image/avif"}},
+	"image/svg+xml": {CommonSoftware: []string{"Web browsers", "vector graphics editors"}, RelatedTypes: []string{"image/png", "image/webp"}},
+	"image/avif": {RelatedTypes: []string{"image/jpeg", "image/png", "image/webp"}},
+	"audio/mpeg": {RelatedTypes: []string{"audio/aac", "audio/ogg", "audio/flac"}},
+	"audio/ogg": {RelatedTypes: []string{"audio/mpeg", "audio/webm", "audio/flac"}},
+	"audio/wav": {RelatedTypes: []string{"audio/mpeg", "audio/flac"}},
+	"audio/webm": {RelatedTypes: []string{"audio/ogg", "audio/mpeg"}},
+	"video/mp4": {RelatedTypes: []string{"video/webm", "video/quicktime", "video/x-matroska"}},
+	"video/webm": {RelatedTypes: []string{"video/mp4", "video/ogg"}},
+	"video/ogg": {RelatedTypes: []string{"video/mp4", "video/webm"}},
+}
+
+func mimeCompressible(mimeType string) bool {
+	if strings.HasPrefix(mimeType, "text/") {
+		return true
+	}
+	switch mimeType {
+	case "application/json", "application/xml", "application/javascript", "application/ld+json", "application/manifest+json", "application/soap+xml", "image/svg+xml":
+		return true
+	default:
+		return false
+	}
+}
+
+func mimeIANARegistrationStatus(string) string {
+	return "unknown"
+}
+
 func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answer, error) {
 	lang := LangFromContext(ctx)
 	term = strings.TrimSpace(strings.ToLower(term))
@@ -347,6 +395,10 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		"category":    info.Category,
 		"description": info.Description,
 		"binary":      info.Binary,
+		"compressible": mimeCompressible(info.Type),
+		"iana_registration_status": mimeIANARegistrationStatus(info.Type),
+		"common_software": mimeLookupDetailsByType[info.Type].CommonSoftware,
+		"related_types": mimeLookupDetailsByType[info.Type].RelatedTypes,
 	}
 
 	return &Answer{
@@ -354,14 +406,14 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		Term:        term,
 		Title:       info.Type,
 		Description: info.Description,
-		Content:     formatMIMEContent(info.Type, info.Extensions, info.Category, info.Description, info.Binary),
+		Content:     formatMIMEContent(info.Type, info.Extensions, info.Category, info.Description, info.Binary, mimeCompressible(info.Type), mimeIANARegistrationStatus(info.Type), mimeLookupDetailsByType[info.Type]),
 		Source:      "MIME Database",
 		SourceURL:   "https://www.iana.org/assignments/media-types/",
 		Data:        data,
 	}, nil
 }
 
-func formatMIMEContent(mimeType string, extensions []string, category, description string, binary bool) string {
+func formatMIMEContent(mimeType string, extensions []string, category, description string, binary, compressible bool, registrationStatus string, details mimeLookupDetails) string {
 	var html strings.Builder
 	html.WriteString("<div class=\"mime-content\">")
 	fmt.Fprintf(&html, "<h1>%s</h1>", escapeHTML(mimeType))
@@ -378,6 +430,23 @@ func formatMIMEContent(mimeType string, extensions []string, category, descripti
 		binaryStr = "Yes"
 	}
 	fmt.Fprintf(&html, "<tr><td>Binary</td><td>%s</td></tr>", binaryStr)
+
+	compressibleText := "No"
+	if compressible {
+		compressibleText = "Yes"
+	}
+	fmt.Fprintf(&html, "<tr><td>Compressible</td><td>%s</td></tr>", compressibleText)
+	fmt.Fprintf(&html, "<tr><td>IANA registration</td><td>%s</td></tr>", escapeHTML(registrationStatus))
+	software := "Not listed in the bundled reference data"
+	if len(details.CommonSoftware) > 0 {
+		software = strings.Join(details.CommonSoftware, ", ")
+	}
+	fmt.Fprintf(&html, "<tr><td>Common software</td><td>%s</td></tr>", escapeHTML(software))
+	relatedTypes := "Not listed in the bundled reference data"
+	if len(details.RelatedTypes) > 0 {
+		relatedTypes = strings.Join(details.RelatedTypes, ", ")
+	}
+	fmt.Fprintf(&html, "<tr><td>Related MIME types</td><td>%s</td></tr>", escapeHTML(relatedTypes))
 
 	html.WriteString("</tbody></table>")
 	html.WriteString("</div>")
@@ -472,6 +541,23 @@ var licenseDB = map[string]struct {
 		true, true},
 }
 
+var licenseUseCases = map[string]string{
+	"MIT":       "Permissive projects that can meet the requirement to retain the copyright and license notice.",
+	"Apache-2.0": "Permissive projects that want an express patent grant and can meet its notice and attribution requirements.",
+	"GPL-3.0":   "Projects that require distributed covered derivatives to remain under GPL-3.0 terms.",
+	"GPL-2.0":   "Projects that require distributed covered derivatives to remain under GPL-2.0 terms.",
+	"LGPL-3.0":  "Libraries that use LGPL terms for the library while permitting proprietary applications to link under the license conditions.",
+	"BSD-3-Clause": "Permissive projects that want a short notice requirement and a restriction on using contributor names for endorsement.",
+	"BSD-2-Clause": "Permissive projects that want a short copyright and license notice requirement.",
+	"ISC":       "Permissive projects that want a concise notice and warranty disclaimer.",
+	"MPL-2.0":   "Projects that want file-level copyleft while allowing larger works to contain files under other terms.",
+	"Unlicense": "Projects that want to dedicate software to the public domain where that dedication is recognized.",
+	"CC0-1.0":   "Creative works and data that an author wants to dedicate to the public domain; it is not designed as a software license.",
+	"AGPL-3.0":  "Network-facing software projects that want covered users interacting remotely to receive source under AGPL-3.0 terms.",
+}
+
+const licenseCompatibilityGuidance = "Compatibility depends on the exact license terms and how the works are combined. This lookup is general information, not a compatibility determination; review the specific integration and obligations."
+
 func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*Answer, error) {
 	lang := LangFromContext(ctx)
 	term = strings.TrimSpace(strings.ToLower(term))
@@ -514,6 +600,9 @@ func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 		"limitations": info.Limitations,
 		"osi":         info.OSI,
 		"copyleft":    info.Copyleft,
+		"use_cases":   licenseUseCases[info.SPDX],
+		"compatibility_guidance": licenseCompatibilityGuidance,
+		"license_text": fullLicenseText(info.SPDX),
 	}
 
 	return &Answer{
@@ -521,7 +610,7 @@ func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 		Term:        term,
 		Title:       info.Name,
 		Description: fmt.Sprintf("SPDX: %s", info.SPDX),
-		Content:     formatLicenseContent(info, fullLicenseText(info.SPDX)),
+		Content:     formatLicenseContent(info, fullLicenseText(info.SPDX), licenseUseCases[info.SPDX]),
 		Source:      "SPDX License List",
 		SourceURL:   fmt.Sprintf("https://spdx.org/licenses/%s.html", info.SPDX),
 		Data:        data,
@@ -536,7 +625,7 @@ func formatLicenseContent(info struct {
 	Limitations []string
 	OSI         bool
 	Copyleft    bool
-}, licenseText string) string {
+}, licenseText, useCase string) string {
 	var html strings.Builder
 	html.WriteString("<div class=\"license-content\">")
 	fmt.Fprintf(&html, "<h1>%s</h1>", escapeHTML(info.Name))
@@ -579,6 +668,10 @@ func formatLicenseContent(info struct {
 		html.WriteString("</ul>")
 	}
 
+	html.WriteString("<h2>Use cases</h2>")
+	fmt.Fprintf(&html, "<p>%s</p>", escapeHTML(useCase))
+	html.WriteString("<h2>Compatibility with other licenses</h2>")
+	fmt.Fprintf(&html, "<p>%s</p>", escapeHTML(licenseCompatibilityGuidance))
 	if licenseText != "" {
 		html.WriteString("<h2>Full License Text</h2>")
 		fmt.Fprintf(&html, "<pre><code>%s</code></pre>", escapeHTML(licenseText))

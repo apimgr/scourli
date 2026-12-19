@@ -115,6 +115,7 @@ func (h *SlangHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 
 	// Build HTML content
 	htmlContent := h.formatSlangHTML(term, topDefs, lang)
+	relatedTerms := relatedSlangTerms(term, topDefs)
 
 	// Prepare data for JSON response
 	definitions := make([]map[string]interface{}, len(topDefs))
@@ -142,8 +143,49 @@ func (h *SlangHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 			"word":             topDefs[0].Word,
 			"definition_count": len(data.List),
 			"definitions":      definitions,
+			"related_terms":    relatedTerms,
 		},
 	}, nil
+}
+
+func relatedSlangTerms(term string, defs []urbanDictionaryEntry) []string {
+	seen := make(map[string]struct{})
+	terms := make([]string, 0)
+	primaryTerms := map[string]struct{}{strings.ToLower(strings.TrimSpace(term)): {}}
+	if len(defs) > 0 {
+		primaryTerms[strings.ToLower(strings.TrimSpace(defs[0].Word))] = struct{}{}
+	}
+
+	for _, def := range defs {
+		for _, text := range []string{def.Definition, def.Example} {
+			for start := 0; start < len(text); {
+				open := strings.IndexByte(text[start:], '[')
+				if open < 0 {
+					break
+				}
+				start += open + 1
+				close := strings.IndexByte(text[start:], ']')
+				if close < 0 {
+					break
+				}
+				related := strings.TrimSpace(text[start : start+close])
+				start += close + 1
+				normalized := strings.ToLower(related)
+				if related == "" {
+					continue
+				}
+				if _, ok := primaryTerms[normalized]; ok {
+					continue
+				}
+				if _, ok := seen[normalized]; ok {
+					continue
+				}
+				seen[normalized] = struct{}{}
+				terms = append(terms, related)
+			}
+		}
+	}
+	return terms
 }
 
 // formatSlangHTML formats slang definitions as HTML
@@ -193,6 +235,14 @@ func (h *SlangHandler) formatSlangHTML(term string, defs []urbanDictionaryEntry,
 		html.WriteString("</div>")
 
 		html.WriteString("</div>")
+	}
+
+	if relatedTerms := relatedSlangTerms(term, defs); len(relatedTerms) > 0 {
+		html.WriteString("<h2>Related slang terms</h2><ul class=\"related-terms\">")
+		for _, related := range relatedTerms {
+			fmt.Fprintf(&html, "<li><a href=\"/search?q=slang:%s\">%s</a></li>", url.QueryEscape(related), escapeHTML(related))
+		}
+		html.WriteString("</ul>")
 	}
 
 	html.WriteString("</div>")
