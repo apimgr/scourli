@@ -2273,6 +2273,27 @@ func TestGeoIPUnknownAndTorBehaviorsDefaultAllow(t *testing.T) {
 	}
 }
 
+func TestGeoIPContentRestrictionsRemainEmptyWithoutEligibleResources(t *testing.T) {
+	cfg := DefaultServerConfig()
+	if cfg.Server.GeoIP.ContentRestrictions == nil || len(cfg.Server.GeoIP.ContentRestrictions) != 0 {
+		t.Fatalf("default content restrictions = %#v, want an initialized empty map", cfg.Server.GeoIP.ContentRestrictions)
+	}
+
+	cfg.Server.GeoIP.ContentRestrictions = map[string][]string{
+		"US": {"article:123"},
+	}
+	warnings := cfg.ValidateAndApplyDefaults()
+	if len(cfg.Server.GeoIP.ContentRestrictions) != 0 {
+		t.Fatalf("content restrictions = %#v, want empty for a project without eligible resources", cfg.Server.GeoIP.ContentRestrictions)
+	}
+	for _, warning := range warnings {
+		if warning.Field == "server.geoip.content_restrictions" {
+			return
+		}
+	}
+	t.Fatal("non-empty content restrictions were removed without a warning")
+}
+
 func TestValidateAndApplyDefaultsHTTPSPort(t *testing.T) {
 	cfg := &ServerConfig{
 		Server: ServerSettings{

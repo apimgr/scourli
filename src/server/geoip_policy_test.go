@@ -10,24 +10,26 @@ import (
 
 func TestGeoIPCountryPolicy(t *testing.T) {
 	tests := []struct {
-		name    string
-		country string
-		found   bool
-		failed  bool
-		config  config.GeoIPConfig
-		want    bool
+		name             string
+		country          string
+		found            bool
+		failed           bool
+		countryAvailable bool
+		config           config.GeoIPConfig
+		want             bool
 	}{
-		{name: "unknown defaults allow", config: config.GeoIPConfig{UnknownBehavior: "allow"}},
-		{name: "unknown explicit block", config: config.GeoIPConfig{UnknownBehavior: "block"}, want: true},
-		{name: "lookup failure always fails open", failed: true, config: config.GeoIPConfig{UnknownBehavior: "block"}},
-		{name: "known denied country", country: "RU", found: true, config: config.GeoIPConfig{DenyCountries: []string{"RU"}}, want: true},
-		{name: "known allowed country", country: "US", found: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}},
-		{name: "outside allowlist", country: "CA", found: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}, want: true},
-		{name: "unknown behavior is independent of country allowlist", config: config.GeoIPConfig{AllowedCountries: []string{"US"}, UnknownBehavior: "block"}, want: true},
+		{name: "unknown defaults allow", countryAvailable: true, config: config.GeoIPConfig{UnknownBehavior: "allow"}},
+		{name: "unknown explicit block", countryAvailable: true, config: config.GeoIPConfig{UnknownBehavior: "block"}, want: true},
+		{name: "missing country database skips blocking", config: config.GeoIPConfig{UnknownBehavior: "block"}},
+		{name: "lookup failure always fails open", countryAvailable: true, failed: true, config: config.GeoIPConfig{UnknownBehavior: "block"}},
+		{name: "known denied country", country: "RU", found: true, countryAvailable: true, config: config.GeoIPConfig{DenyCountries: []string{"RU"}}, want: true},
+		{name: "known allowed country", country: "US", found: true, countryAvailable: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}},
+		{name: "outside allowlist", country: "CA", found: true, countryAvailable: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}}, want: true},
+		{name: "unknown behavior is independent of country allowlist", countryAvailable: true, config: config.GeoIPConfig{AllowedCountries: []string{"US"}, UnknownBehavior: "block"}, want: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := geoIPCountryDenied(test.country, test.found, test.failed, test.config); got != test.want {
+			if got := geoIPCountryDenied(test.country, test.found, test.failed, test.countryAvailable, test.config); got != test.want {
 				t.Fatalf("geoIPCountryDenied() = %t, want %t", got, test.want)
 			}
 		})

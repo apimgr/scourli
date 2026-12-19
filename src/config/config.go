@@ -1931,6 +1931,9 @@ type GeoIPConfig struct {
 	// deny_countries/allow_countries; empty by default, never pre-populated
 	// with a bundled regulatory list per AI.md PART 19 "Country Blocking Presets"
 	Presets map[string][]string `yaml:"presets"`
+	// Content restrictions must remain empty because this project declares no
+	// eligible stable public content resources under AI.md PART 19.
+	ContentRestrictions map[string][]string `yaml:"content_restrictions"`
 	// Behavior for a successful country lookup without a country result.
 	UnknownBehavior string `yaml:"unknown_behavior"`
 	// Behavior for requests whose Host matches the active Tor onion address.
@@ -3098,12 +3101,13 @@ Precise location coordinates are sent only when you explicitly request current-l
 			// Per AI.md PART 19: GeoIP is always active; dir resolved at runtime;
 			// all three databases on; no country blocking and no bundled presets.
 			GeoIP: GeoIPConfig{
-				Dir:              "",
-				DenyCountries:    []string{},
-				AllowedCountries: []string{},
-				Presets:          map[string][]string{},
-				UnknownBehavior:  "allow",
-				TorBehavior:      "allow",
+				Dir:                 "",
+				DenyCountries:       []string{},
+				AllowedCountries:    []string{},
+				Presets:             map[string][]string{},
+				ContentRestrictions: map[string][]string{},
+				UnknownBehavior:     "allow",
+				TorBehavior:         "allow",
 			},
 			// Per AI.md PART 20: metrics are always built in; the root /metrics
 			// alias defaults to true because Prometheus scrapers expect it, and
@@ -7089,6 +7093,17 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 				Default: c.Server.GeoIP.AllowedCountries,
 			})
 		}
+	}
+	if c.Server.GeoIP.ContentRestrictions == nil {
+		c.Server.GeoIP.ContentRestrictions = map[string][]string{}
+	}
+	if len(c.Server.GeoIP.ContentRestrictions) > 0 {
+		warnings = append(warnings, ValidationWarning{
+			Field:   "server.geoip.content_restrictions",
+			Message: "This project has no eligible stable public content resources; restrictions were removed",
+			Default: map[string][]string{},
+		})
+		c.Server.GeoIP.ContentRestrictions = map[string][]string{}
 	}
 	// Presets are operator-authored name -> []code lists; normalize their codes
 	// and drop entries whose name is not a usable config key

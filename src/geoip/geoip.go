@@ -600,6 +600,16 @@ func (l *Lookup) IsLoaded() bool {
 	return l.loaded
 }
 
+// HasCountryDatabase reports whether country-based request policies can be evaluated.
+func (l *Lookup) HasCountryDatabase() bool {
+	if l == nil {
+		return false
+	}
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.countryDB != nil
+}
+
 // LastUpdate returns the last update time
 func (l *Lookup) LastUpdate() time.Time {
 	l.mu.RLock()

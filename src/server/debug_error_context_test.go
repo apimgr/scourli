@@ -94,7 +94,7 @@ func TestCORSRejectedOriginDebugContextIsGated(t *testing.T) {
 	wildcardRecorder := httptest.NewRecorder()
 	handler.ServeHTTP(wildcardRecorder, request)
 	wildcardDebug := debugErrorBody(t, wildcardRecorder)["_debug"].(map[string]any)
-	if wildcardDebug["credentials_mismatch"] != true || wildcardDebug["credentials_allowed"] != false || wildcardDebug["resolution_tier"] != "explicit_config" {
+	if wildcardDebug["credentials_mismatch"] != true || wildcardDebug["credentials_allowed"] != false || wildcardDebug["resolution_tier"] != "default_wildcard" {
 		t.Fatalf("CORS credential mismatch context = %#v", wildcardDebug)
 	}
 

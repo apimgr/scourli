@@ -289,15 +289,8 @@ func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 				csp = strings.ReplaceAll(csp, "upgrade-insecure-requests", "")
 			}
 			csp = appendCSPDirectiveSources(csp, "frame-src", m.config.Web.CSP.FrameSrcExtra)
-			if origins, disabled, _ := m.resolvedCORSOrigins(); !disabled {
-				connectSources := make([]string, 0, len(origins))
-				for _, origin := range origins {
-					if origin != "*" {
-						connectSources = append(connectSources, origin)
-					}
-				}
-				csp = appendCSPDirectiveSources(csp, "connect-src", strings.Join(connectSources, " "))
-			}
+			connectSources := m.resolvedCSPConnectOrigins()
+			csp = appendCSPDirectiveSources(csp, "connect-src", strings.Join(connectSources, " "))
 			w.Header().Set(cspHeader, csp)
 		}
 
@@ -450,7 +443,7 @@ func (m *Middleware) cors(next http.Handler, routeMethods func(*http.Request) []
 		requestOrigin := strings.TrimSpace(r.Header.Get("Origin"))
 		if requestOrigin != "" {
 			originAllowed := corsOriginAllowed(requestOrigin, allowed)
-			resolutionTier := m.corsResolutionTier(requestOrigin, legacyPolicy, disabled)
+			resolutionTier := m.corsResolutionTier(requestOrigin)
 			credentialsMismatch := m.config.Server.CORS.AllowCredentials && containsString(allowed, "*")
 			debugValues := map[string]any{
 				"check":                "cors",
@@ -524,23 +517,28 @@ func (w *corsMethodsWriter) Write(body []byte) (int, error) {
 	return w.ResponseWriter.Write(body)
 }
 
-func (m *Middleware) corsResolutionTier(origin string, legacyPolicy, disabled bool) string {
+func (m *Middleware) corsResolutionTier(origin string) string {
+	policy, _, disabled := m.corsPolicy()
 	if disabled {
 		return "disabled"
 	}
-	configured := m.config.Server.CORS.AllowedOrigins
-	if len(configured) > 0 && corsOriginAllowed(origin, configured) {
+	if len(policy) == 1 && strings.EqualFold(strings.TrimSpace(policy[0]), "*") {
+		return "default_wildcard"
+	}
+	explicitOrigins := make([]string, 0, len(policy))
+	for _, candidate := range policy {
+		candidate = strings.TrimSpace(candidate)
+		if strings.EqualFold(candidate, "fqdn") || strings.EqualFold(candidate, "remote") || candidate == "" {
+			continue
+		}
+		explicitOrigins = append(explicitOrigins, candidate)
+	}
+	if corsOriginAllowed(origin, explicitOrigins) {
 		return "explicit_config"
 	}
-	if legacyPolicy {
-		legacyOrigins := make([]string, 0)
-		for _, candidate := range strings.Split(m.config.Web.CORS, ",") {
-			if candidate = strings.TrimSpace(candidate); candidate != "" {
-				legacyOrigins = append(legacyOrigins, candidate)
-			}
-		}
-		if corsOriginAllowed(origin, legacyOrigins) {
-			return "legacy_config"
+	if corsPolicyHasKeyword(policy, "fqdn") {
+		if fqdnOrigin := corsFQDNOrigin(httputil.GetFQDN(config.ProjectName, mode.IsAppModeDev())); fqdnOrigin != "" && corsOriginAllowed(origin, []string{fqdnOrigin}) {
+			return "fqdn_keyword"
 		}
 	}
 	domainOrigins := make([]string, 0)
@@ -556,30 +554,25 @@ func (m *Middleware) corsResolutionTier(origin string, legacyPolicy, disabled bo
 		learnedOrigins = append(learnedOrigins, learned)
 	}
 	m.corsMu.RUnlock()
+	if corsPolicyHasKeyword(policy, "remote") && corsOriginAllowed(origin, learnedOrigins) {
+		return "remote_keyword"
+	}
 	if corsOriginAllowed(origin, learnedOrigins) {
 		return "reverse_proxy_learned"
 	}
-	if containsString(resolvedOriginStrings(configured, domainOrigins, learnedOrigins, legacyPolicy, m.config.Web.CORS), "*") {
-		return "default_wildcard"
+	if containsString(policy, "*") {
+		return "explicit_wildcard"
 	}
 	return "no_match"
 }
 
-func resolvedOriginStrings(configured, domain, learned []string, legacy bool, legacyText string) []string {
-	origins := append([]string(nil), configured...)
-	if legacy {
-		for _, candidate := range strings.Split(legacyText, ",") {
-			if candidate = strings.TrimSpace(candidate); candidate != "" {
-				origins = append(origins, candidate)
-			}
+func corsPolicyHasKeyword(policy []string, keyword string) bool {
+	for _, candidate := range policy {
+		if strings.EqualFold(strings.TrimSpace(candidate), keyword) {
+			return true
 		}
 	}
-	origins = append(origins, domain...)
-	origins = append(origins, learned...)
-	if len(origins) == 0 {
-		origins = append(origins, "*")
-	}
-	return origins
+	return false
 }
 
 func corsOriginAllowed(origin string, allowed []string) bool {
@@ -644,23 +637,70 @@ func containsString(values []string, expected string) bool {
 	return false
 }
 
-func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool, disabled bool) {
+func (m *Middleware) corsPolicy() (policy []string, legacyPolicy bool, disabled bool) {
+	if m == nil || m.config == nil {
+		return nil, false, true
+	}
 	configured := m.config.Server.CORS.AllowedOrigins
 	if len(configured) == 1 && strings.TrimSpace(configured[0]) == "" {
 		return nil, false, true
 	}
-	if len(configured) == 0 && strings.TrimSpace(m.config.Web.CORS) == "" {
-		return nil, false, true
+	if len(configured) > 0 {
+		policy = append(policy, configured...)
+	} else {
+		legacyPolicy = true
+		legacyValue := strings.TrimSpace(m.config.Web.CORS)
+		if legacyValue == "" {
+			return nil, true, true
+		}
+		policy = strings.Split(legacyValue, ",")
 	}
-	origins = append(origins, configured...)
-	legacyPolicy = len(origins) == 0
-	if legacyPolicy {
-		for _, origin := range strings.Split(m.config.Web.CORS, ",") {
-			if origin = strings.TrimSpace(origin); origin != "" {
-				origins = append(origins, origin)
-			}
+	for index := range policy {
+		policy[index] = strings.TrimSpace(policy[index])
+	}
+	return policy, legacyPolicy, false
+}
+
+func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool, disabled bool) {
+	policy, legacyPolicy, disabled := m.corsPolicy()
+	if disabled {
+		return nil, legacyPolicy, true
+	}
+	if len(policy) == 1 && strings.EqualFold(strings.TrimSpace(policy[0]), "*") {
+		return []string{"*"}, legacyPolicy, false
+	}
+
+	if corsPolicyHasKeyword(policy, "fqdn") {
+		if fqdnOrigin := corsFQDNOrigin(httputil.GetFQDN(config.ProjectName, mode.IsAppModeDev())); fqdnOrigin != "" {
+			origins = append(origins, fqdnOrigin)
 		}
 	}
+	for _, candidate := range policy {
+		candidate = strings.TrimSpace(candidate)
+		if candidate != "" && !strings.EqualFold(candidate, "fqdn") && !strings.EqualFold(candidate, "remote") {
+			origins = append(origins, candidate)
+		}
+	}
+	origins = append(origins, m.domainAndLearnedOrigins()...)
+	if len(origins) == 0 {
+		return nil, legacyPolicy, true
+	}
+	return origins, legacyPolicy, false
+}
+
+func corsFQDNOrigin(fqdn string) string {
+	fqdn = strings.TrimSpace(fqdn)
+	if fqdn == "" {
+		return ""
+	}
+	if address := net.ParseIP(fqdn); address != nil && strings.Contains(fqdn, ":") {
+		fqdn = "[" + fqdn + "]"
+	}
+	return "https://" + fqdn
+}
+
+func (m *Middleware) domainAndLearnedOrigins() []string {
+	origins := make([]string, 0)
 	for _, domain := range config.GetAllDomains() {
 		origins = append(origins, "https://"+domain)
 	}
@@ -669,10 +709,12 @@ func (m *Middleware) resolvedCORSOrigins() (origins []string, legacyPolicy bool,
 		origins = append(origins, origin)
 	}
 	m.corsMu.RUnlock()
-	if len(origins) == 0 {
-		return nil, false, true
-	}
-	return origins, legacyPolicy, false
+	sort.Strings(origins)
+	return origins
+}
+
+func (m *Middleware) resolvedCSPConnectOrigins() []string {
+	return m.domainAndLearnedOrigins()
 }
 
 func (m *Middleware) mcpOriginAllowed(r *http.Request, origin *url.URL) bool {
@@ -2223,7 +2265,8 @@ func (m *Middleware) GeoBlock(lookup *geoip.Lookup) func(http.Handler) http.Hand
 			// Get client IP
 			ip := getClientIP(r, m.config.Server.TrustedProxies.Additional)
 			result := lookup.Lookup(ip)
-			if !result.Private && geoIPCountryDenied(result.CountryCode, result.Found, result.LookupFailed, m.config.Server.GeoIP) {
+			countryAvailable := lookup.HasCountryDatabase()
+			if !result.Private && geoIPCountryDenied(result.CountryCode, result.Found, result.LookupFailed, countryAvailable, m.config.Server.GeoIP) {
 				country := result.CountryCode
 				if country == "" {
 					country = "UNKNOWN"
@@ -2255,8 +2298,8 @@ func (m *Middleware) isTorHost(r *http.Request) bool {
 	return address != "" && host == address
 }
 
-func geoIPCountryDenied(country string, found, lookupFailed bool, cfg config.GeoIPConfig) bool {
-	if lookupFailed {
+func geoIPCountryDenied(country string, found, lookupFailed, countryAvailable bool, cfg config.GeoIPConfig) bool {
+	if lookupFailed || !countryAvailable {
 		return false
 	}
 	if !found || country == "" {

@@ -1239,7 +1239,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `compression.enabled` | boolean | `true` | No | Compress responses (gzip, brotli) when the client accepts it |
 | `compression.level` | integer | `5` | No | Compression level 1-9 |
 | `compression.types` | string | `- text/html - text/css - text/javas...` | No | MIME types to compress |
-| `web.cors` | string | `"*"` | No | `*` (default: origin resolution continues), `fqdn`, `remote`, an origin list or a mix; empty = no CORS |
+| `web.cors` | string | `"*"` | No | `*` remains literal and allows all origins without expanding from DOMAIN or learned hosts; `fqdn` adds the resolved FQDN, `remote` adds learned origins, and lists also include DOMAIN and learned origins; empty disables CORS |
 | `web.hsts.enabled` | boolean | `true` | No | Send the `Strict-Transport-Security` header |
 | `web.hsts.max_age_seconds` | integer | `63072000` | No | HSTS lifetime in seconds (2 years, preload-list eligible) |
 | `web.hsts.include_subdomains` | boolean | `true` | No | Add `includeSubDomains` to the HSTS header |
@@ -1441,7 +1441,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `geoip.allow_countries` | list | `[]` | No | Allow only these ISO country codes (wins over deny) |
 | `geoip.unknown_behavior` | string | `allow` | No | `allow` or `block` requests whose successful lookup has no country |
 | `geoip.tor_behavior` | string | `allow` | No | `allow` or `block` requests classified as Tor by the active onion Host |
-| `geoip.content_restrictions` | map | `{}` | No | Map of ISO country code or `UNKNOWN`/`TOR` selector to denied stable content IDs |
+| `geoip.content_restrictions` | map | `{}` | No | Must remain empty: this project has no eligible stable public content resources; non-empty entries are removed with a warning |
 | `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny |
 | `privacy.data.sold` | boolean | `false` | No | Declare that user data is sold (true selects the sale notice) |
 | `privacy.data.stored_on_server` | boolean | `true` | No | Where is user data stored? All data on this server (not third-party cloud) |
