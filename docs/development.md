@@ -192,13 +192,17 @@ The report captures the shared host CPU count, total and available memory,
 kernel connection settings from the host network namespace, and the generator
 network namespace settings. It also captures each process's RSS, open
 descriptors, thread count, `nofile` limits, and cgroup CPU/memory limits. It
-samples both processes at warm-up completion and every 30 seconds through the
-hold. It fails if RSS, open descriptors, threads, or generator goroutines leave
-the 10% warm-up band, show a rising trend, or either process restarts. The
-report also records the connection target and baseline, ramp, request interval
-and estimated request rate, source addresses, valid/failed responses, categorized
-dial/initial-request/keep-alive failures, p99 values, hold duration, and the first
-failed criterion. Reports are written
+samples each process at the end of the hold warm-up and every 30 seconds through
+the full-target hold. After the hold, it closes connections beyond the 10% soak
+share in steps of at most 5,000 per second. Once those closes are reclaimed, it
+waits through the soak's first 10%, records a separate soak baseline, then
+samples every 30 seconds through the steady-load phase. It checks each phase
+against its own baseline and fails if RSS, open descriptors, threads, or
+generator goroutines leave the 10% band, show a rising trend, or either process
+restarts. The report records both phase targets, durations, warm-ups, request
+rates, resource samples, source addresses, valid/failed responses, categorized
+dial/initial-request/keep-alive failures, p99 values, and the first failed
+criterion. Reports are written
 with mode 0600 to a unique `runs/search-XXXXXX` directory under the
 project-scoped OS temporary root.
 
@@ -233,19 +237,20 @@ output.chmod(0o600)
 PY
 ```
 
-The generator accepts the following run-specific flags: `-connections`,
-`-baseline`, `-ramp-per-second`, `-hold`, `-baseline-hold`, `-warmup`,
-`-request-interval`, `-idle-timeout`, `-server-pid`, `-url`, `-source-ips`,
+The generator accepts `-connections`, `-baseline`, `-ramp-per-second`, `-hold`,
+`-soak`, `-soak-only`, `-baseline-hold`, `-warmup`, `-request-interval`,
+`-idle-timeout`, `-server-pid`, `-url`, `-source-ips`,
 `-host-kernel-settings`, and `-report`. Point the kernel-settings flag at the
 sidecar created in the run directory. The 500,000-connection acceptance uses
 500,000 connections, a 5,000 connection baseline, a 3-minute hold by default
 (the allowed range is 2–3 minutes), an 18-second warm-up (the first 10% of the
-default hold), and the default 5,000-per-second ramp. It is followed by the
-required 2-minute steady-load soak at 10% of the connection target by default.
-The separate 24-hour long soak, only when explicitly requested, uses 50,000 connections, a
-500 connection baseline, a 24-hour hold, a 2-hour-24-minute warm-up, and the
-same capped ramp. With a 120-second idle timeout, set the request interval to
-30 seconds; its 15–45 second jitter stays below half the idle timeout.
+default hold), and the default 5,000-per-second ramp. It then closes to the
+50,000-connection soak share and keeps that share open and sending for 2 minutes.
+The separate 24-hour long soak, only when explicitly requested, uses
+`-connections 50000 -baseline 500 -soak 24h -soak-only`; its soak warm-up is
+2 hours 24 minutes, followed by 24 hours at 5,000 open connections. With a
+120-second idle timeout, set the request interval to 30 seconds; its 15–45
+second jitter stays below half the idle timeout.
 
 Keep build artifacts, logs, and each JSON result under
 `${TMPDIR:-$HOME/.local/tmp}/apimgr/search/`, outside the checkout. Focused
