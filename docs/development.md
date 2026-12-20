@@ -60,10 +60,12 @@ The Makefile bind-mounts the project-scoped module and build caches at
 `/usr/local/share/go/pkg/mod` and `/usr/local/share/go/cache`, and explicitly
 sets `GOMODCACHE` and `GOCACHE` to those paths in every Go toolchain container.
 CI jobs use the same canonical Go cache locations in their isolated containers;
-they may start cold. Jenkins mounts the canonical project temp root, while
-GitLab uses its required workspace-local `.ci-tmp` path. API generation always
-runs against a disposable source copy and never rewrites tracked files during
-CI.
+they may start cold. Jenkins mounts the canonical project temp root. GitLab
+configures no `cache:` because its cache paths must be relative to the checkout;
+its jobs build cold and keep temporary data under the external project temp root.
+The forbidden `.ci-tmp` path is ignored as a safeguard and is never created. API
+generation always runs against a disposable source copy and never rewrites
+tracked files during CI.
 The local release source archive excludes GitHub, Gitea, and Forgejo workflow
 metadata along with VCS and build output.
 
