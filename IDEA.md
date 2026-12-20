@@ -9,7 +9,6 @@ Target users include privacy-conscious individuals who want web search without b
 project_name:     scourli
 project_org:      apimgr
 internal_org:     apimgr
-# Reset for the explicit GitHub repository rename to scourli.
 internal_name:    scourli
 app_name:         Scourli
 # Cookie-name identifier only; this grandfathered value preserves existing browser cookies and is not a credential.
