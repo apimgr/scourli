@@ -14,7 +14,7 @@ description: "Apply binary rules when its AI.md topics are relevant."
 
 ## CRITICAL - ALWAYS DO
 - Build with `CGO_ENABLED=0` in the prescribed toolchain container.
-- Provide the `search` server and required `search-cli` companion.
+- Provide the `scourli` server and required `scourli-cli` companion.
 - Keep CLI behavior, help, errors, and completion surfaces consistent with the spec.
 
 ## Key rules

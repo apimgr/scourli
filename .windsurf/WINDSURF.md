@@ -32,7 +32,7 @@ Ask only when: a business/product decision is missing; two implementations diffe
 ## Binary Terminology
 
 - **server** = `search` (main binary, runs as a service)
-- **client** = `search-cli` (REQUIRED companion, CLI/TUI)
+- **client** = `scourli-cli` (REQUIRED companion, CLI/TUI)
 - **Operator** = person who deploys and manages the server via CLI and `server.yml`
 
 ## Key Placeholders
@@ -73,7 +73,7 @@ Ask only when: a business/product decision is missing; two implementations diffe
 5. Tor hidden service support (auto-enabled when the Tor binary is found)
 6. Built-in scheduler, GeoIP, metrics, email, backup, update
 7. All settings configurable via `server.yml`, hot-reloaded by file watcher
-8. Client binary (`search-cli`) is REQUIRED
+8. Client binary (`scourli-cli`) is REQUIRED
 9. Commit via `gitcommit --dir {project_dir} all` with a fresh `.git/COMMIT_MESS`. **Subagents never commit** — they edit and report back; only the parent reviews the diff and commits.
 
 ## File Locations

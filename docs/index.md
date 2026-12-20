@@ -1,4 +1,4 @@
-# Search
+# Scourli
 
 A privacy-respecting metasearch engine that aggregates results from multiple search engines while protecting your privacy.
 
@@ -14,7 +14,7 @@ A privacy-respecting metasearch engine that aggregates results from multiple sea
 - **Search Syntax**: Boolean operators, exact phrases, and full-page direct answers
 - **Image Proxy**: Proxies images to protect your privacy
 - **Tor Support**: Built-in Tor hidden service support
-- **CLI Companion**: `search-cli` provides the required operator and search client
+- **CLI Companion**: `scourli-cli` provides the required operator and search client
 
 ## Quick Start
 
@@ -24,22 +24,22 @@ Run these deployment commands on the host yourself — not by AI.
 
     ```bash
     # Run from a deployment directory outside the source checkout
-    mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
+    mkdir -p "$HOME/scourli-deployment" && cd "$HOME/scourli-deployment"
     docker run -d \
-      --name search \
+      --name scourli \
       -p 172.17.0.1:64580:80 \
-      -v search_config:/config \
-      -v search_data:/data \
-      ghcr.io/apimgr/search:latest
+      -v scourli_config:/config \
+      -v scourli_data:/data \
+      ghcr.io/apimgr/scourli:latest
     ```
 
 === "Binary"
 
     ```bash
     # Download the latest release
-    curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-linux-amd64
-    chmod +x search-linux-amd64
-    ./search-linux-amd64
+    curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-linux-amd64
+    chmod +x scourli-linux-amd64
+    ./scourli-linux-amd64
     ```
 
 For Docker, open [http://172.17.0.1:64580](http://172.17.0.1:64580). The binary prints its selected URL when it starts.
@@ -58,7 +58,7 @@ For Docker, open [http://172.17.0.1:64580](http://172.17.0.1:64580). The binary 
 
 ## Links
 
-- [Repository](https://github.com/apimgr/search)
+- [Repository](https://github.com/apimgr/scourli)
 - [Official site](https://scour.li)
 - Swagger UI: `/server/docs/swagger`
 - GraphiQL: `/server/docs/graphql`
@@ -71,4 +71,4 @@ ARM64. Docker images are available for supported container platforms. See
 
 ## License
 
-Search is released under the [MIT License](https://github.com/apimgr/search/blob/main/LICENSE.md).
+Scourli is released under the [MIT License](https://github.com/apimgr/scourli/blob/main/LICENSE.md).

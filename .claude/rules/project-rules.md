@@ -34,7 +34,7 @@
 | Runtime artifact | Database, cache, log, build, test, or other execution output, not project source |
 
 ## QUICK REFERENCE
-- Server binary: `search`; required companion client: `search-cli`.
+- Server binary: `scourli`; required companion client: `scourli-cli`.
 - Source is in `src/`; docs in `docs/`; repository test scripts in `tests/`; Docker files in `docker/`.
 - Search for reusable implementations and check allowed/forbidden paths before creating files.
 - This file is a concise index; read the current complete applicable AI.md PARTs before acting.

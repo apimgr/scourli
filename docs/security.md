@@ -1,6 +1,6 @@
 # Security
 
-Search is designed with security and privacy as primary concerns. This document outlines the security model and best practices.
+Scourli is designed with security and privacy as primary concerns. This document outlines the security model and best practices.
 
 ## Security Model
 
@@ -112,7 +112,7 @@ ssl:
 The operator token is auto-generated on first run and stored in `secrets.yml` with mode `0600`. Keep the secrets file private:
 
 ```bash
-chmod 600 /etc/apimgr/search/secrets.yml
+chmod 600 /etc/apimgr/scourli/secrets.yml
 ```
 
 Backups include `secrets.yml` so restored instances retain their credentials,
@@ -168,7 +168,7 @@ The built-in `firehol_level1` source is always active and cannot be disabled or 
 Keep Search updated to receive security patches:
 
 ```bash
-search --update yes
+scourli --update yes
 ```
 
 ### Firewall Configuration
@@ -258,7 +258,7 @@ The default security.txt contact is the project's GitHub private
 vulnerability-reporting page. Operators can set `web.security.report_url`
 and `web.security.contact`. PGP publication is controlled by
 `web.security.publish_pgp_key`; manage the keypair with
-`search --maintenance pgp generate`, `publish`, or `export public`.
+`scourli --maintenance pgp generate`, `publish`, or `export public`.
 Set `web.security.policy` to Markdown to replace the built-in disclosure
 policy shown at `/server/security/policy` and returned by its API endpoint.
 
@@ -340,11 +340,11 @@ When running in Docker:
 
 ```bash
 docker run \
-  --name search \
+  --name scourli \
   -p 172.17.0.1:64580:80 \
-  -v search_config:/config \
-  -v search_data:/data \
-  ghcr.io/apimgr/search:latest
+  -v scourli_config:/config \
+  -v scourli_data:/data \
+  ghcr.io/apimgr/scourli:latest
 ```
 
 Video preview clips must be same-origin WebM or MP4 files. Third-party embeds are not loaded; when a provider supplies no eligible clip, the static thumbnail remains available.

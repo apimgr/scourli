@@ -18,7 +18,7 @@ description: "Apply project rules when its AI.md topics are relevant."
 - Keep product requirements in IDEA.md and implementation rules in AI.md.
 
 ## Key rules
-- Server binary: `search`; required companion client: `search-cli`.
+- Server binary: `scourli`; required companion client: `scourli-cli`.
 - Source belongs in `src/`, documentation in `docs/`, tests in `tests/`, Docker files in `docker/`.
 - Resolve paths with the shared directory implementation; do not hardcode development values.
 

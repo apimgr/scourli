@@ -1,13 +1,13 @@
-# search
+# Scourli
 
-[![CI](https://github.com/apimgr/search/actions/workflows/ci.yml/badge.svg)](https://github.com/apimgr/search/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/apimgr/search)](https://github.com/apimgr/search/releases)
-[![License](https://img.shields.io/github/license/apimgr/search)](LICENSE.md)
+[![CI](https://github.com/apimgr/scourli/actions/workflows/ci.yml/badge.svg)](https://github.com/apimgr/scourli/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/apimgr/scourli)](https://github.com/apimgr/scourli/releases)
+[![License](https://img.shields.io/github/license/apimgr/scourli)](LICENSE.md)
 [![Docs](https://readthedocs.org/projects/apimgr-search/badge/?version=latest)](https://apimgr-search.readthedocs.io)
 
 ## About
 
-Search is a privacy-respecting metasearch engine that aggregates results from multiple search engines without tracking you. Built in Go for enhanced performance, security, and ease of deployment.
+Scourli is a privacy-respecting metasearch engine that aggregates results from multiple search engines without tracking you. Built in Go for enhanced performance, security, and ease of deployment.
 
 Single self-contained binary. Runs with zero configuration on first start. No admin web UI — settings live in `server.yml` or ordered `server.d/` drop-ins, and credentials live in `secrets.yml`.
 
@@ -31,7 +31,7 @@ Single self-contained binary. Runs with zero configuration on first start. No ad
 - Bang Shortcuts: Quick redirects like `!g`, `!w`, `!gh` for fast searching
 - Keyboard Navigation: Vim-style shortcuts for power users (j/k, /, Enter)
 - Mobile Friendly: Responsive design that works on all devices
-- Installable PWA: Add Search to your home screen; the service worker stores the current language's offline message and can show it when a page is unavailable
+- Installable PWA: Add Scourli to your home screen; the service worker stores the current language's offline message and can show it when a page is unavailable
 - Dark, Light, and Auto Themes: Choose the theme, font size, results density, and accent color in Preferences
 - Custom CSS: Save a server-rendered stylesheet override in a browser cookie, included in preference sync, limited to 64 characters
 - File-only Configuration: Hot-reloaded `server.yml` and `server.d/` drop-ins, with credentials isolated in `secrets.yml`
@@ -70,37 +70,37 @@ installation, service, and Docker commands belong on the deployment machine.
 
 ```bash
 # Download the latest Linux AMD64 release
-curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-linux-amd64
-chmod +x search-linux-amd64
-sudo install -m 0755 search-linux-amd64 /usr/local/bin/search
+curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-linux-amd64
+chmod +x scourli-linux-amd64
+sudo install -m 0755 scourli-linux-amd64 /usr/local/bin/scourli
 
 # Start the server (auto-selects and saves a port in 64000-64999)
-search
+scourli
 
 # Specify port
-search --port 64080
+scourli --port 64080
 ```
 
 ### Docker
 
 ```bash
 # Run from a deployment directory outside the source checkout
-mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
+mkdir -p "$HOME/scourli-deployment" && cd "$HOME/scourli-deployment"
 docker run -d \
-  --name search \
+  --name scourli \
   -p 172.17.0.1:64580:80 \
-  -v search-config:/config \
-  -v search-data:/data \
-  ghcr.io/apimgr/search:latest
+  -v scourli-config:/config \
+  -v scourli-data:/data \
+  ghcr.io/apimgr/scourli:latest
 ```
 
 ### Docker Compose
 
 ```bash
-git clone https://github.com/apimgr/search.git
-mkdir -p "$HOME/search-deployment"
-cp search/docker/docker-compose.yml "$HOME/search-deployment/docker-compose.yml"
-cd "$HOME/search-deployment"
+git clone https://github.com/apimgr/scourli.git
+mkdir -p "$HOME/scourli-deployment"
+cp scourli/docker/docker-compose.yml "$HOME/scourli-deployment/docker-compose.yml"
+cd "$HOME/scourli-deployment"
 docker compose up -d
 ```
 
@@ -108,33 +108,33 @@ docker compose up -d
 
 ```bash
 # Install and start the service
-sudo search --service --install
+sudo scourli --service --install
 
 # Uninstall (prompts before deleting all config, data, cache, logs, and backups)
-sudo search --service --uninstall
+sudo scourli --service --uninstall
 ```
 
 ### Multi-Platform Downloads
 
 | Platform | Download |
 |----------|----------|
-| Linux amd64 | `search-linux-amd64` |
-| Linux arm64 | `search-linux-arm64` |
-| macOS amd64 | `search-darwin-amd64` |
-| macOS arm64 | `search-darwin-arm64` |
-| Windows amd64 | `search-windows-amd64.exe` |
-| Windows arm64 | `search-windows-arm64.exe` |
-| FreeBSD amd64 | `search-freebsd-amd64` |
-| FreeBSD arm64 | `search-freebsd-arm64` |
+| Linux amd64 | `scourli-linux-amd64` |
+| Linux arm64 | `scourli-linux-arm64` |
+| macOS amd64 | `scourli-darwin-amd64` |
+| macOS arm64 | `scourli-darwin-arm64` |
+| Windows amd64 | `scourli-windows-amd64.exe` |
+| Windows arm64 | `scourli-windows-arm64.exe` |
+| FreeBSD amd64 | `scourli-freebsd-amd64` |
+| FreeBSD arm64 | `scourli-freebsd-arm64` |
 
-All binaries at: https://github.com/apimgr/search/releases/latest
+All binaries at: https://github.com/apimgr/scourli/releases/latest
 
 ## Client
 
-A companion CLI/TUI client (`search-cli`) is available for interacting with the Search API from the terminal.
+A companion CLI/TUI client (`scourli-cli`) is available for interacting with the Scourli API from the terminal.
 The client can check for a compatible update from its configured server with
-`search-cli --update check` and install a checksum-verified update with
-`search-cli --update yes`.
+`scourli-cli --update check` and install a checksum-verified update with
+`scourli-cli --update yes`.
 
 ### Install
 
@@ -142,31 +142,31 @@ Download the release binary matching your operating system and architecture:
 
 | Platform | Binary |
 |----------|--------|
-| Linux amd64 | `search-cli-linux-amd64` |
-| Linux arm64 | `search-cli-linux-arm64` |
-| macOS amd64 | `search-cli-darwin-amd64` |
-| macOS arm64 | `search-cli-darwin-arm64` |
-| Windows amd64 | `search-cli-windows-amd64.exe` |
-| Windows arm64 | `search-cli-windows-arm64.exe` |
-| FreeBSD amd64 | `search-cli-freebsd-amd64` |
-| FreeBSD arm64 | `search-cli-freebsd-arm64` |
+| Linux amd64 | `scourli-cli-linux-amd64` |
+| Linux arm64 | `scourli-cli-linux-arm64` |
+| macOS amd64 | `scourli-cli-darwin-amd64` |
+| macOS arm64 | `scourli-cli-darwin-arm64` |
+| Windows amd64 | `scourli-cli-windows-amd64.exe` |
+| Windows arm64 | `scourli-cli-windows-arm64.exe` |
+| FreeBSD amd64 | `scourli-cli-freebsd-amd64` |
+| FreeBSD arm64 | `scourli-cli-freebsd-arm64` |
 
-All client binaries are available from [the latest release](https://github.com/apimgr/search/releases/latest).
+All client binaries are available from [the latest release](https://github.com/apimgr/scourli/releases/latest).
 On macOS, remove the quarantine attribute after installing with
-`xattr -d com.apple.quarantine /usr/local/bin/search-cli`.
+`xattr -d com.apple.quarantine /usr/local/bin/scourli-cli`.
 
 ```bash
 # Example: install on Linux amd64
-curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-cli-linux-amd64
-chmod +x search-cli-linux-amd64
-sudo mv search-cli-linux-amd64 /usr/local/bin/search-cli
+curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-cli-linux-amd64
+chmod +x scourli-cli-linux-amd64
+sudo mv scourli-cli-linux-amd64 /usr/local/bin/scourli-cli
 ```
 
 ### Configure
 
 ```bash
 # Connect to a server URL supplied by the operator
-search-cli --server https://YOUR_SERVER --token YOUR_API_TOKEN search golang
+scourli-cli --server https://YOUR_SERVER --token YOUR_API_TOKEN search golang
 
 # Or via environment variables
 export SEARCH_SERVER_PRIMARY="https://YOUR_SERVER"
@@ -193,16 +193,16 @@ only a verified address may be saved as `server.primary`.
 
 ```bash
 # Search from command line
-search-cli search "golang tutorials"
+scourli-cli search "golang tutorials"
 
 # Search with category
-search-cli search --category images "cute cats"
+scourli-cli search --category images "cute cats"
 
 # Interactive TUI mode
-search-cli
+scourli-cli
 
 # Show help
-search-cli --help
+scourli-cli --help
 ```
 
 ### GUI accessibility
@@ -230,12 +230,12 @@ variables.
 
 | OS | Path |
 |----|------|
-| Linux (root) | `/etc/apimgr/search/server.yml` |
-| Linux (user) | `~/.config/apimgr/search/server.yml` |
-| macOS | `~/Library/Application Support/apimgr/search/server.yml` |
+| Linux (root) | `/etc/apimgr/scourli/server.yml` |
+| Linux (user) | `~/.config/apimgr/scourli/server.yml` |
+| macOS | `~/Library/Application Support/apimgr/scourli/server.yml` |
 | Windows (administrator) | `%ProgramData%\apimgr\search\config\server.yml` |
 | Windows (user) | `%AppData%\apimgr\search\server.yml` |
-| BSD | `/usr/local/etc/apimgr/search/server.yml` |
+| BSD | `/usr/local/etc/apimgr/scourli/server.yml` |
 
 ### Basic Configuration
 
@@ -265,13 +265,13 @@ PORT=64080
 LISTEN="0.0.0.0"
 DOMAIN="scour.li"
 TZ="America/New_York"
-CONFIG_DIR="/etc/apimgr/search"
-DATA_DIR="/var/lib/apimgr/search"
-LOG_DIR="/var/log/apimgr/search"
-DATABASE_DIR="/var/lib/apimgr/search/db"
-BACKUP_DIR="/var/backups/apimgr/search"
-CACHE_DIR="/var/cache/apimgr/search"
-PID_FILE="/var/run/apimgr/search/search.pid"
+CONFIG_DIR="/etc/apimgr/scourli"
+DATA_DIR="/var/lib/apimgr/scourli"
+LOG_DIR="/var/log/apimgr/scourli"
+DATABASE_DIR="/var/lib/apimgr/scourli/db"
+BACKUP_DIR="/var/backups/apimgr/scourli"
+CACHE_DIR="/var/cache/apimgr/scourli"
+PID_FILE="/var/run/apimgr/scourli/search.pid"
 ```
 
 The values above are read at every startup; matching CLI flags take precedence.
@@ -295,18 +295,18 @@ a configuration file support per-task
 
 ```bash
 # Preview and validate all email templates without sending
-search --maintenance email test --dry-run
+scourli --maintenance email test --dry-run
 
 # Send a test email (defaults to server.notifications.email.reply_to)
-search --maintenance email test [--to ADDRESS]
+scourli --maintenance email test [--to ADDRESS]
 
 # Inspect or operate scheduled tasks
-search --maintenance scheduler list
-search --maintenance scheduler show backup_daily
-search --maintenance scheduler run backup_daily
-search --maintenance scheduler enable backup_hourly
-search --maintenance scheduler disable backup_hourly
-search --maintenance scheduler history backup_daily
+scourli --maintenance scheduler list
+scourli --maintenance scheduler show backup_daily
+scourli --maintenance scheduler run backup_daily
+scourli --maintenance scheduler enable backup_hourly
+scourli --maintenance scheduler disable backup_hourly
+scourli --maintenance scheduler history backup_daily
 ```
 
 Scheduler maintenance uses the local configuration and shared scheduler
@@ -316,8 +316,8 @@ its `enabled` setting in the file that supplies it; the running server applies
 the change on its next configuration reload.
 
 ```bash
-search --maintenance secret rotate installation_secret
-search --maintenance secret rotate encryption_key
+scourli --maintenance secret rotate installation_secret
+scourli --maintenance secret rotate encryption_key
 ```
 
 Encryption-key rotation re-encrypts owner and linked API token copies,
@@ -360,7 +360,7 @@ curl -q -LSsf -X POST "https://YOUR_SERVER/api/v1/alerts" \
 curl -q -LSsf "https://YOUR_SERVER/api/v1/alerts/MANAGE_TOKEN"
 
 # Read the private feed with its RSS token
-search-cli alerts rss RSS_TOKEN
+scourli-cli alerts rss RSS_TOKEN
 ```
 
 ### Health and Status
@@ -456,9 +456,9 @@ server:
 ```
 
 Manage Tor through the server's loopback control channel with
-`search --maintenance tor status|validate|restart|regenerate`, or use
-`search --maintenance tor vanity start|stop|apply` for vanity addresses.
-Import a key directory with `search --maintenance tor import-keys <path>`.
+`scourli --maintenance tor status|validate|restart|regenerate`, or use
+`scourli --maintenance tor vanity start|stop|apply` for vanity addresses.
+Import a key directory with `scourli --maintenance tor import-keys <path>`.
 
 ### I2P Integration
 
@@ -549,7 +549,7 @@ Development instructions are for contributors only.
 
 ```bash
 # Clone
-git clone https://github.com/apimgr/search.git
+git clone https://github.com/apimgr/scourli.git
 cd search
 
 # Debug builds for the host and all 8 release platforms
@@ -589,7 +589,7 @@ selects the local image tag prefix. CI/CD publishes multi-platform images.
 
 ```
 src/           # Go source code
-  ├── client/  # CLI/TUI client (search-cli)
+  ├── client/  # CLI/TUI client (scourli-cli)
   ├── config/  # Configuration
   ├── server/  # HTTP server + handlers
   ├── search/  # Search engine aggregator
@@ -615,10 +615,10 @@ $PROJECT_TMP_DIR/go/bin/ # Local build output (outside the checkout)
 
 ```bash
 # Enable root debug endpoints (/debug/pprof, /debug/config, /debug/routes, etc.)
-search --debug
+scourli --debug
 
 # Or via environment
-DEBUG=true search
+DEBUG=true scourli
 ```
 
 Every `/debug/*` request also requires the operator Bearer token configured as

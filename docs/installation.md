@@ -1,6 +1,6 @@
 # Installation
 
-Search can be installed in several ways depending on your environment and preferences.
+Scourli can be installed in several ways depending on your environment and preferences.
 
 Run these deployment commands on the host yourself — not by AI. Commands that
 install binaries, change system services, or manage Docker belong on the
@@ -8,17 +8,17 @@ deployment machine.
 
 ## Docker (Recommended)
 
-The easiest way to run Search is using Docker:
+The easiest way to run Scourli is using Docker:
 
 ```bash
 # Run from a deployment directory outside the source checkout
-mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
+mkdir -p "$HOME/scourli-deployment" && cd "$HOME/scourli-deployment"
 docker run -d \
-  --name search \
+  --name scourli \
   -p 172.17.0.1:64580:80 \
-  -v search_data:/data \
-  -v search_config:/config \
-  ghcr.io/apimgr/search:latest
+  -v scourli_data:/data \
+  -v scourli_config:/config \
+  ghcr.io/apimgr/scourli:latest
 ```
 
 ### Docker Compose
@@ -28,10 +28,10 @@ the source checkout. Its relative `volumes/` mounts then keep runtime data out o
 the project tree.
 
 ```bash
-git clone https://github.com/apimgr/search.git search-source
-DEPLOY_DIR="$HOME/search-deployment"
+git clone https://github.com/apimgr/scourli.git scourli-source
+DEPLOY_DIR="$HOME/scourli-deployment"
 mkdir -p "$DEPLOY_DIR"
-cp search-source/docker/docker-compose.yml "$DEPLOY_DIR/docker-compose.yml"
+cp scourli-source/docker/docker-compose.yml "$DEPLOY_DIR/docker-compose.yml"
 cd "$DEPLOY_DIR"
 docker compose up -d
 ```
@@ -40,75 +40,75 @@ docker compose up -d
 
 ### Download
 
-Download the latest release for your platform from the [releases page](https://github.com/apimgr/search/releases).
+Download the latest release for your platform from the [releases page](https://github.com/apimgr/scourli/releases).
 
 === "Linux (AMD64)"
 
     ```bash
-    curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-linux-amd64
-    chmod +x search-linux-amd64
-    sudo mv search-linux-amd64 /usr/local/bin/search
+    curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-linux-amd64
+    chmod +x scourli-linux-amd64
+    sudo mv scourli-linux-amd64 /usr/local/bin/scourli
     ```
 
 === "Linux (ARM64)"
 
     ```bash
-    curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-linux-arm64
-    chmod +x search-linux-arm64
-    sudo mv search-linux-arm64 /usr/local/bin/search
+    curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-linux-arm64
+    chmod +x scourli-linux-arm64
+    sudo mv scourli-linux-arm64 /usr/local/bin/scourli
     ```
 
 === "macOS (AMD64)"
 
     ```bash
-    curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-darwin-amd64
-    chmod +x search-darwin-amd64
-    xattr -d com.apple.quarantine search-darwin-amd64 2>/dev/null || true
-    sudo mv search-darwin-amd64 /usr/local/bin/search
+    curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-darwin-amd64
+    chmod +x scourli-darwin-amd64
+    xattr -d com.apple.quarantine scourli-darwin-amd64 2>/dev/null || true
+    sudo mv scourli-darwin-amd64 /usr/local/bin/scourli
     ```
 
 === "macOS (ARM64)"
 
     ```bash
-    curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-darwin-arm64
-    chmod +x search-darwin-arm64
-    xattr -d com.apple.quarantine search-darwin-arm64 2>/dev/null || true
-    sudo mv search-darwin-arm64 /usr/local/bin/search
+    curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-darwin-arm64
+    chmod +x scourli-darwin-arm64
+    xattr -d com.apple.quarantine scourli-darwin-arm64 2>/dev/null || true
+    sudo mv scourli-darwin-arm64 /usr/local/bin/scourli
     ```
 
 === "Windows (AMD64)"
 
     ```powershell
-    Invoke-WebRequest -Uri https://github.com/apimgr/search/releases/latest/download/search-windows-amd64.exe -OutFile search.exe
-    .\search.exe
+    Invoke-WebRequest -Uri https://github.com/apimgr/scourli/releases/latest/download/scourli-windows-amd64.exe -OutFile scourli.exe
+    .\scourli.exe
     ```
 
 === "Windows (ARM64)"
 
     ```powershell
-    Invoke-WebRequest -Uri https://github.com/apimgr/search/releases/latest/download/search-windows-arm64.exe -OutFile search.exe
-    .\search.exe
+    Invoke-WebRequest -Uri https://github.com/apimgr/scourli/releases/latest/download/scourli-windows-arm64.exe -OutFile scourli.exe
+    .\scourli.exe
     ```
 
 === "FreeBSD (AMD64)"
 
     ```sh
-    fetch https://github.com/apimgr/search/releases/latest/download/search-freebsd-amd64
-    chmod +x search-freebsd-amd64
-    sudo install -m 0755 search-freebsd-amd64 /usr/local/bin/search
+    fetch https://github.com/apimgr/scourli/releases/latest/download/scourli-freebsd-amd64
+    chmod +x scourli-freebsd-amd64
+    sudo install -m 0755 scourli-freebsd-amd64 /usr/local/bin/scourli
     ```
 
 === "FreeBSD (ARM64)"
 
     ```sh
-    fetch https://github.com/apimgr/search/releases/latest/download/search-freebsd-arm64
-    chmod +x search-freebsd-arm64
-    sudo install -m 0755 search-freebsd-arm64 /usr/local/bin/search
+    fetch https://github.com/apimgr/scourli/releases/latest/download/scourli-freebsd-arm64
+    chmod +x scourli-freebsd-arm64
+    sudo install -m 0755 scourli-freebsd-arm64 /usr/local/bin/scourli
     ```
 
 The same eight operating system and architecture combinations are published
-for `search-cli`. Use the [GitHub releases page](https://github.com/apimgr/search/releases)
-to select the matching `search-cli-{os}-{arch}` asset; Windows assets end in
+for `scourli-cli`. Use the [GitHub releases page](https://github.com/apimgr/scourli/releases)
+to select the matching `scourli-cli-{os}-{arch}` asset; Windows assets end in
 `.exe`.
 
 ### Running as a Service
@@ -118,12 +118,12 @@ to select the matching `search-cli-{os}-{arch}` asset; Windows assets end in
 Install and start the managed systemd service:
 
 ```bash
-sudo search --service --install
+sudo scourli --service --install
 ```
 
 The server also installs native services on Linux hosts running OpenRC, runit,
 s6, or SysVinit, and on macOS (launchd), FreeBSD (rc.d), and Windows (Service
-Control Manager). `search --service --install` detects the host manager and
+Control Manager). `scourli --service --install` detects the host manager and
 installs, enables, and starts the service. When system privileges are
 unavailable, Linux uses a systemd user service and macOS uses a LaunchAgent;
 platforms without a user service manager report that limitation.
@@ -142,7 +142,7 @@ On first run, Search auto-generates `server.yml` with defaults and stores the ra
 
 ## Installable Browser App
 
-Search can be installed from a supported browser's install or add-to-home-screen
+Scourli can be installed from a supported browser's install or add-to-home-screen
 control in the page body's Install section. On iOS, that section opens the
 platform-specific add-to-home-screen instructions. Service workers require
 HTTPS, except on browser-recognized local development origins. The worker caches static assets and eligible public pages;
@@ -162,35 +162,35 @@ IndexedDB for offline access and are removed when site data is reset.
 ### Docker
 
 ```bash
-mkdir -p "$HOME/search-deployment" && cd "$HOME/search-deployment"
-docker pull ghcr.io/apimgr/search:latest
-docker stop search
-docker rm search
+mkdir -p "$HOME/scourli-deployment" && cd "$HOME/scourli-deployment"
+docker pull ghcr.io/apimgr/scourli:latest
+docker stop scourli
+docker rm scourli
 docker run -d \
-  --name search \
+  --name scourli \
   -p 172.17.0.1:64580:80 \
-  -v search_data:/data \
-  -v search_config:/config \
-  ghcr.io/apimgr/search:latest
+  -v scourli_data:/data \
+  -v scourli_config:/config \
+  ghcr.io/apimgr/scourli:latest
 ```
 
 ### Binary
 
 ```bash
-search --update yes
+scourli --update yes
 ```
 
 Or manually:
 
 ```bash
 # Stop the service through the detected host manager
-sudo search --service stop
+sudo scourli --service stop
 
 # Download new version
-curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-linux-amd64
-chmod +x search-linux-amd64
-sudo mv search-linux-amd64 /usr/local/bin/search
+curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-linux-amd64
+chmod +x scourli-linux-amd64
+sudo mv scourli-linux-amd64 /usr/local/bin/scourli
 
 # Start the service through the detected host manager
-sudo search --service start
+sudo scourli --service start
 ```

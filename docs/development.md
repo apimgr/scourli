@@ -13,7 +13,7 @@ This guide covers how to contribute to Search development.
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/apimgr/search.git
+git clone https://github.com/apimgr/scourli.git
 cd search
 ```
 
@@ -27,7 +27,7 @@ make build
 make release
 
 # Verify generated GraphQL SDL and OpenAPI snapshots without changing the checkout
-PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/search"
+PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/scourli"
 mkdir -p "$PROJECT_TMP_DIR/go/mod" "$PROJECT_TMP_DIR/go/build" "$PROJECT_TMP_DIR/runs"
 docker run --rm --no-healthcheck \
   -v "$PWD:/app" \
@@ -205,7 +205,7 @@ restarts. The report records both phase targets, durations, warm-ups, request
 rates, resource samples, source addresses, valid/failed responses, categorized
 dial/initial-request/keep-alive failures, p99 values, and the first failed
 criterion. Reports are written
-with mode 0600 to a unique `runs/search-XXXXXX` directory under the
+with mode 0600 to a unique `runs/scourli-XXXXXX` directory under the
 project-scoped OS temporary root.
 
 Before each run, create its report directory and a mode-0600 snapshot of the
@@ -214,9 +214,9 @@ belongs to its bridge network namespace, so this sidecar keeps the host values
 distinct from the generator settings in the JSON report:
 
 ```bash
-PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/search"
+PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/scourli"
 mkdir -p "$PROJECT_TMP_DIR/runs"
-RUN_DIR="$(mktemp -d "$PROJECT_TMP_DIR/runs/search-XXXXXX")"
+RUN_DIR="$(mktemp -d "$PROJECT_TMP_DIR/runs/scourli-XXXXXX")"
 python3 - "$RUN_DIR/host-kernel-settings.json" <<'PY'
 import json
 import pathlib
@@ -255,7 +255,7 @@ The separate 24-hour long soak, only when explicitly requested, uses
 second jitter stays below half the idle timeout.
 
 Keep build artifacts, logs, and each JSON result under
-`${TMPDIR:-$HOME/.local/tmp}/apimgr/search/`, outside the checkout. Focused
+`${TMPDIR:-$HOME/.local/tmp}/apimgr/scourli/`, outside the checkout. Focused
 runner tests use `go test ./tests/performance`. The opt-in
 `TestManualPerformanceAcceptance` entry point runs the same binary under a
 bounded Go test timeout when `RUN_MANUAL_PERFORMANCE=1`,
@@ -410,8 +410,8 @@ multi-platform images.
 |---------------|---------|---------|
 | `VERSION` | Local binary version; explicit environment value, then non-empty `release.txt`, then the short Git commit ID | Derived |
 | `OFFICIAL_SITE` | Explicit embedded site URL when `site.txt` is absent | Empty |
-| `REGISTRY` | Local image tag prefix used by `make docker` | `ghcr.io/apimgr/search` |
-| `PROJECT_TMP_DIR` | Stable project-scoped build, cache, and run root | `${TMPDIR:-$HOME/.local/tmp}/apimgr/search` |
+| `REGISTRY` | Local image tag prefix used by `make docker` | `ghcr.io/apimgr/scourli` |
+| `PROJECT_TMP_DIR` | Stable project-scoped build, cache, and run root | `${TMPDIR:-$HOME/.local/tmp}/apimgr/scourli` |
 | `BINDIR` | Local and cross-platform build output directory | `$PROJECT_TMP_DIR/go/bin/` |
 | `RELDIR` | Local production release output directory | `$PROJECT_TMP_DIR/go/release/` |
 | `GO_CACHE` | Shared Go module cache | `$PROJECT_TMP_DIR/go/mod/` |

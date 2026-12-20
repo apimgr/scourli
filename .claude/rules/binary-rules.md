@@ -10,7 +10,7 @@
 
 ## CRITICAL - ALWAYS DO
 - Build with `CGO_ENABLED=0` in the prescribed Go container and `GOFLAGS=-buildvcs=false`.
-- Provide the `search` server and required `search-cli` client; follow each binary's CLI, help, output, error, and config contract.
+- Provide the `scourli` server and required `scourli-cli` client; follow each binary's CLI, help, output, error, and config contract.
 - Build all eight OS/architecture combinations required by PART 7.
 - Embed only the specified version, commit, build epoch, and official-site fields; derive runtime date as specified.
 - Keep client commands aligned across CLI, TUI, and GUI where PART 32 requires shared behavior.
@@ -19,7 +19,7 @@
 ## KEY DECISIONS (pre-answered)
 | Question | Answer | Spec Reference |
 |----------|--------|----------------|
-| What binaries are required? | `search` and `search-cli`. | PART 7, 8, 32 |
+| What binaries are required? | `scourli` and `scourli-cli`. | PART 7, 8, 32 |
 | Which targets are built? | Linux, macOS, Windows, and FreeBSD, each for amd64 and arm64. | PART 7 |
 | Where are Go builds run? | In the maintained Go toolchain container with CGO disabled. | PART 7 |
 | Does the client contact the official website by default? | No; use the explicit/configured server URL. | PART 32 |
@@ -27,8 +27,8 @@
 ## TERMINOLOGY
 | Term | Meaning |
 |------|---------|
-| Server | Main `search` binary, runs as the service |
-| Client | Required `search-cli` binary, with the PART 32 CLI/TUI/GUI surfaces |
+| Server | Main `scourli` binary, runs as the service |
+| Client | Required `scourli-cli` binary, with the PART 32 CLI/TUI/GUI surfaces |
 | Build epoch | Canonical embedded build timestamp input used to derive runtime build date |
 
 ## QUICK REFERENCE

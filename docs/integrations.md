@@ -23,16 +23,16 @@ curl -q -LSsf https://YOUR_SERVER/api/autodiscover
 | `urls` | Public origins: the request origin first, followed by configured `DOMAIN` entries and learned reverse-proxy hosts, deduplicated |
 | `onion`, `i2p` | Hidden-service addresses, only when explicitly exposed |
 | `cli_versions` | Verified CLI binaries by platform, each with `version` and `sha256` |
-| `cli_min_version` | Minimum supported `search-cli` version; empty means no minimum |
+| `cli_min_version` | Minimum supported `scourli-cli` version; empty means no minimum |
 
 The response uses the standard `{ "ok": true, "data": { ... } }` envelope.
 The server does not publish settings, a configuration schema, or a feature
 list. The CLI carries its own configuration.
 
 To let a server distribute CLI updates, provision the release artifacts in
-`{data_dir}/cli/`: `search-cli-{os}-{arch}[.exe]`, `version.txt`, and
+`{data_dir}/cli/`: `scourli-cli-{os}-{arch}[.exe]`, `version.txt`, and
 `sha256.txt`. The server recomputes each binary's SHA-256 before publishing it
-or serving `GET /api/v1/cli/binaries/search-cli-{os}-{arch}`. Set
+or serving `GET /api/v1/cli/binaries/scourli-cli-{os}-{arch}`. Set
 `cli.binary_download.dir` in `server.yml` or a `server.d/` drop-in to override
 the directory,
 or set `cli.binary_download.require_auth: true` there to require the operator
@@ -41,7 +41,7 @@ same configuration layer optionally rejects older clients; it defaults to
 empty, which
 enforces no minimum.
 
-The CLI client (`search-cli`) reads this endpoint on every startup to check for
+The CLI client (`scourli-cli`) reads this endpoint on every startup to check for
 updates and enforce `cli_min_version`.
 
 ## Search Bar Widget
@@ -142,7 +142,7 @@ token grants access to that alert's feed. Email verification is not required.
 RSS feeds are compatible with any standard RSS reader (Feedly, NetNewsWire,
 Miniflux, etc.) and support the Atom 1.0 and RSS 2.0 formats.
 The CLI can write a feed to standard output with
-`search-cli alerts rss RSS_TOKEN`; use the feed's RSS token, not its manage
+`scourli-cli alerts rss RSS_TOKEN`; use the feed's RSS token, not its manage
 token.
 
 ## Prometheus Metrics
@@ -159,7 +159,7 @@ probes Loki or returns log lines, destination URLs, or credentials.
 The Grafana dashboard's titles, descriptions, and query legends use the
 request's selected language (`?lang=`, the `lang` cookie, then
 `Accept-Language`).
-The Prometheus output includes live search-cache hits, misses, size, bytes, and
+The Prometheus output includes live scourli-cache hits, misses, size, bytes, and
 evictions under the fixed `cache="search"` label, plus search duration by
 category and engine request/error counters. Optional system and Go runtime
 series are omitted when their corresponding `include_system` or
@@ -171,7 +171,7 @@ and shutdown deadlines.
 ```yaml
 # prometheus.yml scrape config
 scrape_configs:
-  - job_name: search
+  - job_name: scourli
     static_configs:
       - targets: ['localhost:64580']
     metrics_path: /server/metrics
@@ -261,7 +261,7 @@ configuration.
 Search serves a `/.well-known/security.txt` file for responsible disclosure.
 Operators configure the contact and PGP publication settings under
 `web.security` in `server.yml` or any `server.d/` drop-in. Manage the keypair with
-`search --maintenance pgp`; see [Security](security.md) for details. On Tor,
+`scourli --maintenance pgp`; see [Security](security.md) for details. On Tor,
 the file contains the onion contact form and optional `tor.contact_email` only;
 if both are unavailable, Search returns `404` instead of publishing clearnet
 contacts.

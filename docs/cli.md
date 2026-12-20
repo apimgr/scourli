@@ -10,13 +10,13 @@ The server binary includes management commands.
 
 ```bash
 # Show help
-search --help
+scourli --help
 
 # Show version
-search --version
+scourli --version
 
 # Check server status
-search --status
+scourli --status
 ```
 
 The shared `--color` option accepts `auto` or any truthy or falsey value, such
@@ -28,7 +28,7 @@ control sequences or emojis. Emojis are disabled for `TERM=dumb`, and pipes
 and files always receive plain output. The shared `--lang` option selects a
 supported language, and `--shell` prints shell integration instructions.
 
-`search --status` includes the Tor lifecycle summary and, when configured,
+`scourli --status` includes the Tor lifecycle summary and, when configured,
 the I2P eepsite lifecycle. I2P reports the exact state token `disabled`,
 `no_provider`, `starting`, `building`, `running` (with its provider), or
 `error`; the public `.b32.i2p` address follows only when running.
@@ -56,20 +56,20 @@ no-op, so evaluating it has no effect.
 
 ```bash
 # Evaluate the detected shell's init command in the current shell
-eval "$(search --shell init)"
-eval "$(search-cli --shell init)"
+eval "$(scourli --shell init)"
+eval "$(scourli-cli --shell init)"
 
 # Generate a script explicitly
-search --shell completions bash
-search-cli --shell completions zsh
+scourli --shell completions bash
+scourli-cli --shell completions zsh
 ```
 
 For persistent completion, add the corresponding init command to the shell's
 startup file. Fish uses its native pipeline form:
 
 ```fish
-search --shell init fish | source
-search-cli --shell init fish | source
+scourli --shell init fish | source
+scourli-cli --shell init fish | source
 ```
 
 ### Running the Server
@@ -81,19 +81,19 @@ Run these server commands on the host yourself — not by AI.
 search
 
 # Start with custom port
-search --port 64080
+scourli --port 64080
 
 # Start with custom config directory
-search --config /etc/apimgr/search
+scourli --config /etc/apimgr/scourli
 
 # Start with custom data directory
-search --data /var/lib/apimgr/search
+scourli --data /var/lib/apimgr/scourli
 
 # Start in development mode
-search --mode development
+scourli --mode development
 
 # Start as daemon
-search --daemon
+scourli --daemon
 ```
 
 ### Service Management
@@ -103,29 +103,29 @@ on the deployment machine; do not have an AI agent execute them.
 
 ```bash
 # Install as system service
-search --service --install
+scourli --service --install
 
 # Uninstall system service
-search --service --uninstall
+scourli --service --uninstall
 
 # Start service
-search --service start
+scourli --service start
 
 # Stop service
-search --service stop
+scourli --service stop
 
 # Restart service
-search --service restart
+scourli --service restart
 
 # Reload configuration
-search --service reload
+scourli --service reload
 
 # Disable or remove service
-search --service --disable
-search --service --uninstall
+scourli --service --disable
+scourli --service --uninstall
 
 # Show service help
-search --service --help
+scourli --service --help
 ```
 
 Service help also reports whether a service is installed, its running/stopped/
@@ -143,26 +143,26 @@ and data.
 
 ```bash
 # Create backup
-search --maintenance backup
+scourli --maintenance backup
 
 # Include optional SSL files and data files
-search --maintenance backup --include-ssl --include-data
+scourli --maintenance backup --include-ssl --include-data
 
 # Verify the newest backup without restoring it
-search --maintenance backup test
+scourli --maintenance backup test
 # Also verifies any present daily/hourly incrementals against their bases.
 # Encrypted archives read SEARCH_BACKUP_PASSWORD or prompt in the terminal.
 
 # Verify a specific backup
-search --maintenance backup test /path/to/backup.tar.gz.enc
+scourli --maintenance backup test /path/to/backup.tar.gz.enc
 
 # Restore from backup
-search --maintenance restore /path/to/backup.tar.gz
+scourli --maintenance restore /path/to/backup.tar.gz
 # Without a filename, restores the newest full backup after typed confirmation.
 # Encrypted restore reads SEARCH_BACKUP_PASSWORD or prompts in the terminal.
 
 # Initialize first-run configuration or get privileged recovery guidance
-search --maintenance setup
+scourli --maintenance setup
 
 ```
 
@@ -178,65 +178,65 @@ configuration, root receives read-only recovery guidance; setup never resets or
 rewrites existing settings, credentials, or runtime data.
 
 # Rotate a server secret
-search --maintenance secret rotate installation_secret
-search --maintenance secret rotate encryption_key
+scourli --maintenance secret rotate installation_secret
+scourli --maintenance secret rotate encryption_key
 
 # Manage API tokens
-search --maintenance token list
-search --maintenance token revoke <prefix>
+scourli --maintenance token list
+scourli --maintenance token revoke <prefix>
 
 # Export one owner's data (TOKEN_PREFIX comes from `--maintenance token list`)
-search --maintenance data export --owner TOKEN_PREFIX [--output FILE]
+scourli --maintenance data export --owner TOKEN_PREFIX [--output FILE]
 
 # Delete one owner and all their resources
-search --maintenance data delete --owner TOKEN_PREFIX [--yes]
+scourli --maintenance data delete --owner TOKEN_PREFIX [--yes]
 
 # Print compliance status
-search --maintenance compliance report
+scourli --maintenance compliance report
 
 # List coordinated-disclosure reports without exposing report content
-search --maintenance security list [--status received|triaged|confirmed|patching|disclosed|wont_fix]
+scourli --maintenance security list [--status received|triaged|confirmed|patching|disclosed|wont_fix]
 
 # View report metadata and researcher-visible comment
-search --maintenance security show sec_0123456789abcdef
+scourli --maintenance security show sec_0123456789abcdef
 
 # Export the already-encrypted report message
-search --maintenance security export sec_0123456789abcdef [--output FILE]
+scourli --maintenance security export sec_0123456789abcdef [--output FILE]
 
 # Update report triage and researcher-visible fields
-search --maintenance security update sec_0123456789abcdef --status triaged --comment "Under review"
+scourli --maintenance security update sec_0123456789abcdef --status triaged --comment "Under review"
 
 # Preview and validate every email template without sending
-search --maintenance email test --dry-run
+scourli --maintenance email test --dry-run
 
 # Send a test email to the configured reply-to address
-search --maintenance email test
+scourli --maintenance email test
 
 # Send to a specific address
-search --maintenance email test --to operator@example.com
+scourli --maintenance email test --to operator@example.com
 
 # Inspect and operate the built-in scheduler
-search --maintenance scheduler list
-search --maintenance scheduler show backup_daily
-search --maintenance scheduler run backup_daily
-search --maintenance scheduler enable backup_hourly
-search --maintenance scheduler disable backup_hourly
-search --maintenance scheduler history backup_daily
+scourli --maintenance scheduler list
+scourli --maintenance scheduler show backup_daily
+scourli --maintenance scheduler run backup_daily
+scourli --maintenance scheduler enable backup_hourly
+scourli --maintenance scheduler disable backup_hourly
+scourli --maintenance scheduler history backup_daily
 
 # Manage the coordinated-disclosure PGP keypair
-search --maintenance pgp generate
-search --maintenance pgp rotate
-search --maintenance pgp publish
-search --maintenance pgp export public [path]
-search --maintenance pgp export private <path>
-search --maintenance pgp import <file>
-search --maintenance pgp delete
+scourli --maintenance pgp generate
+scourli --maintenance pgp rotate
+scourli --maintenance pgp publish
+scourli --maintenance pgp export public [path]
+scourli --maintenance pgp export private <path>
+scourli --maintenance pgp import <file>
+scourli --maintenance pgp delete
 
 # Show merged configuration with source layers and masked secrets
-search --maintenance config show
+scourli --maintenance config show
 
 # Show maintenance help
-search --maintenance --help
+scourli --maintenance --help
 ```
 
 Scheduler maintenance uses the local configuration and shared scheduler
@@ -293,14 +293,14 @@ material remains authoritative and the restore reports the mismatch.
 
 ```bash
 # Check for updates
-search --update check
+scourli --update check
 
 # Update to latest version
-search --update yes
+scourli --update yes
 
 # Update channels (stable | beta | devel)
-search --update branch beta
-search --update branch devel
+scourli --update branch beta
+scourli --update branch devel
 ```
 
 After a successful update, the server restarts through its installed service
@@ -324,14 +324,14 @@ releases; manual checks bypass that delay, and devel ignores it.
 Tor is managed by the server over its loopback-only control endpoint:
 
 ```bash
-search --maintenance tor status
-search --maintenance tor validate
-search --maintenance tor restart
-search --maintenance tor regenerate
-search --maintenance tor vanity start <prefix> [--workers <count>]
-search --maintenance tor vanity stop
-search --maintenance tor vanity apply
-search --maintenance tor import-keys <path>
+scourli --maintenance tor status
+scourli --maintenance tor validate
+scourli --maintenance tor restart
+scourli --maintenance tor regenerate
+scourli --maintenance tor vanity start <prefix> [--workers <count>]
+scourli --maintenance tor vanity stop
+scourli --maintenance tor vanity apply
+scourli --maintenance tor import-keys <path>
 ```
 
 Regenerating the address, applying a vanity candidate, and importing keys ask
@@ -368,26 +368,26 @@ Required tasks cannot be disabled.
 
 ## CLI Client
 
-The CLI client (`search-cli`) provides a terminal-based search experience.
+The CLI client (`scourli-cli`) provides a terminal-based search experience.
 
 ### Installation
 
-Download the matching client binary from [the latest release](https://github.com/apimgr/search/releases/latest):
+Download the matching client binary from [the latest release](https://github.com/apimgr/scourli/releases/latest):
 
 | Platform | Binary |
 |----------|--------|
-| Linux amd64 | `search-cli-linux-amd64` |
-| Linux arm64 | `search-cli-linux-arm64` |
-| macOS amd64 | `search-cli-darwin-amd64` |
-| macOS arm64 | `search-cli-darwin-arm64` |
-| Windows amd64 | `search-cli-windows-amd64.exe` |
-| Windows arm64 | `search-cli-windows-arm64.exe` |
-| FreeBSD amd64 | `search-cli-freebsd-amd64` |
-| FreeBSD arm64 | `search-cli-freebsd-arm64` |
+| Linux amd64 | `scourli-cli-linux-amd64` |
+| Linux arm64 | `scourli-cli-linux-arm64` |
+| macOS amd64 | `scourli-cli-darwin-amd64` |
+| macOS arm64 | `scourli-cli-darwin-arm64` |
+| Windows amd64 | `scourli-cli-windows-amd64.exe` |
+| Windows arm64 | `scourli-cli-windows-arm64.exe` |
+| FreeBSD amd64 | `scourli-cli-freebsd-amd64` |
+| FreeBSD arm64 | `scourli-cli-freebsd-arm64` |
 
 The default CLI is static and portable across Linux distributions. An optional
 native GUI build is published separately for Linux, macOS, and Windows as
-`search-cli-gui-{os}-{arch}[.exe]`; it is dynamically linked and does not
+`scourli-cli-gui-{os}-{arch}[.exe]`; it is dynamically linked and does not
 replace itself through the default CLI's update flow. Download that artifact
 when you want the native GUI. BSD uses the TUI build.
 
@@ -396,17 +396,17 @@ On Unix-like systems, make the downloaded file executable and place it on your
 
 ```bash
 # Example: Linux amd64
-curl -q -LSsfO https://github.com/apimgr/search/releases/latest/download/search-cli-linux-amd64
-chmod +x search-cli-linux-amd64
-sudo mv search-cli-linux-amd64 /usr/local/bin/search-cli
+curl -q -LSsfO https://github.com/apimgr/scourli/releases/latest/download/scourli-cli-linux-amd64
+chmod +x scourli-cli-linux-amd64
+sudo mv scourli-cli-linux-amd64 /usr/local/bin/scourli-cli
 ```
 
 On macOS, remove the quarantine attribute after installing with
-`xattr -d com.apple.quarantine /usr/local/bin/search-cli`.
+`xattr -d com.apple.quarantine /usr/local/bin/scourli-cli`.
 
 ### Configuration
 
-The client stores settings in `~/.config/apimgr/search/cli.yml` with owner-only
+The client stores settings in `~/.config/apimgr/scourli/cli.yml` with owner-only
 permissions. It creates the file on first run with sane defaults, without
 replacing an existing configuration. On first launch, it opens a setup wizard
 when a terminal or local display is available.
@@ -479,8 +479,8 @@ configuration” unchecked applies the values only to the current run. The GUI
 also offers a per-user “Start automatically on login” option on supported
 platforms.
 
-Check for a client update with `search-cli --update check`. Install a verified
-update from the configured server with `search-cli --update yes`; the client
+Check for a client update with `scourli-cli --update check`. Install a verified
+update from the configured server with `scourli-cli --update yes`; the client
 checks the published SHA-256 before replacing and restarting its binary.
 With `update.auto: true`, the client installs an available update automatically
 only when it is running non-interactively. Interactive runs ask before
@@ -495,19 +495,19 @@ recorded at the decision point. The client sends no telemetry.
 
 ```bash
 # Search for something
-search-cli "privacy tools"
+scourli-cli "privacy tools"
 
 # Select pagination and result count
-search-cli --page 2 --limit 5 "privacy"
+scourli-cli --page 2 --limit 5 "privacy"
 
 # Render JSON output
-search-cli --output json "privacy"
+scourli-cli --output json "privacy"
 
 # Start the automatically selected GUI or TUI
-search-cli
+scourli-cli
 
 # Write a private alert's raw RSS feed to standard output
-search-cli alerts rss RSS_TOKEN
+scourli-cli alerts rss RSS_TOKEN
 ```
 
 Use the `rss_token` returned when creating the alert; the manage token is a
@@ -516,7 +516,7 @@ different credential. The command writes the XML feed without formatting it.
 `--version` prints the actual binary name and a stable build metadata block:
 
 ```text
-search-cli 1.2.3 (abc1234)
+scourli-cli 1.2.3 (abc1234)
 Built: 2026-11-28T12:00:00Z
 Go: <runtime Go version>
 OS/Arch: linux/amd64
@@ -527,8 +527,8 @@ compatibility result after the build metadata.
 
 ### GUI and TUI Modes
 
-The optional `search-cli-gui` release artifact includes the native GUI on
-Linux, macOS, and Windows. The default `search-cli` artifact is static and
+The optional `scourli-cli-gui` release artifact includes the native GUI on
+Linux, macOS, and Windows. The default `scourli-cli` artifact is static and
 opens the TUI on a local terminal; when GUI support is present, a local display
 opens the GUI by default. SSH and Mosh sessions use the TUI. Set
 `display.mode: gui` or `display.mode: tui` in `cli.yml` to choose a mode
@@ -539,7 +539,7 @@ Without a terminal or local display, running with no command returns a usage
 error (exit code 2); configure `server.primary` or pass a command instead.
 
 The GUI and TUI each provide a screen or view for every server-facing CLI leaf
-command, in the same order as `search-cli --help`. Select a command, fill its
+command, in the same order as `scourli-cli --help`. Select a command, fill its
 structured fields, and run it; the interface displays the command output or
 validation error. This includes search, health, configuration, preferences,
 alerts, and the other API-backed commands. The GUI uses the
@@ -566,12 +566,12 @@ specific failure type:
 
 ### TUI Mode
 
-The TUI launches automatically when `search-cli` is run interactively in a
+The TUI launches automatically when `scourli-cli` is run interactively in a
 terminal without a local graphical display and with no search query. A local
 graphical display opens the GUI by default; there is no `--tui` flag.
 
 ```bash
-search-cli
+scourli-cli
 ```
 
 TUI features:
@@ -599,7 +599,7 @@ TUI features:
 #### Text (Default)
 
 ```bash
-search-cli "privacy"
+scourli-cli "privacy"
 ```
 
 Output:
@@ -616,7 +616,7 @@ Output:
 #### JSON
 
 ```bash
-search-cli --output json "privacy"
+scourli-cli --output json "privacy"
 ```
 
 Output:
@@ -639,13 +639,13 @@ Use bang commands for quick redirects:
 
 ```bash
 # Search Wikipedia
-search-cli "!w privacy"
+scourli-cli "!w privacy"
 
 # Search Google directly
-search-cli "!g privacy"
+scourli-cli "!g privacy"
 
 # Search DuckDuckGo
-search-cli "!ddg privacy"
+scourli-cli "!ddg privacy"
 ```
 
 ### Environment Variables

@@ -32,7 +32,7 @@ The inventory follows the root help order:
 | `widgets` | Widgets | Widgets |
 
 In a GUI or TUI command view, enter the same positional arguments and
-`key=value` fields accepted by the matching `search-cli` command. Arguments
+`key=value` fields accepted by the matching `scourli-cli` command. Arguments
 are passed as separate process arguments; shell expansion is not performed.
 The interface shows command output and API error messages in the selected
 view. Machine-only endpoints and server maintenance actions are intentionally

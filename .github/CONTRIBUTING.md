@@ -26,7 +26,7 @@ This project adheres to the [Code of Conduct](CODE_OF_CONDUCT.md). By participat
    ```
 3. **Add upstream remote**:
    ```bash
-   git remote add upstream https://github.com/apimgr/search.git
+   git remote add upstream https://github.com/apimgr/scourli.git
    ```
 4. **Create a branch** for your changes:
    ```bash

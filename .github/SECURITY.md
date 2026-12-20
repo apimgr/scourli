@@ -17,7 +17,7 @@ Security bugs can expose user search queries, admin credentials, or server infra
 
 **Reporting paths (in order of preference):**
 
-1. **GitHub private advisory** — [Submit a private advisory](https://github.com/apimgr/search/security/advisories/new)
+1. **GitHub private advisory** — [Submit a private advisory](https://github.com/apimgr/scourli/security/advisories/new)
 2. **Email** — Send details to `apimgr@casjay.cc` with subject `[SECURITY] search - <brief description>`
 
 **What to include:**

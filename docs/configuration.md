@@ -6,21 +6,21 @@ drop-ins, and `secrets.yml`. Any non-secret setting may be placed in
 environment variables documented below are read. Every-start environment
 values override files, and command-line flags override both. Init-only
 environment variables seed configuration on first run and are ignored later.
-Run `search --maintenance config show` to print the merged values with the
+Run `scourli --maintenance config show` to print the merged values with the
 source layer shown above each setting. Secret values and credential-bearing
 connection URLs are masked.
 
 ## Files
 
 Default location:
-- Linux (root): `/etc/apimgr/search/server.yml`
-- Linux (user): `~/.config/apimgr/search/server.yml`
-- macOS (root): `/Library/Application Support/apimgr/search/server.yml`
-- macOS (user): `~/Library/Application Support/apimgr/search/server.yml`
+- Linux (root): `/etc/apimgr/scourli/server.yml`
+- Linux (user): `~/.config/apimgr/scourli/server.yml`
+- macOS (root): `/Library/Application Support/apimgr/scourli/server.yml`
+- macOS (user): `~/Library/Application Support/apimgr/scourli/server.yml`
 - Windows (administrator): `%ProgramData%\apimgr\search\config\server.yml`
 - Windows (user): `%AppData%\apimgr\search\server.yml`
-- FreeBSD (root): `/usr/local/etc/apimgr/search/server.yml`
-- FreeBSD (user): `~/.config/apimgr/search/server.yml`
+- FreeBSD (root): `/usr/local/etc/apimgr/scourli/server.yml`
+- FreeBSD (user): `~/.config/apimgr/scourli/server.yml`
 - Docker: `/config/search/server.yml`
 
 On first run, Search creates a minimal `server.yml` and `secrets.yml` for
@@ -820,8 +820,8 @@ Each file uses a `Subject:` line, a line containing `---`, and a plain-text body
 the server reads overrides at send time and falls back to its embedded default
 when an override is missing. Invalid overrides are rejected and the embedded
 default remains in use. Delete an override to restore the default. Run
-`search --maintenance email test --dry-run` to preview and validate
-all templates without sending, or `search --maintenance email test` to send a
+`scourli --maintenance email test --dry-run` to preview and validate
+all templates without sending, or `scourli --maintenance email test` to send a
 test message when SMTP is available. The `security_report_ack` template is the
 researcher receipt acknowledgment; it exposes only the application name, the
 tracking ID, and the absolute one-shot status URL. It never includes submitted
@@ -955,7 +955,7 @@ db:
     max_lifetime: 5m
     max_idle_time: 1m
   cache:
-    path: /var/lib/search/db/cache.db
+    path: /var/lib/scourli/db/cache.db
     sync_interval: 30s
     max_age: 1h
 ```
@@ -1010,7 +1010,7 @@ output:
   emoji: true
 ```
 
-Client-side (`search-cli` talking to a remote server):
+Client-side (`scourli-cli` talking to a remote server):
 
 | Variable | Description |
 |----------|-------------|
@@ -1041,7 +1041,7 @@ and `server.pages.*` to `page.*`.
 ## CLI Flags
 
 ```bash
-search --help
+scourli --help
 
 Usage: search [options]
 
@@ -1071,7 +1071,7 @@ Options:
   --include-data         Include optional data files in a maintenance backup
 ```
 
-`search --help` is the authoritative and complete flag reference.
+`scourli --help` is the authoritative and complete flag reference.
 
 
 ## Reference
@@ -1100,7 +1100,7 @@ Scheduler settings are in the root `scheduler:` section. It contains `timezone`,
 `catch_up_window`, and one direct entry per task (there is no `tasks:` wrapper).
 Each task accepts `enabled`, `schedule`, `retry_on_fail`, `retry_delay`, and
 `timeout`; task timeouts default to `1h`. Only tasks marked skippable in
-[AI.md PART 18](https://github.com/apimgr/search/blob/main/AI.md) can be disabled.
+[AI.md PART 18](https://github.com/apimgr/scourli/blob/main/AI.md) can be disabled.
 Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 
 | Key | Type | Default | Restart | Meaning |

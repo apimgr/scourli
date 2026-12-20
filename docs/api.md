@@ -7,7 +7,7 @@ the server you intend to use. Endpoint tables use relative paths so they apply
 to any deployment.
 
 Frontend routes honor `Accept` preferences in this order: JSON, HTML, then
-plain text. With no explicit preference, `search-cli` receives JSON, text
+plain text. With no explicit preference, `scourli-cli` receives JSON, text
 browsers receive JavaScript-free HTML, recognized HTTP tools receive formatted
 text, and requests with an empty or missing User-Agent default to browser HTML.
 The text-browser variant preserves the server-rendered page content, links, and

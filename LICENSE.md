@@ -123,7 +123,7 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 | `github.com/aliyun/credentials-go/credentials` | Apache-2.0 | [license file](https://github.com/aliyun/credentials-go/blob/v1.4.7/LICENSE) |
 | `github.com/andybalholm/brotli` | MIT | [license file](https://github.com/andybalholm/brotli/blob/v1.2.7/LICENSE) |
 | `github.com/antlr4-go/antlr/v4` | BSD-3-Clause | [license file](https://github.com/antlr4-go/antlr/blob/v4.13.0/LICENSE) |
-| `github.com/apimgr/search/src` | MIT | [license file](https://github.com/apimgr/search/blob/HEAD/LICENSE.md) |
+| `github.com/apimgr/scourli/src` | MIT | [license file](https://github.com/apimgr/scourli/blob/HEAD/LICENSE.md) |
 | `github.com/atotto/clipboard` | BSD-3-Clause | [license file](https://github.com/atotto/clipboard/blob/v0.1.4/LICENSE) |
 | `github.com/aws/aws-sdk-go-v2` | Apache-2.0 | [license file](https://github.com/aws/aws-sdk-go-v2/blob/v1.41.6/LICENSE.txt) |
 | `github.com/aws/aws-sdk-go-v2/config` | Apache-2.0 | [license file](https://github.com/aws/aws-sdk-go-v2/blob/config/v1.32.16/config/LICENSE.txt) |

@@ -1,17 +1,17 @@
 ## Project description
 
-Search is a privacy-respecting, self-hosted metasearch engine that aggregates results directly from primary search engines (Google, Bing, DuckDuckGo, Brave) without tracking users. It combines the best reliability and feature ideas from Whoogle, SearX, and SearXNG into a single, always-working solution — but queries source engines directly rather than through proxies or other metasearch engines.
+Scourli is a privacy-respecting, self-hosted metasearch engine that aggregates results directly from primary search engines (Google, Bing, DuckDuckGo, Brave) without tracking users. It combines the best reliability and feature ideas from Whoogle, SearX, and SearXNG into a single, always-working solution — but queries source engines directly rather than through proxies or other metasearch engines.
 
 Target users include privacy-conscious individuals who want web search without being tracked, self-hosters running their own search infrastructure, organizations requiring private internal search, Tor users seeking an .onion-accessible search engine, power users wanting keyboard-driven search with vim-style shortcuts, and developers needing structured API access to aggregated search results.
 
 ## Project variables
 
-project_name:     search
+project_name:     scourli
 project_org:      apimgr
 internal_org:     apimgr
-# FROZEN — equals project_name on first install, never changes
-internal_name:    search
-app_name:         Search
+# Reset for the explicit GitHub repository rename to scourli.
+internal_name:    scourli
+app_name:         Scourli
 # Cookie-name identifier only; this grandfathered value preserves existing browser cookies and is not a credential.
 owner_token:      search_owner_token_xJ5yCXLv
 maintainer_name:  casjay
@@ -21,7 +21,7 @@ resource_label_plural: alerts
 
 ### Original branding content
 
-The included Search branding assets (logo, favicon, application icons, and
+The included Scourli branding assets (logo, favicon, application icons, and
 splash artwork) are original content owned by the project owner. They are
 publicly available, with no license or copyright claimed.
 
@@ -31,7 +31,7 @@ publicly available, with no license or copyright claimed.
 
 ### Product scope & non-goals
 
-`search` aggregates results from primary search engines (Google, Bing, DuckDuckGo, Brave, Yahoo, Yandex, Baidu) plus specialized engines (Wikipedia, YouTube, Reddit, StackOverflow, GitHub, Hacker News, arXiv, PubMed, OpenStreetMap). The full feature inventory lives in `### Features` below. Wolfram Alpha, Qwant, Mojeek, and Startpage are not implemented as search engines — Wolfram Alpha's page is JS-rendered with no open API without a key, Qwant's public API is hard-blocked by DataDome anti-bot (403 CAPTCHA on every request), Mojeek returns an explicit bot-block 403 and only offers a paid commercial Search API, and Startpage serves an Anubis proof-of-work anti-bot challenge page with no public API at all; all four were removed entirely rather than kept as dead code.
+`search` aggregates results from primary search engines (Google, Bing, DuckDuckGo, Brave, Yahoo, Yandex, Baidu) plus specialized engines (Wikipedia, YouTube, Reddit, StackOverflow, GitHub, Hacker News, arXiv, PubMed, OpenStreetMap). The full feature inventory lives in `### Features` below. Wolfram Alpha, Qwant, Mojeek, and Startpage are not implemented as search engines — Wolfram Alpha's page is JS-rendered with no open API without a key, Qwant's public API is hard-blocked by DataDome anti-bot (403 CAPTCHA on every request), Mojeek returns an explicit bot-block 403 and only offers a paid commercial Scourli API, and Startpage serves an Anubis proof-of-work anti-bot challenge page with no public API at all; all four were removed entirely rather than kept as dead code.
 
 Operator-authored links in `branding.content` stay clickable when relative or
 when they point to the active overlay host. On Tor and I2P pages, links to
@@ -219,7 +219,7 @@ This inventory records the search, alert, and project-specific preferences pages
 
 #### Companion CLI
 
-- The `search-cli` client checks its configured server for a compatible release and can install a checksum-verified update on request.
+- The `scourli-cli` client checks its configured server for a compatible release and can install a checksum-verified update on request.
 
 #### Server self-updates
 
