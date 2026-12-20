@@ -17,11 +17,11 @@ Default location:
 - Linux (user): `~/.config/apimgr/scourli/server.yml`
 - macOS (root): `/Library/Application Support/apimgr/scourli/server.yml`
 - macOS (user): `~/Library/Application Support/apimgr/scourli/server.yml`
-- Windows (administrator): `%ProgramData%\apimgr\search\config\server.yml`
-- Windows (user): `%AppData%\apimgr\search\server.yml`
+- Windows (administrator): `%ProgramData%\apimgr\scourli\config\server.yml`
+- Windows (user): `%AppData%\apimgr\scourli\server.yml`
 - FreeBSD (root): `/usr/local/etc/apimgr/scourli/server.yml`
 - FreeBSD (user): `~/.config/apimgr/scourli/server.yml`
-- Docker: `/config/search/server.yml`
+- Docker: `/config/scourli/server.yml`
 
 On first run, Search creates a minimal `server.yml` and `secrets.yml` for
 generated credentials. There is no admin web UI; configuration is file-only.
@@ -869,8 +869,8 @@ configuration. Saved values take precedence on later starts; change them in
 | `DB_TYPE` | `sqlite`, `libsql`, `postgres`, `mysql` (`mariadb`), or `mssql`; used with the separate `DB_*` fields | `sqlite` |
 | `DB_HOST` | Host for a remote database, or an absolute SQLite file path / `file:` URL | `localhost` |
 | `DB_PORT` | Remote database port; empty uses the selected driver's default | unset |
-| `DB_NAME` | Remote database name | `search` |
-| `DB_USER` | Remote database username | `search` |
+| `DB_NAME` | Remote database name | `scourli` |
+| `DB_USER` | Remote database username | `scourli` |
 | `DB_PASSWORD` | Remote database password; saved to `secrets.yml` | unset |
 | `DB_TOKEN` | libSQL authentication token; saved to `secrets.yml` | unset |
 | `DATABASE_DRIVER` | Deprecated alias for `DB_TYPE`; used when `DB_TYPE` is unset | deprecated |
@@ -1043,7 +1043,7 @@ and `server.pages.*` to `page.*`.
 ```bash
 scourli --help
 
-Usage: search [options]
+Usage: scourli [options]
 
 Options:
   --help                 Show help
