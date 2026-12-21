@@ -164,7 +164,7 @@ evictions under the fixed `cache="search"` label, plus search duration by
 category and engine request/error counters. Optional system and Go runtime
 series are omitted when their corresponding `include_system` or
 `include_runtime` setting is false.
-`search_remote_log_dropped_events_total{sink="loki|syslog"}` counts events
+`scourli_remote_log_dropped_events_total{sink="loki|syslog"}` counts events
 dropped before delivery by an enabled remote log sink, including queue overflow
 and shutdown deadlines.
 

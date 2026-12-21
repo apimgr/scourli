@@ -62,7 +62,7 @@ Full schemas are documented under `### Data Models` below. Sensitivity classific
 
 | Data | Sensitivity | Storage | Retention |
 |------|------------|---------|-----------|
-| Search queries (per request) | High (potentially identifying) | Never logged or linked to a visitor; only queries passing the `AI.md` recent-search privacy filter enter the bounded in-memory public feed | Request data is discarded after response; filtered feed entries remain until evicted or server restart |
+| Search queries (per request) | High (potentially identifying) | Omitted from default access logs and never linked to a visitor; an operator may opt into sanitized query-string logging with the custom access format in AI.md PART 11. Only queries passing the `AI.md` recent-search privacy filter enter the bounded in-memory public feed | Request data is discarded after response; filtered feed entries remain until evicted or server restart |
 | User preferences | Low | Stored on the visitor's device; search history and browser-only tools remain local | User-controlled |
 | Search alerts (email + query + tokens) | Medium (PII: email, signed tokens) | Service storage, with tokens protected from disclosure | Until user deletes; opt-in only |
 | Alert deduplication state (URL hashes) | Low | Service storage | Lifetime of alert |

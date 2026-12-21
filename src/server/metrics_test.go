@@ -49,7 +49,7 @@ func TestMetricsHandlerServesOwnRegistry(t *testing.T) {
 		t.Fatalf("metrics handler status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"search_http_requests_total", "search_searches_total"} {
+	for _, want := range []string{"scourli_http_requests_total", "scourli_searches_total"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics output is missing %q — the handler is not gathering from the instance registry", want)
 		}
@@ -81,14 +81,14 @@ func TestSearchCacheAndEngineMetricsAreExposed(t *testing.T) {
 	m.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	body := rec.Body.String()
 	for _, want := range []string{
-		`search_cache_misses_total{cache="search"} 1`,
-		`search_cache_size{cache="search"} 1`,
-		`search_cache_bytes{cache="search"}`,
-		`search_cache_evictions_total{cache="search"}`,
-		`search_engine_requests_total{engine="example_engine"} 1`,
-		`search_engine_errors_total{engine="example_engine"} 1`,
-		`search_search_duration_seconds_count{category="web"} 1`,
-		`search_engine_requests_total{engine="other"} 1`,
+		`scourli_cache_misses_total{cache="search"} 1`,
+		`scourli_cache_size{cache="search"} 1`,
+		`scourli_cache_bytes{cache="search"}`,
+		`scourli_cache_evictions_total{cache="search"}`,
+		`scourli_engine_requests_total{engine="example_engine"} 1`,
+		`scourli_engine_errors_total{engine="example_engine"} 1`,
+		`scourli_search_duration_seconds_count{category="web"} 1`,
+		`scourli_engine_requests_total{engine="other"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics output missing %q", want)
@@ -104,10 +104,10 @@ func TestOptionalMetricsGroupsAreAbsentWhenDisabled(t *testing.T) {
 	rec := httptest.NewRecorder()
 	m.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	for _, forbidden := range []string{
-		"search_go_goroutines",
-		"search_go_gc_runs_total",
-		"search_system_cpu_usage_percent",
-		"search_system_memory_used_bytes",
+		"scourli_go_goroutines",
+		"scourli_go_gc_runs_total",
+		"scourli_system_cpu_usage_percent",
+		"scourli_system_memory_used_bytes",
 	} {
 		if strings.Contains(rec.Body.String(), forbidden) {
 			t.Errorf("disabled optional metric group still exposed %q", forbidden)
@@ -156,11 +156,11 @@ func TestManagedDatabaseObserverExportsCRUDAndErrorMetrics(t *testing.T) {
 	response := httptest.NewRecorder()
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	for _, sample := range []string{
-		`search_db_queries_total{operation="insert",table="metric_probe"} 1`,
-		`search_db_queries_total{operation="select",table="metric_probe"} 1`,
-		`search_db_errors_total{error_type="other",operation="select"} 1`,
-		"search_db_connections_open",
-		"search_db_connections_in_use",
+		`scourli_db_queries_total{operation="insert",table="metric_probe"} 1`,
+		`scourli_db_queries_total{operation="select",table="metric_probe"} 1`,
+		`scourli_db_errors_total{error_type="other",operation="select"} 1`,
+		"scourli_db_connections_open",
+		"scourli_db_connections_in_use",
 	} {
 		if !strings.Contains(response.Body.String(), sample) {
 			t.Errorf("database metrics output is missing %q:\n%s", sample, response.Body.String())
@@ -185,8 +185,8 @@ func TestServerOperatorAuthExportsBoundedAttemptMetrics(t *testing.T) {
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	body := response.Body.String()
 	for _, sample := range []string{
-		`search_auth_attempts_total{method="operator_token",status="failure"} 1`,
-		`search_auth_attempts_total{method="operator_token",status="success"} 1`,
+		`scourli_auth_attempts_total{method="operator_token",status="failure"} 1`,
+		`scourli_auth_attempts_total{method="operator_token",status="success"} 1`,
 	} {
 		if !strings.Contains(body, sample) {
 			t.Errorf("auth metrics output is missing %q", sample)
@@ -216,9 +216,9 @@ func TestAuthenticatedPrometheusScrapeRefreshesTorGauges(t *testing.T) {
 	unchanged := httptest.NewRecorder()
 	s.metrics.Handler().ServeHTTP(unchanged, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	for _, want := range []string{
-		"search_tor_enabled 1",
-		"search_tor_running 1",
-		"search_tor_circuit_established 1",
+		"scourli_tor_enabled 1",
+		"scourli_tor_running 1",
+		"scourli_tor_circuit_established 1",
 	} {
 		if !strings.Contains(unchanged.Body.String(), want) {
 			t.Errorf("unauthorized request changed Tor metrics; missing %q", want)
@@ -233,10 +233,10 @@ func TestAuthenticatedPrometheusScrapeRefreshesTorGauges(t *testing.T) {
 		t.Fatalf("metrics response status = %d, want 200", response.Code)
 	}
 	for _, want := range []string{
-		"# HELP search_tor_enabled 1 if a Tor binary was found",
-		"search_tor_enabled 0",
-		"search_tor_running 0",
-		"search_tor_circuit_established 0",
+		"# HELP scourli_tor_enabled 1 if a Tor binary was found",
+		"scourli_tor_enabled 0",
+		"scourli_tor_running 0",
+		"scourli_tor_circuit_established 0",
 	} {
 		if !strings.Contains(response.Body.String(), want) {
 			t.Errorf("metrics response is missing %q", want)
@@ -253,9 +253,9 @@ func TestAuthenticatedPrometheusScrapeRefreshesTorGauges(t *testing.T) {
 	response = httptest.NewRecorder()
 	s.metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 	for _, want := range []string{
-		"search_tor_enabled 1",
-		"search_tor_running 1",
-		"search_tor_circuit_established 1",
+		"scourli_tor_enabled 1",
+		"scourli_tor_running 1",
+		"scourli_tor_circuit_established 1",
 	} {
 		if !strings.Contains(response.Body.String(), want) {
 			t.Errorf("updated metrics response is missing %q", want)
@@ -333,13 +333,13 @@ func TestGrafanaDashboardUsesRequestLanguage(t *testing.T) {
 	manager.LoadFromMap("en", map[string]string{
 		"grafana_dashboard.title":                  "Search Metrics",
 		"grafana_dashboard.panel_title.build_info": "Build Info",
-		"grafana_dashboard.panel_description.search_app_info_version_commit_build_date_and_go_version": "Build version, commit, date and Go version",
+		"grafana_dashboard.panel_description.scourli_app_info_version_commit_build_date_and_go_version": "Build version, commit, date and Go version",
 		"grafana_dashboard.legend.version_commit":                                                      "{{version}} {{commit}}",
 	})
 	manager.LoadFromMap("es", map[string]string{
 		"grafana_dashboard.title":                  "Métricas de Search",
 		"grafana_dashboard.panel_title.build_info": "Información de compilación",
-		"grafana_dashboard.panel_description.search_app_info_version_commit_build_date_and_go_version": "Versión, commit, fecha y versión de Go",
+		"grafana_dashboard.panel_description.scourli_app_info_version_commit_build_date_and_go_version": "Versión, commit, fecha y versión de Go",
 		"grafana_dashboard.legend.version_commit":                                                      "{{version}} {{commit}}",
 	})
 	s := &Server{i18nManager: manager}
@@ -429,7 +429,7 @@ func TestDatabaseWriteWaitHistogramUsesConfiguredBuckets(t *testing.T) {
 	m.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
 
 	for _, bound := range []string{"0.001", "0.005", "0.01", "0.025", "0.05", "0.1", "0.25", "0.5", "1", "2.5", "5", "10"} {
-		want := `search_db_write_wait_seconds_bucket{le="` + bound + `"}`
+		want := `scourli_db_write_wait_seconds_bucket{le="` + bound + `"}`
 		if !strings.Contains(recorder.Body.String(), want) {
 			t.Errorf("metrics output is missing required database write wait bucket %s", bound)
 		}
@@ -595,7 +595,7 @@ func TestMetricsRequestSizeSkipsUnknownAndEmptyBodies(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
-	if strings.Contains(response.Body.String(), "search_http_request_size_bytes_count") {
+	if strings.Contains(response.Body.String(), "scourli_http_request_size_bytes_count") {
 		t.Fatalf("request size histogram recorded unknown or empty request bodies:\n%s", response.Body.String())
 	}
 }

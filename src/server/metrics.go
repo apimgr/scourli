@@ -189,19 +189,19 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		collectorStop:     make(chan struct{}),
 		persistedHours:    make(map[int64]int64),
 		pendingHours:      make(map[int64]int64),
-		ownerTokensActive: promauto.With(reg).NewGaugeVec(prometheus.GaugeOpts{Name: "search_owner_tokens_active", Help: "Active owner tokens (not revoked or expired)"}, []string{"kind"}),
+		ownerTokensActive: promauto.With(reg).NewGaugeVec(prometheus.GaugeOpts{Name: "scourli_owner_tokens_active", Help: "Active owner tokens (not revoked or expired)"}, []string{"kind"}),
 
 		// HTTP metrics per AI.md PART 20
 		httpRequestsTotal: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_http_requests_total",
+				Name: "scourli_http_requests_total",
 				Help: "Total number of HTTP requests",
 			},
 			[]string{"method", "path", "status"},
 		),
 		httpRequestDuration: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_http_request_duration_seconds",
+				Name:    "scourli_http_request_duration_seconds",
 				Help:    "HTTP request duration in seconds",
 				Buckets: durationBuckets,
 			},
@@ -209,7 +209,7 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		httpRequestSize: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_http_request_size_bytes",
+				Name:    "scourli_http_request_size_bytes",
 				Help:    "HTTP request size in bytes",
 				Buckets: sizeBuckets,
 			},
@@ -217,7 +217,7 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		httpResponseSize: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_http_response_size_bytes",
+				Name:    "scourli_http_response_size_bytes",
 				Help:    "HTTP response size in bytes",
 				Buckets: sizeBuckets,
 			},
@@ -225,7 +225,7 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		httpActiveRequests: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_http_active_requests",
+				Name: "scourli_http_active_requests",
 				Help: "Number of active HTTP requests",
 			},
 		),
@@ -233,14 +233,14 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Database metrics per AI.md PART 20
 		dbQueriesTotal: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_db_queries_total",
+				Name: "scourli_db_queries_total",
 				Help: "Total number of database queries",
 			},
 			[]string{"operation", "table"},
 		),
 		dbQueryDuration: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_db_query_duration_seconds",
+				Name:    "scourli_db_query_duration_seconds",
 				Help:    "Database query duration in seconds",
 				Buckets: queryBuckets,
 			},
@@ -248,32 +248,32 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		dbConnectionsOpen: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_db_connections_open",
+				Name: "scourli_db_connections_open",
 				Help: "Number of open database connections",
 			},
 		),
 		dbConnectionsInUse: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_db_connections_in_use",
+				Name: "scourli_db_connections_in_use",
 				Help: "Number of database connections in use",
 			},
 		),
 		dbErrors: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_db_errors_total",
+				Name: "scourli_db_errors_total",
 				Help: "Total number of database errors",
 			},
 			[]string{"operation", "error_type"},
 		),
 		dbBusyTotal: promauto.With(reg).NewCounter(
 			prometheus.CounterOpts{
-				Name: "search_db_busy_total",
+				Name: "scourli_db_busy_total",
 				Help: "Database writes delayed by SQLite contention",
 			},
 		),
 		dbWriteWait: promauto.With(reg).NewHistogram(
 			prometheus.HistogramOpts{
-				Name:    "search_db_write_wait_seconds",
+				Name:    "scourli_db_write_wait_seconds",
 				Help:    "Time spent waiting to begin SQLite write transactions",
 				Buckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10},
 			},
@@ -282,35 +282,35 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Cache metrics per AI.md PART 20
 		cacheHits: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_cache_hits_total",
+				Name: "scourli_cache_hits_total",
 				Help: "Total number of cache hits",
 			},
 			[]string{"cache"},
 		),
 		cacheMisses: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_cache_misses_total",
+				Name: "scourli_cache_misses_total",
 				Help: "Total number of cache misses",
 			},
 			[]string{"cache"},
 		),
 		cacheEvictions: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_cache_evictions_total",
+				Name: "scourli_cache_evictions_total",
 				Help: "Total number of cache evictions",
 			},
 			[]string{"cache"},
 		),
 		cacheSize: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_cache_size",
+				Name: "scourli_cache_size",
 				Help: "Current cache size (items)",
 			},
 			[]string{"cache"},
 		),
 		cacheBytes: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_cache_bytes",
+				Name: "scourli_cache_bytes",
 				Help: "Current cache size (bytes)",
 			},
 			[]string{"cache"},
@@ -319,14 +319,14 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Scheduler metrics per AI.md PART 20
 		schedulerTasksTotal: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_scheduler_tasks_total",
+				Name: "scourli_scheduler_tasks_total",
 				Help: "Total number of scheduled tasks executed",
 			},
 			[]string{"task", "status"},
 		),
 		schedulerTaskDuration: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_scheduler_task_duration_seconds",
+				Name:    "scourli_scheduler_task_duration_seconds",
 				Help:    "Scheduled task duration in seconds",
 				Buckets: taskBuckets,
 			},
@@ -334,14 +334,14 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		schedulerTasksRunning: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_scheduler_tasks_running",
+				Name: "scourli_scheduler_tasks_running",
 				Help: "Number of currently running scheduled tasks",
 			},
 			[]string{"task"},
 		),
 		schedulerLastRun: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_scheduler_last_run_timestamp",
+				Name: "scourli_scheduler_last_run_timestamp",
 				Help: "Timestamp of last task run",
 			},
 			[]string{"task"},
@@ -350,7 +350,7 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Authentication metrics per AI.md PART 20
 		authAttempts: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_auth_attempts_total",
+				Name: "scourli_auth_attempts_total",
 				Help: "Total authentication attempts",
 			},
 			[]string{"method", "status"},
@@ -358,21 +358,21 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Rate limiting metrics per AI.md PART 20
 		ratelimitRequestsTotal: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_ratelimit_requests_total",
+				Name: "scourli_ratelimit_requests_total",
 				Help: "Total rate-limited requests",
 			},
 			[]string{"limit", "status"},
 		),
 		ratelimitBlockedTotal: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_ratelimit_blocked_total",
+				Name: "scourli_ratelimit_blocked_total",
 				Help: "Requests blocked by rate limiter",
 			},
 			[]string{"limit"},
 		),
 		contactBlocked: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_contact_blocked_total",
+				Name: "scourli_contact_blocked_total",
 				Help: "Contact submissions blocked by antispam reason",
 			},
 			[]string{"reason"},
@@ -381,13 +381,13 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Search metrics
 		searchesTotal: promauto.With(reg).NewCounter(
 			prometheus.CounterOpts{
-				Name: "search_searches_total",
+				Name: "scourli_searches_total",
 				Help: "Total number of search queries",
 			},
 		),
 		searchDuration: promauto.With(reg).NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name:    "search_search_duration_seconds",
+				Name:    "scourli_search_duration_seconds",
 				Help:    "Search query duration in seconds",
 				Buckets: durationBuckets,
 			},
@@ -395,14 +395,14 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		),
 		engineRequests: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_engine_requests_total",
+				Name: "scourli_engine_requests_total",
 				Help: "Total requests per search engine",
 			},
 			[]string{"engine"},
 		),
 		engineErrors: promauto.With(reg).NewCounterVec(
 			prometheus.CounterOpts{
-				Name: "search_engine_errors_total",
+				Name: "scourli_engine_errors_total",
 				Help: "Total errors per search engine",
 			},
 			[]string{"engine"},
@@ -411,20 +411,20 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Application info metrics per AI.md PART 20
 		appInfo: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_app_info",
+				Name: "scourli_app_info",
 				Help: "Application information",
 			},
 			[]string{"version", "commit", "build_date", "go_version"},
 		),
 		appUptimeSeconds: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_app_uptime_seconds",
+				Name: "scourli_app_uptime_seconds",
 				Help: "Application uptime in seconds",
 			},
 		),
 		appStartTimestamp: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_app_start_timestamp",
+				Name: "scourli_app_start_timestamp",
 				Help: "Application start timestamp",
 			},
 		),
@@ -432,31 +432,31 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Go runtime metrics per AI.md PART 20
 		goGoroutines: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_go_goroutines",
+				Name: "scourli_go_goroutines",
 				Help: "Number of goroutines",
 			},
 		),
 		goMemAlloc: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_go_mem_alloc_bytes",
+				Name: "scourli_go_mem_alloc_bytes",
 				Help: "Bytes allocated and in use",
 			},
 		),
 		goMemSys: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_go_mem_sys_bytes",
+				Name: "scourli_go_mem_sys_bytes",
 				Help: "Bytes obtained from system",
 			},
 		),
 		goGCRuns: promauto.With(reg).NewCounter(
 			prometheus.CounterOpts{
-				Name: "search_go_gc_runs_total",
+				Name: "scourli_go_gc_runs_total",
 				Help: "Total number of GC runs",
 			},
 		),
 		goGCPauseTotal: promauto.With(reg).NewCounter(
 			prometheus.CounterOpts{
-				Name: "search_go_gc_pause_total_seconds",
+				Name: "scourli_go_gc_pause_total_seconds",
 				Help: "Total GC pause time in seconds",
 			},
 		),
@@ -464,45 +464,45 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// System metrics per AI.md PART 20
 		systemCPUUsage: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_system_cpu_usage_percent",
+				Name: "scourli_system_cpu_usage_percent",
 				Help: "Current CPU usage percentage",
 			},
 		),
 		systemMemUsage: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_system_memory_usage_percent",
+				Name: "scourli_system_memory_usage_percent",
 				Help: "Current memory usage percentage",
 			},
 		),
 		systemMemUsed: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_system_memory_used_bytes",
+				Name: "scourli_system_memory_used_bytes",
 				Help: "Memory used in bytes",
 			},
 		),
 		systemMemTotal: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_system_memory_total_bytes",
+				Name: "scourli_system_memory_total_bytes",
 				Help: "Total memory in bytes",
 			},
 		),
 		systemDiskUsage: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_system_disk_usage_percent",
+				Name: "scourli_system_disk_usage_percent",
 				Help: "Disk usage percentage",
 			},
 			[]string{"path"},
 		),
 		systemDiskUsed: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_system_disk_used_bytes",
+				Name: "scourli_system_disk_used_bytes",
 				Help: "Disk used in bytes",
 			},
 			[]string{"path"},
 		),
 		systemDiskTotal: promauto.With(reg).NewGaugeVec(
 			prometheus.GaugeOpts{
-				Name: "search_system_disk_total_bytes",
+				Name: "scourli_system_disk_total_bytes",
 				Help: "Total disk in bytes",
 			},
 			[]string{"path"},
@@ -511,25 +511,25 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		// Tor metrics per AI.md PART 20 / PART 31
 		torEnabled: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_tor_enabled",
+				Name: "scourli_tor_enabled",
 				Help: "1 if a Tor binary was found",
 			},
 		),
 		torRunning: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_tor_running",
+				Name: "scourli_tor_running",
 				Help: "1 if Tor process is running",
 			},
 		),
 		torCircuitEstablished: promauto.With(reg).NewGauge(
 			prometheus.GaugeOpts{
-				Name: "search_tor_circuit_established",
+				Name: "scourli_tor_circuit_established",
 				Help: "1 if a Tor circuit is established",
 			},
 		),
 		torRequestsTotal: promauto.With(reg).NewCounter(
 			prometheus.CounterOpts{
-				Name: "search_tor_requests_total",
+				Name: "scourli_tor_requests_total",
 				Help: "Total requests received via the Tor hidden service",
 			},
 		),
@@ -583,11 +583,11 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 type remoteDroppedCollector struct{}
 
 func (remoteDroppedCollector) Describe(channel chan<- *prometheus.Desc) {
-	channel <- prometheus.NewDesc("search_remote_log_dropped_events_total", "Remote log events dropped before delivery", []string{"sink"}, nil)
+	channel <- prometheus.NewDesc("scourli_remote_log_dropped_events_total", "Remote log events dropped before delivery", []string{"sink"}, nil)
 }
 
 func (remoteDroppedCollector) Collect(channel chan<- prometheus.Metric) {
-	description := prometheus.NewDesc("search_remote_log_dropped_events_total", "Remote log events dropped before delivery", []string{"sink"}, nil)
+	description := prometheus.NewDesc("scourli_remote_log_dropped_events_total", "Remote log events dropped before delivery", []string{"sink"}, nil)
 	channel <- prometheus.MustNewConstMetric(description, prometheus.CounterValue, float64(logging.RemoteDroppedEvents("loki")), "loki")
 	channel <- prometheus.MustNewConstMetric(description, prometheus.CounterValue, float64(logging.RemoteDroppedEvents("syslog")), "syslog")
 }

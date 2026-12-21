@@ -42,3 +42,34 @@ func TestInferredDomainWildcardDoesNotBroadenCORSOrigins(t *testing.T) {
 		t.Fatal("inferred wildcard authorized an origin absent from the configured list")
 	}
 }
+
+func TestCORSRemembersTrustedProxyOriginSchemeAndPort(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	for _, testCase := range []struct {
+		name       string
+		forwarded  string
+		wantOrigin string
+	}{
+		{name: "reported HTTP", forwarded: "http", wantOrigin: "http://search.example:8443"},
+		{name: "reported HTTPS", forwarded: "https", wantOrigin: "https://search.example:8443"},
+		{name: "unknown defaults to HTTPS", wantOrigin: "https://search.example:8443"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			cfg := config.DefaultServerConfig()
+			cfg.Server.CORS.AllowedOrigins = nil
+			cfg.Web.CORS = "remote"
+			middleware := NewMiddleware(cfg, nil)
+			request := httptest.NewRequest(http.MethodGet, "http://internal.example/", nil)
+			request.RemoteAddr = "127.0.0.1:1234"
+			request.Header.Set("X-Forwarded-Host", "search.example:8443")
+			if testCase.forwarded != "" {
+				request.Header.Set("X-Forwarded-Proto", testCase.forwarded)
+			}
+			middleware.CORS(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(httptest.NewRecorder(), request)
+			origins := middleware.domainAndLearnedOrigins()
+			if !containsString(origins, testCase.wantOrigin) {
+				t.Fatalf("learned CORS origins = %v, want %q", origins, testCase.wantOrigin)
+			}
+		})
+	}
+}

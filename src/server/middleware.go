@@ -420,11 +420,15 @@ func (m *Middleware) cors(next http.Handler, routeMethods func(*http.Request) []
 		// the rolling learned-domain state before the CORS allow-list is built.
 		httputil.GetURLVars(r)
 		if host := trustedForwardedHost(r, m.config.Server.TrustedProxies.Additional); host != "" {
+			scheme := httputil.GetProtoFromRequest(r)
+			if scheme == "http" && r.TLS == nil && !hasForwardedScheme(r) {
+				scheme = "https"
+			}
 			m.corsMu.Lock()
 			if m.learnedCORS == nil {
 				m.learnedCORS = make(map[string]struct{})
 			}
-			m.learnedCORS["https://"+host] = struct{}{}
+			m.learnedCORS[scheme+"://"+host] = struct{}{}
 			m.corsMu.Unlock()
 		}
 
@@ -496,6 +500,33 @@ func (m *Middleware) cors(next http.Handler, routeMethods func(*http.Request) []
 			AllowCredentials: allowCredentials, MaxAge: maxAge, OptionsSuccessStatus: http.StatusNoContent,
 		}).Handler(next).ServeHTTP(w, r)
 	})
+}
+
+func hasForwardedScheme(r *http.Request) bool {
+	for _, header := range []string{"X-Forwarded-Proto", "X-Forwarded-Protocol", "X-Url-Scheme", "X-Scheme"} {
+		value := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get(header), ",")[0]))
+		if value == "http" || value == "https" {
+			return true
+		}
+	}
+	for _, header := range []string{"X-Forwarded-Ssl", "Front-End-Https"} {
+		value := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get(header), ",")[0]))
+		if value == "on" || value == "off" {
+			return true
+		}
+	}
+	for _, element := range strings.Split(r.Header.Get("Forwarded"), ",") {
+		for _, parameter := range strings.Split(element, ";") {
+			key, value, found := strings.Cut(strings.TrimSpace(parameter), "=")
+			if found && strings.EqualFold(strings.TrimSpace(key), "proto") {
+				value = strings.Trim(strings.TrimSpace(value), `"`)
+				if strings.EqualFold(value, "http") || strings.EqualFold(value, "https") {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 type corsMethodsWriter struct {
@@ -905,16 +936,16 @@ func (m *Middleware) Blocklist(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ip := getClientIP(r, m.config.Server.TrustedProxies.Additional)
+		ip := m.clientIdentity(r)
 		for _, blocked := range m.config.Server.Security.BlockedIPs {
 			if matchBlockedIP(ip, blocked) {
-				// Per AI.md PART 11: no IP logging — privacy is the product.
+				// Security records retain the normalized client identity for abuse investigation.
 				if m.logManager != nil {
-					m.logManager.Security().LogBlocked("-", requestLogPath(r), "blocked")
+					m.logManager.Security().LogBlocked(ip, requestLogPath(r), "blocked")
 				}
 				// Per AI.md PART 17 "Operator Notifications": IP block is a
 				// security_alert email event.
-				email.NotifySecurityAlert("ip_blocked", "-", "request from blocked IP")
+				email.NotifySecurityAlert("ip_blocked", ip, "request from blocked IP")
 				localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
 				return
 			}
@@ -923,8 +954,9 @@ func (m *Middleware) Blocklist(next http.Handler) http.Handler {
 			blockedIP := m.blocklistManager.IsBlocked(ip)
 			blockedDomain := m.blocklistManager.IsBlockedDomain(r.Host)
 			if blockedIP || blockedDomain {
+				clientIdentity := m.clientIdentity(r)
 				if m.logManager != nil {
-					m.logManager.Security().LogBlocked("-", requestLogPath(r), "blocked")
+					m.logManager.Security().LogBlocked(clientIdentity, requestLogPath(r), "blocked")
 				}
 				event := "domain_blocked"
 				details := "request host matched a downloaded domain blocklist"
@@ -932,7 +964,7 @@ func (m *Middleware) Blocklist(next http.Handler) http.Handler {
 					event = "ip_blocked"
 					details = "request matched a downloaded IP blocklist"
 				}
-				email.NotifySecurityAlert(event, "-", details)
+				email.NotifySecurityAlert(event, clientIdentity, details)
 				localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
 				return
 			}
@@ -980,7 +1012,7 @@ func (m *Middleware) RateLimit(limiter *RateLimiter) func(http.Handler) http.Han
 				if !allowed {
 					setRateLimitRetryAfter(w, retry)
 					if m.logManager != nil {
-						m.logManager.Security().LogRateLimited("-", requestLogPath(r))
+						m.logManager.Security().LogRateLimited(ip, requestLogPath(r))
 					}
 					writeRateLimitResponse(w, withErrorDebugContext(r, debugValues))
 					return
@@ -1012,9 +1044,9 @@ func (m *Middleware) RateLimit(limiter *RateLimiter) func(http.Handler) http.Han
 			allowed, retry := limiter.CheckClass(identity, class, limit, window)
 			globalAllowed, globalRetry := limiter.CheckClass(identity, "global_burst", rateConfig.GlobalBurst, 60)
 			if !allowed || !globalAllowed {
-				// Per AI.md PART 11: no IP logging — privacy is the product.
+				// Security records retain the normalized client identity for abuse investigation.
 				if m.logManager != nil {
-					m.logManager.Security().LogRateLimited("-", requestLogPath(r))
+					m.logManager.Security().LogRateLimited(ip, requestLogPath(r))
 				}
 				// Per AI.md PART 17 Operator Notifications matrix: "Rate limit
 				// exceeded" is a WARN log event with Email ✗ — a per-request 429
@@ -2374,9 +2406,9 @@ func (m *Middleware) MaintenanceMode(handler MaintenanceHandler) func(http.Handl
 				return
 			}
 
-			// Per AI.md PART 11: no IP logging — privacy is the product.
+			// Security records retain the normalized client identity for abuse investigation.
 			if m.logManager != nil {
-				m.logManager.Security().LogBlocked("-", path, "maintenance")
+				m.logManager.Security().LogBlocked(m.clientIdentity(r), path, "maintenance")
 			}
 
 			// Preserve the maintenance response headers while rendering through the
