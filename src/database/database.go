@@ -1457,7 +1457,7 @@ func (db *DB) connect(cfg *DatabaseConfig) error {
 			}
 		}
 		if db.dsn == "" || db.dsn == ":memory:" {
-			db.dsn = fmt.Sprintf("file:search-%d?mode=memory&cache=shared", time.Now().UnixNano())
+			db.dsn = fmt.Sprintf("file:scourli-%d?mode=memory&cache=shared", time.Now().UnixNano())
 		}
 		db.db, err = sql.Open("sqlite", sqliteDSNWithPragmas(db.dsn)+"&_txlock=immediate")
 		if err == nil {

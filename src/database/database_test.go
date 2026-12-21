@@ -464,6 +464,18 @@ func TestNewDatabaseManager_SQLite_Success(t *testing.T) {
 	}
 }
 
+func TestNewDBInMemorySQLiteUsesScourliDSN(t *testing.T) {
+	db, err := NewDB(&DatabaseConfig{Driver: "sqlite", DSN: ":memory:"})
+	if err != nil {
+		t.Fatalf("NewDB: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	if !strings.HasPrefix(db.dsn, "file:scourli-") {
+		t.Fatalf("in-memory DSN = %q, want file:scourli-*", db.dsn)
+	}
+}
+
 func TestNewDatabaseManager_UnwritableDir(t *testing.T) {
 	// Point DataDir to a path inside a file (not a directory) to force MkdirAll failure.
 	f, err := os.CreateTemp(t.TempDir(), "notadir")

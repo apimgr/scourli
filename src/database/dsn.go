@@ -391,7 +391,7 @@ func databaseSSLMode(mode string) string {
 func registerMySQLTLSConfig(host string, config *DatabaseConfig) (string, error) {
 	material := strings.Join([]string{host, config.SSLMode, config.SSLCA, config.SSLCert, config.SSLKey}, "\x00")
 	hash := sha256.Sum256([]byte(material))
-	name := fmt.Sprintf("search-%x", hash[:8])
+	name := fmt.Sprintf("scourli-%x", hash[:8])
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
 	if strings.EqualFold(config.SSLMode, "require") {
 		// PART 10 defines require as encrypted transport without certificate verification.
