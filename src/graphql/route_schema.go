@@ -90,7 +90,7 @@ func publicReadFields(lang string, jsonScalar *graphql.Scalar) (graphql.Fields, 
 
 func excludedPublicGraphQLRead(route apiroute.Route) bool {
 	switch route.OperationID {
-	case "getPreferences", "getPreferencesExport", "getPreferencesImport", "getContactInfo":
+	case "getPreferences", "getPreferencesExport", "getPreferencesImport", "getContactInfo", "getWidgetData", "getInstant", "getDirectAnswer":
 		return true
 	}
 	switch route.Path {

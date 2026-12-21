@@ -629,8 +629,7 @@ error responses use `private, no-store` or `no-store` as appropriate.
   timeRange:, timeFrom:, timeTo:, region:, engines:, lang:)`,
   `relatedSearches(q:, limit:)`, `autocomplete(q:)`, `engines(limit:, offset:,
   sort:, order:)`, `engine(engineId:)`, `categories`, `bangs(category:, search:,
-  limit:, offset:, sort:, order:)`, `widgets(category:)`,
-  `widgetData(widgetId:)`, `instant(q:)`, and `directAnswer(type:, term:)`.
+  limit:, offset:, sort:, order:)`, and `widgets(category:)`.
 - Public server data uses individual REST-backed fields such as `health`,
   `aboutPage`, `privacyPolicy`, `dpoContact`, `helpPage`, `mcpHelp`,
   `termsOfService`, `security`, `securityPolicy`, `securityThanks`, and
@@ -638,8 +637,9 @@ error responses use `private, no-store` or `no-store` as appropriate.
   The versioned health field exposes `checks` as `{name, status, message}`
   entries and `stats` as `{name, value}` entries so dynamic REST keys remain
   representable in GraphQL. Fields excluded from GraphQL include Binary
-  responses, token-gated reads, operator-only routes, visitor-personalized
-  preference reads, the stateful contact challenge read, API description
+  responses, arbitrary JSON Document responses, token-gated reads,
+  operator-only routes, visitor-personalized preference reads, the stateful
+  contact challenge read, API description
   documents, GraphQL transport routes, redirect-only aliases, third-party
   compatibility paths, and the state-changing preference-import GET route.
   OpenAPI maps are represented as sorted `{key, value}` entry lists.

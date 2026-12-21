@@ -117,6 +117,9 @@ func TestNewManagerDefaultDir(t *testing.T) {
 	if m == nil {
 		t.Fatal("NewManager returned nil")
 	}
+	if m.logDir != "/data/logs/scourli" {
+		t.Fatalf("default log directory = %q, want Scourli path", m.logDir)
+	}
 }
 
 func TestManagerClose(t *testing.T) {

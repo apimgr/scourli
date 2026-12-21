@@ -3277,7 +3277,7 @@
       "setup.title": "Connect to Scourli",
       "setup.instructions": "Enter the URL of the Scourli server you want to use.",
       "setup.server_label": "Server URL",
-      "setup.server_placeholder": "https://search.example.com",
+      "setup.server_placeholder": "https://scourli.example.com",
       "setup.token_label": "API token (optional)",
       "setup.token_placeholder": "Leave blank for anonymous access",
       "setup.connect_button": "Test connection and save",

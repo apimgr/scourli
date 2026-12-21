@@ -1505,7 +1505,8 @@
                       "type": "string"
                     },
                     "timestamp": {
-                      "type": "object"
+                      "type": "string",
+                      "format": "date-time"
                     },
                     "uptime": {
                       "type": "string"
@@ -4616,7 +4617,8 @@
                               "type": "string"
                             },
                             "created_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "created_from_ip": {
                               "type": "string"
@@ -4649,16 +4651,19 @@
                               "type": "string"
                             },
                             "last_checked_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "last_error": {
                               "type": "string"
                             },
                             "last_sent_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "paused_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "query": {
                               "type": "string"
@@ -5120,7 +5125,8 @@
                               "type": "string"
                             },
                             "created_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "created_from_ip": {
                               "type": "string"
@@ -5153,16 +5159,19 @@
                               "type": "string"
                             },
                             "last_checked_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "last_error": {
                               "type": "string"
                             },
                             "last_sent_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "paused_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "query": {
                               "type": "string"
@@ -6019,7 +6028,8 @@
                               "type": "string"
                             },
                             "created_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "created_from_ip": {
                               "type": "string"
@@ -6052,16 +6062,19 @@
                               "type": "string"
                             },
                             "last_checked_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "last_error": {
                               "type": "string"
                             },
                             "last_sent_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "paused_at": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "query": {
                               "type": "string"
@@ -9071,7 +9084,8 @@
                                 "type": "integer"
                               },
                               "cooldown_until": {
-                                "type": "object"
+                                "type": "string",
+                                "format": "date-time"
                               },
                               "failure_count": {
                                 "type": "integer"
@@ -9080,19 +9094,22 @@
                                 "type": "boolean"
                               },
                               "last_checked": {
-                                "type": "object"
+                                "type": "string",
+                                "format": "date-time"
                               },
                               "last_error": {
                                 "type": "string"
                               },
                               "last_failure": {
-                                "type": "object"
+                                "type": "string",
+                                "format": "date-time"
                               },
                               "last_response_time_ms": {
                                 "type": "integer"
                               },
                               "last_success": {
-                                "type": "object"
+                                "type": "string",
+                                "format": "date-time"
                               },
                               "status": {
                                 "type": "string"
@@ -9549,7 +9566,8 @@
                               "type": "integer"
                             },
                             "cooldown_until": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "failure_count": {
                               "type": "integer"
@@ -9558,19 +9576,22 @@
                               "type": "boolean"
                             },
                             "last_checked": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "last_error": {
                               "type": "string"
                             },
                             "last_failure": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "last_response_time_ms": {
                               "type": "integer"
                             },
                             "last_success": {
-                              "type": "object"
+                              "type": "string",
+                              "format": "date-time"
                             },
                             "status": {
                               "type": "string"
@@ -15922,7 +15943,8 @@
                       "type": "string"
                     },
                     "timestamp": {
-                      "type": "object"
+                      "type": "string",
+                      "format": "date-time"
                     },
                     "uptime": {
                       "type": "string"
@@ -16477,7 +16499,8 @@
                       "type": "string"
                     },
                     "timestamp": {
-                      "type": "object"
+                      "type": "string",
+                      "format": "date-time"
                     },
                     "uptime": {
                       "type": "string"
@@ -29539,7 +29562,8 @@
                           "type": "string"
                         },
                         "updated_at": {
-                          "type": "object"
+                          "type": "string",
+                          "format": "date-time"
                         }
                       }
                     },

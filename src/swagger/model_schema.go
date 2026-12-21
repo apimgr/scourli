@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // SchemaFromModel derives an OpenAPI schema from a concrete Go request or
@@ -23,6 +24,9 @@ func SchemaFromModel(model any) *Schema {
 func schemaFromType(typeOf reflect.Type, ancestors map[reflect.Type]bool) *Schema {
 	for typeOf.Kind() == reflect.Pointer {
 		typeOf = typeOf.Elem()
+	}
+	if typeOf == reflect.TypeOf(time.Time{}) {
+		return &Schema{Type: "string", Format: "date-time"}
 	}
 	if typeOf.Kind() == reflect.Struct {
 		if ancestors[typeOf] {
@@ -45,7 +49,9 @@ func schemaFromType(typeOf reflect.Type, ancestors map[reflect.Type]bool) *Schem
 			}
 			property := schemaFromType(field.Type, ancestors)
 			property.Description = field.Tag.Get("description")
-			property.Format = field.Tag.Get("format")
+			if format := field.Tag.Get("format"); format != "" {
+				property.Format = format
+			}
 			if minimum, err := strconv.Atoi(field.Tag.Get("minLength")); err == nil {
 				property.MinLength = minimum
 			}

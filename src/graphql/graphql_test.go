@@ -1786,7 +1786,7 @@ func TestGraphQLWidgetsExposeRESTCatalogAndData(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := Handler(config.DefaultServerConfig(), testGraphQLDependencies())
-	requestBody := `{"query":"{ widgets(category: \"data\") { enabled widgets { type category } defaults } widgetData(widgetId: \"weather\") { type error } }"}`
+	requestBody := `{"query":"{ widgets(category: \"data\") { enabled widgets { type category } defaults } }"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/graphql", strings.NewReader(requestBody))
 	req.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -1801,10 +1801,6 @@ func TestGraphQLWidgetsExposeRESTCatalogAndData(t *testing.T) {
 				} `json:"widgets"`
 				Defaults []string `json:"defaults"`
 			} `json:"widgets"`
-			WidgetData struct {
-				Type  string `json:"type"`
-				Error string `json:"error"`
-			} `json:"widgetData"`
 		} `json:"data"`
 		Errors []interface{} `json:"errors"`
 	}
@@ -1816,9 +1812,6 @@ func TestGraphQLWidgetsExposeRESTCatalogAndData(t *testing.T) {
 	}
 	if !payload.Data.Widgets.Enabled || len(payload.Data.Widgets.Defaults) == 0 {
 		t.Fatalf("widget catalog = %#v, expected enabled catalog with default widgets", payload.Data.Widgets)
-	}
-	if payload.Data.WidgetData.Type != "weather" || payload.Data.WidgetData.Error == "" {
-		t.Fatalf("widget data = %#v, want unavailable fixture fetcher error", payload.Data.WidgetData)
 	}
 }
 

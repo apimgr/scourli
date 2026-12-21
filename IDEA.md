@@ -170,9 +170,9 @@ The following inventory records product-specific API capabilities and routes dec
 | GET | `/api/v1/categories` | None | List search categories | No body; returns categories | `categories` |
 | GET | `/api/v1/bangs` | None | List currently available search bang shortcuts | No body; local-engine bangs reflect the current engine availability | `bangs` |
 | GET | `/api/v1/widgets` | None | List instant-answer widgets | No body; returns widget metadata | `widgets` |
-| GET | `/api/v1/widgets/{widget_id}` | None | Fetch widget data | Widget identifier path parameter and query; returns widget data | `widgetData(widgetId:)` |
-| GET | `/api/v1/instant` | None | Fetch an instant answer | Required query parameter `q`; returns answer data | `instant(q:)` |
-| GET | `/api/v1/direct/{type}/{term}` | None | Fetch a direct answer | Answer type and term path parameters; returns answer data | `directAnswer(type:, term:)` |
+| GET | `/api/v1/widgets/{widget_id}` | None | Fetch widget data | Widget identifier path parameter and query; returns widget data | `-` (Document: arbitrary JSON) |
+| GET | `/api/v1/instant` | None | Fetch an instant answer | Required query parameter `q`; returns answer data | `-` (Document: arbitrary JSON) |
+| GET | `/api/v1/direct/{type}/{term}` | None | Fetch a direct answer | Answer type and term path parameters; returns answer data | `-` (Document: arbitrary JSON) |
 | GET | `/api/v1/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
 | GET, POST | `/api/v1/alerts` | GET: Operator; POST: None | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read and write) |
 | GET, DELETE | `/api/v1/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |

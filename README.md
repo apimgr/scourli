@@ -171,7 +171,7 @@ scourli-cli --server https://YOUR_SERVER --token YOUR_API_TOKEN search golang
 export SEARCH_SERVER_PRIMARY="https://YOUR_SERVER"
 export SEARCH_TOKEN="your-api-token"
 # Or use the same host and port as the server container
-export DOMAIN="search"
+export DOMAIN="YOUR_SERVER"
 export PORT="80"
 export TOKEN="your-api-token"
 ```

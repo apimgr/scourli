@@ -392,6 +392,15 @@ func TestQueryHandlerDirectAnswerQuery(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("QueryHandler directAnswer status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
+	var payload struct {
+		Errors []interface{} `json:"errors"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Errors) == 0 {
+		t.Fatal("QueryHandler accepted a Document route as a GraphQL field")
+	}
 }
 
 func TestQueryHandlerInstantQuery(t *testing.T) {
@@ -412,5 +421,14 @@ func TestQueryHandlerInstantQuery(t *testing.T) {
 	resp := w.Result()
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("QueryHandler instant status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+	var payload struct {
+		Errors []interface{} `json:"errors"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Errors) == 0 {
+		t.Fatal("QueryHandler accepted a Document route as a GraphQL field")
 	}
 }

@@ -21,7 +21,7 @@ func TestValidateLokiOptions(t *testing.T) {
 		PushURL:       "https://logs.example.test/loki/api/v1/push",
 		AuthType:      "bearer",
 		BearerToken:   "token-value",
-		Service:       "search",
+		Service:       "scourli",
 		BatchSize:     1,
 		FlushInterval: time.Second,
 		QueueCapacity: 1,
@@ -53,7 +53,7 @@ func TestLokiDeliveryStatusLifecycle(t *testing.T) {
 	}
 
 	dispatcher, err := NewRemoteDispatcher(RemoteOptions{Loki: LokiRemoteOptions{
-		Enabled: true, PushURL: "http://127.0.0.1:3100/loki/api/v1/push", Service: "search",
+		Enabled: true, PushURL: "http://127.0.0.1:3100/loki/api/v1/push", Service: "scourli",
 		BatchSize: 1, FlushInterval: time.Hour, QueueCapacity: 2,
 	}})
 	if err != nil {
@@ -105,7 +105,7 @@ func TestRemoteLokiDeliveryRedactsSecretsAndUsesLowCardinalityLabels(t *testing.
 			TenantID:      "tenant-a",
 			AuthType:      "bearer",
 			BearerToken:   "remote-auth-token",
-			Service:       "search",
+			Service:       "scourli",
 			Environment:   "test",
 			BatchSize:     1,
 			FlushInterval: time.Hour,
@@ -127,7 +127,7 @@ func TestRemoteLokiDeliveryRedactsSecretsAndUsesLowCardinalityLabels(t *testing.
 		t.Fatalf("unexpected Loki payload: %#v", payload)
 	}
 	stream := payload.Streams[0]
-	if stream.Stream["service"] != "search" || stream.Stream["environment"] != "test" || stream.Stream["level"] != "warn" {
+	if stream.Stream["service"] != "scourli" || stream.Stream["environment"] != "test" || stream.Stream["level"] != "warn" {
 		t.Fatalf("unexpected labels: %#v", stream.Stream)
 	}
 	for key := range stream.Stream {
@@ -160,7 +160,7 @@ func TestRemoteLokiCloseCancelsStalledDeliveryAndCountsDroppedEvents(t *testing.
 	dispatcher, err := NewRemoteDispatcher(RemoteOptions{Loki: LokiRemoteOptions{
 		Enabled:       true,
 		PushURL:       server.URL + "/loki/api/v1/push",
-		Service:       "search",
+		Service:       "scourli",
 		BatchSize:     1,
 		FlushInterval: time.Hour,
 		QueueCapacity: 2,
@@ -205,7 +205,7 @@ func TestManagerForwardsServerEventsAsynchronously(t *testing.T) {
 	if err := manager.ConfigureRemote(RemoteOptions{Loki: LokiRemoteOptions{
 		Enabled:       true,
 		PushURL:       server.URL + "/loki/api/v1/push",
-		Service:       "search",
+		Service:       "scourli",
 		BatchSize:     1,
 		FlushInterval: time.Hour,
 		QueueCapacity: 4,
@@ -465,7 +465,7 @@ func TestRemoteLokiDropsNewestWhenBoundedQueueIsFull(t *testing.T) {
 	dispatcher, err := NewRemoteDispatcher(RemoteOptions{Loki: LokiRemoteOptions{
 		Enabled:       true,
 		PushURL:       server.URL + "/loki/api/v1/push",
-		Service:       "search",
+		Service:       "scourli",
 		BatchSize:     1,
 		FlushInterval: time.Hour,
 		QueueCapacity: 1,
@@ -509,7 +509,7 @@ func TestRemoteLokiRetriesTransientServerErrors(t *testing.T) {
 	dispatcher, err := NewRemoteDispatcher(RemoteOptions{Loki: LokiRemoteOptions{
 		Enabled:       true,
 		PushURL:       server.URL + "/loki/api/v1/push",
-		Service:       "search",
+		Service:       "scourli",
 		BatchSize:     1,
 		FlushInterval: time.Hour,
 		QueueCapacity: 1,

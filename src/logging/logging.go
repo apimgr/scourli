@@ -76,7 +76,7 @@ func NewManager(logDir string) *Manager {
 // audit filename while keeping every other log filename fixed.
 func NewManagerWithAuditFilename(logDir, auditFilename string) *Manager {
 	if logDir == "" {
-		logDir = "/data/logs/search"
+		logDir = "/data/logs/scourli"
 	}
 	if auditFilename == "" {
 		auditFilename = "audit.log"

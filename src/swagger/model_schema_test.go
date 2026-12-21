@@ -1,6 +1,9 @@
 package swagger
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestSchemaFromModelUsesModelTags(t *testing.T) {
 	type request struct {
@@ -27,6 +30,18 @@ func TestSchemaFromModelUsesModelTags(t *testing.T) {
 	}
 	if len(schema.Required) != 1 || schema.Required[0] != "q" {
 		t.Fatalf("required = %#v, want [q]", schema.Required)
+	}
+}
+
+func TestSchemaFromModelTreatsTimeAsDateTime(t *testing.T) {
+	type response struct {
+		Timestamp time.Time `json:"timestamp"`
+	}
+
+	schema := SchemaFromModel(response{})
+	timestamp, ok := schema.Properties["timestamp"]
+	if !ok || timestamp.Type != "string" || timestamp.Format != "date-time" {
+		t.Fatalf("timestamp schema = %#v, want string date-time", timestamp)
 	}
 }
 

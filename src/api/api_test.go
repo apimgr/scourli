@@ -3666,7 +3666,7 @@ func TestHandleServerAboutUsesLocalizedBrandingSource(t *testing.T) {
 	if err := json.NewDecoder(w.Body).Decode(&payload); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if payload.Data.Format != "html" || !strings.HasPrefix(payload.Data.Content, "<p>search ") || strings.Contains(payload.Data.Content, "{project_version}") {
+	if payload.Data.Format != "html" || !strings.HasPrefix(payload.Data.Content, "<p>scourli ") || strings.Contains(payload.Data.Content, "{project_version}") {
 		t.Errorf("localized API source = (%q, %q), want expanded HTML source", payload.Data.Format, payload.Data.Content)
 	}
 }

@@ -268,7 +268,7 @@ func TestLokiMetricsStatusUsesPerServiceTokenAndAliases(t *testing.T) {
 	cfg.Server.Metrics.Auth.Tokens.Loki = "loki-status-secret"
 	logManager := logging.NewManager(t.TempDir())
 	if err := logManager.ConfigureRemote(logging.RemoteOptions{Loki: logging.LokiRemoteOptions{
-		Enabled: true, PushURL: "http://127.0.0.1:3100/loki/api/v1/push", Service: "search",
+		Enabled: true, PushURL: "http://127.0.0.1:3100/loki/api/v1/push", Service: "scourli",
 		BatchSize: 1, FlushInterval: time.Hour, QueueCapacity: 4,
 	}}); err != nil {
 		t.Fatal(err)
@@ -334,13 +334,13 @@ func TestGrafanaDashboardUsesRequestLanguage(t *testing.T) {
 		"grafana_dashboard.title":                  "Search Metrics",
 		"grafana_dashboard.panel_title.build_info": "Build Info",
 		"grafana_dashboard.panel_description.scourli_app_info_version_commit_build_date_and_go_version": "Build version, commit, date and Go version",
-		"grafana_dashboard.legend.version_commit":                                                      "{{version}} {{commit}}",
+		"grafana_dashboard.legend.version_commit":                                                       "{{version}} {{commit}}",
 	})
 	manager.LoadFromMap("es", map[string]string{
 		"grafana_dashboard.title":                  "Métricas de Search",
 		"grafana_dashboard.panel_title.build_info": "Información de compilación",
 		"grafana_dashboard.panel_description.scourli_app_info_version_commit_build_date_and_go_version": "Versión, commit, fecha y versión de Go",
-		"grafana_dashboard.legend.version_commit":                                                      "{{version}} {{commit}}",
+		"grafana_dashboard.legend.version_commit":                                                       "{{version}} {{commit}}",
 	})
 	s := &Server{i18nManager: manager}
 	request := httptest.NewRequest(http.MethodGet, "/server/metrics/grafana?lang=es", nil)

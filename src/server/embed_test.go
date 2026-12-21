@@ -105,7 +105,7 @@ func TestOperatorHTMLResolvesAndSanitizesPrivacyExtension(t *testing.T) {
 	server := &Server{config: cfg}
 	request := httptest.NewRequest("GET", "/api/v1/server/privacy", nil)
 	got := string(server.operatorHTML(request, "privacy"))
-	if strings.Contains(got, "<script") || !strings.Contains(got, "<p>search</p>") {
+	if strings.Contains(got, "<script") || !strings.Contains(got, "<p>scourli</p>") {
 		t.Fatalf("operatorHTML() = %q, want sanitized resolved privacy extension", got)
 	}
 }

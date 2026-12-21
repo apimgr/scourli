@@ -30,6 +30,21 @@ func TestGraphQLQueryFieldsMatchPublicReadRoutes(t *testing.T) {
 	}
 }
 
+func TestGraphQLSchemaExcludesArbitraryJSONReads(t *testing.T) {
+	if err := InitSchema(); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := Schema.TypeMap()["JSON"]; exists {
+		t.Fatal("GraphQL schema exposes the forbidden arbitrary JSON scalar")
+	}
+	fields := Schema.QueryType().Fields()
+	for _, name := range []string{"directAnswer", "instant", "widgetData"} {
+		if fields[name] != nil {
+			t.Errorf("GraphQL query exposes arbitrary JSON field %q", name)
+		}
+	}
+}
+
 func TestHealthRouteAliasesShareOneGraphQLField(t *testing.T) {
 	if err := InitSchema(); err != nil {
 		t.Fatal(err)

@@ -102,25 +102,6 @@ type CategoriesResultItem {
   name: String
 }
 
-type DirectAnswerResult {
-  cacheTtlSeconds: Int
-  content: String
-  data: [DirectAnswerResultDataEntry]
-  description: String
-  error: String
-  found: Boolean
-  source: String
-  sourceUrl: String
-  term: String
-  title: String
-  type: String
-}
-
-type DirectAnswerResultDataEntry {
-  key: String!
-  value: JSON!
-}
-
 type DpoContactResult {
   email: String
   name: String
@@ -140,14 +121,14 @@ type EngineResult {
 
 type EngineResultHealth {
   consecutiveFailures: Int
-  cooldownUntil: JSON
+  cooldownUntil: String
   failureCount: Int
   healthy: Boolean
-  lastChecked: JSON
+  lastChecked: String
   lastError: String
-  lastFailure: JSON
+  lastFailure: String
   lastResponseTimeMs: Int
-  lastSuccess: JSON
+  lastSuccess: String
   status: String
   successCount: Int
 }
@@ -165,14 +146,14 @@ type EnginesResultItem {
 
 type EnginesResultItemHealth {
   consecutiveFailures: Int
-  cooldownUntil: JSON
+  cooldownUntil: String
   failureCount: Int
   healthy: Boolean
-  lastChecked: JSON
+  lastChecked: String
   lastError: String
-  lastFailure: JSON
+  lastFailure: String
   lastResponseTimeMs: Int
-  lastSuccess: JSON
+  lastSuccess: String
   status: String
   successCount: Int
 }
@@ -192,7 +173,7 @@ type HealthResult {
   restartReason: [String]
   stats: [HealthResultStatsItem]
   status: String
-  timestamp: JSON
+  timestamp: String
   uptime: String
   version: String
 }
@@ -336,24 +317,6 @@ type HomepageResultStatsItem {
   value: String
 }
 
-type InstantResult {
-  content: String
-  data: [InstantResultDataEntry]
-  found: Boolean
-  query: String
-  source: String
-  title: String
-  type: String
-}
-
-type InstantResultDataEntry {
-  key: String!
-  value: JSON!
-}
-
-"Arbitrary JSON object returned by the REST API"
-scalar JSON
-
 type McpHelpResult {
   aliases: [String]
   auth: McpHelpResultAuth
@@ -492,8 +455,6 @@ type Query {
   bangs(category: String, limit: Int, offset: Int, order: String, search: String, sort: String): BangsResult
   "List categories"
   categories: [CategoriesResultItem]
-  "Direct answer lookup"
-  directAnswer(term: String!, type: String!): DirectAnswerResult
   "Data Protection Officer contact"
   dpoContact: DpoContactResult
   "Get search engine"
@@ -506,8 +467,6 @@ type Query {
   helpPage: HelpPageResult
   "Homepage data"
   homepage: HomepageResult
-  "Instant answer"
-  instant(limit: Int, q: String!): InstantResult
   "MCP connection help"
   mcpHelp: McpHelpResult
   "Describe preferences tools"
@@ -526,8 +485,6 @@ type Query {
   securityThanks: [SecurityThanksResultItem]
   "Terms of service content"
   termsOfService: TermsOfServiceResult
-  "Get widget data"
-  widgetData(widgetId: String!): WidgetDataResult
   "List widgets"
   widgets(category: String): WidgetsResult
 }
@@ -621,13 +578,6 @@ type TermsOfServiceResultSectionsItem {
   content: String
   id: String
   title: String
-}
-
-type WidgetDataResult {
-  data: JSON
-  error: String
-  type: String
-  updatedAt: JSON
 }
 
 type WidgetsResult {

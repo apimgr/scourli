@@ -17,6 +17,7 @@ import (
 	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -372,8 +373,8 @@ func safeOperatorImageURL(value string, strict bool) bool {
 func expandOperatorVariables(contents string, page PageData) string {
 	values := map[string]string{
 		"{current_year}":    fmt.Sprint(time.Now().Year()),
-		"{project_name}":    "search",
-		"{project_org}":     "apimgr",
+		"{project_name}":    config.ProjectName,
+		"{project_org}":     config.ProjectOrg,
 		"{project_version}": version.Version,
 		"{build_datetime}":  page.BuildDate,
 		"{onion_address}":   page.OnionAddress,

@@ -2549,8 +2549,8 @@ func resolveBrandingPageContent(entry config.BrandingPageContent, language strin
 func (h *Handler) expandBrandingPageVariables(body string) string {
 	values := map[string]string{
 		"{current_year}":    fmt.Sprint(time.Now().Year()),
-		"{project_name}":    "search",
-		"{project_org}":     "apimgr",
+		"{project_name}":    config.ProjectName,
+		"{project_org}":     config.ProjectOrg,
 		"{project_version}": version.Version,
 		"{build_datetime}":  version.HealthBuildDate(),
 	}
