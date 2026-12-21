@@ -71,7 +71,7 @@ bootstrap_wait=180
 bootstrap_started=$SECONDS
 docker run --rm --detach --name "$app_container" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
-  --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
+  --cpu-shares="${DOCKER_CPU_SHARES:-256}" --ulimit nofile=500000:500000 \
   --publish 127.0.0.1::80 \
   -v "$runtime_dir/config:/config/scourli" \
   -v "$runtime_dir/data:/data/scourli" \
