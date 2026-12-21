@@ -3,6 +3,7 @@
 [![CI](https://github.com/apimgr/scourli/actions/workflows/ci.yml/badge.svg)](https://github.com/apimgr/scourli/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/apimgr/scourli)](https://github.com/apimgr/scourli/releases)
 [![License](https://img.shields.io/github/license/apimgr/scourli)](LICENSE.md)
+[![Docs](https://img.shields.io/badge/docs-online-blue)](https://apimgr.github.io/scourli/)
 
 ## About
 
