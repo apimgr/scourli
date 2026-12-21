@@ -178,7 +178,7 @@ func (rs *RelatedSearches) fetchDuckDuckGo(ctx context.Context, query string) []
 	if err != nil {
 		return nil
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := rs.httpClient.Do(req)
 	if err != nil {
@@ -221,7 +221,7 @@ func (rs *RelatedSearches) fetchGoogle(ctx context.Context, query string) []stri
 	if err != nil {
 		return nil
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := rs.httpClient.Do(req)
 	if err != nil {

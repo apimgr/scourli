@@ -140,7 +140,7 @@ func DefaultCacheConfig() *CacheConfig {
 		PoolSize: 10,
 		MinIdle:  2,
 		Timeout:  5 * time.Second,
-		Prefix:   "search:",
+		Prefix:   "scourli:",
 		// 1 hour
 		TTL:     3600,
 		MaxSize: 10000,

@@ -627,7 +627,7 @@ func (f *SportsFetcher) doRequest(ctx context.Context, apiURL string, target int
 		return err
 	}
 
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := f.client.Do(req)

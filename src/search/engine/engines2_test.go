@@ -905,6 +905,13 @@ func TestExtractGoogleURLPassThrough(t *testing.T) {
 // OpenStreetMap helper tests
 // ============================================================================
 
+func TestOpenStreetMapUserAgentUsesCanonicalServerIdentity(t *testing.T) {
+	engine := NewOpenStreetMap()
+	if got, want := engine.userAgent(), UserAgent; got != want {
+		t.Errorf("userAgent() = %q, want %q", got, want)
+	}
+}
+
 func TestOSMBuildTitle(t *testing.T) {
 	engine := NewOpenStreetMap()
 

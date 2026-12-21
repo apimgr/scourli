@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 const Header = "X-Request-ID"
@@ -31,6 +33,7 @@ func NewRequestWithContext(ctx context.Context, method, target string, body io.R
 	if err != nil {
 		return nil, err
 	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	if id := FromContext(ctx); id != "" {
 		request.Header.Set(Header, id)
 	}

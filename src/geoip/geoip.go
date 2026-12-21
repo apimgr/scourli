@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // Database URLs from canonical sapics/ip-location-db release assets.
@@ -232,7 +234,12 @@ func (l *Lookup) downloadDatabase(url, destPath string, sourceFile ...string) er
 	if client == nil {
 		client = commonhttputil.RetryingClient(&http.Client{Timeout: 5 * time.Minute})
 	}
-	resp, err := client.Get(url)
+	request, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return fmt.Errorf("create GeoIP download request: %w", err)
+	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
+	resp, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}

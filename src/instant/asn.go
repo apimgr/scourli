@@ -267,7 +267,7 @@ func (h *ASNHandler) fetchASNInfo(ctx context.Context, asn string) (*bgpViewASNR
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)
@@ -296,7 +296,7 @@ func (h *ASNHandler) fetchASNPrefixes(ctx context.Context, asn string) (*bgpView
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)

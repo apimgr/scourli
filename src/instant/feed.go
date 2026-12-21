@@ -182,7 +182,7 @@ func (h *FeedHandler) checkFeedURL(ctx context.Context, feedURL string) (*FeedIn
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
 
 	resp, err := h.client.Do(req)
@@ -270,7 +270,7 @@ func (h *FeedHandler) parseFeedLinksFromHTML(ctx context.Context, baseURL string
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {

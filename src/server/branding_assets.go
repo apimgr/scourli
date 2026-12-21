@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 	"image"
 	_ "image/jpeg"
 	"image/png"
@@ -674,7 +675,7 @@ func fetchBrandingImage(ctx context.Context, target *url.URL) ([]byte, string, e
 	if err != nil {
 		return nil, "", fmt.Errorf("create branding image request: %w", err)
 	}
-	request.Header.Set("User-Agent", "Scourli/branding-image")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	request.Header.Set("Accept", "image/png, image/jpeg, image/webp, image/x-icon")
 	response, err := client.Do(request)
 	if err != nil {

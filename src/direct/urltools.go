@@ -75,7 +75,7 @@ func (h *RobotsHandler) HandleDirectQuery(ctx context.Context, term string) (*An
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -258,7 +258,7 @@ func (h *SitemapHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -439,7 +439,7 @@ func (h *TechHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -614,7 +614,7 @@ func (h *FeedHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -700,7 +700,7 @@ func (h *FeedHandler) fetchDiscoveredFeeds(ctx context.Context, feeds []feedInfo
 		feedCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		request, err := requestid.NewRequestWithContext(feedCtx, http.MethodGet, feed.URL, nil)
 		if err == nil {
-			request.Header.Set("User-Agent", version.BrowserUserAgent)
+			request.Header.Set("User-Agent", version.ServerUserAgent())
 			response, requestErr := h.client.Do(request)
 			if requestErr == nil {
 				if response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices {
@@ -1025,7 +1025,7 @@ func (h *ExpandHandler) HandleDirectQuery(ctx context.Context, term string) (*An
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := client.Do(req)
 	if err != nil && !strings.Contains(err.Error(), "redirect") {
@@ -1460,7 +1460,7 @@ func (h *SafeHandler) checkPhishTank(ctx context.Context, targetURL string) (boo
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	client := *h.client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
@@ -1619,7 +1619,7 @@ func performNetworkSafetyChecks(ctx context.Context, client *http.Client, domain
 		if requestErr != nil {
 			checks = append(checks, safetyCheck{Name: "TLS Certificate", Details: "Certificate check could not be started"})
 		} else {
-			request.Header.Set("User-Agent", version.BrowserUserAgent)
+			request.Header.Set("User-Agent", version.ServerUserAgent())
 			response, requestErr := client.Do(request)
 			if requestErr != nil {
 				validityFailure := isTLSValidationError(requestErr)
@@ -1685,7 +1685,7 @@ func fetchDomainRegistrationInfo(ctx context.Context, client *http.Client, domai
 		return time.Time{}, false, false, false
 	}
 	request.Header.Set("Accept", "application/rdap+json, application/json")
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := client.Do(request)
 	if err != nil {
 		return time.Time{}, false, false, false
@@ -2065,7 +2065,7 @@ func (h *CacheHandler) fetchLivePreview(ctx context.Context, targetURL string) s
 	if err != nil {
 		return ""
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.liveClient.Do(request)
 	if err != nil {
 		return ""
@@ -2132,7 +2132,7 @@ func (h *CacheHandler) DownloadArchiveTodaySnapshot(ctx context.Context, origina
 	if err != nil {
 		return nil, "", ErrInvalidArchiveTodaySnapshot
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	client := commonhttputil.RetryingClient(&http.Client{Transport: h.liveClient.Transport, Timeout: 15 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}})
@@ -2170,7 +2170,7 @@ func (h *CacheHandler) fetchArchivePreview(ctx context.Context, target string) s
 	if err != nil {
 		return ""
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return ""
@@ -2212,7 +2212,7 @@ func (h *CacheHandler) lookupArchiveToday(ctx context.Context, targetURL string)
 		return nil
 	}
 	request.Header.Set("Accept", "application/link-format")
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil
@@ -2302,7 +2302,7 @@ func (h *CacheHandler) fetchSnapshot(ctx context.Context, snapshot archiveSnapsh
 	if err != nil {
 		return ""
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return ""
@@ -2357,7 +2357,7 @@ func (h *CacheHandler) fetchCommonCrawlRecord(ctx context.Context, snapshot arch
 		return nil, "", err
 	}
 	request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", snapshot.Offset, snapshot.Offset+snapshot.Length-1))
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil, "", err
@@ -2484,7 +2484,7 @@ func (h *CacheHandler) lookupWayback(ctx context.Context, targetURL string) []ar
 	if err != nil {
 		return nil
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil
@@ -2512,7 +2512,7 @@ func (h *CacheHandler) lookupCommonCrawl(ctx context.Context, targetURL string) 
 	if err != nil {
 		return nil
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil
@@ -2533,7 +2533,7 @@ func (h *CacheHandler) lookupCommonCrawl(ctx context.Context, targetURL string) 
 	if err != nil {
 		return nil
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err = h.client.Do(request)
 	if err != nil {
 		return nil

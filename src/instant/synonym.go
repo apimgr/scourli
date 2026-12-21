@@ -227,7 +227,7 @@ func fetchRelated(ctx context.Context, client *http.Client, endpoint string, res
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("related-word provider request failed: %w", err)

@@ -304,34 +304,34 @@ func init() {
 
 type mimeLookupDetails struct {
 	CommonSoftware []string
-	RelatedTypes []string
+	RelatedTypes   []string
 }
 
 var mimeLookupDetailsByType = map[string]mimeLookupDetails{
-	"application/json": {CommonSoftware: []string{"Web browsers", "APIs", "text editors"}, RelatedTypes: []string{"application/ld+json", "application/manifest+json"}},
-	"application/xml": {CommonSoftware: []string{"XML editors", "Web services"}, RelatedTypes: []string{"text/xml", "application/soap+xml"}},
-	"application/pdf": {CommonSoftware: []string{"Adobe Acrobat", "web browsers"}},
-	"application/zip": {CommonSoftware: []string{"Archive utilities"}, RelatedTypes: []string{"application/gzip", "application/x-tar", "application/x-7z-compressed", "application/x-rar-compressed"}},
-	"application/gzip": {CommonSoftware: []string{"GNU gzip", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/x-tar"}},
-	"application/x-tar": {CommonSoftware: []string{"GNU tar", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/gzip"}},
+	"application/json":             {CommonSoftware: []string{"Web browsers", "APIs", "text editors"}, RelatedTypes: []string{"application/ld+json", "application/manifest+json"}},
+	"application/xml":              {CommonSoftware: []string{"XML editors", "Web services"}, RelatedTypes: []string{"text/xml", "application/soap+xml"}},
+	"application/pdf":              {CommonSoftware: []string{"Adobe Acrobat", "web browsers"}},
+	"application/zip":              {CommonSoftware: []string{"Archive utilities"}, RelatedTypes: []string{"application/gzip", "application/x-tar", "application/x-7z-compressed", "application/x-rar-compressed"}},
+	"application/gzip":             {CommonSoftware: []string{"GNU gzip", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/x-tar"}},
+	"application/x-tar":            {CommonSoftware: []string{"GNU tar", "Archive utilities"}, RelatedTypes: []string{"application/zip", "application/gzip"}},
 	"application/x-rar-compressed": {CommonSoftware: []string{"RAR archive utilities"}, RelatedTypes: []string{"application/zip", "application/x-7z-compressed"}},
-	"application/x-7z-compressed": {CommonSoftware: []string{"7-Zip"}, RelatedTypes: []string{"application/zip", "application/x-rar-compressed"}},
-	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {CommonSoftware: []string{"Microsoft Word", "LibreOffice Writer"}, RelatedTypes: []string{"application/msword"}},
-	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {CommonSoftware: []string{"Microsoft Excel", "LibreOffice Calc"}, RelatedTypes: []string{"application/vnd.ms-excel"}},
+	"application/x-7z-compressed":  {CommonSoftware: []string{"7-Zip"}, RelatedTypes: []string{"application/zip", "application/x-rar-compressed"}},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   {CommonSoftware: []string{"Microsoft Word", "LibreOffice Writer"}, RelatedTypes: []string{"application/msword"}},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {CommonSoftware: []string{"Microsoft Excel", "LibreOffice Calc"}, RelatedTypes: []string{"application/vnd.ms-excel"}},
 	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {CommonSoftware: []string{"Microsoft PowerPoint", "LibreOffice Impress"}, RelatedTypes: []string{"application/vnd.ms-powerpoint"}},
-	"image/jpeg": {RelatedTypes: []string{"image/png", "image/webp", "image/avif"}},
-	"image/png": {RelatedTypes: []string{"image/jpeg", "image/webp", "image/avif", "image/gif"}},
-	"image/gif": {RelatedTypes: []string{"image/png", "image/webp"}},
-	"image/webp": {RelatedTypes: []string{"image/jpeg", "image/png", "image/avif"}},
+	"image/jpeg":    {RelatedTypes: []string{"image/png", "image/webp", "image/avif"}},
+	"image/png":     {RelatedTypes: []string{"image/jpeg", "image/webp", "image/avif", "image/gif"}},
+	"image/gif":     {RelatedTypes: []string{"image/png", "image/webp"}},
+	"image/webp":    {RelatedTypes: []string{"image/jpeg", "image/png", "image/avif"}},
 	"image/svg+xml": {CommonSoftware: []string{"Web browsers", "vector graphics editors"}, RelatedTypes: []string{"image/png", "image/webp"}},
-	"image/avif": {RelatedTypes: []string{"image/jpeg", "image/png", "image/webp"}},
-	"audio/mpeg": {RelatedTypes: []string{"audio/aac", "audio/ogg", "audio/flac"}},
-	"audio/ogg": {RelatedTypes: []string{"audio/mpeg", "audio/webm", "audio/flac"}},
-	"audio/wav": {RelatedTypes: []string{"audio/mpeg", "audio/flac"}},
-	"audio/webm": {RelatedTypes: []string{"audio/ogg", "audio/mpeg"}},
-	"video/mp4": {RelatedTypes: []string{"video/webm", "video/quicktime", "video/x-matroska"}},
-	"video/webm": {RelatedTypes: []string{"video/mp4", "video/ogg"}},
-	"video/ogg": {RelatedTypes: []string{"video/mp4", "video/webm"}},
+	"image/avif":    {RelatedTypes: []string{"image/jpeg", "image/png", "image/webp"}},
+	"audio/mpeg":    {RelatedTypes: []string{"audio/aac", "audio/ogg", "audio/flac"}},
+	"audio/ogg":     {RelatedTypes: []string{"audio/mpeg", "audio/webm", "audio/flac"}},
+	"audio/wav":     {RelatedTypes: []string{"audio/mpeg", "audio/flac"}},
+	"audio/webm":    {RelatedTypes: []string{"audio/ogg", "audio/mpeg"}},
+	"video/mp4":     {RelatedTypes: []string{"video/webm", "video/quicktime", "video/x-matroska"}},
+	"video/webm":    {RelatedTypes: []string{"video/mp4", "video/ogg"}},
+	"video/ogg":     {RelatedTypes: []string{"video/mp4", "video/webm"}},
 }
 
 func mimeCompressible(mimeType string) bool {
@@ -390,15 +390,15 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	}
 
 	data := map[string]interface{}{
-		"type":        info.Type,
-		"extensions":  info.Extensions,
-		"category":    info.Category,
-		"description": info.Description,
-		"binary":      info.Binary,
-		"compressible": mimeCompressible(info.Type),
+		"type":                     info.Type,
+		"extensions":               info.Extensions,
+		"category":                 info.Category,
+		"description":              info.Description,
+		"binary":                   info.Binary,
+		"compressible":             mimeCompressible(info.Type),
 		"iana_registration_status": mimeIANARegistrationStatus(info.Type),
-		"common_software": mimeLookupDetailsByType[info.Type].CommonSoftware,
-		"related_types": mimeLookupDetailsByType[info.Type].RelatedTypes,
+		"common_software":          mimeLookupDetailsByType[info.Type].CommonSoftware,
+		"related_types":            mimeLookupDetailsByType[info.Type].RelatedTypes,
 	}
 
 	return &Answer{
@@ -542,18 +542,18 @@ var licenseDB = map[string]struct {
 }
 
 var licenseUseCases = map[string]string{
-	"MIT":       "Permissive projects that can meet the requirement to retain the copyright and license notice.",
-	"Apache-2.0": "Permissive projects that want an express patent grant and can meet its notice and attribution requirements.",
-	"GPL-3.0":   "Projects that require distributed covered derivatives to remain under GPL-3.0 terms.",
-	"GPL-2.0":   "Projects that require distributed covered derivatives to remain under GPL-2.0 terms.",
-	"LGPL-3.0":  "Libraries that use LGPL terms for the library while permitting proprietary applications to link under the license conditions.",
+	"MIT":          "Permissive projects that can meet the requirement to retain the copyright and license notice.",
+	"Apache-2.0":   "Permissive projects that want an express patent grant and can meet its notice and attribution requirements.",
+	"GPL-3.0":      "Projects that require distributed covered derivatives to remain under GPL-3.0 terms.",
+	"GPL-2.0":      "Projects that require distributed covered derivatives to remain under GPL-2.0 terms.",
+	"LGPL-3.0":     "Libraries that use LGPL terms for the library while permitting proprietary applications to link under the license conditions.",
 	"BSD-3-Clause": "Permissive projects that want a short notice requirement and a restriction on using contributor names for endorsement.",
 	"BSD-2-Clause": "Permissive projects that want a short copyright and license notice requirement.",
-	"ISC":       "Permissive projects that want a concise notice and warranty disclaimer.",
-	"MPL-2.0":   "Projects that want file-level copyleft while allowing larger works to contain files under other terms.",
-	"Unlicense": "Projects that want to dedicate software to the public domain where that dedication is recognized.",
-	"CC0-1.0":   "Creative works and data that an author wants to dedicate to the public domain; it is not designed as a software license.",
-	"AGPL-3.0":  "Network-facing software projects that want covered users interacting remotely to receive source under AGPL-3.0 terms.",
+	"ISC":          "Permissive projects that want a concise notice and warranty disclaimer.",
+	"MPL-2.0":      "Projects that want file-level copyleft while allowing larger works to contain files under other terms.",
+	"Unlicense":    "Projects that want to dedicate software to the public domain where that dedication is recognized.",
+	"CC0-1.0":      "Creative works and data that an author wants to dedicate to the public domain; it is not designed as a software license.",
+	"AGPL-3.0":     "Network-facing software projects that want covered users interacting remotely to receive source under AGPL-3.0 terms.",
 }
 
 const licenseCompatibilityGuidance = "Compatibility depends on the exact license terms and how the works are combined. This lookup is general information, not a compatibility determination; review the specific integration and obligations."
@@ -593,16 +593,16 @@ func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 	}
 
 	data := map[string]interface{}{
-		"spdx":        info.SPDX,
-		"name":        info.Name,
-		"permissions": info.Permissions,
-		"conditions":  info.Conditions,
-		"limitations": info.Limitations,
-		"osi":         info.OSI,
-		"copyleft":    info.Copyleft,
-		"use_cases":   licenseUseCases[info.SPDX],
+		"spdx":                   info.SPDX,
+		"name":                   info.Name,
+		"permissions":            info.Permissions,
+		"conditions":             info.Conditions,
+		"limitations":            info.Limitations,
+		"osi":                    info.OSI,
+		"copyleft":               info.Copyleft,
+		"use_cases":              licenseUseCases[info.SPDX],
 		"compatibility_guidance": licenseCompatibilityGuidance,
-		"license_text": fullLicenseText(info.SPDX),
+		"license_text":           fullLicenseText(info.SPDX),
 	}
 
 	return &Answer{
@@ -718,7 +718,7 @@ func (h *CountryHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {

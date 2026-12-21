@@ -12,6 +12,7 @@ import (
 	"github.com/apimgr/scourli/src/common/closeutil"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/direct"
 )
 
@@ -48,7 +49,7 @@ func serveDictionaryAudio(w http.ResponseWriter, r *http.Request, source string,
 		return
 	}
 	request.Header.Set("Accept", "audio/*")
-	request.Header.Set("User-Agent", "Search pronunciation proxy")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := client.Do(request)
 	if err != nil {
 		localizedTextHTTPError(w, r, http.StatusBadGateway, "errors.server_error")

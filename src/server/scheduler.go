@@ -1095,6 +1095,7 @@ func (s *Server) checkSelfHealth(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("create self health check request: %w", err)
 	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("self health check request failed: %w", err)

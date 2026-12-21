@@ -18,6 +18,7 @@ import (
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/email"
@@ -763,7 +764,7 @@ func (m *Manager) sendWebhook(ctx context.Context, alert *Alert, results []Alert
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Search-Alert-Signature", "sha256="+signature)
-		req.Header.Set("User-Agent", "search-alerts/1.0")
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 		resp, err := m.client.Do(req)
 		if err == nil && resp != nil && resp.Body != nil {
 			closeutil.Close(resp.Body)

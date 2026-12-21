@@ -74,6 +74,7 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 	if err != nil {
 		return "", fmt.Errorf("create client update request: %w", err)
 	}
+	req.Header.Set("User-Agent", version.GetVersionInfo().UserAgent(config.ProjectName+"-cli"))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

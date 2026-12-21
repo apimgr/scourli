@@ -345,7 +345,7 @@ func (m *Manager) deliver(ctx context.Context, job delivery) error {
 	req.Header.Set("X-Webhook-Timestamp", fmt.Sprint(job.event.Timestamp.Unix()))
 	req.Header.Set("X-Webhook-ID", job.id)
 	req.Header.Set("X-Webhook-Event", job.event.Name)
-	req.Header.Set("User-Agent", fmt.Sprintf("%s/%s (+%s)", job.event.ProjectName, job.event.ProjectVersion, job.event.AppURL))
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return err

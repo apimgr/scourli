@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 func TestNewRequestWithContextPropagatesCanonicalID(t *testing.T) {
@@ -28,6 +30,9 @@ func TestNewRequestWithContextPropagatesCanonicalID(t *testing.T) {
 	if received != expected {
 		t.Fatalf("downstream X-Request-ID = %q, want %q", received, expected)
 	}
+	if got := request.Header.Get("User-Agent"); got != version.ServerUserAgent() {
+		t.Fatalf("User-Agent = %q, want %q", got, version.ServerUserAgent())
+	}
 }
 
 func TestNewRequestWithContextOmitsIDWithoutRequestContext(t *testing.T) {
@@ -37,5 +42,8 @@ func TestNewRequestWithContextOmitsIDWithoutRequestContext(t *testing.T) {
 	}
 	if got := request.Header.Get(Header); got != "" {
 		t.Fatalf("X-Request-ID = %q, want empty", got)
+	}
+	if got := request.Header.Get("User-Agent"); got != version.ServerUserAgent() {
+		t.Fatalf("User-Agent = %q, want %q", got, version.ServerUserAgent())
 	}
 }

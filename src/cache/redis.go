@@ -68,7 +68,7 @@ func NewRedisCache(cfg *RedisConfig) (*RedisCache, error) {
 			PoolSize: 10,
 			MinIdle:  2,
 			Timeout:  5 * time.Second,
-			Prefix:   "search:",
+			Prefix:   "scourli:",
 		}
 	}
 

@@ -141,7 +141,7 @@ func (f *StocksFetcher) fetchQuote(ctx context.Context, symbol string) (StockQuo
 	if err != nil {
 		return StockQuote{}, err
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	request.Header.Set("Accept", "application/json")
 	response, err := f.client.Do(request)
 	if err != nil {

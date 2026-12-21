@@ -145,7 +145,7 @@ func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*W
 	}
 
 	// Set user agent to avoid rate limiting
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := f.client.Do(req)
 	if err != nil {
@@ -237,7 +237,7 @@ func (f *CryptoFetcher) fetchPriceChart(ctx context.Context, coinID, currency st
 	if err != nil {
 		return nil
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := f.client.Do(request)
 	if err != nil {
 		return nil

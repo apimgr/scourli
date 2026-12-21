@@ -237,7 +237,7 @@ func (h *WhoisHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/rdap+json, application/json")
 
 	resp, err := h.client.Do(req)
@@ -811,7 +811,7 @@ func (h *CertHandler) lookupCertificateTransparency(ctx context.Context, hostnam
 		return nil, false
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := clientCopy.Do(request)
 	if err != nil {
 		return nil, false
@@ -1013,7 +1013,7 @@ func (h *HeadersHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {

@@ -32,6 +32,7 @@ import (
 	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/netutil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/email"
@@ -1565,6 +1566,7 @@ func queryInternalHealth(port int, baseurl, fqdn string) (bool, *internalHealthS
 		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Accept-Language", serverCLILanguage())
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 		resp, err := client.Do(req)
 		if err != nil {
 			// A certificate-verification error is proof the TLS server is

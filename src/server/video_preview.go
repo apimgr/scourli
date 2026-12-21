@@ -13,6 +13,7 @@ import (
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -61,7 +62,7 @@ func servePeerTubePreview(w http.ResponseWriter, r *http.Request, filename strin
 	}
 	upstream.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 	upstream.Header.Set("Accept", "video/mp4, video/webm")
-	upstream.Header.Set("User-Agent", "Search video preview")
+	upstream.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := client.Do(upstream)
 	if err != nil {
 		localizedTextHTTPError(w, r, http.StatusBadGateway, "errors.server_error")

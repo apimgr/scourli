@@ -20,6 +20,7 @@ import (
 	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/common/retryhttp"
 	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // CVEEntry represents a single CVE record
@@ -207,7 +208,7 @@ func (m *CVEManager) downloadSource(ctx context.Context, source CVESource, cveDi
 	if err != nil {
 		return 0, fmt.Errorf("create request: %w", err)
 	}
-	req.Header.Set("User-Agent", "scourli/1.0 (security-update)")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := m.client.Do(req)
 	if err != nil {

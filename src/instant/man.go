@@ -74,7 +74,7 @@ func (h *ManHandler) HandleInstantQuery(ctx context.Context, query string) (*Ans
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	lang := LangFromContext(ctx)
 

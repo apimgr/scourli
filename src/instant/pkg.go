@@ -194,7 +194,7 @@ func (h *PkgHandler) fetchNPM(ctx context.Context, pkgName string) (*Answer, err
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)
@@ -288,7 +288,7 @@ func (h *PkgHandler) fetchPyPI(ctx context.Context, pkgName string) (*Answer, er
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)
@@ -594,7 +594,7 @@ func (h *PkgHandler) getPackageBytes(ctx context.Context, endpoint string, maxBy
 }
 
 func (h *PkgHandler) getPackageResponse(req *http.Request, maxBytes int64) ([]byte, error) {
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -873,7 +873,7 @@ func (h *PkgHandler) getPackageJSON(ctx context.Context, endpoint string, target
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 	resp, err := h.client.Do(req)
 	if err != nil {

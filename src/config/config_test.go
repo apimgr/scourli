@@ -249,6 +249,9 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.Server.Mode != "production" {
 		t.Errorf("Server.Mode = %q, want %q", cfg.Server.Mode, "production")
 	}
+	if cfg.Server.Cache.Prefix != "scourli:" {
+		t.Errorf("Server.Cache.Prefix = %q, want %q", cfg.Server.Cache.Prefix, "scourli:")
+	}
 	if cfg.Server.User != "scourli" || cfg.Server.Group != "scourli" {
 		t.Errorf("server service identity = %q:%q, want scourli:scourli", cfg.Server.User, cfg.Server.Group)
 	}

@@ -337,7 +337,7 @@ func (h *SafeHandler) checkSafety(ctx context.Context, urlStr string) *SafetyRes
 	// Check 6: HTTP Response
 	req, err := requestid.NewRequestWithContext(ctx, "HEAD", urlStr, nil)
 	if err == nil {
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 		resp, err := h.client.Do(req)
 		if err != nil {
 			result.Checks = append(result.Checks, SafetyCheck{

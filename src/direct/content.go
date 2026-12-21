@@ -85,7 +85,7 @@ func (h *WikiHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -193,7 +193,7 @@ func (h *WikiHandler) searchWikipedia(ctx context.Context, term string) (*Answer
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -418,7 +418,7 @@ func (h *DictHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -512,7 +512,7 @@ func (h *DictHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 	metadataURL := fmt.Sprintf("https://api.dictionaryapi.dev/api/v2/entries/en/%s", url.PathEscape(term))
 	metadataReq, metadataErr := requestid.NewRequestWithContext(ctx, http.MethodGet, metadataURL, nil)
 	if metadataErr == nil {
-		metadataReq.Header.Set("User-Agent", version.BrowserUserAgent)
+		metadataReq.Header.Set("User-Agent", version.ServerUserAgent())
 		if metadataResp, fetchErr := h.client.Do(metadataReq); fetchErr == nil {
 			defer closeutil.Close(metadataResp.Body)
 			if metadataResp.StatusCode >= http.StatusOK && metadataResp.StatusCode < http.StatusMultipleChoices {
@@ -626,7 +626,7 @@ func (h *DictHandler) fetchWordFrequency(ctx context.Context, word string) float
 	if err != nil {
 		return 0
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return 0
@@ -947,7 +947,7 @@ func (h *ThesaurusHandler) fetchABCThesaurusSenses(ctx context.Context, word str
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -1092,7 +1092,7 @@ func (h *ThesaurusHandler) fetchThesaurusEntries(ctx context.Context, apiURL str
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -1114,7 +1114,7 @@ func (h *ThesaurusHandler) fetchThesaurusSenses(ctx context.Context, word string
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -1402,7 +1402,7 @@ func (h *PkgHandler) fetchNPM(ctx context.Context, name string) (*Answer, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -1550,7 +1550,7 @@ func (h *PkgHandler) fetchPyPI(ctx context.Context, name string) (*Answer, error
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -2246,9 +2246,9 @@ func (h *PkgHandler) fetchPackageJSON(ctx context.Context, apiURL string, destin
 		return err
 	}
 	if strings.HasPrefix(apiURL, "https://crates.io/api/") {
-		req.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 	} else {
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := h.client.Do(req)
@@ -2346,9 +2346,9 @@ func (h *PkgHandler) fetchPackageBytes(ctx context.Context, apiURL string, maxim
 		return nil, err
 	}
 	if strings.HasPrefix(apiURL, "https://crates.io/api/") {
-		req.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 	} else {
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 	}
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -2497,7 +2497,7 @@ func (h *CVEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answe
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -2793,7 +2793,7 @@ func (h *RFCHandler) HandleDirectQuery(ctx context.Context, term string) (*Answe
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -3248,7 +3248,7 @@ func (h *DirectoryHandler) scrapeDirectoryPage(ctx context.Context, rawURL strin
 	if err != nil {
 		return nil, "", 0, 0
 	}
-	request.Header.Set("User-Agent", version.BrowserUserAgent)
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil, "", 0, 0

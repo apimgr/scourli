@@ -55,7 +55,7 @@ func (h *TLDRHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		if err != nil {
 			continue
 		}
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 
 		resp, err := h.client.Do(req)
 		if err != nil {
@@ -186,7 +186,7 @@ func (h *ManHandler) HandleDirectQuery(ctx context.Context, term string) (*Answe
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)
@@ -241,7 +241,7 @@ func (h *ManHandler) fetchManHTML(ctx context.Context, page, section string) (*A
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -634,7 +634,7 @@ func (h *CheatHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 		return nil, err
 	}
 	// cheat.sh prefers curl UA
-	req.Header.Set("User-Agent", "curl/7.64.1")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {

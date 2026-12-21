@@ -6,6 +6,7 @@ import (
 	"fmt"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 	"io"
 	"log"
 	"math"
@@ -143,7 +144,7 @@ func (f *CurrencyFetcher) fetchCurrencyJSON(ctx context.Context, target string, 
 		return err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "Search currency widget")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := f.httpClient.Do(request)
 	if err != nil {
 		return err

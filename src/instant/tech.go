@@ -148,7 +148,7 @@ func (h *TechHandler) detectTechnologies(ctx context.Context, baseURL string) ([
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {

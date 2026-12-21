@@ -18,6 +18,7 @@ import (
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 const (
@@ -185,7 +186,7 @@ func (m *CVEManager) fetchNVDPage(ctx context.Context, endpoint string) (nvdResp
 		if err != nil {
 			return empty, fmt.Errorf("create NVD request: %w", err)
 		}
-		req.Header.Set("User-Agent", "scourli/1.0 (NVD security database update)")
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 		req.Header.Set("Accept", "application/json")
 		resp, err := m.client.Do(req)
 		if err != nil {

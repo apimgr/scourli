@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
 
@@ -19,6 +20,10 @@ func TestDownloadAndInstallRejectsInvalidChecksum(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/cli/binaries/scourli-cli-linux-amd64" {
 			t.Errorf("request path = %q", r.URL.Path)
+		}
+		wantUserAgent := version.GetVersionInfo().UserAgent(config.ProjectName + "-cli")
+		if got := r.Header.Get("User-Agent"); got != wantUserAgent {
+			t.Errorf("User-Agent = %q, want %q", got, wantUserAgent)
 		}
 		if _, err := w.Write([]byte("not a binary")); err != nil {
 			t.Errorf("write test binary response: %v", err)

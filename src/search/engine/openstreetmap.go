@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/requestid"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/model"
@@ -84,16 +84,9 @@ type nominatimResult struct {
 	} `json:"address,omitempty"`
 }
 
-// userAgent returns an app-identifying User-Agent for Nominatim's usage
-// policy, which requires "a valid HTTP Referer or User-Agent identifying
-// the application" (not a generic browser UA) and recommends contact
-// information. Uses an operator-configured contact email when available.
+// userAgent returns the canonical User-Agent for outbound server requests.
 func (e *OpenStreetMap) userAgent() string {
-	contact := e.GetConfig().GetSetting("contact_email")
-	if contact != "" {
-		return fmt.Sprintf("scourli/1.0 (+%s)", contact)
-	}
-	return "scourli/1.0 (contact not configured)"
+	return UserAgent
 }
 
 // Search performs an OpenStreetMap/Nominatim search
@@ -127,8 +120,7 @@ func (e *OpenStreetMap) Search(ctx context.Context, query *model.Query) ([]model
 		return nil, err
 	}
 
-	// Nominatim requires an app-identifying User-Agent per their usage policy,
-	// not the shared generic browser UserAgent used by scraping engines.
+	// Use the identifying User-Agent required by AI.md's binary naming contract.
 	req.Header.Set("User-Agent", e.userAgent())
 	req.Header.Set("Accept", "application/json")
 

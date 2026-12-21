@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/requestid"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/model"
@@ -66,15 +66,9 @@ type redditListing struct {
 	} `json:"data"`
 }
 
-// userAgent returns the descriptive, contactable identifier required by Reddit.
+// userAgent returns the canonical User-Agent for outbound server requests.
 func (e *Reddit) userAgent() string {
-	contact := e.GetConfig().GetSetting("contact_username")
-	if contact != "" {
-		contact = strings.TrimPrefix(contact, "/u/")
-		contact = strings.TrimPrefix(contact, "u/")
-		return fmt.Sprintf("web:search:1.0 (by /u/%s)", contact)
-	}
-	return "web:search:1.0 (contact not configured)"
+	return UserAgent
 }
 
 // getAccessToken obtains (and caches) an OAuth2 client-credentials access

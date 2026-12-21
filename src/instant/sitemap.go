@@ -246,7 +246,7 @@ func (h *SitemapHandler) getSitemapURLsFromRobots(ctx context.Context, baseURL s
 	if err != nil {
 		return nil
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
@@ -280,7 +280,7 @@ func (h *SitemapHandler) parseSitemap(ctx context.Context, sitemapURL string) ([
 	if err != nil {
 		return nil, nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/xml, text/xml")
 
 	resp, err := h.client.Do(req)

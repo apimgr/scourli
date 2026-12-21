@@ -78,6 +78,13 @@ func TestInfoUserAgent(t *testing.T) {
 	}
 }
 
+func TestServerUserAgent(t *testing.T) {
+	want := "scourli/" + Version
+	if got := ServerUserAgent(); got != want {
+		t.Errorf("ServerUserAgent() = %q, want %q", got, want)
+	}
+}
+
 func TestGetShort(t *testing.T) {
 	s := GetShort()
 	if s != Version {

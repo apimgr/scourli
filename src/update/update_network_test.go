@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // redirectTransport intercepts all outgoing requests and forwards them to the
@@ -117,8 +119,8 @@ func TestFetchReleasesSuccess(t *testing.T) {
 		if r.Header.Get("Accept") != "application/vnd.github.v3+json" {
 			t.Errorf("Accept header = %q, want application/vnd.github.v3+json", r.Header.Get("Accept"))
 		}
-		if !strings.Contains(r.Header.Get("User-Agent"), "Scourli/") {
-			t.Errorf("User-Agent = %q, want it to contain Scourli/", r.Header.Get("User-Agent"))
+		if got := r.Header.Get("User-Agent"); got != version.ServerUserAgent() {
+			t.Errorf("User-Agent = %q, want %q", got, version.ServerUserAgent())
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(releases)
@@ -555,6 +557,9 @@ func TestVerifyChecksumSuccess(t *testing.T) {
 	checksumBody := fmt.Sprintf("%s  archive.tar.gz\n", correctHash)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != version.ServerUserAgent() {
+			t.Errorf("User-Agent = %q, want %q", got, version.ServerUserAgent())
+		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(checksumBody))
 	}))

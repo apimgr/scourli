@@ -158,7 +158,7 @@ func (f *RSSFetcher) fetchSingleFeed(ctx context.Context, feedURL string) ([]RSS
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
 
 	resp, err := f.client.Do(req)

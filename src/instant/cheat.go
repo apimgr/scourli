@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 	"io"
 	"net/http"
 	"net/url"
@@ -73,7 +74,7 @@ func (h *CheatHandler) HandleInstantQuery(ctx context.Context, query string) (*A
 	}
 
 	// cheat.sh expects curl-like user agent for text output
-	req.Header.Set("User-Agent", "curl/7.68.0")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "text/plain")
 
 	resp, err := h.client.Do(req)

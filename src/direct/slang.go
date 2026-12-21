@@ -65,7 +65,7 @@ func (h *SlangHandler) HandleDirectQuery(ctx context.Context, term string) (*Ans
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := h.client.Do(req)

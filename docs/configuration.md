@@ -314,9 +314,10 @@ engines:
     client_secret: ""
 ```
 
-The username is sent in the API User-Agent as Reddit's contact identifier.
-When any required OAuth value is missing, Reddit is omitted from searches.
-Search requests use the authenticated API only.
+The username is required by the Reddit engine configuration. Outbound requests
+use the server binary's canonical `scourli/{version}` User-Agent. When any
+required OAuth value is missing, Reddit is omitted from searches. Search
+requests use the authenticated API only.
 
 ### Server Settings
 
@@ -1545,7 +1546,7 @@ unknown reputation result as described below.
 | Key | Type | Default | Restart | Meaning |
 |---|---|---|:---:|---|
 | `engines.reddit.client_id` | string | `unset` | No | Reddit OAuth application client ID; required before Reddit search is available |
-| `engines.reddit.contact_username` | string | `unset` | No | Operator Reddit username used as the API contact identifier |
+| `engines.reddit.contact_username` | string | `unset` | No | Required operator Reddit username; outbound User-Agent follows the server binary identity |
 | `engines.reddit.client_secret` | string (secret) | `unset` | No | Reddit OAuth application secret; keep in `secrets.yml` |
 | `search.safe.google_safe_browsing_api_key` | string (secret) | `unset` | No | Optional Google Safe Browsing credential for domain reputation checks; keep in `secrets.yml` |
 | `search.safe.phishtank_api_key` | string (secret) | `unset` | No | Optional PhishTank credential for domain reputation checks; keep in `secrets.yml` |

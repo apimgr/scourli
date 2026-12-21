@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 type geoIPRejectTransport struct{}
@@ -1095,6 +1097,9 @@ func TestAsFloatFloat32(t *testing.T) {
 func TestDownloadDatabaseSuccess(t *testing.T) {
 	want := buildMMDBWithRecord("Country (compat=GeoLite2-Country)", map[string]string{"country.iso_code": "US"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != version.ServerUserAgent() {
+			t.Errorf("User-Agent = %q, want %q", got, version.ServerUserAgent())
+		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(want)
 	}))

@@ -2655,8 +2655,7 @@ type EngineConfig struct {
 	// ContactEmail identifies the operator to engines using a contact email
 	// (for example, PubMed's E-utilities email parameter).
 	ContactEmail string `yaml:"contact_email,omitempty"`
-	// ContactUsername identifies the operator for services requiring a contact
-	// username in the API request, such as Reddit's User-Agent.
+	// ContactUsername is the operator's Reddit username required to configure the engine.
 	ContactUsername string `yaml:"contact_username,omitempty"`
 }
 
@@ -3092,7 +3091,7 @@ Precise location coordinates are sent only when you explicitly request current-l
 				PoolSize: 10,
 				MinIdle:  2,
 				Timeout:  "5s",
-				Prefix:   "search:",
+				Prefix:   "scourli:",
 				TTL:      3600,
 				// TLS verification is opt-in for cache connections; the value
 				// is only used when TLS is enabled.

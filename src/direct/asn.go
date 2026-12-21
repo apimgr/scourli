@@ -138,7 +138,7 @@ func (h *ASNHandler) fetchRIPEStatData(ctx context.Context, endpoint, resource s
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", "scourli/"+version.Version+" (ASN lookup; RIPEstat Data API)")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("RIPEstat %s request failed: %w", endpoint, err)

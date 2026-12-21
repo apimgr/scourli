@@ -3,13 +3,13 @@ package engine
 import (
 	"sync"
 
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/model"
 	"github.com/apimgr/scourli/src/search"
 )
 
-// UserAgent is the standard User-Agent string for all search engine requests.
-// Windows 11 Edge - consistent across all engines for privacy and compatibility.
-const UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+// UserAgent is the canonical User-Agent for outbound server requests.
+var UserAgent = version.ServerUserAgent()
 
 // Registry holds all available search engines
 type Registry struct {

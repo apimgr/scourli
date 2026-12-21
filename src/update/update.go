@@ -21,6 +21,7 @@ import (
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
 
@@ -459,7 +460,7 @@ func (m *Manager) fetchReleases() ([]Release, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", "Scourli/"+m.currentVersion)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -514,7 +515,12 @@ func (m *Manager) findAsset(assets []Asset) *Asset {
 func (m *Manager) DownloadUpdate(downloadURL string, progressFn func(downloaded, total int64)) (string, error) {
 	client := commonhttputil.RetryingClient(&http.Client{Timeout: 30 * time.Minute})
 
-	resp, err := client.Get(downloadURL)
+	request, err := http.NewRequest(http.MethodGet, downloadURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("create update download request: %w", err)
+	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
+	resp, err := client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("failed to download: %w", err)
 	}
@@ -605,7 +611,12 @@ func (m *Manager) VerifyChecksum(filePath, assetName, checksumURL string) error 
 	}
 
 	client := commonhttputil.RetryingClient(&http.Client{Timeout: 30 * time.Second})
-	resp, err := client.Get(checksumURL)
+	request, err := http.NewRequest(http.MethodGet, checksumURL, nil)
+	if err != nil {
+		return fmt.Errorf("create checksum request: %w", err)
+	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
+	resp, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("failed to fetch checksums: %w", err)
 	}
@@ -742,20 +753,20 @@ func newStagedChecksumClient() *http.Client {
 	})
 }
 
-func fetchOfficialRelease(version string, client *http.Client) (*Release, error) {
-	if filepath.Base(version) != version || strings.TrimSpace(version) == "" {
+func fetchOfficialRelease(releaseVersion string, client *http.Client) (*Release, error) {
+	if filepath.Base(releaseVersion) != releaseVersion || strings.TrimSpace(releaseVersion) == "" {
 		return nil, fmt.Errorf("invalid release identity")
 	}
 	if client == nil {
 		client = newStagedChecksumClient()
 	}
-	apiURL := strings.TrimSuffix(ReleasesURL, "/") + "/tags/" + url.PathEscape(version)
+	apiURL := strings.TrimSuffix(ReleasesURL, "/") + "/tags/" + url.PathEscape(releaseVersion)
 	request, err := http.NewRequest(http.MethodGet, apiURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create release lookup request: %w", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "Scourli/update-checksum")
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("fetch official release metadata: %w", err)
@@ -777,37 +788,37 @@ func fetchOfficialRelease(version string, client *http.Client) (*Release, error)
 	if err := errors.Join(decodeErr, closeErr); err != nil {
 		return nil, fmt.Errorf("read official release metadata: %w", err)
 	}
-	if release.TagName != version || release.Draft {
-		return nil, fmt.Errorf("official release metadata does not match version %q", version)
+	if release.TagName != releaseVersion || release.Draft {
+		return nil, fmt.Errorf("official release metadata does not match version %q", releaseVersion)
 	}
 	return &release, nil
 }
 
-func fetchReleaseChecksum(version, assetName string, client *http.Client) (string, error) {
+func fetchReleaseChecksum(releaseVersion, assetName string, client *http.Client) (string, error) {
 	if assetName == "" {
 		return "", fmt.Errorf("invalid staged release identity")
 	}
-	release, err := fetchOfficialRelease(version, client)
+	release, err := fetchOfficialRelease(releaseVersion, client)
 	if err != nil {
 		return "", err
 	}
 	if release == nil {
-		return "", fmt.Errorf("official release %s was not found", version)
+		return "", fmt.Errorf("official release %s was not found", releaseVersion)
 	}
 	checksumURL := (&Manager{}).findChecksumURL(release.Assets)
 	if checksumURL == "" {
-		return "", fmt.Errorf("official release %s has no checksum asset", version)
+		return "", fmt.Errorf("official release %s has no checksum asset", releaseVersion)
 	}
 	checksumAsset, err := url.Parse(checksumURL)
-	expectedAssetPrefix := "/apimgr/scourli/releases/download/" + url.PathEscape(version) + "/"
+	expectedAssetPrefix := "/apimgr/scourli/releases/download/" + url.PathEscape(releaseVersion) + "/"
 	if err != nil || checksumAsset.Scheme != "https" || !strings.EqualFold(checksumAsset.Hostname(), "github.com") || !strings.HasPrefix(checksumAsset.EscapedPath(), expectedAssetPrefix) {
-		return "", fmt.Errorf("official release %s has an invalid checksum asset URL", version)
+		return "", fmt.Errorf("official release %s has an invalid checksum asset URL", releaseVersion)
 	}
 	checksumRequest, err := http.NewRequest(http.MethodGet, checksumAsset.String(), nil)
 	if err != nil {
 		return "", fmt.Errorf("create checksum request: %w", err)
 	}
-	checksumRequest.Header.Set("User-Agent", "Scourli/update-checksum")
+	checksumRequest.Header.Set("User-Agent", version.ServerUserAgent())
 	checksumResponse, err := client.Do(checksumRequest)
 	if err != nil {
 		return "", fmt.Errorf("fetch official release checksums: %w", err)

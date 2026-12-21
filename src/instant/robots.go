@@ -111,14 +111,14 @@ func (h *RobotsHandler) HandleInstantQuery(ctx context.Context, query string) (*
 		}, nil
 	}
 
-	req.Header.Set("User-Agent", version.BrowserUserAgent)
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := h.client.Do(req)
 	if err != nil {
 		// Try HTTP if HTTPS fails
 		robotsURL = fmt.Sprintf("http://%s/robots.txt", domain)
 		req, _ = requestid.NewRequestWithContext(ctx, "GET", robotsURL, nil)
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 		resp, err = h.client.Do(req)
 		if err != nil {
 			return &Answer{

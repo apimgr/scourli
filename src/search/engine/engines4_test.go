@@ -878,19 +878,11 @@ func TestRedditSearchAuthenticatedNonOK(t *testing.T) {
 	}
 }
 
-// TestRedditUserAgentFallback verifies the descriptive UA falls back when no
-// contact_email is configured.
-func TestRedditUserAgentFallback(t *testing.T) {
+// TestRedditUserAgentUsesCanonicalServerIdentity verifies Reddit requests use the server UA.
+func TestRedditUserAgentUsesCanonicalServerIdentityWithoutContact(t *testing.T) {
 	e := NewReddit()
-	ua := e.userAgent()
-	if !strings.Contains(ua, "contact not configured") {
-		t.Errorf("expected fallback UA, got %q", ua)
-	}
-
-	e.GetConfig().Settings["contact_username"] = "operator"
-	ua = e.userAgent()
-	if !strings.Contains(ua, "u/operator") {
-		t.Errorf("expected UA to contain Reddit username, got %q", ua)
+	if got, want := e.userAgent(), UserAgent; got != want {
+		t.Errorf("userAgent() = %q, want %q", got, want)
 	}
 }
 

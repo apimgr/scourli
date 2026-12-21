@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/apimgr/scourli/src/common/postal"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 	"math"
 	"net/http"
 	"net/url"
@@ -281,7 +282,7 @@ func (f *WeatherFetcher) reverseGeocode(ctx context.Context, lat, lon float64) (
 	}
 
 	// Nominatim requires a User-Agent header
-	req.Header.Set("User-Agent", "Scourli/1.0")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := f.client.Do(req)
 	if err != nil {

@@ -10,11 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
 
@@ -152,7 +152,7 @@ func TestWebhookDeliverySignsExactBodyAndSetsHeaders(t *testing.T) {
 		if got, want := r.Header.Get("X-Webhook-Signature"), "sha256="+hex.EncodeToString(mac.Sum(nil)); got != want {
 			t.Errorf("signature %q does not match expected body HMAC", got)
 		}
-		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || r.Header.Get("X-Webhook-Timestamp") != "1767323045" || !strings.HasPrefix(r.Header.Get("User-Agent"), "scourli/1.0 (+") {
+		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || r.Header.Get("X-Webhook-Timestamp") != "1767323045" || r.Header.Get("User-Agent") != version.ServerUserAgent() {
 			t.Errorf("missing webhook metadata headers: %#v", r.Header)
 		}
 		w.WriteHeader(http.StatusAccepted)

@@ -16,6 +16,7 @@ import (
 	"github.com/apimgr/scourli/src/common/closeutil"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
 
@@ -65,6 +66,7 @@ func torInternalRequest(method, path string, body io.Reader) (map[string]any, in
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept-Language", serverCLILanguage())
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 	resp, err := torCLIClient.Do(req)
 	if err != nil {
 		return nil, 0, err

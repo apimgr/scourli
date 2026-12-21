@@ -415,7 +415,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 			Prefix:        cfg.Server.Cache.Prefix,
 		}
 		if redisCfg.Prefix == "" {
-			redisCfg.Prefix = "search:"
+			redisCfg.Prefix = "scourli:"
 		}
 		redisCache, err := cache.NewRedisCache(redisCfg)
 		if err != nil {

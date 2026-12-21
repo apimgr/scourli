@@ -205,13 +205,13 @@ func (h *ExpandHandler) followRedirects(ctx context.Context, startURL string) ([
 			return hops, currentURL, err
 		}
 
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 
 		resp, err := client.Do(req)
 		if err != nil {
 			// Try GET if HEAD fails
 			req, _ = requestid.NewRequestWithContext(ctx, "GET", currentURL, nil)
-			req.Header.Set("User-Agent", version.BrowserUserAgent)
+			req.Header.Set("User-Agent", version.ServerUserAgent())
 			resp, err = client.Do(req)
 			if err != nil {
 				return hops, currentURL, err

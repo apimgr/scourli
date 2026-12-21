@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -188,7 +189,7 @@ func (f *NutritionFetcher) fetchFromUSDA(ctx context.Context, foodItem string) (
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -342,7 +343,7 @@ func (f *NutritionFetcher) fetchFromOpenFoodFacts(ctx context.Context, foodItem 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", version.ServerUserAgent())
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {

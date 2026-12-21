@@ -123,7 +123,7 @@ func (h *TLDRHandler) HandleInstantQuery(ctx context.Context, query string) (*An
 		if err != nil {
 			continue
 		}
-		req.Header.Set("User-Agent", version.BrowserUserAgent)
+		req.Header.Set("User-Agent", version.ServerUserAgent())
 
 		resp, err := h.client.Do(req)
 		if err != nil {
