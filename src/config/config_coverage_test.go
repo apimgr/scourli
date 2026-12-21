@@ -737,12 +737,12 @@ func TestGetPIDFileInContainer(t *testing.T) {
 func TestPIDFileCanBeDisabled(t *testing.T) {
 	setContainerOverride(t, false)
 	SetPIDFileEnabled(true)
-	SetPIDFileOverride("/tmp/search-test.pid")
+	SetPIDFileOverride("/tmp/scourli-test.pid")
 	t.Cleanup(func() {
 		SetPIDFileEnabled(true)
 		SetPIDFileOverride("")
 	})
-	if got := GetPIDFile(); got != "/tmp/search-test.pid" {
+	if got := GetPIDFile(); got != "/tmp/scourli-test.pid" {
 		t.Fatalf("GetPIDFile() while enabled = %q, want override", got)
 	}
 	SetPIDFileEnabled(false)

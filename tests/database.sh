@@ -83,7 +83,7 @@ __wait_for_service() {
   for _ in $(seq 1 120); do
     case "$kind" in
       postgres)
-        if docker exec "$container" pg_isready -U search_test -d search_test >/dev/null 2>&1; then ready=1; fi
+        if docker exec "$container" pg_isready -U scourli_test -d scourli_test >/dev/null 2>&1; then ready=1; fi
         ;;
       mysql)
         if docker exec "$container" mysqladmin ping -h 127.0.0.1 -u root -p"$TEST_DB_PASSWORD" --silent >/dev/null 2>&1; then ready=1; fi
@@ -159,28 +159,28 @@ postgres_container="$RUN_NAME-postgres"
 CONTAINERS+=("$postgres_container")
 docker run --detach --rm --name "$postgres_container" --network "$NETWORK" --network-alias postgres \
   --memory="${DATABASE_MEM:-2g}" --cpus="${DATABASE_CPUS:-2}" \
-  -e POSTGRES_USER=search_test -e POSTGRES_PASSWORD="$TEST_DB_PASSWORD" -e POSTGRES_DB=search_test \
+  -e POSTGRES_USER=scourli_test -e POSTGRES_PASSWORD="$TEST_DB_PASSWORD" -e POSTGRES_DB=scourli_test \
   postgres:17-alpine >/dev/null
 __wait_for_service postgres "$postgres_container"
 postgres_ip=$(__container_ip "$postgres_container")
 postgres_scheme='postgres'
 postgres_protocol="${postgres_scheme}://"
-postgres_user='search_test'
+postgres_user='scourli_test'
 postgres_credentials="${postgres_user}:${TEST_DB_PASSWORD}"
 postgres_authority="${postgres_credentials}@${postgres_ip}:5432"
-__run_integration_test postgres "${postgres_protocol}${postgres_authority}/search_test?sslmode=disable"
+__run_integration_test postgres "${postgres_protocol}${postgres_authority}/scourli_test?sslmode=disable"
 
 echo '=== MySQL remote database integration ==='
 mysql_container="$RUN_NAME-mysql"
 CONTAINERS+=("$mysql_container")
 docker run --detach --rm --name "$mysql_container" --network "$NETWORK" --network-alias mysql \
   --memory="${DATABASE_MEM:-2g}" --cpus="${DATABASE_CPUS:-2}" \
-  -e MYSQL_ROOT_PASSWORD="$TEST_DB_PASSWORD" -e MYSQL_DATABASE=search_test \
-  -e MYSQL_USER=search_test -e MYSQL_PASSWORD="$TEST_DB_PASSWORD" \
+  -e MYSQL_ROOT_PASSWORD="$TEST_DB_PASSWORD" -e MYSQL_DATABASE=scourli_test \
+  -e MYSQL_USER=scourli_test -e MYSQL_PASSWORD="$TEST_DB_PASSWORD" \
   mysql:8.4 >/dev/null
 __wait_for_service mysql "$mysql_container"
 mysql_ip=$(__container_ip "$mysql_container")
-__run_integration_test mysql "mysql://search_test:$TEST_DB_PASSWORD@$mysql_ip:3306/search_test?ssl=false"
+__run_integration_test mysql "mysql://scourli_test:$TEST_DB_PASSWORD@$mysql_ip:3306/scourli_test?ssl=false"
 
 echo '=== SQL Server remote database integration ==='
 mssql_container="$RUN_NAME-mssql"
@@ -195,8 +195,8 @@ if ! docker exec "$mssql_container" test -x "$sqlcmd" >/dev/null 2>&1; then
   sqlcmd=/opt/mssql-tools/bin/sqlcmd
 fi
 docker exec "$mssql_container" "$sqlcmd" -S localhost -U sa -P "$TEST_DB_PASSWORD" -C \
-  -Q "IF DB_ID(N'search_test') IS NULL CREATE DATABASE [search_test];" >/dev/null
+  -Q "IF DB_ID(N'scourli_test') IS NULL CREATE DATABASE [scourli_test];" >/dev/null
 mssql_ip=$(__container_ip "$mssql_container")
-__run_integration_test mssql "sqlserver://sa:$TEST_DB_PASSWORD@$mssql_ip:1433?database=search_test&encrypt=disable"
+__run_integration_test mssql "sqlserver://sa:$TEST_DB_PASSWORD@$mssql_ip:1433?database=scourli_test&encrypt=disable"
 
 echo 'All remote database integration tests passed.'

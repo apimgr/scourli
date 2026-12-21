@@ -269,10 +269,10 @@ func TestConnectionEstablishedDetectsPeerClose(t *testing.T) {
 }
 
 func TestPathWithin(t *testing.T) {
-	if !pathWithin("/tmp/search", "/tmp/search/runs/run/report.json") {
+	if !pathWithin("/tmp/scourli", "/tmp/scourli/runs/run/report.json") {
 		t.Fatal("pathWithin() rejected a path inside the project temp root")
 	}
-	if pathWithin("/tmp/search", "/tmp/search-old/report.json") {
+	if pathWithin("/tmp/scourli", "/tmp/scourli-old/report.json") {
 		t.Fatal("pathWithin() accepted a sibling path")
 	}
 }
