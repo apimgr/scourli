@@ -17,20 +17,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/alert"
-	"github.com/apimgr/search/src/backup"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/notify"
-	"github.com/apimgr/search/src/scheduler"
-	"github.com/apimgr/search/src/security"
-	sigsvc "github.com/apimgr/search/src/signal"
-	"github.com/apimgr/search/src/svcmgr"
-	"github.com/apimgr/search/src/update"
+	"github.com/apimgr/scourli/src/alert"
+	"github.com/apimgr/scourli/src/backup"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/notify"
+	"github.com/apimgr/scourli/src/scheduler"
+	"github.com/apimgr/scourli/src/security"
+	sigsvc "github.com/apimgr/scourli/src/signal"
+	"github.com/apimgr/scourli/src/svcmgr"
+	"github.com/apimgr/scourli/src/update"
 )
 
 const scheduledFailureEmailRepeat = 24 * time.Hour
@@ -1286,8 +1286,8 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 	// is written against the previous full before the new full is written.
 	snapshotAt := time.Now().UTC()
 	if backupType == "daily" {
-		incrementalFilename := fmt.Sprintf("search-daily%s", ext)
-		fullFilename := fmt.Sprintf("search_backup_%s%s", snapshotAt.Format("2006-01-02"), ext)
+		incrementalFilename := fmt.Sprintf("%s-daily%s", config.ProjectName, ext)
+		fullFilename := fmt.Sprintf("%s_backup_%s%s", config.ProjectName, snapshotAt.Format("2006-01-02"), ext)
 		incrementalPath, fullPath, incrementalVerify, fullVerify, skippedIncremental, err := mgr.CreateDailyPairAndVerify(incrementalFilename, fullFilename, snapshotAt)
 		if err != nil {
 			event := "backup.failed"

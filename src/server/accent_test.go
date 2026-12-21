@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/prefsync"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestAccentThemeColorsMeetContrastThreshold(t *testing.T) {

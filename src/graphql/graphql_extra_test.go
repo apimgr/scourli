@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 	"github.com/graphql-go/graphql/language/ast"
 )
 

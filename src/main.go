@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/apimgr/search/src/app"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/app"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func main() {

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ownExeName returns the running binary's installed name, including user renames.

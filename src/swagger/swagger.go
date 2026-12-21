@@ -14,12 +14,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 //go:embed openapi.json
@@ -143,7 +143,7 @@ func GenerateSpec(cfg *config.ServerConfig, baseURL string, routes []Route) *Ope
 	spec := &OpenAPISpec{
 		OpenAPI: "3.0.0",
 		Info: OpenAPIInfo{
-			Title:       "Search API",
+			Title:       "Scourli API",
 			Description: "Privacy-respecting metasearch engine API",
 			Version:     config.Version,
 			Contact:     openAPIContact(baseURL),
@@ -152,14 +152,14 @@ func GenerateSpec(cfg *config.ServerConfig, baseURL string, routes []Route) *Ope
 		Components: generateComponents(),
 	}
 	if absoluteURLBase(baseURL) {
-		spec.Servers = []Server{{URL: baseURL, Description: "Search API Server"}}
+		spec.Servers = []Server{{URL: baseURL, Description: "Scourli API Server"}}
 	}
 
 	return spec
 }
 
 func openAPIContact(baseURL string) *Contact {
-	contact := &Contact{Name: "apimgr", URL: "https://github.com/apimgr/search"}
+	contact := &Contact{Name: "apimgr", URL: "https://github.com/apimgr/scourli"}
 	if absoluteURLBase(baseURL) {
 		contact.Email = "noreply@" + extractHost(baseURL)
 	}
@@ -408,7 +408,7 @@ func SpecHandler(_ *config.ServerConfig) http.HandlerFunc {
 		baseURL := buildBaseURL(r)
 		spec.Servers = nil
 		if absoluteURLBase(baseURL) {
-			spec.Servers = []Server{{URL: baseURL, Description: "Search API Server"}}
+			spec.Servers = []Server{{URL: baseURL, Description: "Scourli API Server"}}
 		}
 		spec.Info.Version = config.Version
 		if spec.Info.Contact != nil {

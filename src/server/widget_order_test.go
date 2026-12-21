@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/widget"
 	xhtml "golang.org/x/net/html"
 )
 

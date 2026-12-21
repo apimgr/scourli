@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a new feature or enhancement for search
+about: Suggest a new feature or enhancement for Scourli
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''

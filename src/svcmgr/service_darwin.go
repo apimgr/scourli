@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func isContainerServiceManager() bool {
@@ -365,7 +365,7 @@ const launchdUserAgentTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 `
 
 // installLaunchdUserAgent installs a macOS LaunchAgent (user-level).
-// Per AI.md PART 23/24: ~/Library/LaunchAgents/io.github.apimgr.search.plist
+// Per AI.md PART 23/24: ~/Library/LaunchAgents/io.github.apimgr.scourli.plist
 func (sm *ServiceManager) installLaunchdUserAgent() error {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {

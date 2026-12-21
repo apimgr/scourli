@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/security"
 	"gopkg.in/yaml.v3"
 )
 
@@ -300,7 +300,7 @@ func TestPeekConfigDirectoriesMergesOnlyServerFiles(t *testing.T) {
 	if err := os.Mkdir(dropInDir, 0o700); err != nil {
 		t.Fatalf("create server.d: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dropInDir, "20-directories.yml"), []byte("data:\n  dir: /srv/search-data\ncache:\n  dir: /srv/search-cache\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dropInDir, "20-directories.yml"), []byte("data:\n  dir: /srv/search-data\ncache:\n  dir: /srv/scourli-cache\n"), 0o600); err != nil {
 		t.Fatalf("write directory drop-in: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "secrets.yml"), []byte("backup:\n  dir: /secrets-must-not-be-read\n"), 0o600); err != nil {
@@ -311,7 +311,7 @@ func TestPeekConfigDirectoriesMergesOnlyServerFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PeekConfigDirectories() error = %v", err)
 	}
-	if data != "/srv/search-data" || log != "/var/log/search" || cache != "/srv/search-cache" || backup != "/var/backups/search" {
+	if data != "/srv/search-data" || log != "/var/log/search" || cache != "/srv/scourli-cache" || backup != "/var/backups/search" {
 		t.Fatalf("PeekConfigDirectories() = (%q, %q, %q, %q), want merged server files only", data, log, cache, backup)
 	}
 }
@@ -636,7 +636,7 @@ func TestConfigOnReload(t *testing.T) {
 	}
 }
 
-// TestGetConfigDirInContainer verifies GetConfigDir returns /config/search in a container.
+// TestGetConfigDirInContainer verifies GetConfigDir returns /config/scourli in a container.
 func TestGetConfigDirInContainer(t *testing.T) {
 	setContainerOverride(t, true)
 	os.Unsetenv("CONFIG_DIR")
@@ -651,7 +651,7 @@ func TestGetConfigDirInContainer(t *testing.T) {
 	}
 }
 
-// TestGetDataDirInContainer verifies GetDataDir returns /data/search in a container.
+// TestGetDataDirInContainer verifies GetDataDir returns /data/scourli in a container.
 func TestGetDataDirInContainer(t *testing.T) {
 	setContainerOverride(t, true)
 	os.Unsetenv("DATA_DIR")
@@ -681,7 +681,7 @@ func TestGetLogDirInContainer(t *testing.T) {
 	}
 }
 
-// TestGetCacheDirInContainer verifies GetCacheDir returns /data/search/cache in a container.
+// TestGetCacheDirInContainer verifies GetCacheDir returns /data/scourli/cache in a container.
 func TestGetCacheDirInContainer(t *testing.T) {
 	setContainerOverride(t, true)
 	t.Setenv("CACHE_DIR", "")

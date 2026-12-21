@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/proxychain"
+	"github.com/apimgr/scourli/src/common/proxychain"
 	"golang.org/x/net/proxy"
 )
 

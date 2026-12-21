@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/httputil"
-	graphqlpkg "github.com/apimgr/search/src/graphql"
-	swaggerpkg "github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/httputil"
+	graphqlpkg "github.com/apimgr/scourli/src/graphql"
+	swaggerpkg "github.com/apimgr/scourli/src/swagger"
 )
 
 func (s *Server) renderGraphQLDocs(w http.ResponseWriter, r *http.Request, query, response string) {

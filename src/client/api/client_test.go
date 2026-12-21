@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	searchapi "github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/version"
+	searchapi "github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 func TestAPIDiagnosticUsesCatalogAndPreservesCause(t *testing.T) {
@@ -420,10 +420,10 @@ func TestNormalizeServerURL(t *testing.T) {
 
 func TestVerifyProjectServerOmitsTokenAndChecksIdentity(t *testing.T) {
 	previousName := ProjectName
-	ProjectName = "search"
+	ProjectName = "scourli"
 	t.Cleanup(func() { ProjectName = previousName })
 
-	identity := "search"
+	identity := "scourli"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "" {
 			t.Errorf("autodiscovery leaked Authorization header %q", got)
@@ -473,7 +473,7 @@ func TestGet(t *testing.T) {
 
 func TestDoRequest(t *testing.T) {
 	oldProjectName, oldVersion := ProjectName, Version
-	ProjectName, Version = "search", "1.2.3"
+	ProjectName, Version = "scourli", "1.2.3"
 	t.Cleanup(func() { ProjectName, Version = oldProjectName, oldVersion })
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Verify headers
@@ -481,7 +481,7 @@ func TestDoRequest(t *testing.T) {
 			t.Errorf("Accept header = %q", r.Header.Get("Accept"))
 		}
 		userAgent := r.Header.Get("User-Agent")
-		if userAgent != "search-cli/1.2.3" {
+		if userAgent != "scourli-cli/1.2.3" {
 			t.Errorf("User-Agent = %q, want fixed project identity", userAgent)
 		}
 

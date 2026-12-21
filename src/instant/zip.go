@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/postal"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/postal"
+	"github.com/apimgr/scourli/src/common/requestid"
 )
 
 const maxZIPGeocodingResponseBytes = 1 << 20

@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/geoip"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/geoip"
 	"github.com/miekg/dns"
 )
 
@@ -1600,7 +1600,7 @@ func TestPhishTankReputationCheck(t *testing.T) {
 				if request.Method != http.MethodPost || request.URL.Host != "checkurl.phishtank.com" {
 					t.Errorf("unexpected PhishTank request: %s %s", request.Method, request.URL)
 				}
-				if !strings.HasPrefix(request.UserAgent(), "search/") {
+				if !strings.HasPrefix(request.UserAgent(), "scourli/") {
 					t.Errorf("PhishTank User-Agent = %q", request.UserAgent())
 				}
 				if err := request.ParseForm(); err != nil {
@@ -5274,7 +5274,7 @@ func TestPkgHandlerAdditionalRegistries(t *testing.T) {
 					t.Errorf("crates.io requests lack identifying User-Agent headers: %v", userAgents)
 				}
 				for _, userAgent := range userAgents {
-					if !strings.HasPrefix(userAgent, "search/") {
+					if !strings.HasPrefix(userAgent, "scourli/") {
 						t.Errorf("crates.io request has non-identifying User-Agent %q", userAgent)
 					}
 				}

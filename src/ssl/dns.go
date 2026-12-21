@@ -24,9 +24,9 @@ import (
 	"github.com/go-acme/lego/v4/providers/dns/rfc2136"
 	"github.com/go-acme/lego/v4/providers/dns/route53"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	appdata "github.com/apimgr/search/src/data"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	appdata "github.com/apimgr/scourli/src/data"
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/net/publicsuffix"
 )

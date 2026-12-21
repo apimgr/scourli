@@ -19,8 +19,8 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
-	"github.com/apimgr/search/src/common/requestid"
-	"github.com/apimgr/search/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/retryhttp"
 )
 
 // PGPKeyLifetime is the key expiration required by AI.md PART 11.

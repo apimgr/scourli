@@ -117,8 +117,8 @@ func TestFetchReleasesSuccess(t *testing.T) {
 		if r.Header.Get("Accept") != "application/vnd.github.v3+json" {
 			t.Errorf("Accept header = %q, want application/vnd.github.v3+json", r.Header.Get("Accept"))
 		}
-		if !strings.Contains(r.Header.Get("User-Agent"), "Search/") {
-			t.Errorf("User-Agent = %q, want it to contain Search/", r.Header.Get("User-Agent"))
+		if !strings.Contains(r.Header.Get("User-Agent"), "Scourli/") {
+			t.Errorf("User-Agent = %q, want it to contain Scourli/", r.Header.Get("User-Agent"))
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(releases)
@@ -798,7 +798,7 @@ func TestInstallUpdateWithChecksumSuccess(t *testing.T) {
 
 	binaryName := "search"
 	if runtime.GOOS == "windows" {
-		binaryName = "search.exe"
+		binaryName = "scourli.exe"
 	}
 
 	currentBinary := filepath.Join(tempDir, binaryName)
@@ -851,7 +851,7 @@ func TestInstallUpdateWithChecksumMismatch(t *testing.T) {
 
 	binaryName := "search"
 	if runtime.GOOS == "windows" {
-		binaryName = "search.exe"
+		binaryName = "scourli.exe"
 	}
 	currentBinary := filepath.Join(tempDir, binaryName)
 	originalContent := []byte("original binary")

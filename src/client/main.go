@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/apimgr/search/src/client/api"
-	cmd "github.com/apimgr/search/src/client/command"
-	clientupdate "github.com/apimgr/search/src/client/update"
+	"github.com/apimgr/scourli/src/client/api"
+	cmd "github.com/apimgr/scourli/src/client/command"
+	clientupdate "github.com/apimgr/scourli/src/client/update"
 )
 
 func main() {

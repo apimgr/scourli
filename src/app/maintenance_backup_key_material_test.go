@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 func TestRemoteRestoreKeyMaterialMismatches(t *testing.T) {

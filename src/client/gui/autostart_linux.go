@@ -14,7 +14,7 @@ func setAutostart(enabled bool, executable string) error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(home, ".config", "autostart", "search-cli.desktop")
+	file := filepath.Join(home, ".config", "autostart", "scourli-cli.desktop")
 	if !enabled {
 		err := os.Remove(file)
 		if os.IsNotExist(err) {
@@ -32,7 +32,7 @@ func setAutostart(enabled bool, executable string) error {
 		return err
 	}
 	quote := strings.ReplaceAll(strings.ReplaceAll(executable, "\\", "\\\\"), "\"", "\\\"")
-	content := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=search-cli\nExec=\"%s\"\nX-GNOME-Autostart-enabled=true\n", quote)
+	content := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=scourli-cli\nExec=\"%s\"\nX-GNOME-Autostart-enabled=true\n", quote)
 	if err := os.WriteFile(file, []byte(content), 0600); err != nil {
 		return err
 	}
@@ -44,6 +44,6 @@ func autostartEnabled() bool {
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(filepath.Join(home, ".config", "autostart", "search-cli.desktop"))
+	_, err = os.Stat(filepath.Join(home, ".config", "autostart", "scourli-cli.desktop"))
 	return err == nil
 }

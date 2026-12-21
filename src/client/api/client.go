@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	searchapi "github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/urlutil"
+	searchapi "github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/urlutil"
 )
 
 // Sentinel errors used by callers (see cmd.ExitCodeForError) to select the
@@ -118,12 +118,12 @@ func apiLanguage() string {
 }
 
 // ProjectName is set at build time - used for User-Agent
-var ProjectName = "search"
+var ProjectName = "scourli"
 
 // Version is set at build time
 var Version = "dev"
 
-// Client is the API client for the search server.
+// Client is the API client for the Scourli server.
 // The single-server client follows AI.md's single-instance deployment model; it has no cluster failover.
 type Client struct {
 	BaseURL string

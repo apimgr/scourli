@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 )
 
 // Reddit implements Reddit search engine

@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // I2PManager handles all I2P lifecycle operations. It stores NO backend port -

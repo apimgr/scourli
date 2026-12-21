@@ -4,8 +4,8 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/apimgr/search/src/geoip"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/geoip"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 // clientIPKeyType is an unexported type for context keys to prevent collisions.

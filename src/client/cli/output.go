@@ -9,8 +9,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/theme"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/theme"
 )
 
 // Output writes colorized messages to a stream.

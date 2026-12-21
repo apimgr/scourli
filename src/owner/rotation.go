@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 // ReencryptTokenCopies eagerly migrates every stored owner and linked-token

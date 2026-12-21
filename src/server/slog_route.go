@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 type serverSlogHandler struct {

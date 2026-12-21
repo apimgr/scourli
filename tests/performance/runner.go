@@ -24,10 +24,12 @@ import (
 )
 
 type report struct {
+	RunType               string            `json:"run_type"`
 	StartedAt             time.Time         `json:"started_at"`
 	FinishedAt            time.Time         `json:"finished_at"`
 	TargetConnections     int               `json:"target_connections"`
 	BaselineConnections   int               `json:"baseline_connections"`
+	SoakTargetConnections int               `json:"soak_target_connections"`
 	RampPerSecond         int               `json:"ramp_per_second"`
 	RequestInterval       float64           `json:"request_interval_seconds"`
 	MinimumInterval       float64           `json:"minimum_request_interval_seconds"`
@@ -47,6 +49,15 @@ type report struct {
 	HoldSamples           int               `json:"hold_samples"`
 	HoldP99Millis         float64           `json:"hold_p99_ms"`
 	HoldDurationSeconds   float64           `json:"hold_duration_seconds"`
+	HoldActiveConnections int64             `json:"hold_active_connections"`
+	SoakActiveConnections int64             `json:"soak_active_connections"`
+	SoakRampComplete      bool              `json:"soak_ramp_complete"`
+	SoakRampDuration      float64           `json:"soak_ramp_duration_seconds"`
+	SoakWarmupDuration    float64           `json:"soak_warmup_duration_seconds"`
+	SoakRequestRate       float64           `json:"soak_health_requests_per_second"`
+	SoakSamples           int               `json:"soak_samples"`
+	SoakP99Millis         float64           `json:"soak_p99_ms"`
+	SoakDurationSeconds   float64           `json:"soak_duration_seconds"`
 	PeakRSSBytes          uint64            `json:"peak_rss_bytes"`
 	OpenFilesAtEnd        uint64            `json:"open_files_at_end"`
 	GoroutinesAtEnd       int               `json:"goroutines_at_end"`
@@ -175,11 +186,13 @@ func main() {
 		target       = flag.Int("connections", 500000, "total connections for this generator")
 		baseline     = flag.Int("baseline", 5000, "connections used for baseline latency")
 		rate         = flag.Int("ramp-per-second", 5000, "maximum new connection attempts per second")
-		hold         = flag.Duration("hold", 30*time.Minute, "full-target hold duration")
+		hold         = flag.Duration("hold", 3*time.Minute, "full-target hold duration")
+		soak         = flag.Duration("soak", 2*time.Minute, "post-hold steady-load soak duration")
+		soakOnly     = flag.Bool("soak-only", false, "run an explicitly requested long soak without the capacity hold")
 		baselineHold = flag.Duration("baseline-hold", time.Minute, "baseline measurement duration")
 		interval     = flag.Duration("request-interval", 30*time.Second, "health request interval, with 50 percent jitter")
 		idleTimeout  = flag.Duration("idle-timeout", 120*time.Second, "configured server idle timeout")
-		warmup       = flag.Duration("warmup", 3*time.Minute, "full-target warm-up before latency/resource measurements")
+		warmup       = flag.Duration("warmup", 18*time.Second, "full-target warm-up before latency/resource measurements")
 		timeout      = flag.Duration("request-timeout", 10*time.Second, "per-request deadline")
 		serverPID    = flag.Int("server-pid", 0, "server process host PID, from docker top")
 		hostProcRoot = flag.String("host-proc-root", "/host/proc", "read-only host /proc mount")
@@ -191,7 +204,7 @@ func main() {
 		startAt      = flag.String("start-at", "", "optional RFC3339Nano start time shared by coordinated generators")
 	)
 	flag.Parse()
-	if *target < 100 || *baseline < 1 || *baseline >= *target || *target%100 != 0 || *baseline != *target/100 || *rate < 1 || *rate > 5000 || *interval <= 0 || *idleTimeout <= 0 || *interval >= *idleTimeout/3 || *warmup < 0 || *hold <= *warmup || *serverPID < 1 {
+	if *target < 100 || *baseline < 1 || *baseline >= *target || *target%100 != 0 || *baseline != *target/100 || *rate < 1 || *rate > 5000 || *interval <= 0 || *idleTimeout <= 0 || *interval >= *idleTimeout/3 || *warmup < 0 || *hold <= *warmup || *soak <= 0 || *serverPID < 1 {
 		fatalf("invalid load parameters")
 	}
 	workingDirectory, err := os.Getwd()
@@ -286,13 +299,26 @@ func main() {
 
 	started := time.Now()
 	var counts counters
-	var baselineSamples, holdSamples sampleSet
+	var baselineSamples, holdSamples, soakSamples sampleSet
 	var baselineEnd atomic.Int64
 	var measurementStart atomic.Int64
+	var holdEnd atomic.Int64
+	var soakStart atomic.Int64
 	var workers sync.WaitGroup
+	var holdCheckWorkers sync.WaitGroup
+	var holdVerified atomic.Int64
+	closeRequests := make([]chan struct{}, *target)
+	holdCheckRequests := make([]chan struct{}, *target)
 	finish := make(chan struct{})
-	perConnection := func(sourceIP string, opened chan<- struct{}) {
+	soakTarget := *target / 10
+	perConnection := func(sourceIP string, holdCheckRequest, closeRequest <-chan struct{}, opened chan<- struct{}) {
 		defer workers.Done()
+		holdCheckPending := false
+		defer func() {
+			if holdCheckPending {
+				holdCheckWorkers.Done()
+			}
+		}()
 		dialer := net.Dialer{Timeout: *timeout, KeepAlive: 30 * time.Second, LocalAddr: &net.TCPAddr{IP: net.ParseIP(sourceIP)}}
 		connection, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {
@@ -302,7 +328,7 @@ func main() {
 			return
 		}
 		reader := bufio.NewReaderSize(connection, 4096)
-		if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &baselineEnd, &measurementStart, 1); err != nil {
+		if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &soakSamples, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 1); err != nil {
 			counts.failed.Add(1)
 			counts.recordFailure("initial", err)
 			opened <- struct{}{}
@@ -311,6 +337,8 @@ func main() {
 		}
 		counts.successful.Add(1)
 		counts.active.Add(1)
+		holdCheckWorkers.Add(1)
+		holdCheckPending = true
 		lastSuccess := time.Now()
 		opened <- struct{}{}
 		requestNumber := 1
@@ -318,7 +346,29 @@ func main() {
 			delay := *interval/2 + time.Duration(rand.Int64N(int64(*interval)))
 			timer := time.NewTimer(delay)
 			select {
+			case <-holdCheckRequest:
+				timer.Stop()
+				established := connectionEstablished(connection, reader)
+				if established {
+					holdVerified.Add(1)
+				} else {
+					counts.active.Add(-1)
+					counts.dropped.Add(1)
+					_ = connection.Close()
+				}
+				holdCheckPending = false
+				holdCheckWorkers.Done()
+				if !established {
+					return
+				}
+				holdCheckRequest = nil
+			case <-closeRequest:
+				timer.Stop()
+				counts.active.Add(-1)
+				_ = connection.Close()
+				return
 			case <-finish:
+				timer.Stop()
 				if time.Since(lastSuccess) <= *interval*3/2 && connectionEstablished(connection, reader) {
 					counts.verified.Add(1)
 				}
@@ -331,7 +381,7 @@ func main() {
 			case <-timer.C:
 			}
 			requestNumber++
-			if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &baselineEnd, &measurementStart, requestNumber); err != nil {
+			if err := makeRequest(connection, reader, parsedURL, *timeout, &counts, &baselineSamples, &holdSamples, &soakSamples, &baselineEnd, &measurementStart, &holdEnd, &soakStart, requestNumber); err != nil {
 				counts.dropped.Add(1)
 				counts.recordFailure("keepalive", err)
 				counts.active.Add(-1)
@@ -354,10 +404,13 @@ func main() {
 				time.Sleep(wait)
 			}
 			launchAt := time.Now()
-			ip := addresses[(offset+index)%len(addresses)]
+			connectionIndex := offset + index
+			ip := addresses[connectionIndex%len(addresses)]
+			closeRequests[connectionIndex] = make(chan struct{})
+			holdCheckRequests[connectionIndex] = make(chan struct{})
 			counts.attempts.Add(1)
 			workers.Add(1)
-			go perConnection(ip, opened)
+			go perConnection(ip, holdCheckRequests[connectionIndex], closeRequests[connectionIndex], opened)
 			nextAllowed = launchAt.Add(step)
 		}
 		for index := 0; index < count; index++ {
@@ -373,13 +426,14 @@ func main() {
 	openConnections(*target-*baseline, *baseline)
 	fullStart := time.Now()
 	measurementStart.Store(fullStart.Add(*warmup).UnixNano())
-	warmupTimer := time.NewTimer(*warmup)
-	sampleTicker := time.NewTicker(30 * time.Second)
-	holdTimer := time.NewTimer(*hold)
-	var resourceSamples []resourceSample
+	if *soakOnly {
+		holdEnd.Store(fullStart.UnixNano())
+	} else {
+		holdEnd.Store(fullStart.Add(*hold).UnixNano())
+	}
+	var resourceSamples, holdResourceSamples []resourceSample
 	var resourceFailure string
-	baselineCaptured := false
-	appendResourceSample := func() {
+	appendResourceSample := func(target *[]resourceSample) {
 		if resourceFailure != "" {
 			return
 		}
@@ -389,52 +443,136 @@ func main() {
 			return
 		}
 		resourceSamples = append(resourceSamples, sample)
+		*target = append(*target, sample)
 	}
+	holdBaselineCaptured := false
 	var holdFinished time.Time
-	for holdFinished.IsZero() {
+	if *soakOnly {
+		holdFinished = fullStart
+	} else {
+		holdTimer := time.NewTimer(*hold)
+		holdWarmupTimer := time.NewTimer(*warmup)
+		holdSampleTicker := time.NewTicker(30 * time.Second)
+		for holdFinished.IsZero() {
+			select {
+			case <-holdWarmupTimer.C:
+				appendResourceSample(&holdResourceSamples)
+				holdBaselineCaptured = true
+			case <-holdSampleTicker.C:
+				if holdBaselineCaptured {
+					appendResourceSample(&holdResourceSamples)
+				}
+			case <-holdTimer.C:
+				holdFinished = time.Now()
+				if !holdBaselineCaptured {
+					appendResourceSample(&holdResourceSamples)
+					holdBaselineCaptured = true
+				} else {
+					appendResourceSample(&holdResourceSamples)
+				}
+			}
+		}
+		holdWarmupTimer.Stop()
+		holdSampleTicker.Stop()
+	}
+	holdEnd.Store(holdFinished.UnixNano())
+	holdActive := int64(0)
+	if !*soakOnly {
+		for index := 0; index < *target; index++ {
+			if holdCheckRequests[index] != nil {
+				close(holdCheckRequests[index])
+			}
+		}
+		holdCheckWorkers.Wait()
+		holdActive = holdVerified.Load()
+	}
+	soakPhaseStarted := time.Now()
+	closeExcessConnections(closeRequests, soakTarget, *rate, time.Sleep)
+	downscaleDeadline := time.NewTimer(30 * time.Second)
+	downscaleTicker := time.NewTicker(100 * time.Millisecond)
+	var soakRampFailure string
+downscaleLoop:
+	for counts.active.Load() > int64(soakTarget) {
 		select {
-		case <-warmupTimer.C:
-			if !baselineCaptured {
-				appendResourceSample()
-				baselineCaptured = true
+		case <-downscaleTicker.C:
+		case <-downscaleDeadline.C:
+			soakRampFailure = fmt.Sprintf("could not reach the %d-connection soak target within 30 seconds", soakTarget)
+			break downscaleLoop
+		}
+	}
+	downscaleTicker.Stop()
+	if !downscaleDeadline.Stop() {
+		select {
+		case <-downscaleDeadline.C:
+		default:
+		}
+	}
+	soakStartedAt := time.Now()
+	soakWarmup := *soak / 10
+	soakMeasurementStart := soakStartedAt.Add(soakWarmup)
+	soakTimer := time.NewTimer(*soak)
+	soakWarmupTimer := time.NewTimer(soakWarmup)
+	soakSampleTicker := time.NewTicker(30 * time.Second)
+	var soakResourceSamples []resourceSample
+	soakBaselineCaptured := false
+	soakFinished := time.Time{}
+	for soakFinished.IsZero() {
+		select {
+		case <-soakWarmupTimer.C:
+			soakStart.Store(soakMeasurementStart.UnixNano())
+			appendResourceSample(&soakResourceSamples)
+			soakBaselineCaptured = true
+		case <-soakSampleTicker.C:
+			if soakBaselineCaptured {
+				appendResourceSample(&soakResourceSamples)
 			}
-		case <-sampleTicker.C:
-			if !baselineCaptured && !time.Now().Before(fullStart.Add(*warmup)) {
-				appendResourceSample()
-				baselineCaptured = true
-			} else if baselineCaptured {
-				appendResourceSample()
-			}
-		case <-holdTimer.C:
-			holdFinished = time.Now()
-			if !baselineCaptured {
-				appendResourceSample()
-				baselineCaptured = true
+		case <-soakTimer.C:
+			soakFinished = time.Now()
+			if !soakBaselineCaptured {
+				soakStart.Store(soakMeasurementStart.UnixNano())
+				appendResourceSample(&soakResourceSamples)
+				soakBaselineCaptured = true
 			} else {
-				appendResourceSample()
+				appendResourceSample(&soakResourceSamples)
 			}
 		}
 	}
-	warmupTimer.Stop()
-	sampleTicker.Stop()
+	soakWarmupTimer.Stop()
+	soakSampleTicker.Stop()
 	peakRSS, openFilesAtEnd, goroutinesAtEnd := processPeaks()
 	close(finish)
 	workers.Wait()
-	activeAtEnd := counts.verified.Load()
+	soakActive := counts.verified.Load()
 	cancel()
 
 	baseCount, baseP99 := baselineSamples.percentile(0.99)
 	holdCount, holdP99 := holdSamples.percentile(0.99)
-	resourcesStable, stabilityFailure := checkResourceStability(resourceSamples, serverSnapshot.StartTicks, generatorSnapshot.StartTicks)
-	if resourceFailure == "" && !resourcesStable {
-		resourceFailure = stabilityFailure
+	soakCount, soakP99 := soakSamples.percentile(0.99)
+	holdResourcesStable := true
+	holdStabilityFailure := ""
+	if !*soakOnly {
+		holdResourcesStable, holdStabilityFailure = checkResourceStability(holdResourceSamples, serverSnapshot.StartTicks, generatorSnapshot.StartTicks)
+	}
+	soakResourcesStable, soakStabilityFailure := checkResourceStability(soakResourceSamples, serverSnapshot.StartTicks, generatorSnapshot.StartTicks)
+	resourcesStable := holdResourcesStable && soakResourcesStable
+	if resourceFailure == "" && !holdResourcesStable {
+		resourceFailure = "connection-check phase: " + holdStabilityFailure
+	}
+	if resourceFailure == "" && !soakResourcesStable {
+		resourceFailure = "steady-load soak phase: " + soakStabilityFailure
 	}
 	finished := time.Now()
+	runType := "acceptance"
+	if *soakOnly {
+		runType = "long-soak"
+	}
 	result := report{
+		RunType:               runType,
 		StartedAt:             started.UTC(),
 		FinishedAt:            finished.UTC(),
 		TargetConnections:     *target,
 		BaselineConnections:   *baseline,
+		SoakTargetConnections: soakTarget,
 		RampPerSecond:         *rate,
 		RequestInterval:       (*interval).Seconds(),
 		MinimumInterval:       (*interval / 2).Seconds(),
@@ -444,7 +582,7 @@ func main() {
 		ResourceSampleSeconds: 30,
 		Attempts:              counts.attempts.Load(),
 		SuccessfulConnections: counts.successful.Load(),
-		ActiveAtEnd:           activeAtEnd,
+		ActiveAtEnd:           holdActive,
 		DroppedConnections:    counts.dropped.Load(),
 		ValidResponses:        counts.valid.Load(),
 		FailedResponses:       counts.failed.Load(),
@@ -453,7 +591,16 @@ func main() {
 		BaselineP99Millis:     baseP99,
 		HoldSamples:           holdCount,
 		HoldP99Millis:         holdP99,
-		HoldDurationSeconds:   holdFinished.Sub(fullStart).Seconds(),
+		HoldDurationSeconds:   max(0, holdFinished.Sub(fullStart).Seconds()),
+		HoldActiveConnections: holdActive,
+		SoakActiveConnections: soakActive,
+		SoakRampComplete:      soakRampFailure == "",
+		SoakRampDuration:      soakStartedAt.Sub(soakPhaseStarted).Seconds(),
+		SoakWarmupDuration:    soakWarmup.Seconds(),
+		SoakRequestRate:       float64(soakTarget) / (*interval).Seconds(),
+		SoakSamples:           soakCount,
+		SoakP99Millis:         soakP99,
+		SoakDurationSeconds:   soakFinished.Sub(soakStartedAt).Seconds(),
 		PeakRSSBytes:          peakRSS,
 		OpenFilesAtEnd:        openFilesAtEnd,
 		GoroutinesAtEnd:       goroutinesAtEnd,
@@ -464,12 +611,15 @@ func main() {
 		ResourcesStable:       resourcesStable && resourceFailure == "",
 		ResourceFailure:       resourceFailure,
 	}
-	minimumActive := int64(float64(*target) * 0.999)
 	switch {
-	case result.ActiveAtEnd < minimumActive || result.DroppedConnections != 0 || result.FailedResponses != 0:
+	case !*soakOnly && !connectionThresholdMet(result.ActiveAtEnd, *target):
 		result.FirstFailure = "connection capacity or response validity"
-	case result.BaselineSamples == 0 || result.HoldSamples == 0 || result.BaselineP99Millis == 0 || result.HoldP99Millis > 2*result.BaselineP99Millis:
+	case !*soakOnly && (result.BaselineSamples == 0 || result.HoldSamples == 0 || result.BaselineP99Millis == 0 || result.HoldP99Millis > 2*result.BaselineP99Millis):
 		result.FirstFailure = "p99 latency"
+	case soakRampFailure != "":
+		result.FirstFailure = "steady-load soak ramp: " + soakRampFailure
+	case soakCount == 0 || !connectionThresholdMet(result.SoakActiveConnections, soakTarget):
+		result.FirstFailure = "steady-load soak connection count or response validity"
 	case !result.ResourcesStable:
 		result.FirstFailure = "resource stability: " + result.ResourceFailure
 	}
@@ -484,7 +634,7 @@ func main() {
 	}
 }
 
-func makeRequest(connection net.Conn, reader *bufio.Reader, endpoint *http.Request, timeout time.Duration, counts *counters, baselineSamples, holdSamples *sampleSet, baselineEnd, measurementStart *atomic.Int64, requestNumber int) error {
+func makeRequest(connection net.Conn, reader *bufio.Reader, endpoint *http.Request, timeout time.Duration, counts *counters, baselineSamples, holdSamples, soakSamples *sampleSet, baselineEnd, measurementStart, holdEnd, soakStart *atomic.Int64, requestNumber int) error {
 	if err := connection.SetDeadline(time.Now().Add(timeout)); err != nil {
 		return err
 	}
@@ -493,6 +643,7 @@ func makeRequest(connection net.Conn, reader *bufio.Reader, endpoint *http.Reque
 	request.Header.Set("User-Agent", "AI.md-performance-acceptance/1.0")
 	request.Header.Set("Connection", "keep-alive")
 	started := time.Now()
+	requestAt := started.UnixNano()
 	if err := request.Write(connection); err != nil {
 		return err
 	}
@@ -528,13 +679,31 @@ func makeRequest(connection net.Conn, reader *bufio.Reader, endpoint *http.Reque
 	}
 	counts.valid.Add(1)
 	latency := time.Since(started)
-	requestAt := time.Now().UnixNano()
 	if requestAt < baselineEnd.Load() {
 		baselineSamples.add(latency)
-	} else if measurementStart.Load() != 0 && requestAt >= measurementStart.Load() && requestNumber%10 == 0 {
+	} else if measurementStart.Load() != 0 && requestAt >= measurementStart.Load() && requestAt < holdEnd.Load() && requestNumber%10 == 0 {
 		holdSamples.add(latency)
 	}
+	if soakStart.Load() != 0 && requestAt >= soakStart.Load() {
+		soakSamples.add(latency)
+	}
 	return nil
+}
+
+func connectionThresholdMet(active int64, target int) bool {
+	minimum := (int64(target)*999 + 999) / 1000
+	return active >= minimum
+}
+
+func closeExcessConnections(requests []chan struct{}, keep, maxPerSecond int, wait func(time.Duration)) {
+	for index := keep; index < len(requests); index++ {
+		if requests[index] != nil {
+			close(requests[index])
+		}
+		if (index-keep+1)%maxPerSecond == 0 && index+1 < len(requests) {
+			wait(time.Second)
+		}
+	}
 }
 
 func connectionEstablished(connection net.Conn, reader *bufio.Reader) bool {

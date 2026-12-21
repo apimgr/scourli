@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,10 +20,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/urlutil"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 	"github.com/google/uuid"
 )
 
@@ -121,7 +121,7 @@ func (m *Manager) dispatch(ctx context.Context, event Event, fallback bool) erro
 	serverConfig := configSnapshot.GetServerSettingsSnapshot()
 	brandingConfig := configSnapshot.GetBrandingSnapshot()
 	if event.ProjectName == "" {
-		event.ProjectName = "search"
+		event.ProjectName = "scourli"
 	}
 	if event.ProjectVersion == "" {
 		event.ProjectVersion = version.Version

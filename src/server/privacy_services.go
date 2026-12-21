@@ -3,8 +3,8 @@ package server
 import (
 	"strings"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/search"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/search"
 )
 
 var enginePrivacyDisclosures = map[string]config.PrivacyThirdPartyService{

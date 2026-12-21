@@ -1,6 +1,6 @@
 # API Reference
 
-Search provides both REST and GraphQL APIs for programmatic access.
+Scourli provides both REST and GraphQL APIs for programmatic access.
 
 Replace `https://YOUR_SERVER` in runnable examples with the public base URL of
 the server you intend to use. Endpoint tables use relative paths so they apply
@@ -79,7 +79,7 @@ These endpoints are for clients and operators, not browser navigation:
 
 ## REST API
 
-Requests may include `X-Request-ID` as a UUID v4. Search validates the value,
+Requests may include `X-Request-ID` as a UUID v4. Scourli validates the value,
 returns the canonical ID in the `X-Request-ID` response header, and propagates
 it to request-scoped downstream calls. Missing or invalid values are replaced
 with a generated UUID v4.
@@ -433,7 +433,7 @@ enabled with `healthz.root.enabled`.
 ```json
 {
   "project": {
-    "name": "Search",
+    "name": "Scourli",
     "tagline": "Privacy-respecting metasearch",
     "description": ""
   },

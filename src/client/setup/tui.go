@@ -8,9 +8,9 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/clicfg"
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 const (

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/instant"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/instant"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // ---------- nojs.go: safeHref ----------
@@ -399,7 +399,7 @@ func TestRenderNoJSHome_Basic(t *testing.T) {
 		Lang:      "en",
 		CSRFToken: csrfToken,
 		Homepage: api.HomepageResponse{
-			Title:       "Search",
+			Title:       "Scourli",
 			Description: "Homepage description",
 			Actions:     []api.HomepageAction{{ID: "search", Label: "Search now", URL: "/search", Primary: true}},
 			Sections: []api.HomepageSection{{

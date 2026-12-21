@@ -7,19 +7,18 @@ import (
 	"net/url"
 	"os"
 	"os/user"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/banner"
-	"github.com/apimgr/search/src/common/display"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/netutil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/common/banner"
+	"github.com/apimgr/scourli/src/common/display"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/netutil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
 	"golang.org/x/term"
 )
 
@@ -84,7 +83,7 @@ func serverBanner(info *BannerInfo) banner.Banner {
 	}
 	appName := info.AppName
 	if appName == "" {
-		appName = "Search"
+		appName = "Scourli"
 	}
 	lang := info.Language
 	if lang == "" {
@@ -180,9 +179,9 @@ func bannerStartupDatetime(info *BannerInfo) string {
 
 // BuildBannerInfo gathers only values required by the startup banner.
 func BuildBannerInfo(cfg *config.ServerConfig, torAddr string) *BannerInfo {
-	appName := "Search"
-	if len(os.Args) > 0 && filepath.Base(os.Args[0]) != "." && filepath.Base(os.Args[0]) != "" {
-		appName = strings.TrimSuffix(filepath.Base(os.Args[0]), filepath.Ext(os.Args[0]))
+	appName := "Scourli"
+	if cfg != nil && strings.TrimSpace(cfg.Branding.Title) != "" {
+		appName = strings.TrimSpace(cfg.Branding.Title)
 	}
 	info := &BannerInfo{AppName: appName, Version: config.Version, Mode: "production", Debug: mode.IsDebugEnabled()}
 	if cfg == nil {

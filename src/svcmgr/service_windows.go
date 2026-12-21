@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/windows/svc"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func isContainerServiceManager() bool {

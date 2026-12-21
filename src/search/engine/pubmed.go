@@ -4,18 +4,18 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 )
 
 // PubMed implements PubMed search engine using NCBI E-utilities API

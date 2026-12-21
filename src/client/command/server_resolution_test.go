@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/clicfg"
 )
 
 func TestDomainServerAddress(t *testing.T) {
@@ -66,7 +66,7 @@ func TestResolveVerifiedServerAddressSkipsWrongConfiguredServer(t *testing.T) {
 	resetServerResolutionState(t)
 	wrongServer := newDiscoveryFixture(t, "another-project")
 	defer wrongServer.Close()
-	projectServer := newDiscoveryFixture(t, "search")
+	projectServer := newDiscoveryFixture(t, "scourli")
 	defer projectServer.Close()
 	clicfg.SetCLIConfigValue("server.primary", wrongServer.URL)
 	OfficialSite = projectServer.URL
@@ -87,7 +87,7 @@ func TestVerifiedFlagServerReplacesInvalidConfiguredPrimary(t *testing.T) {
 	resetServerResolutionState(t)
 	configuredServer := newDiscoveryFixture(t, "another-project")
 	defer configuredServer.Close()
-	flagServer := newDiscoveryFixture(t, "search")
+	flagServer := newDiscoveryFixture(t, "scourli")
 	defer flagServer.Close()
 	clicfg.SetCLIConfigValue("server.primary", configuredServer.URL)
 	server = flagServer.URL
@@ -103,9 +103,9 @@ func TestVerifiedFlagServerReplacesInvalidConfiguredPrimary(t *testing.T) {
 
 func TestVerifiedFlagServerPreservesValidConfiguredPrimary(t *testing.T) {
 	resetServerResolutionState(t)
-	configuredServer := newDiscoveryFixture(t, "search")
+	configuredServer := newDiscoveryFixture(t, "scourli")
 	defer configuredServer.Close()
-	flagServer := newDiscoveryFixture(t, "search")
+	flagServer := newDiscoveryFixture(t, "scourli")
 	defer flagServer.Close()
 	clicfg.SetCLIConfigValue("server.primary", configuredServer.URL)
 	server = flagServer.URL
@@ -123,7 +123,7 @@ func TestResolveVerifiedServerAddressRejectsExplicitMismatchWithoutFallback(t *t
 	resetServerResolutionState(t)
 	wrongServer := newDiscoveryFixture(t, "another-project")
 	defer wrongServer.Close()
-	projectServer := newDiscoveryFixture(t, "search")
+	projectServer := newDiscoveryFixture(t, "scourli")
 	defer projectServer.Close()
 	server = wrongServer.URL
 	OfficialSite = projectServer.URL
@@ -158,7 +158,7 @@ func TestResolveVerifiedServerAddressDoesNotSendToken(t *testing.T) {
 		if authorization := r.Header.Get("Authorization"); authorization != "" {
 			t.Errorf("autodiscovery sent Authorization %q", authorization)
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]string{"name": "search"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]string{"name": "scourli"}})
 	}))
 	defer server.Close()
 	OfficialSite = server.URL
@@ -229,7 +229,7 @@ func projectDiscoveryHandler(next http.HandlerFunc) http.HandlerFunc {
 		if r.URL.Path == "/api/autodiscover" {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"ok":   true,
-				"data": map[string]string{"name": "search", "version": "1.0.0"},
+				"data": map[string]string{"name": "scourli", "version": "1.0.0"},
 			})
 			return
 		}

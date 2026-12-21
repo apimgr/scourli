@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/security"
 	"github.com/go-chi/chi/v5"
 )
 

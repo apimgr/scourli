@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/direct"
+	"github.com/apimgr/scourli/src/direct"
 )
 
 var ideaDirectPrefixHeading = regexp.MustCompile(`^##### ([a-z0-9_-]+):`)

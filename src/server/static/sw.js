@@ -15,8 +15,8 @@
 // serving the stale cached app.js/CSS forever, no matter how many times the
 // server is redeployed.
 const CACHE_VERSION = '__CACHE_VERSION__';
-const CACHE_NAME = 'search-cache-' + CACHE_VERSION;
-const STRINGS_CACHE = 'search-offline-strings';
+const CACHE_NAME = 'scourli-cache-' + CACHE_VERSION;
+const STRINGS_CACHE = 'scourli-offline-strings';
 const OFFLINE_VARIANT_KEY = '/__offline/current-variant';
 const OFFLINE_CLIENT_STATE_PREFIX = '/__offline/client-state/';
 const MAX_CACHE_BYTES = 50 * 1024 * 1024;
@@ -172,7 +172,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key.startsWith('search-cache-') && key !== CACHE_NAME)
+          .filter((key) => key.startsWith('scourli-') && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())

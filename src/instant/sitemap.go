@@ -5,17 +5,17 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // SitemapHandler parses and displays sitemap.xml contents

@@ -7,10 +7,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func runMaintenanceEmail(action string, args []string) {

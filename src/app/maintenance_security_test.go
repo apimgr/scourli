@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/email"
+	"github.com/apimgr/scourli/src/email"
 )
 
 func TestValidSecurityTrackingID(t *testing.T) {
@@ -125,7 +125,7 @@ func TestSecurityMaintenanceUsageGoesToStderrAndExitsTwo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create stderr pipe: %v", err)
 	}
-	os.Args = []string{"search", "--maintenance", "security", "remove"}
+	os.Args = []string{"scourli", "--maintenance", "security", "remove"}
 	os.Stderr = writePipe
 	var exitCode int
 	exitFunc = func(code int) { exitCode = code }

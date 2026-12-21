@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"net/url"
@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"golang.org/x/net/html"
 )
 
@@ -162,7 +162,7 @@ func (f *WikipediaFetcher) fetchArticleDetails(ctx context.Context, title, lang 
 	if err != nil {
 		return nil, nil, err
 	}
-	req.Header.Set("User-Agent", "Search/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
 		return nil, nil, err
@@ -439,7 +439,7 @@ func (f *WikipediaFetcher) fetchArticleSummary(ctx context.Context, title, lang 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Search/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -514,7 +514,7 @@ func (f *WikipediaFetcher) searchAndFetch(ctx context.Context, query, lang strin
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Search/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -562,7 +562,7 @@ func (f *WikipediaFetcher) fetchRelatedArticles(ctx context.Context, title, lang
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Search/1.0 (privacy-focused search engine)")
+	req.Header.Set("User-Agent", "Scourli/1.0 (privacy-focused search engine)")
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {

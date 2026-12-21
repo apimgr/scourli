@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestFormatSearchDate(t *testing.T) {
@@ -31,9 +31,9 @@ func TestPrefixPagePath(t *testing.T) {
 	}{
 		{name: "no prefix", value: "/search?q=go", want: "/search?q=go"},
 		{name: "root prefix", basePath: "/", value: "/search", want: "/search"},
-		{name: "configured prefix", basePath: "/search-app/", value: "/search?q=go#results", want: "/search-app/search?q=go#results"},
-		{name: "external URL", basePath: "/search-app", value: "https://example.com/search", want: "https://example.com/search"},
-		{name: "protocol-relative URL", basePath: "/search-app", value: "//example.com/search", want: "//example.com/search"},
+		{name: "configured prefix", basePath: "/scourli-app/", value: "/search?q=go#results", want: "/scourli-app/search?q=go#results"},
+		{name: "external URL", basePath: "/scourli-app", value: "https://example.com/search", want: "https://example.com/search"},
+		{name: "protocol-relative URL", basePath: "/scourli-app", value: "//example.com/search", want: "//example.com/search"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -167,7 +167,7 @@ func TestCookieConsentBannerIsAlwaysPresentInPageData(t *testing.T) {
 	configuration.Privacy.Consent.PolicyURL = "/custom-policy"
 	configuration.Privacy.Consent.ButtonsDecline = "No thanks"
 	configuration.Privacy.Consent.ButtonsAccept = "Continue"
-	page := NewPageData(configuration, "Search", "index")
+	page := NewPageData(configuration, "Scourli", "index")
 	if page.CookieConsent == nil || !page.CookieConsent.Enabled {
 		t.Fatal("cookie consent must always be enabled")
 	}

@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	appgraphql "github.com/apimgr/search/src/graphql"
+	appgraphql "github.com/apimgr/scourli/src/graphql"
 	"github.com/graphql-go/graphql/language/parser"
 )
 

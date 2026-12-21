@@ -23,8 +23,8 @@ func TestLoadLeavesFileBackedConfigurationForAppStartup(t *testing.T) {
 	if cfg == nil {
 		t.Fatal("Load() returned nil configuration")
 	}
-	if cfg.Server.Title != "Search" {
-		t.Fatalf("Load() title = %q, want process-only default %q", cfg.Server.Title, "Search")
+	if cfg.Server.Title != "Scourli" {
+		t.Fatalf("Load() title = %q, want process-only default %q", cfg.Server.Title, "Scourli")
 	}
 	if _, err := os.Stat(filepath.Join(configDir, "server.yml")); err != nil {
 		t.Fatalf("Load() modified the server configuration file: %v", err)

@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 // ValidateOperatorToken returns true when the request carries a valid operator
@@ -72,7 +72,7 @@ func extractBearerToken(r *http.Request) (string, bool) {
 }
 
 func rejectedCLITokenHash(r *http.Request) (string, bool) {
-	if r == nil || !strings.HasPrefix(strings.ToLower(r.UserAgent()), "search-cli/") {
+	if r == nil || !strings.HasPrefix(strings.ToLower(r.UserAgent()), "scourli-cli/") {
 		return "", false
 	}
 	token, ok := extractBearerToken(r)

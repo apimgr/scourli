@@ -4,16 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"net/url"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 )
 
 // GitHub implements GitHub search engine
@@ -41,7 +41,7 @@ func NewGitHub() *GitHub {
 
 // Search performs a GitHub search
 func (e *GitHub) Search(ctx context.Context, query *model.Query) ([]model.SearchResult, error) {
-	// GitHub Search API
+	// GitHub Scourli API
 	searchURL := "https://api.github.com/search/repositories"
 
 	params := url.Values{}

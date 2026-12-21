@@ -10,15 +10,15 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/surface"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/terminal"
-	"github.com/apimgr/search/src/common/theme"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/surface"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/terminal"
+	"github.com/apimgr/scourli/src/common/theme"
 )
 
 func TestTUIHeaderShowsSharedClientBannerLines(t *testing.T) {
-	lines := []string{"search-cli: 1.2.3", "server: https://search.example.test"}
+	lines := []string{"scourli-cli: 1.2.3", "server: https://search.example.test"}
 	m := initialModel(&api.Client{}, false, lines...)
 	m.layout.ShowHeader = true
 	view := m.View().Content

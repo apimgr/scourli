@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // ============================================================================

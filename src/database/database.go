@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/apimgr/search/src/common/timing"
+	"github.com/apimgr/scourli/src/common/timing"
 	mysqlDriver "github.com/go-sql-driver/mysql"
 	"github.com/google/uuid"
 
@@ -2006,7 +2006,7 @@ func databaseWriteCaller() string {
 	frames := runtime.CallersFrames(programCounters[:count])
 	for {
 		frame, more := frames.Next()
-		if frame.Function != "" && !strings.HasPrefix(frame.Function, "testing.") && !strings.HasPrefix(frame.Function, "runtime.") && !strings.HasPrefix(frame.Function, "github.com/apimgr/search/src/database.") {
+		if frame.Function != "" && !strings.HasPrefix(frame.Function, "testing.") && !strings.HasPrefix(frame.Function, "runtime.") && !strings.HasPrefix(frame.Function, "github.com/apimgr/scourli/src/database.") {
 			return frame.Function
 		}
 		if !more {

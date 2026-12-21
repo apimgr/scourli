@@ -153,7 +153,7 @@ func TestManagerDetectLanguage(t *testing.T) {
 		{"query normalized", "DE-de", "", "", "de"},
 		{"cookie en", "", "en", "", "en"},
 		{"cookie de", "", "de", "", "de"},
-		{"cookie invalid", "", "xx", "de,en;q=0.9", "de"},
+		{"cookie invalid", "", "xx", "de,en;q=0.9", "en"},
 		{"header only", "", "", "de,en;q=0.9", "de"},
 		{"header with quality", "", "", "en;q=0.5,de;q=0.9", "de"},
 		{"no preference", "", "", "", "en"},
@@ -718,7 +718,7 @@ func TestDetectLanguageWithUppercaseCookie(t *testing.T) {
 }
 
 // TestDetectLanguageInvalidCookieFallbackToHeader tests fallback from invalid cookie to header
-func TestDetectLanguageInvalidCookieFallbackToHeader(t *testing.T) {
+func TestDetectLanguageInvalidCookieFallsBackToEnglish(t *testing.T) {
 	m := NewManager("en", []string{"en", "de", "fr"})
 
 	req := httptest.NewRequest("GET", "/", nil)
@@ -726,8 +726,24 @@ func TestDetectLanguageInvalidCookieFallbackToHeader(t *testing.T) {
 	req.Header.Set("Accept-Language", "fr")
 
 	got := m.DetectLanguage(req)
-	if got != "fr" {
-		t.Errorf("DetectLanguage() = %q, want %q", got, "fr")
+	if got != "en" {
+		t.Errorf("DetectLanguage() = %q, want %q", got, "en")
+	}
+}
+
+func TestUnsupportedExplicitLanguageIgnoresConfiguredDefault(t *testing.T) {
+	m := NewManager("fr", []string{"en", "de", "fr"})
+	for _, request := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/?lang=xx", nil),
+		func() *http.Request {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.AddCookie(&http.Cookie{Name: "lang", Value: "xx"})
+			return req
+		}(),
+	} {
+		if got := m.DetectLanguage(request); got != "en" {
+			t.Errorf("DetectLanguage() = %q, want English for unsupported explicit preference", got)
+		}
 	}
 }
 

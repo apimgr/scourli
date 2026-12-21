@@ -16,6 +16,8 @@ volumes/
 # Build output (container builds from source)
 binaries/
 releases/
+# Never send this legacy CI temp directory into an image build
+.ci-tmp/
 .tmp/
 
 # Tests (not needed in production image)

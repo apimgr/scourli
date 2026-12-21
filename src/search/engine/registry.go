@@ -3,8 +3,8 @@ package engine
 import (
 	"sync"
 
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 )
 
 // UserAgent is the standard User-Agent string for all search engine requests.

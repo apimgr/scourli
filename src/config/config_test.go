@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/version"
 	"gopkg.in/yaml.v3"
 )
 
@@ -150,7 +150,7 @@ func TestPIDFileConfigAcceptsBooleanAndDefaultsInvalidValues(t *testing.T) {
 		value string
 		want  string
 		warn  bool
-	}{{"true", "true", false}, {"false", "false", false}, {"/custom/search.pid", "true", true}} {
+	}{{"true", "true", false}, {"false", "false", false}, {"/custom/scourli.pid", "true", true}} {
 		cfg := DefaultServerConfig()
 		cfg.Server.PIDFile = test.value
 		warnings := cfg.ValidateAndApplyDefaults()
@@ -249,6 +249,12 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.Server.Mode != "production" {
 		t.Errorf("Server.Mode = %q, want %q", cfg.Server.Mode, "production")
 	}
+	if cfg.Server.User != "scourli" || cfg.Server.Group != "scourli" {
+		t.Errorf("server service identity = %q:%q, want scourli:scourli", cfg.Server.User, cfg.Server.Group)
+	}
+	if cfg.Database.Name != "scourli" || cfg.Database.Username != "scourli" {
+		t.Errorf("database identity = %q:%q, want scourli:scourli", cfg.Database.Name, cfg.Database.Username)
+	}
 	if cfg.Web.Reports.RateLimitPerMinute != 60 || cfg.Web.Reports.RateLimitPerIPBurst != 10 {
 		t.Errorf("browser report rate-limit defaults = %#v, want 60/minute with burst 10", cfg.Web.Reports)
 	}
@@ -274,8 +280,8 @@ func TestDefaultConfig(t *testing.T) {
 			t.Errorf("metrics %s token format = %q, want mtr_ plus 32 characters", name, token)
 		}
 	}
-	if cfg.Server.Title != "Search" || cfg.Branding.Title != "Search" {
-		t.Errorf("default app titles = %q / %q, want IDEA.md app_name Search", cfg.Server.Title, cfg.Branding.Title)
+	if cfg.Server.Title != "Scourli" || cfg.Branding.Title != "Scourli" {
+		t.Errorf("default app titles = %q / %q, want IDEA.md app_name Scourli", cfg.Server.Title, cfg.Branding.Title)
 	}
 	if cfg.Web.CSP.FrameSrcExtra != "" {
 		t.Errorf("Web.CSP.FrameSrcExtra = %q, want empty by default", cfg.Web.CSP.FrameSrcExtra)
@@ -2181,7 +2187,7 @@ func TestValidateAndApplyDefaultsComprehensive(t *testing.T) {
 	}
 
 	// Verify defaults were applied
-	if cfg.Server.Title != "Search" {
+	if cfg.Server.Title != "Scourli" {
 		t.Errorf("Title not fixed, got %q", cfg.Server.Title)
 	}
 	if cfg.Server.Port < 64000 || cfg.Server.Port > 64999 {

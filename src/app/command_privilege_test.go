@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/svcmgr"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/svcmgr"
 )
 
 func TestNeedsUnprivilegedCLI(t *testing.T) {
@@ -42,7 +42,7 @@ func TestRunRootCommandPrivilegeSetupOrder(t *testing.T) {
 	err := runRootCommandPrivilegeSetup(rootCommandPrivilegeHooks{
 		createServiceUser: func() (*svcmgr.SystemUser, error) {
 			calls = append(calls, "account")
-			return &svcmgr.SystemUser{Name: "search"}, nil
+			return &svcmgr.SystemUser{Name: "scourli"}, nil
 		},
 		ensureSystemDirs:  add("system-directories"),
 		ensureRuntimeDirs: add("runtime-directories"),
@@ -57,7 +57,7 @@ func TestRunRootCommandPrivilegeSetupOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runRootCommandPrivilegeSetup() error = %v", err)
 	}
-	want := []string{"account", "system-directories", "runtime-directories", "directory-ownership", "service-home", "drop:search", "verify"}
+	want := []string{"account", "system-directories", "runtime-directories", "directory-ownership", "service-home", "drop:scourli", "verify"}
 	if !reflect.DeepEqual(calls, want) {
 		t.Fatalf("setup order = %v, want %v", calls, want)
 	}
@@ -75,7 +75,7 @@ func TestRunRootCommandPrivilegeSetupSkipsSystemDirectoriesInContainer(t *testin
 		containerMode: true,
 		createServiceUser: func() (*svcmgr.SystemUser, error) {
 			calls = append(calls, "account")
-			return &svcmgr.SystemUser{Name: "search"}, nil
+			return &svcmgr.SystemUser{Name: "scourli"}, nil
 		},
 		ensureRuntimeDirs: add("runtime-directories"),
 		setDirectoryOwner: add("directory-ownership"),

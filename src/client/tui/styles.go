@@ -3,7 +3,7 @@ package tui
 import (
 	"charm.land/lipgloss/v2"
 
-	"github.com/apimgr/search/src/common/theme"
+	"github.com/apimgr/scourli/src/common/theme"
 )
 
 // TUIStyles holds the lipgloss styles used across the TUI.

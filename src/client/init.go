@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/apimgr/search/src/client/path"
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/path"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 type localizedInitFailure struct {

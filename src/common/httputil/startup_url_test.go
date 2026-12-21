@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestValidStartupHostname(t *testing.T) {

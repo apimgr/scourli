@@ -1,19 +1,19 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Search API",
+    "title": "Scourli API",
     "description": "Privacy-respecting metasearch engine API",
     "version": "dev",
     "contact": {
       "name": "apimgr",
-      "url": "https://github.com/apimgr/search",
+      "url": "https://github.com/apimgr/scourli",
       "email": "noreply@generated.invalid"
     }
   },
   "servers": [
     {
       "url": "https://generated.invalid",
-      "description": "Search API Server"
+      "description": "Scourli API Server"
     }
   ],
   "paths": {
@@ -8186,11 +8186,11 @@
           {
             "name": "filename",
             "in": "path",
-            "description": "Published search-cli platform filename",
+            "description": "Published scourli-cli platform filename",
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Published search-cli platform filename"
+              "description": "Published scourli-cli platform filename"
             }
           }
         ],

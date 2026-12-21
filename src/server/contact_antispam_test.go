@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/email"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/email"
 )
 
 func TestValidateContactOriginTreatsOpaqueOriginAsAbsent(t *testing.T) {
@@ -288,13 +288,13 @@ func TestContactDeliveryUsesConfiguredFromAndOneEmail(t *testing.T) {
 	s := newTestServer(t)
 	s.notifyManager = nil
 	s.config.Server.Contact.General.Email = "contact@example.test"
-	s.config.Branding.Title = "Search"
+	s.config.Branding.Title = "Scourli"
 	s.config.Server.FQDN = "search.example.test"
 	s.mailer = email.NewMailer(&email.EmailConfig{
 		Enabled: true,
 		FQDN:    "search.example.test",
 		SMTP:    email.SMTPConfig{Host: "127.0.0.1", Port: port, TLS: "none"},
-		From:    email.FromConfig{Name: "Search Sender", Email: "sender@example.test"},
+		From:    email.FromConfig{Name: "Scourli Sender", Email: "sender@example.test"},
 	})
 	if err := s.mailer.TestConnection(); err != nil {
 		t.Fatalf("SMTP startup handshake: %v", err)
@@ -311,9 +311,9 @@ func TestContactDeliveryUsesConfiguredFromAndOneEmail(t *testing.T) {
 	if !strings.Contains(captured.from, "sender@example.test") || strings.Contains(captured.from, "alice@example.net") {
 		t.Fatalf("SMTP envelope From = %q, want configured sender only", captured.from)
 	}
-	if !strings.Contains(captured.data, "From: Search Sender <sender@example.test>") ||
+	if !strings.Contains(captured.data, "From: Scourli Sender <sender@example.test>") ||
 		!strings.Contains(captured.data, "Reply-To: alice@example.net") ||
-		!strings.Contains(captured.data, "Subject: [Search contact] Question") ||
+		!strings.Contains(captured.data, "Subject: [Scourli contact] Question") ||
 		!strings.Contains(captured.data, "Content-Type: text/plain") {
 		t.Fatalf("contact email headers violate delivery policy: %s", captured.data)
 	}

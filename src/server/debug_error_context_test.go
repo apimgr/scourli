@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 func debugErrorBody(t *testing.T, recorder *httptest.ResponseRecorder) map[string]any {

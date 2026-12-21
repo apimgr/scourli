@@ -82,7 +82,7 @@
     "decline": "דחה",
     "dismiss": "סגור",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "אחר",
     "details": "פרטים",
     "saved": "נשמר",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "לא ניתן לטעון את פרטי השרת.",
       "application": "יישום",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "גרסת Go",
       "system": "מערכת",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "ללא (לא מאובטח)",
       "from_address": "כתובת שולח",
       "from_name": "שם השולח",
-      "from_name_placeholder": "Search (ברירת מחדל: שם האפליקציה)",
+      "from_name_placeholder": "Scourli (ברירת מחדל: שם האפליקציה)",
       "from_email": "דוא״ל שולח",
       "from_email_placeholder": "noreply@example.com (ברירת מחדל: no-reply@fqdn)",
       "save_email_settings": "שמור הגדרות דוא״ל",
@@ -1336,7 +1336,7 @@
     "view_source_code": "הצג קוד מקור",
     "version_info_heading": "פרטי גרסה",
     "attribution_heading": "ייחוס נתונים",
-    "original_content_description": "נכסי המיתוג של Search הם בבעלות בעל הפרויקט וזמינים לציבור. לא נטענת כל טענה לרישיון או לזכויות יוצרים.",
+    "original_content_description": "נכסי המיתוג של Scourli הם בבעלות בעל הפרויקט וזמינים לציבור. לא נטענת כל טענה לרישיון או לזכויות יוצרים.",
     "rules_original_content_description": "רשומות כללי האינטרנט הן תוכן מקורי בבעלות apimgr, שנכתב בסיוע בינה מלאכותית ובהנחיית הבעלים, ומופץ תחת רישיון MIT.",
     "original_content_heading": "תוכן מקורי",
     "version_label": "גרסה",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "פתרון בעיות",
       "search": "נסו שאילתה רחבה יותר או הסירו אופרטורים; ייתכן שמנוע שנבחר לא ימצא תוצאות. אם מנוע אינו זמין זמנית, נסו שוב מאוחר יותר.",
-      "access": "אם מקטע Tor חסר, בדקו באמצעות search --maintenance tor status שהשירות פועל ופורסמה כתובת onion. אם I2P חסר, בקשו מהמפעיל לבדוק את הספק והכתובת שפורסמה.",
+      "access": "אם מקטע Tor חסר, בדקו באמצעות scourli --maintenance tor status שהשירות פועל ופורסמה כתובת onion. אם I2P חסר, בקשו מהמפעיל לבדוק את הספק והכתובת שפורסמה.",
       "alerts": "אם קישור ניהול התראה אינו נפתח, השתמשו בקישור המלא מהודעת האישור; ייתכן שהאסימון לא תקין או שההתראה נמחקה. תקנו את השדה שצוין בשגיאה ושלחו שוב."
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "שרת MCP",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "מתחבר מחדש לשרת…",
     "offline": "אתה במצב לא מקוון. ייתכן שחלק מהתכונות לא יהיו זמינות.",
     "install": "התקנת האפליקציה",
-    "install_title": "הוסף את Search למסך הבית",
+    "install_title": "הוסף את Scourli למסך הבית",
     "ios_share": "הקש על כפתור השיתוף ב-Safari.",
     "ios_add_to_home": "בחר „הוספה למסך הבית“.",
     "ios_add": "הקש על „הוסף“ בפינה הימנית העליונה.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "עזרה בחיבור MCP",
-    "subtitle": "חיבור עוזר אל Search",
+    "subtitle": "חיבור עוזר אל Scourli",
     "contents_label": "תוכן העזרה של MCP",
     "contents_title": "בעמוד זה",
     "overview_title": "סקירה כללית",
@@ -2623,7 +2623,7 @@
     "description_column": "תיאור",
     "limits_title": "התנהגות ומגבלות",
     "troubleshooting_title": "פתרון בעיות",
-    "project_title": "כלי Search",
+    "project_title": "כלי Scourli",
     "overview_body": "{app_name} חושף פעולות API ציבוריות לעוזרים דרך Streamable HTTP מרוחק.",
     "endpoint_intro": "השתמשו בכתובת נקודת הקצה הזו לבקשות MCP.",
     "copy_endpoint": "העתקת כתובת נקודת הקצה",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "נקודת הקצה מקבלת POST בלבד.",
     "error_405_fix": "שלחו בקשת JSON-RPC באמצעות POST.",
     "description": "חברו כלים ולקוחות לנקודת הקצה של MCP.",
-    "project_empty": "לא הוגדרה הדרכה ייעודית לכלי Search."
+    "project_empty": "לא הוגדרה הדרכה ייעודית לכלי Scourli."
   },
   "dpo": {
     "title": "ממונה על הגנת מידע"
@@ -2718,7 +2718,7 @@
       "direct_answer_result_77a347830379": "תוצאת תשובה ישירה",
       "direct_answers_5b96827ab18b": "תשובות ישירות",
       "docs_7af023c43013": "מסמכים",
-      "download_a_verified_cli_release_binary_387d03d6dbb0": "הורדת גרסת הפצה מאומתת של הקובץ הבינארי search-cli",
+      "download_a_verified_cli_release_binary_387d03d6dbb0": "הורדת גרסת הפצה מאומתת של הקובץ הבינארי scourli-cli",
       "dpo_contact_c41336243f6e": "פרטי קשר של DPO",
       "effective_server_configuration_with_secrets_reda_b262b66e5aac": "תצורת השרת הפעילה עם הסודות מוסתרים. נדרש אסימון Bearer של המפעיל (AI.md PART 11)",
       "end_date_for_custom_range_yyyy_mm_dd_82268a9a9ea8": "תאריך סיום לטווח מותאם אישית (YYYY-MM-DD)",
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "API של מנוע מטא־חיפוש שמכבד פרטיות",
       "prometheus_text_exposition_f6fe0d707baa": "תצוגת טקסט של Prometheus",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "העברת סמל אתר דרך proxy כך שהדפדפן לא יוצר קשר עם צד שלישי",
-      "published_search_cli_platform_filename_9c4443d93f70": "שם קובץ הפלטפורמה של search-cli שפורסם",
+      "published_search_cli_platform_filename_9c4443d93f70": "שם קובץ הפלטפורמה של scourli-cli שפורסם",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "שאילתה לעיבוד עבור תשובה מיידית",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "קריאת הגדרה שמורה של רשימת מדינות בלי להחיל אותה; נדרש אסימון Bearer של המפעיל",
       "read_grafana_metrics_f1d00866b80f": "קריאת מדדי Grafana",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "משימות מתזמן",
       "scheduler_unavailable_1a5883e67454": "המתזמן אינו זמין",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "שרת Search API",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "שרת Scourli API",
       "search_category_general_images_videos_news_files_2cc399044abe": "קטגוריית חיפוש (כללי, תמונות, סרטונים, חדשות, קבצים)",
       "search_query_9eef05233ecf": "שאילתת חיפוש",
       "search_results_e978b00de465": "תוצאות חיפוש",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "ממשק GraphQL של Search",
+      "title": "ממשק GraphQL של Scourli",
       "heading": "סייר API של GraphiQL",
       "endpoint_label": "נקודת קצה של JSON API",
       "query_label": "שאילתה",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "תוצאות לכל עמוד",
       "schedule_5a40b6fdb0ca": "לוּחַ זְמַנִים",
       "score_a60ffbb10dc4": "צִיוּן",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli הוא ממשק שורת פקודה לאינטראקציה עם שרת ה-API של החיפוש.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli הוא ממשק שורת פקודה לאינטראקציה עם שרת ה-API של החיפוש.",
       "search_the_index_b43869b3e850": "חפש באינדקס",
       "server_address_8091b104291c": "כתובת השרת",
       "shell_integration_commands_047e8b3b096c": "פקודות אינטגרציה של מעטפת",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "ממשק Search CLI",
+      "title": "ממשק Scourli CLI",
       "menu_title": "פקודות שרת",
       "choose_command": "בחרו פקודת שרת.",
       "command_description": "מריץ את הפקודה {command} בשרת שהוגדר.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "השאירו ריק לגישה אנונימית",
       "setup.connect_button": "בדיקת החיבור ושמירה",
       "setup.connect_accessibility": "אימות השרת ושמירת התצורה",
-      "setup.window_title": "הגדרת Search CLI",
+      "setup.window_title": "הגדרת Scourli CLI",
       "setup.save_option": "שמירת התצורה",
       "setup.default_option": "הגדרה כשרת ברירת מחדל",
       "setup.autostart_option": "הפעלה בעת הכניסה",
@@ -3392,7 +3392,7 @@
       "address_unknown": "כתובת onion: לא ידועה",
       "applied_vanity": "כתובת vanity הוחלה: {address}\n",
       "bootstrap": "אתחול: {percent}%\n",
-      "check_progress": "בדקו את ההתקדמות באמצעות `search --maintenance tor status`.",
+      "check_progress": "בדקו את ההתקדמות באמצעות `scourli --maintenance tor status`.",
       "circuit_established": "המעגל נוצר: {state}\n",
       "config_invalid": "תצורת Tor אינה תקינה:",
       "config_missing": "קובץ תצורת Tor חסר",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                הפעלה מחדש של Tor והצגת מצב",
       "help_status": "  status                 הצגת מצב השירות הנסתר של Tor",
       "help_subcommands": "פקודות משנה:",
-      "help_usage": "שימוש: search --maintenance tor <subcommand>",
+      "help_usage": "שימוש: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               אימות תצורת Tor",
       "help_vanity_apply": "  vanity apply [address] החלת כתובת vanity שנוצרה",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  יצירת כתובת vanity",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "קובץ תצורת Tor חסר: {path}",
       "unknown_option": "אפשרות לא מוכרת: {option}",
       "unknown_subcommand": "פקודת משנה לא מוכרת של Tor: {command}",
-      "usage_import_keys": "שימוש: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "שימוש: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "שימוש: search --maintenance tor vanity stop",
+      "usage_import_keys": "שימוש: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "שימוש: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "שימוש: scourli --maintenance tor vanity stop",
       "vanity_candidates": "מועמדות לכתובת vanity:",
       "vanity_not_running": "יצירת vanity אינה פועלת.",
       "vanity_started": "יצירת כתובת vanity התחילה.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "יצירת חשבון שירות המערכת נכשלה"
     },
     "help": {
-      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את server.backup.encryption_password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  מנהל ההתקן של מסד נתונים DATABASE_DRIVER\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/search --data /var/lib/search ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/search"
+      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את server.backup.encryption_password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  מנהל ההתקן של מסד נתונים DATABASE_DRIVER\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/scourli --data /var/lib/scourli ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

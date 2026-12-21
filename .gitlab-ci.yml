@@ -1,8 +1,8 @@
-# GitLab CI/CD Pipeline for search
+# GitLab CI/CD Pipeline for Scourli
 # Equivalent to GitHub Actions: release.yml, beta.yml, devel.yml, docker.yml
 
 variables:
-  PROJECT_NAME: "search"
+  PROJECT_NAME: "scourli"
   PROJECT_ORG: "apimgr"
   CGO_ENABLED: "0"
   GIT_DEPTH: "0"
@@ -10,14 +10,14 @@ variables:
   GOARCH: amd64
   # Go CI defaults to casjaysdev/go:latest — a docker/Dockerfile.build only for a genuine custom need, and then FROM casjaysdev/go:latest.
   BUILD_IMAGE: "casjaysdev/go:latest"
-  TMPDIR: "$CI_PROJECT_DIR/.ci-tmp"
-  PROJECT_TMP_DIR: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search"
-  GOMODCACHE: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search/go/mod"
-  GOCACHE: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search/go/build"
+  TMPDIR: "/root/.local/tmp"
+  PROJECT_TMP_DIR: "/root/.local/tmp/apimgr/scourli"
+  GOMODCACHE: "/usr/local/share/go/pkg/mod"
+  GOCACHE: "/usr/local/share/go/cache"
 
 default:
   after_script:
-    - if [ -d "$CI_PROJECT_DIR/.ci-tmp" ]; then rm -r -- "$CI_PROJECT_DIR/.ci-tmp"; fi
+    - if [ -d "$PROJECT_TMP_DIR" ]; then rm -r -- "$PROJECT_TMP_DIR"; fi
 
 stages:
   - build

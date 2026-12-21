@@ -82,7 +82,7 @@
     "decline": "رد",
     "dismiss": "بستن",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "سایر",
     "details": "جزئیات",
     "saved": "ذخیره شد",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "بارگیری اطلاعات سرور ممکن نیست.",
       "application": "برنامه",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "نسخه Go",
       "system": "سیستم",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "هیچ‌کدام (ناامن)",
       "from_address": "آدرس فرستنده",
       "from_name": "نام فرستنده",
-      "from_name_placeholder": "Search (پیش‌فرض: نام برنامه)",
+      "from_name_placeholder": "Scourli (پیش‌فرض: نام برنامه)",
       "from_email": "ایمیل فرستنده",
       "from_email_placeholder": "noreply@example.com (پیش‌فرض: no-reply@fqdn)",
       "save_email_settings": "ذخیره تنظیمات ایمیل",
@@ -1336,7 +1336,7 @@
     "view_source_code": "مشاهده کد منبع",
     "version_info_heading": "اطلاعات نسخه",
     "attribution_heading": "ارجاع داده‌ها",
-    "original_content_description": "دارایی‌های برند Search متعلق به مالک پروژه و عمومی هستند. هیچ مجوز یا حق نشری ادعا نمی‌شود.",
+    "original_content_description": "دارایی‌های برند Scourli متعلق به مالک پروژه و عمومی هستند. هیچ مجوز یا حق نشری ادعا نمی‌شود.",
     "rules_original_content_description": "رکوردهای قواعد اینترنت محتوای اصیلی متعلق به apimgr هستند که با کمک هوش مصنوعی و به‌دستور مالک نوشته شده و تحت مجوز MIT منتشر شده‌اند.",
     "original_content_heading": "محتوای اصلی",
     "version_label": "نسخه",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "عیب‌یابی",
       "search": "عبارت گسترده‌تری را امتحان کنید یا عملگرهای جستجو را حذف کنید؛ ممکن است موتور انتخاب‌شده نتیجه‌ای نیابد. اگر موتوری موقتاً در دسترس نیست، بعداً دوباره تلاش کنید.",
-      "access": "اگر بخش Tor نمایش داده نمی‌شود، با search --maintenance tor status بررسی کنید سرویس فعال و نشانی onion منتشر شده باشد. اگر I2P نیست، از اپراتور بخواهید وضعیت ارائه‌دهنده و نشانی را بررسی کند.",
+      "access": "اگر بخش Tor نمایش داده نمی‌شود، با scourli --maintenance tor status بررسی کنید سرویس فعال و نشانی onion منتشر شده باشد. اگر I2P نیست، از اپراتور بخواهید وضعیت ارائه‌دهنده و نشانی را بررسی کند.",
       "alerts": "اگر پیوند مدیریت هشدار باز نمی‌شود، از پیوند کامل پیام تأیید استفاده کنید؛ ممکن است توکن نامعتبر یا هشدار حذف شده باشد. فیلد مشخص‌شده در خطای فرم را اصلاح و دوباره ارسال کنید."
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "سرور MCP",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "در حال اتصال دوباره به سرور…",
     "offline": "شما آفلاین هستید. برخی از امکانات ممکن است در دسترس نباشند.",
     "install": "نصب برنامه",
-    "install_title": "Search را به صفحهٔ اصلی اضافه کنید",
+    "install_title": "Scourli را به صفحهٔ اصلی اضافه کنید",
     "ios_share": "در Safari روی دکمهٔ اشتراک‌گذاری بزنید.",
     "ios_add_to_home": "«افزودن به صفحهٔ اصلی» را انتخاب کنید.",
     "ios_add": "بالا سمت چپ روی «افزودن» بزنید.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "راهنمای اتصال MCP",
-    "subtitle": "اتصال دستیار به Search",
+    "subtitle": "اتصال دستیار به Scourli",
     "contents_label": "فهرست راهنمای MCP",
     "contents_title": "در این صفحه",
     "overview_title": "نمای کلی",
@@ -2623,7 +2623,7 @@
     "description_column": "توضیحات",
     "limits_title": "رفتار و محدودیت‌ها",
     "troubleshooting_title": "عیب‌یابی",
-    "project_title": "ابزارهای Search",
+    "project_title": "ابزارهای Scourli",
     "overview_body": "‏{app_name} عملیات عمومی API را از طریق Streamable HTTP راه دور در اختیار دستیارها می‌گذارد.",
     "endpoint_intro": "برای درخواست‌های MCP از این نشانی نقطه پایانی استفاده کنید.",
     "copy_endpoint": "کپی نشانی نقطه پایانی",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "این نقطه پایانی فقط POST می‌پذیرد.",
     "error_405_fix": "درخواست JSON-RPC را با POST بفرستید.",
     "description": "ابزارها و کارخواه‌ها را به نقطه پایانی MCP متصل کنید.",
-    "project_empty": "راهنمای ویژه ابزارهای Search پیکربندی نشده است."
+    "project_empty": "راهنمای ویژه ابزارهای Scourli پیکربندی نشده است."
   },
   "dpo": {
     "title": "مسئول حفاظت از داده‌ها"
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "API فراموتور جست‌وجو با رعایت حریم خصوصی",
       "prometheus_text_exposition_f6fe0d707baa": "قالب متنی Prometheus",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "پروکسی‌کردن favicon یک سایت تا مرورگر هرگز با شخص ثالث تماس نگیرد",
-      "published_search_cli_platform_filename_9c4443d93f70": "نام فایل پلتفرمیِ منتشرشدهٔ search-cli",
+      "published_search_cli_platform_filename_9c4443d93f70": "نام فایل پلتفرمیِ منتشرشدهٔ scourli-cli",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "پرس‌وجویی که برای پاسخ فوری پردازش می‌شود",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "خواندن پیش‌تنظیم ذخیره‌شدهٔ فهرست کشورها بدون اعمال آن؛ نیازمند توکن Bearer اپراتور",
       "read_grafana_metrics_f1d00866b80f": "خواندن معیارهای Grafana",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "کارهای زمان‌بند",
       "scheduler_unavailable_1a5883e67454": "زمان‌بند در دسترس نیست",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "سرور Search API",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "سرور Scourli API",
       "search_category_general_images_videos_news_files_2cc399044abe": "پیکربندی سرور",
       "search_query_9eef05233ecf": "اطلاعات سرور",
       "search_results_e978b00de465": "سرور سالم است",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "رابط GraphQL برای Search",
+      "title": "رابط GraphQL برای Scourli",
       "heading": "کاوشگر API در GraphiQL",
       "endpoint_label": "نقطه پایانی JSON API",
       "query_label": "پرس‌وجو",
@@ -3060,7 +3060,7 @@
       "category_cef706da9fac": "CATEGORY",
       "check_for_or_install_a_client_update_check_yes_eb5478269f32": "بررسی یا نصب به‌روزرسانی مشتری: بررسی کنید|بله",
       "check_server_status_and_health_fe2b7103191c": "وضعیت و سلامت سرور را بررسی کنید",
-      "cli_client_for_search_api_3d22116a5a64": "کلاینت CLI برای Search API",
+      "cli_client_for_search_api_3d22116a5a64": "کلاینت CLI برای Scourli API",
       "commands_b269dc4e81a5": "دستورات",
       "config_file_path_e75bbf3deaf6": "مسیر فایل پیکربندی",
       "description_9cc358405149": "توضیحات",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "نتایج در هر صفحه",
       "schedule_5a40b6fdb0ca": "برنامه",
       "score_a60ffbb10dc4": "امتیاز",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli یک رابط خط فرمان برای تعامل با سرور جستجوی API است.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli یک رابط خط فرمان برای تعامل با سرور جستجوی API است.",
       "search_the_index_b43869b3e850": "فهرست را جستجو کنید",
       "server_address_8091b104291c": "آدرس سرور",
       "shell_integration_commands_047e8b3b096c": "دستورات ادغام پوسته",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "رابط Search CLI",
+      "title": "رابط Scourli CLI",
       "menu_title": "فرمان‌های سرور",
       "choose_command": "یک فرمان سرور انتخاب کنید.",
       "command_description": "فرمان {command} را روی سرور پیکربندی‌شده اجرا می‌کند.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "برای دسترسی ناشناس خالی بگذارید",
       "setup.connect_button": "آزمایش اتصال و ذخیره",
       "setup.connect_accessibility": "سرور را اعتبارسنجی و پیکربندی را ذخیره کنید",
-      "setup.window_title": "راه‌اندازی Search CLI",
+      "setup.window_title": "راه‌اندازی Scourli CLI",
       "setup.save_option": "ذخیره پیکربندی",
       "setup.default_option": "تنظیم به‌عنوان سرور پیش‌فرض",
       "setup.autostart_option": "اجرا هنگام ورود",
@@ -3392,7 +3392,7 @@
       "address_unknown": "نشانی onion: ناشناخته",
       "applied_vanity": "نشانی vanity اعمال شد: {address}\n",
       "bootstrap": "آماده‌سازی: {percent}%\n",
-      "check_progress": "برای بررسی پیشرفت از `search --maintenance tor status` استفاده کنید.",
+      "check_progress": "برای بررسی پیشرفت از `scourli --maintenance tor status` استفاده کنید.",
       "circuit_established": "مدار برقرار شد: {state}\n",
       "config_invalid": "پیکربندی Tor نامعتبر است:",
       "config_missing": "فایل پیکربندی Tor پیدا نشد",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                راه‌اندازی دوباره Tor و نمایش وضعیت",
       "help_status": "  status                 نمایش وضعیت سرویس مخفی Tor",
       "help_subcommands": "زیر‌فرمان‌ها:",
-      "help_usage": "روش استفاده: search --maintenance tor <subcommand>",
+      "help_usage": "روش استفاده: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               اعتبارسنجی پیکربندی Tor",
       "help_vanity_apply": "  vanity apply [address] اعمال نشانی vanity ساخته‌شده",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  ساخت نشانی vanity",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "فایل پیکربندی Tor وجود ندارد: {path}",
       "unknown_option": "گزینه ناشناخته: {option}",
       "unknown_subcommand": "زیر‌فرمان Tor ناشناخته: {command}",
-      "usage_import_keys": "روش استفاده: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "روش استفاده: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "روش استفاده: search --maintenance tor vanity stop",
+      "usage_import_keys": "روش استفاده: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "روش استفاده: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "روش استفاده: scourli --maintenance tor vanity stop",
       "vanity_candidates": "نامزدهای نشانی vanity:",
       "vanity_not_running": "ساخت vanity اجرا نمی‌شود.",
       "vanity_started": "ساخت نشانی vanity آغاز شد.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "ایجاد حساب سرویس سیستم ناموفق بود"
     },
     "help": {
-      "full": "{binary} - موتور متاجستجو با احترام به حریم خصوصی\n\nاستفاده:\n  {binary} [گزینه‌ها] سرور را با پرچم‌های اختیاری راه‌اندازی کنید\n  {binary} [فرمان] یک فرمان را اجرا کنید\n\nپرچم های زمان اجرا:\n  --mode <mode> تنظیم حالت برنامه (تولید | توسعه | اشکال زدایی)\n  --data <dir> فهرست راهنمای داده را تنظیم کنید\n  --config <dir> دایرکتوری پیکربندی را تنظیم کنید\n  --cache <dir> فهرست راهنما را تنظیم کنید\n  --log <dir> فهرست فهرست را تنظیم کنید\n  --backup <dir> دایرکتوری پشتیبان را تنظیم کنید\n  --pid <file> مسیر فایل PID را تنظیم کنید\n  --address <addr> آدرس گوش دادن را تنظیم کنید\n  --port <پورت[,https]> تنظیم پورت(های) گوش دادن\n  --baseurl <path> پیشوند مسیر URL را برای پراکسی معکوس تنظیم کنید (پیش‌فرض: /)\n  --color <mode> تنظیم حالت خروجی رنگ (auto|on|off)\n  --lang <code> تنظیم زبان برای خروجی (پیش‌فرض: خودکار، از LANG env)\n  --daemon Daemonize (جدا کردن از ترمینال، فقط Unix)\n  --debug حالت اشکال زدایی را فعال کنید (گزارش دقیق، نقاط پایانی اشکال زدایی)\n\nاطلاعات:\n  --help، -h این پیام راهنما را نمایش دهید\n  --version، -v نمایش اطلاعات نسخه\n  --status وضعیت و سلامت سرور را نمایش دهید\n\nادغام پوسته:\n  تکمیل‌های --shell [SHELL] چاپ اسکریپت تکمیل پوسته\n  --shell init [SHELL] دستور چاپ پوسته init برای eval\n  --shell --help نمایش کمک پوسته\n\nمدیریت خدمات:\n  --service <action> مدیریت خدمات (نیاز به امتیازات):\n    --install سرویس سیستم را نصب، فعال و شروع کنید\n    --uninstall سرویس سیستم را متوقف، غیرفعال و حذف کنید\n    شروع سرویس را شروع کنید\n    توقف سرویس را متوقف کنید\n    راه اندازی مجدد سرویس را مجددا راه اندازی کنید\n    بارگذاری مجدد پیکربندی بارگیری مجدد (SIGHUP)\n    --disable شروع خودکار سرویس را متوقف و غیرفعال کنید\n    --help دستورات سرویس و وضعیت فعلی را نمایش دهید\n\nتعمیر و نگهداری:دستورات نگهداری --maintenance <action>:\n    پشتیبان گیری [فایل] ایجاد آرشیو پشتیبان\n    تست پشتیبان [فایل] یک نسخه پشتیبان را بدون بازیابی آن تأیید کنید\n                           پیکربندی server.backup.encryption_password در secrets.yml برای رمزگذاری\n    بازیابی <file> بازیابی از پشتیبان\n                           در صورت رمزگذاری رمز عبور را وارد کنید\n    به روز رسانی نام مستعار برای --update بله\n    حالت تغییر حالت نگهداری\n    تنظیم تنظیمات را به حالت پیش فرض بازنشانی کنید\n    pgp مدیریت جفت کلید <action> PGP (تولید/صادرات/وارد کردن)\n    مخفی چرخش <name> راز نصب یا رمزگذاری را بچرخانید\n    لیست توکن|لغو <prefix> مدیریت توکن های API\n    صادرات داده --owner <prefix> [--output FILE]\n                             صادر کردن داده های یک مالک (FILE ممکن است - برای stdout)\n    حذف داده ها --owner <prefix> [--yes]\n                             یک مالک و منابع آن را حذف کنید\n    گزارش انطباق چاپ خلاصه انطباق\n    تست ایمیل [--to ADDRESS] [--dry-run]\n                           ارسال یا پیش نمایش الگوهای ایمیل\n    لیست زمانبندی|نمایش|اجرا|فعال|غیرفعال کردن|تاریخچه\n                           وظایف برنامه ریزی شده را بازرسی و کنترل کنید\n    --help نمایش دستورات تعمیر و نگهداری\n\nبه روز رسانی ها:\n  --update [فرمان فرعی] مدیریت به روز رسانی:\n    بررسی به روز رسانی های موجود را بررسی کنید\n    بله آپدیت را دانلود و نصب کنید (پیش فرض)\n    شاخه <name> تنظیم شاخه به روز رسانی (پایدار|بتا|توسعه؛ نام مستعار: روزانه، رول، توسعه، توسعه)\n\nسرویس مخفی Tor:\n  --maintenance tor <subcommand> مدیریت سرویس مخفی Tor (با یک در حال اجرا صحبت می کند\n                           سرور روی نقطه پایانی کنترل حلقه بک خود):\n    وضعیت وضعیت سرویس مخفی Tor را مشاهده کنید\n    اعتبار سنجی پیکربندی Tor\n    راه اندازی مجدد فرآیند Tor را مجدداً راه اندازی کنید\n    regenerate آدرس .onion را بازسازی کنید\n    شروع جستجوی آدرس روشویی <prefix>\n    vanity application آدرس vanity پیدا شده را اعمال کنیدکلیدهای import <path> یک فایل کلید Tor موجود را وارد کنید\n\nمتغیرهای محیطی:\n  DOMAIN لغو نام میزبان عمومی\n  حالت برنامه MODE (تولید | توسعه | اشکال زدایی)\n  درایور پایگاه داده DATABASE_DRIVER\n  رشته اتصال پایگاه داده DATABASE_URL\n  اتصال سرور SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           احراز هویت SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           هویت فرستنده و حمل و نقل SMTP\n  I2P_ENABLED eepsite I2P را فعال یا غیرفعال کنید\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           دایرکتوری های پیکربندی، داده و گزارش\n  DATABASE_DIR، BACKUP_DIR پایگاه داده و فهرست های پشتیبان\n  PORT، LISTEN درگاه سرور و نشانی گوش‌دادن، در هر راه‌اندازی بررسی می‌شوند\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           عنوان و توضیحات اولین اجرا\n  DEBUG ویژگی های اشکال زدایی را فعال کنید\n  رفتار ترمینال استاندارد NO_COLOR، TERM\n\nمثال ها:\n  {binary} سرور را با پیش‌فرض شروع کنید\n  {binary} --port 8080 شروع به کار در پورت 8080\n  توسعه {binary} --mode شروع در حالت توسعه\n  {binary} --config /etc/search --data /var/lib/search فهرست های سفارشی\n  {binary} --service --install نصب به عنوان سرویس سیستم\n  {binary} --service بارگذاری مجدد پیکربندی بارگذاری مجدد\n  {binary} --update بررسی به روز رسانی را بررسی کنید\n\nبرای اطلاعات بیشتر: https://github.com/apimgr/search"
+      "full": "{binary} - موتور متاجستجو با احترام به حریم خصوصی\n\nاستفاده:\n  {binary} [گزینه‌ها] سرور را با پرچم‌های اختیاری راه‌اندازی کنید\n  {binary} [فرمان] یک فرمان را اجرا کنید\n\nپرچم های زمان اجرا:\n  --mode <mode> تنظیم حالت برنامه (تولید | توسعه | اشکال زدایی)\n  --data <dir> فهرست راهنمای داده را تنظیم کنید\n  --config <dir> دایرکتوری پیکربندی را تنظیم کنید\n  --cache <dir> فهرست راهنما را تنظیم کنید\n  --log <dir> فهرست فهرست را تنظیم کنید\n  --backup <dir> دایرکتوری پشتیبان را تنظیم کنید\n  --pid <file> مسیر فایل PID را تنظیم کنید\n  --address <addr> آدرس گوش دادن را تنظیم کنید\n  --port <پورت[,https]> تنظیم پورت(های) گوش دادن\n  --baseurl <path> پیشوند مسیر URL را برای پراکسی معکوس تنظیم کنید (پیش‌فرض: /)\n  --color <mode> تنظیم حالت خروجی رنگ (auto|on|off)\n  --lang <code> تنظیم زبان برای خروجی (پیش‌فرض: خودکار، از LANG env)\n  --daemon Daemonize (جدا کردن از ترمینال، فقط Unix)\n  --debug حالت اشکال زدایی را فعال کنید (گزارش دقیق، نقاط پایانی اشکال زدایی)\n\nاطلاعات:\n  --help، -h این پیام راهنما را نمایش دهید\n  --version، -v نمایش اطلاعات نسخه\n  --status وضعیت و سلامت سرور را نمایش دهید\n\nادغام پوسته:\n  تکمیل‌های --shell [SHELL] چاپ اسکریپت تکمیل پوسته\n  --shell init [SHELL] دستور چاپ پوسته init برای eval\n  --shell --help نمایش کمک پوسته\n\nمدیریت خدمات:\n  --service <action> مدیریت خدمات (نیاز به امتیازات):\n    --install سرویس سیستم را نصب، فعال و شروع کنید\n    --uninstall سرویس سیستم را متوقف، غیرفعال و حذف کنید\n    شروع سرویس را شروع کنید\n    توقف سرویس را متوقف کنید\n    راه اندازی مجدد سرویس را مجددا راه اندازی کنید\n    بارگذاری مجدد پیکربندی بارگیری مجدد (SIGHUP)\n    --disable شروع خودکار سرویس را متوقف و غیرفعال کنید\n    --help دستورات سرویس و وضعیت فعلی را نمایش دهید\n\nتعمیر و نگهداری:دستورات نگهداری --maintenance <action>:\n    پشتیبان گیری [فایل] ایجاد آرشیو پشتیبان\n    تست پشتیبان [فایل] یک نسخه پشتیبان را بدون بازیابی آن تأیید کنید\n                           پیکربندی server.backup.encryption_password در secrets.yml برای رمزگذاری\n    بازیابی <file> بازیابی از پشتیبان\n                           در صورت رمزگذاری رمز عبور را وارد کنید\n    به روز رسانی نام مستعار برای --update بله\n    حالت تغییر حالت نگهداری\n    تنظیم تنظیمات را به حالت پیش فرض بازنشانی کنید\n    pgp مدیریت جفت کلید <action> PGP (تولید/صادرات/وارد کردن)\n    مخفی چرخش <name> راز نصب یا رمزگذاری را بچرخانید\n    لیست توکن|لغو <prefix> مدیریت توکن های API\n    صادرات داده --owner <prefix> [--output FILE]\n                             صادر کردن داده های یک مالک (FILE ممکن است - برای stdout)\n    حذف داده ها --owner <prefix> [--yes]\n                             یک مالک و منابع آن را حذف کنید\n    گزارش انطباق چاپ خلاصه انطباق\n    تست ایمیل [--to ADDRESS] [--dry-run]\n                           ارسال یا پیش نمایش الگوهای ایمیل\n    لیست زمانبندی|نمایش|اجرا|فعال|غیرفعال کردن|تاریخچه\n                           وظایف برنامه ریزی شده را بازرسی و کنترل کنید\n    --help نمایش دستورات تعمیر و نگهداری\n\nبه روز رسانی ها:\n  --update [فرمان فرعی] مدیریت به روز رسانی:\n    بررسی به روز رسانی های موجود را بررسی کنید\n    بله آپدیت را دانلود و نصب کنید (پیش فرض)\n    شاخه <name> تنظیم شاخه به روز رسانی (پایدار|بتا|توسعه؛ نام مستعار: روزانه، رول، توسعه، توسعه)\n\nسرویس مخفی Tor:\n  --maintenance tor <subcommand> مدیریت سرویس مخفی Tor (با یک در حال اجرا صحبت می کند\n                           سرور روی نقطه پایانی کنترل حلقه بک خود):\n    وضعیت وضعیت سرویس مخفی Tor را مشاهده کنید\n    اعتبار سنجی پیکربندی Tor\n    راه اندازی مجدد فرآیند Tor را مجدداً راه اندازی کنید\n    regenerate آدرس .onion را بازسازی کنید\n    شروع جستجوی آدرس روشویی <prefix>\n    vanity application آدرس vanity پیدا شده را اعمال کنیدکلیدهای import <path> یک فایل کلید Tor موجود را وارد کنید\n\nمتغیرهای محیطی:\n  DOMAIN لغو نام میزبان عمومی\n  حالت برنامه MODE (تولید | توسعه | اشکال زدایی)\n  درایور پایگاه داده DATABASE_DRIVER\n  رشته اتصال پایگاه داده DATABASE_URL\n  اتصال سرور SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           احراز هویت SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           هویت فرستنده و حمل و نقل SMTP\n  I2P_ENABLED eepsite I2P را فعال یا غیرفعال کنید\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           دایرکتوری های پیکربندی، داده و گزارش\n  DATABASE_DIR، BACKUP_DIR پایگاه داده و فهرست های پشتیبان\n  PORT، LISTEN درگاه سرور و نشانی گوش‌دادن، در هر راه‌اندازی بررسی می‌شوند\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           عنوان و توضیحات اولین اجرا\n  DEBUG ویژگی های اشکال زدایی را فعال کنید\n  رفتار ترمینال استاندارد NO_COLOR، TERM\n\nمثال ها:\n  {binary} سرور را با پیش‌فرض شروع کنید\n  {binary} --port 8080 شروع به کار در پورت 8080\n  توسعه {binary} --mode شروع در حالت توسعه\n  {binary} --config /etc/scourli --data /var/lib/scourli فهرست های سفارشی\n  {binary} --service --install نصب به عنوان سرویس سیستم\n  {binary} --service بارگذاری مجدد پیکربندی بارگذاری مجدد\n  {binary} --update بررسی به روز رسانی را بررسی کنید\n\nبرای اطلاعات بیشتر: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

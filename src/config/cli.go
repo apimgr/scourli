@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 type ProcessOptions struct {
@@ -123,7 +123,7 @@ func supportedCLILanguage(value string) string {
 
 func parseProcessOptions(arguments []string) (ProcessOptions, error) {
 	options := ProcessOptions{Color: "auto", RawArgs: append([]string{}, arguments...)}
-	flags := flag.NewFlagSet("search", flag.ContinueOnError)
+	flags := flag.NewFlagSet("scourli", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.BoolVar(&options.Version, "version", false, "Show version information")
 	flags.BoolVar(&options.Version, "v", false, "Show version information")

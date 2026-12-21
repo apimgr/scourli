@@ -33,12 +33,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/search/engine"
-	"github.com/apimgr/search/src/server"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/search/engine"
+	"github.com/apimgr/scourli/src/server"
 	"github.com/miekg/dns"
 )
 

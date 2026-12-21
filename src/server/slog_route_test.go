@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func TestServerSlogRouteWritesOnlyToServerLog(t *testing.T) {

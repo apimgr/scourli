@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	commonformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	commonformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 // ErrUnhealthy is returned by runStatus when the server reports an unhealthy

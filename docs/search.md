@@ -1,6 +1,6 @@
 # Search syntax
 
-Search uses direct upstream search engines and combines their results. Search operators are normalized before a query is sent to each engine.
+Scourli uses direct upstream search engines and combines their results. Search operators are normalized before a query is sent to each engine.
 
 Each provider is asked for up to its configured `max_results` value (100 by
 default) where its upstream interface supports that request size; providers
@@ -108,7 +108,7 @@ Use `qr:https://example.com` to generate a QR code. The options form supports si
 
 ## Local search history
 
-Recent searches are kept in this browser's `localStorage`; Search does not send the history list to the server. The homepage shows recent queries as links. Disable **Save search history** in Preferences to stop recording and clear the stored list, or use **Clear history** to remove it at any time. Search history is local browser data and is not included in preference exports or cross-device preference URLs.
+Recent searches are kept in this browser's `localStorage`; Scourli does not send the history list to the server. The homepage shows recent queries as links. Disable **Save search history** in Preferences to stop recording and clear the stored list, or use **Clear history** to remove it at any time. Search history is local browser data and is not included in preference exports or cross-device preference URLs.
 
 Preferences also let you choose small, medium, or large text; compact, comfortable, or spacious result spacing; and a custom accent color. These appearance choices are stored in browser cookies, rendered by the server, and included in portable preference links.
 

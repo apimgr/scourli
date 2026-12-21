@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // newTestManager returns a Manager wired to temporary directories so tests
@@ -71,7 +71,7 @@ func TestStageUpdateVerifiesAndStoresRelease(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = fmt.Fprintf(w, "%s search-linux-amd64\n", checksum)
+		_, _ = fmt.Fprintf(w, "%s scourli-linux-amd64\n", checksum)
 	}))
 	defer server.Close()
 
@@ -81,33 +81,33 @@ func TestStageUpdateVerifiesAndStoresRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	published := time.Date(2026, time.November, 22, 0, 0, 0, 0, time.UTC)
-	if err := m.StageUpdate(downloadPath, "search-linux-amd64", server.URL+"/checksums", "1.1.0", published); err != nil {
+	if err := m.StageUpdate(downloadPath, "scourli-linux-amd64", server.URL+"/checksums", "1.1.0", published); err != nil {
 		t.Fatalf("StageUpdate() error = %v", err)
 	}
 
 	updateDir := filepath.Join(m.dataDir, "update")
-	staged, err := os.ReadFile(filepath.Join(updateDir, "search.new"))
+	staged, err := os.ReadFile(filepath.Join(updateDir, "scourli.new"))
 	if err != nil {
 		t.Fatalf("ReadFile(staged binary) error = %v", err)
 	}
 	if string(staged) != string(payload) {
 		t.Fatalf("staged binary = %q, want %q", staged, payload)
 	}
-	gotChecksum, err := os.ReadFile(filepath.Join(updateDir, "search.sha256"))
+	gotChecksum, err := os.ReadFile(filepath.Join(updateDir, "scourli.sha256"))
 	if err != nil {
 		t.Fatalf("ReadFile(staged checksum) error = %v", err)
 	}
 	if strings.TrimSpace(string(gotChecksum)) != checksum {
 		t.Fatalf("staged checksum = %q, want %q", gotChecksum, checksum)
 	}
-	selector, err := os.ReadFile(filepath.Join(updateDir, "search.new.version"))
+	selector, err := os.ReadFile(filepath.Join(updateDir, "scourli.new.version"))
 	if err != nil {
 		t.Fatalf("ReadFile(staged version selector) error = %v", err)
 	}
 	if string(selector) != "1.1.0\n" {
 		t.Fatalf("staged version selector = %q, want %q", selector, "1.1.0\n")
 	}
-	selectorInfo, err := os.Stat(filepath.Join(updateDir, "search.new.version"))
+	selectorInfo, err := os.Stat(filepath.Join(updateDir, "scourli.new.version"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestDiscardStagedUpdateRemovesBinaryAndMetadata(t *testing.T) {
 	if err := os.MkdirAll(updateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"search.new", "search.sha256", "search.new.version"} {
+	for _, name := range []string{"scourli.new", "scourli.sha256", "scourli.new.version"} {
 		if err := os.WriteFile(filepath.Join(updateDir, name), []byte("staged"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -147,16 +147,16 @@ func TestVerifyStagedBinaryIgnoresWritableStagedChecksum(t *testing.T) {
 	tamperedBinary := []byte("tampered staged binary")
 	tamperedDigest := sha256.Sum256(tamperedBinary)
 	dir := t.TempDir()
-	stagedPath := filepath.Join(dir, "search.new")
+	stagedPath := filepath.Join(dir, "scourli.new")
 	if err := os.WriteFile(stagedPath, tamperedBinary, 0600); err != nil {
 		t.Fatal(err)
 	}
 	// This file is writable by the service user and deliberately matches the
 	// tampered bytes. Root verification must never consult it.
-	if err := os.WriteFile(filepath.Join(dir, "search.sha256"), []byte(hex.EncodeToString(tamperedDigest[:])+"\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "scourli.sha256"), []byte(hex.EncodeToString(tamperedDigest[:])+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	checksumURL := "https://github.com/apimgr/search/releases/download/v1.1.0/sha256.txt"
+	checksumURL := "https://github.com/apimgr/scourli/releases/download/v1.1.0/sha256.txt"
 	client := &http.Client{Transport: stagedChecksumTransport(func(request *http.Request) (*http.Response, error) {
 		var body string
 		switch request.URL.String() {
@@ -171,7 +171,7 @@ func TestVerifyStagedBinaryIgnoresWritableStagedChecksum(t *testing.T) {
 			}
 			body = string(encoded)
 		case checksumURL:
-			body = fmt.Sprintf("%s  search-linux-amd64\n", hex.EncodeToString(releasedDigest[:]))
+			body = fmt.Sprintf("%s  scourli-linux-amd64\n", hex.EncodeToString(releasedDigest[:]))
 		default:
 			return nil, fmt.Errorf("unexpected request URL %s", request.URL)
 		}
@@ -182,7 +182,7 @@ func TestVerifyStagedBinaryIgnoresWritableStagedChecksum(t *testing.T) {
 			Request:    request,
 		}, nil
 	})}
-	err := verifyStagedBinary(stagedPath, "v1.1.0", "search-linux-amd64", client)
+	err := verifyStagedBinary(stagedPath, "v1.1.0", "scourli-linux-amd64", client)
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("verifyStagedBinary() error = %v, want authoritative checksum mismatch", err)
 	}

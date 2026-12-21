@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 // CaseHandler handles text case conversions

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/httputil"
 )
 
 const CookieMaxAge = 31536000

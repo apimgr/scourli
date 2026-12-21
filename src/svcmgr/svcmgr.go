@@ -10,8 +10,8 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ErrNoServiceManager means this platform environment has no supported system service manager.

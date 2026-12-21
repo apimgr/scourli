@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 func TestServerCLIOutputUsesSelectedLocaleAcrossCommandFamilies(t *testing.T) {
@@ -29,9 +29,9 @@ func TestServerCLIOutputUsesSelectedLocaleAcrossCommandFamilies(t *testing.T) {
 		}
 	}
 
-	got := serverCLITf("server_cli.main.shell_help_heading", "binary", "search")
-	want := i18n.Tf("es", "server_cli.main.shell_help_heading", "binary", "search")
-	if got != want || got == i18n.Tf("en", "server_cli.main.shell_help_heading", "binary", "search") {
+	got := serverCLITf("server_cli.main.shell_help_heading", "binary", "scourli")
+	want := i18n.Tf("es", "server_cli.main.shell_help_heading", "binary", "scourli")
+	if got != want || got == i18n.Tf("en", "server_cli.main.shell_help_heading", "binary", "scourli") {
 		t.Errorf("serverCLITf shell heading = %q, want translated Spanish value %q", got, want)
 	}
 }

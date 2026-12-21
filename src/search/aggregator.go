@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/proxychain"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/proxychain"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // Aggregator aggregates results from multiple search engines

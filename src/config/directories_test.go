@@ -61,12 +61,12 @@ func TestSetAndGetLogDirOverride(t *testing.T) {
 
 func TestSetAndGetPIDFileOverride(t *testing.T) {
 	setContainerOverride(t, false)
-	SetPIDFileOverride("/test/search.pid")
+	SetPIDFileOverride("/test/scourli.pid")
 	defer SetPIDFileOverride("")
 
 	got := GetPIDFile()
-	if got != "/test/search.pid" {
-		t.Errorf("GetPIDFile() with override = %q, want %q", got, "/test/search.pid")
+	if got != "/test/scourli.pid" {
+		t.Errorf("GetPIDFile() with override = %q, want %q", got, "/test/scourli.pid")
 	}
 
 	SetPIDFileOverride("")
@@ -533,9 +533,9 @@ func TestCanonicalDirectoryEnvironmentOverrides(t *testing.T) {
 	t.Run("PID file", func(t *testing.T) {
 		SetPIDFileEnabled(true)
 		SetPIDFileOverride("")
-		t.Setenv("PID_FILE", "/env/search.pid")
-		if got := GetPIDFile(); got != "/env/search.pid" {
-			t.Fatalf("GetPIDFile() = %q, want /env/search.pid", got)
+		t.Setenv("PID_FILE", "/env/scourli.pid")
+		if got := GetPIDFile(); got != "/env/scourli.pid" {
+			t.Fatalf("GetPIDFile() = %q, want /env/scourli.pid", got)
 		}
 	})
 }
@@ -552,10 +552,10 @@ func TestCacheAndPIDPathsUseCLIOverrides(t *testing.T) {
 	t.Run("pid file", func(t *testing.T) {
 		SetPIDFileEnabled(true)
 		t.Setenv("PID_FILE", "")
-		SetPIDFileOverride("/flag/search.pid")
+		SetPIDFileOverride("/flag/scourli.pid")
 		t.Cleanup(func() { SetPIDFileOverride("") })
-		if got := GetPIDFile(); got != "/flag/search.pid" {
-			t.Fatalf("GetPIDFile() = %q, want /flag/search.pid", got)
+		if got := GetPIDFile(); got != "/flag/scourli.pid" {
+			t.Fatalf("GetPIDFile() = %q, want /flag/scourli.pid", got)
 		}
 	})
 }
@@ -635,8 +635,8 @@ func TestProjectConstants(t *testing.T) {
 	if ProjectOrg != "apimgr" {
 		t.Errorf("ProjectOrg = %q, want %q", ProjectOrg, "apimgr")
 	}
-	if ProjectName != "search" {
-		t.Errorf("ProjectName = %q, want %q", ProjectName, "search")
+	if ProjectName != "scourli" {
+		t.Errorf("ProjectName = %q, want %q", ProjectName, "scourli")
 	}
 }
 

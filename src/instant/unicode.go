@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 // UnicodeHandler handles unicode character lookups

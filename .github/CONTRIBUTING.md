@@ -1,6 +1,6 @@
-# Contributing to Search
+# Contributing to Scourli
 
-Thank you for your interest in contributing to Search! This document provides guidelines and instructions for contributing.
+Thank you for your interest in contributing to Scourli! This document provides guidelines and instructions for contributing.
 
 ## Table of Contents
 
@@ -21,8 +21,8 @@ This project adheres to the [Code of Conduct](CODE_OF_CONDUCT.md). By participat
 1. **Fork the repository** on GitHub
 2. **Clone your fork** locally:
    ```bash
-   git clone https://github.com/YOUR-USERNAME/search.git
-   cd search
+   git clone https://github.com/YOUR-USERNAME/scourli.git
+   cd scourli
    ```
 3. **Add upstream remote**:
    ```bash
@@ -56,7 +56,7 @@ make test
 ### Running the Application
 
 ```bash
-docker run --rm -v "$PROJECT_TMP_DIR/go/bin:/app:ro" alpine:latest /app/search
+docker run --rm -v "$PROJECT_TMP_DIR/go/bin:/app:ro" alpine:latest /app/scourli
 ```
 
 Access at http://localhost:64580
@@ -228,7 +228,7 @@ Update relevant documentation when making changes:
 ### Bug Reports
 
 When reporting bugs, include:
-- Search version and Go version
+- Scourli version and Go version
 - Operating system
 - Steps to reproduce
 - Expected vs actual behavior
@@ -260,4 +260,4 @@ If you have questions:
 
 By contributing, you agree that your contributions will be licensed under the same license as the project (see LICENSE.md).
 
-Thank you for contributing to Search! 🔍
+Thank you for contributing to Scourli! 🔍

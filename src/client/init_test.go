@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/apimgr/search/src/client/clicfg"
-	cmd "github.com/apimgr/search/src/client/command"
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	cmd "github.com/apimgr/scourli/src/client/command"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 // Tests for InitCLI
@@ -60,10 +60,10 @@ func TestInitCLIWithExistingDirs(t *testing.T) {
 	defer os.Unsetenv("HOME")
 
 	// Create directories first
-	os.MkdirAll(tempDir+"/.config/apimgr/search", 0700)
-	os.MkdirAll(tempDir+"/.local/share/apimgr/search", 0700)
-	os.MkdirAll(tempDir+"/.cache/apimgr/search", 0700)
-	os.MkdirAll(tempDir+"/.local/log/apimgr/search", 0700)
+	os.MkdirAll(tempDir+"/.config/apimgr/scourli", 0700)
+	os.MkdirAll(tempDir+"/.local/share/apimgr/scourli", 0700)
+	os.MkdirAll(tempDir+"/.cache/apimgr/scourli", 0700)
+	os.MkdirAll(tempDir+"/.local/log/apimgr/scourli", 0700)
 
 	err := InitCLI()
 	if err != nil {
@@ -205,10 +205,10 @@ func TestInitCLISequence(t *testing.T) {
 
 	// Verify directories were created
 	dirs := []string{
-		tempDir + "/.config/apimgr/search",
-		tempDir + "/.local/share/apimgr/search",
-		tempDir + "/.cache/apimgr/search",
-		tempDir + "/.local/log/apimgr/search",
+		tempDir + "/.config/apimgr/scourli",
+		tempDir + "/.local/share/apimgr/scourli",
+		tempDir + "/.cache/apimgr/scourli",
+		tempDir + "/.local/log/apimgr/scourli",
 	}
 
 	for _, dir := range dirs {

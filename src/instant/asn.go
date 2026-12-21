@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // ASNHandler handles Autonomous System Number lookups

@@ -18,9 +18,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/search/engine"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/search/engine"
 	"github.com/cretz/bine/control"
 	"golang.org/x/net/proxy"
 )

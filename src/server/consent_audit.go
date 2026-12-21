@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func (s *Server) logConsentUpdated(r *http.Request, newValue map[string]bool) {

@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 var (

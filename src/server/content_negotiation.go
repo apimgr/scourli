@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/httputil"
 	"golang.org/x/net/html"
 )
 

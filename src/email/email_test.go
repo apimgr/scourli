@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // Tests for EmailConfig
@@ -1072,7 +1072,7 @@ func TestEmailTemplateRenderBackupCompleted(t *testing.T) {
 		"app_name":  "TestApp",
 		"fqdn":      "https://example.com",
 		"timestamp": "2026-06-13 02:00:00 UTC",
-		"filename":  "search_backup_2026-06-13_020000.tar.gz",
+		"filename":  "scourli_backup_2026-06-13_020000.tar.gz",
 		"size":      "10.5 MB",
 	}
 	vars = completeEmailTemplateFixtureVars(vars)
@@ -1328,7 +1328,7 @@ func TestSecurityReportAckTemplateCanBeCustomized(t *testing.T) {
 		t.Fatalf("write custom template: %v", err)
 	}
 	subject, body, err := NewEmailTemplate().RenderLocalized(TemplateSecurityReportAck, "en", map[string]string{
-		"app_name":    "Search",
+		"app_name":    "Scourli",
 		"tracking_id": "sec_custom",
 		"status_url":  "https://search.example.test/status?token=one-shot",
 	})

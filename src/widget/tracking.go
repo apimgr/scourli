@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"regexp"
 	"strings"
@@ -13,8 +13,8 @@ import (
 
 	"unicode"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 )
 
 // TrackingFetcher fetches package tracking info

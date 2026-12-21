@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/client/clicfg"
-	"github.com/apimgr/search/src/client/path"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/path"
 )
 
 var (

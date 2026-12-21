@@ -82,7 +82,7 @@
     "decline": "Ablehnen",
     "dismiss": "Schliessen",
     "upload": "Hochladen",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "Sonstiges",
     "details": "Details",
     "saved": "Gespeichert",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "Serverinformationen konnten nicht geladen werden.",
       "application": "Anwendung",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Go-Version",
       "system": "System",
       "cpus": "CPUs",
@@ -920,7 +920,7 @@
       "tls_none": "Keine (unsicher)",
       "from_address": "Absenderadresse",
       "from_name": "Absendername",
-      "from_name_placeholder": "Search (standardmäßig App-Name)",
+      "from_name_placeholder": "Scourli (standardmäßig App-Name)",
       "from_email": "Absender-E-Mail",
       "from_email_placeholder": "noreply@example.com (standardmäßig no-reply@fqdn)",
       "save_email_settings": "E-Mail-Einstellungen speichern",
@@ -1336,7 +1336,7 @@
     "view_source_code": "Quellcode anzeigen",
     "version_info_heading": "Versionsinformationen",
     "attribution_heading": "Datenzuordnung",
-    "original_content_description": "Die Markenassets von Search gehören dem Projektinhaber und sind öffentlich. Es wird weder eine Lizenz noch ein Urheberrecht beansprucht.",
+    "original_content_description": "Die Markenassets von Scourli gehören dem Projektinhaber und sind öffentlich. Es wird weder eine Lizenz noch ein Urheberrecht beansprucht.",
     "rules_original_content_description": "Die Datensätze der Internetregeln sind Originalinhalte von apimgr, mit KI-Unterstützung auf Anweisung des Eigentümers verfasst und unter der MIT-Lizenz veröffentlicht.",
     "original_content_heading": "Originalinhalt",
     "version_label": "Version",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "Fehlerbehebung",
       "search": "Versuchen Sie eine allgemeinere Suche oder entfernen Sie Suchoperatoren; eine Suchmaschine findet möglicherweise keine Treffer. Ist eine Maschine vorübergehend nicht verfügbar, versuchen Sie es später erneut.",
-      "access": "Wenn der Tor-Abschnitt fehlt, prüfen Sie, ob der Dienst läuft und eine Onion-Adresse veröffentlicht ist; verwenden Sie search --maintenance tor status. Fehlt I2P, bitten Sie den Betreiber, Anbieterstatus und veröffentlichte Adresse zu prüfen.",
+      "access": "Wenn der Tor-Abschnitt fehlt, prüfen Sie, ob der Dienst läuft und eine Onion-Adresse veröffentlicht ist; verwenden Sie scourli --maintenance tor status. Fehlt I2P, bitten Sie den Betreiber, Anbieterstatus und veröffentlichte Adresse zu prüfen.",
       "alerts": "Wenn sich ein Verwaltungslink nicht öffnen lässt, verwenden Sie den vollständigen Link aus der Bestätigungsnachricht; das Token kann ungültig oder die Benachrichtigung gelöscht sein. Korrigieren Sie das im Formularfehler genannte Feld und senden Sie erneut."
     },
     "page_title": "Hilfe",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "Verbindung zum Server wird wiederhergestellt…",
     "offline": "Sie sind offline. Einige Funktionen sind möglicherweise nicht verfügbar.",
     "install": "App installieren",
-    "install_title": "Search zum Home-Bildschirm hinzufügen",
+    "install_title": "Scourli zum Home-Bildschirm hinzufügen",
     "ios_share": "Tippen Sie in Safari auf „Teilen“.",
     "ios_add_to_home": "Wählen Sie „Zum Home-Bildschirm“.",
     "ios_add": "Tippen Sie oben rechts auf „Hinzufügen“.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "MCP-Verbindungshilfe",
-    "subtitle": "Einen Assistenten mit Search verbinden",
+    "subtitle": "Einen Assistenten mit Scourli verbinden",
     "contents_label": "Inhalt der MCP-Hilfe",
     "contents_title": "Auf dieser Seite",
     "overview_title": "Übersicht",
@@ -2623,7 +2623,7 @@
     "description_column": "Beschreibung",
     "limits_title": "Verhalten und Grenzen",
     "troubleshooting_title": "Fehlerbehebung",
-    "project_title": "Search-Tools",
+    "project_title": "Scourli-Tools",
     "overview_body": "{app_name} stellt Assistenten öffentliche API-Operationen über Remote-Streamable-HTTP bereit.",
     "endpoint_intro": "Verwende diese Endpunkt-URL für MCP-Anfragen.",
     "copy_endpoint": "Endpunkt-URL kopieren",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "Der Endpunkt akzeptiert nur POST.",
     "error_405_fix": "Sende eine JSON-RPC-Anfrage mit POST.",
     "description": "Verbinde Tools und Clients mit dem MCP-Endpunkt.",
-    "project_empty": "Spezifische Hinweise zu Search-Tools sind nicht konfiguriert."
+    "project_empty": "Spezifische Hinweise zu Scourli-Tools sind nicht konfiguriert."
   },
   "dpo": {
     "title": "Datenschutzbeauftragter"
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "Privatsphäre respektierende Metasuchmaschine API",
       "prometheus_text_exposition_f6fe0d707baa": "Prometheus Textausstellung",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "Proxy für ein Site-Favicon, damit der Browser niemals einen Dritten kontaktiert",
-      "published_search_cli_platform_filename_9c4443d93f70": "Veröffentlichter Dateiname der Search-CLI-Plattform",
+      "published_search_cli_platform_filename_9c4443d93f70": "Veröffentlichter Dateiname der Scourli-CLI-Plattform",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "Zur sofortigen Antwort zu verarbeitende Anfrage",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "Lesen Sie eine gespeicherte Länderlistenvoreinstellung, ohne sie anzuwenden. Betreiber-Inhaber-Token erforderlich",
       "read_grafana_metrics_f1d00866b80f": "Lesen Sie die Grafana-Metriken",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "Scheduler-Aufgaben",
       "scheduler_unavailable_1a5883e67454": "Planer nicht verfügbar",
       "search_49c266baaaa7": "Suchen",
-      "search_api_aa054f98c3d9": "Such-API",
-      "search_api_server_fad8bea9d238": "Search API-Server",
+      "scourli_api_e3c86ad9faa7": "Such-API",
+      "search_api_server_fad8bea9d238": "Scourli API-Server",
       "search_category_general_images_videos_news_files_2cc399044abe": "Suchkategorie (Allgemein, Bilder, Videos, Nachrichten, Dateien)",
       "search_query_9eef05233ecf": "Suchanfrage",
       "search_results_e978b00de465": "Suchergebnisse",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "GraphQL-API von Search",
+      "title": "GraphQL-API von Scourli",
       "heading": "GraphiQL-API-Explorer",
       "endpoint_label": "JSON-API-Endpunkt",
       "query_label": "Abfrage",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "Ergebnisse pro Seite",
       "schedule_5a40b6fdb0ca": "ZEITPLAN",
       "score_a60ffbb10dc4": "PUNKTZAHL",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli ist eine Befehlszeilenschnittstelle für die Interaktion mit dem Search API-Server.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli ist eine Befehlszeilenschnittstelle für die Interaktion mit dem Scourli API-Server.",
       "search_the_index_b43869b3e850": "Durchsuchen Sie den Index",
       "server_address_8091b104291c": "Serveradresse",
       "shell_integration_commands_047e8b3b096c": "Shell-Integrationsbefehle",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "Serverbefehle",
       "choose_command": "Wähle einen Serverbefehl.",
       "command_description": "Führt den Befehl {command} auf dem konfigurierten Server aus.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "Für anonymen Zugriff leer lassen",
       "setup.connect_button": "Verbindung testen und speichern",
       "setup.connect_accessibility": "Server prüfen und Konfiguration speichern",
-      "setup.window_title": "Search CLI einrichten",
+      "setup.window_title": "Scourli CLI einrichten",
       "setup.save_option": "Konfiguration speichern",
       "setup.default_option": "Als Standardserver festlegen",
       "setup.autostart_option": "Bei Anmeldung starten",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Onion-Adresse: unbekannt",
       "applied_vanity": "Vanity-Adresse angewendet: {address}\n",
       "bootstrap": "Bootstrap: {percent}%\n",
-      "check_progress": "Mit `search --maintenance tor status` den Fortschritt prüfen.",
+      "check_progress": "Mit `scourli --maintenance tor status` den Fortschritt prüfen.",
       "circuit_established": "Circuit aufgebaut: {state}\n",
       "config_invalid": "Tor-Konfiguration ist ungültig:",
       "config_missing": "Tor-Konfigurationsdatei: fehlt",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                Tor neu starten und Status anzeigen",
       "help_status": "  status                 Status des Tor-Hidden-Service anzeigen",
       "help_subcommands": "Unterbefehle:",
-      "help_usage": "Aufruf: search --maintenance tor <subcommand>",
+      "help_usage": "Aufruf: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Tor-Konfiguration prüfen",
       "help_vanity_apply": "  vanity apply [address] Generierte Vanity-Adresse anwenden",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Vanity-Adresse generieren",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Tor-Konfigurationsdatei fehlt: {path}",
       "unknown_option": "Unbekannte Option: {option}",
       "unknown_subcommand": "Unbekannter Tor-Unterbefehl: {command}",
-      "usage_import_keys": "Aufruf: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "Aufruf: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "Aufruf: search --maintenance tor vanity stop",
+      "usage_import_keys": "Aufruf: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "Aufruf: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "Aufruf: scourli --maintenance tor vanity stop",
       "vanity_candidates": "Vanity-Adresskandidaten:",
       "vanity_not_running": "Vanity-Generierung läuft nicht.",
       "vanity_started": "Vanity-Adressgenerierung gestartet.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "Systemdienstkonto konnte nicht erstellt werden"
     },
     "help": {
-      "full": "{binary} – Metasuchmaschine, die die Privatsphäre respektiert\n\nVerwendung:\n  {binary} [Optionen] Starten Sie den Server mit optionalen Flags\n  {binary} [Befehl] Einen Befehl ausführen\n\nLaufzeitflags:\n  --mode <mode> Anwendungsmodus festlegen (Produktion|Entwicklung|Debug)\n  --data <dir> Datenverzeichnis festlegen\n  --config <dir> Konfigurationsverzeichnis festlegen\n  --cache <dir> Cache-Verzeichnis festlegen\n  --log <dir> Protokollverzeichnis festlegen\n  --backup <dir> Sicherungsverzeichnis festlegen\n  --pid <file> Legen Sie den PID-Dateipfad fest\n  --address <addr> Abhöradresse festlegen\n  --port <port[,https]> Listen-Port(s) festlegen\n  --baseurl <path> Legen Sie das URL-Pfadpräfix für den Reverse-Proxy fest (Standard: /)\n  --color <mode> Farbausgabemodus festlegen (auto|on|off)\n  --lang <code> Sprache für die Ausgabe festlegen (Standard: automatisch, aus der LANG-Umgebung)\n  --daemon Daemonize (vom Terminal trennen, nur Unix)\n  --debug Debug-Modus aktivieren (ausführliche Protokollierung, Debug-Endpunkte)\n\nInformationen:\n  --help, -h Diese Hilfemeldung anzeigen\n  --version, -v Versionsinformationen anzeigen\n  --status Serverstatus und -zustand anzeigen\n\nShell-Integration:\n  --shell-Vervollständigungen [SHELL] Shell-Vervollständigungsskript drucken\n  --shell init [SHELL] Shell-Init-Befehl für Evaluierung ausgeben\n  --shell --help Shell-Hilfe anzeigen\n\nServicemanagement:\n  --service <action> Dienstverwaltung (erfordert Berechtigungen):\n    --install Systemdienst installieren, aktivieren und starten\n    --uninstall Stoppen, deaktivieren und entfernen Sie den Systemdienst\n    start Starten Sie den Dienst\n    stop Stoppt den Dienst\n    restart Starten Sie den Dienst neu\n    neu laden Konfiguration neu laden (SIGHUP)\n    --disable Stoppen und deaktivieren Sie den automatischen Start des Dienstes\n    --help Dienstbefehle und aktuellen Status anzeigen\n\nWartung:--maintenance <action> Wartungsbefehle:\n    backup [Datei] Backup-Archiv erstellen\n    Backup-Test [Datei] Überprüfen Sie ein Backup, ohne es wiederherzustellen\n                           Konfigurieren Sie server.backup.encryption_password in secrets.yml für die Verschlüsselung\n    Wiederherstellung <file> Wiederherstellung aus Sicherung\n                           Geben Sie das Passwort ein, wenn Sie dazu aufgefordert werden, wenn es verschlüsselt ist\n    Alias für --update aktualisieren ja\n    Modus Wartungsmodus umschalten\n    setup Setzt die Konfiguration auf die Standardeinstellungen zurück\n    pgp <action> PGP Schlüsselpaarverwaltung (generieren/exportieren/importieren)\n    Geheimnis rotieren <name> Rotiert ein Installations- oder Verschlüsselungsgeheimnis\n    token list|revoke <prefix> Verwalten Sie API-Tokens\n    Datenexport --owner <prefix> [--output FILE]\n                             Exportieren Sie die Daten eines Besitzers (FILE kann sein – für stdout)\n    Daten löschen --owner <prefix> [--yes]\n                             Löschen Sie einen Eigentümer und seine Ressourcen\n    Compliance-Bericht Drucken Sie eine Compliance-Zusammenfassung\n    E-Mail-Test [--to ADDRESS] [--dry-run]\n                           E-Mail-Vorlagen senden oder in der Vorschau anzeigen\n    Scheduler-Liste|show|run|enable|disable|history\n                           Überprüfen und steuern Sie geplante Aufgaben\n    --help Wartungsbefehle anzeigen\n\nAktualisierungen:\n  --update [Unterbefehl] Updateverwaltung:\n    check Nach verfügbaren Updates suchen\n    ja Update herunterladen und installieren (Standard)\n    Zweig <name> Update-Zweig festlegen (stable|beta|devel; Aliase: Daily, Rolling, Dev, Development)\n\nVersteckter Tor-Dienst:\n  --maintenance tor <subcommand> Tor versteckte Dienstverwaltung (spricht mit einem laufenden\n                           Server über seinen Loopback-Kontrollendpunkt):\n    Status Zeigen Sie den Status des versteckten Tor-Dienstes an\n    validieren Validieren Sie die Tor-Konfiguration\n    restart Starten Sie den Tor-Prozess neu\n    regenerate Generiert die .onion-Adresse neu\n    Vanity Start <prefix> Vanity-Adresssuche starten\n    vanity apply Übernimmt die gefundene Vanity-Adresseimport-keys <path> Importieren Sie eine vorhandene Tor-Schlüsseldatei\n\nUmgebungsvariablen:\n  DOMAIN Überschreibung des öffentlichen Hostnamens\n  MODE Anwendungsmodus (Produktion|Entwicklung|Debug)\n  DATABASE_DRIVER Datenbanktreiber\n  DATABASE_URL Datenbankverbindungszeichenfolge\n  SMTP_HOST, SMTP_PORT SMTP Serververbindung\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-Authentifizierung\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP Absenderidentität und Transport\n  I2P_ENABLED Aktivieren oder deaktivieren Sie die Eepsite I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Konfigurations-, Daten- und Protokollverzeichnisse\n  DATABASE_DIR, BACKUP_DIR Datenbank- und Sicherungsverzeichnisse\n  PORT, LISTEN Server-Port und Abhöradresse, bei jedem Start geprüft\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Ersttitel und Beschreibung\n  DEBUG Debugfunktionen aktivieren\n  NO_COLOR, TERM Standard-Terminalverhalten\n\nBeispiele:\n  {binary} Server mit Standardeinstellungen starten\n  {binary} --port 8080 Start auf Port 8080\n  {binary} --mode Entwicklung Starten Sie im Entwicklungsmodus\n  {binary} --config /etc/search --data /var/lib/search Benutzerdefinierte Verzeichnisse\n  {binary} --service --install Als Systemdienst installieren\n  {binary} --service reload Konfiguration neu laden\n  {binary} --update check Nach Updates suchen\n\nWeitere Informationen: https://github.com/apimgr/search"
+      "full": "{binary} – Metasuchmaschine, die die Privatsphäre respektiert\n\nVerwendung:\n  {binary} [Optionen] Starten Sie den Server mit optionalen Flags\n  {binary} [Befehl] Einen Befehl ausführen\n\nLaufzeitflags:\n  --mode <mode> Anwendungsmodus festlegen (Produktion|Entwicklung|Debug)\n  --data <dir> Datenverzeichnis festlegen\n  --config <dir> Konfigurationsverzeichnis festlegen\n  --cache <dir> Cache-Verzeichnis festlegen\n  --log <dir> Protokollverzeichnis festlegen\n  --backup <dir> Sicherungsverzeichnis festlegen\n  --pid <file> Legen Sie den PID-Dateipfad fest\n  --address <addr> Abhöradresse festlegen\n  --port <port[,https]> Listen-Port(s) festlegen\n  --baseurl <path> Legen Sie das URL-Pfadpräfix für den Reverse-Proxy fest (Standard: /)\n  --color <mode> Farbausgabemodus festlegen (auto|on|off)\n  --lang <code> Sprache für die Ausgabe festlegen (Standard: automatisch, aus der LANG-Umgebung)\n  --daemon Daemonize (vom Terminal trennen, nur Unix)\n  --debug Debug-Modus aktivieren (ausführliche Protokollierung, Debug-Endpunkte)\n\nInformationen:\n  --help, -h Diese Hilfemeldung anzeigen\n  --version, -v Versionsinformationen anzeigen\n  --status Serverstatus und -zustand anzeigen\n\nShell-Integration:\n  --shell-Vervollständigungen [SHELL] Shell-Vervollständigungsskript drucken\n  --shell init [SHELL] Shell-Init-Befehl für Evaluierung ausgeben\n  --shell --help Shell-Hilfe anzeigen\n\nServicemanagement:\n  --service <action> Dienstverwaltung (erfordert Berechtigungen):\n    --install Systemdienst installieren, aktivieren und starten\n    --uninstall Stoppen, deaktivieren und entfernen Sie den Systemdienst\n    start Starten Sie den Dienst\n    stop Stoppt den Dienst\n    restart Starten Sie den Dienst neu\n    neu laden Konfiguration neu laden (SIGHUP)\n    --disable Stoppen und deaktivieren Sie den automatischen Start des Dienstes\n    --help Dienstbefehle und aktuellen Status anzeigen\n\nWartung:--maintenance <action> Wartungsbefehle:\n    backup [Datei] Backup-Archiv erstellen\n    Backup-Test [Datei] Überprüfen Sie ein Backup, ohne es wiederherzustellen\n                           Konfigurieren Sie server.backup.encryption_password in secrets.yml für die Verschlüsselung\n    Wiederherstellung <file> Wiederherstellung aus Sicherung\n                           Geben Sie das Passwort ein, wenn Sie dazu aufgefordert werden, wenn es verschlüsselt ist\n    Alias für --update aktualisieren ja\n    Modus Wartungsmodus umschalten\n    setup Setzt die Konfiguration auf die Standardeinstellungen zurück\n    pgp <action> PGP Schlüsselpaarverwaltung (generieren/exportieren/importieren)\n    Geheimnis rotieren <name> Rotiert ein Installations- oder Verschlüsselungsgeheimnis\n    token list|revoke <prefix> Verwalten Sie API-Tokens\n    Datenexport --owner <prefix> [--output FILE]\n                             Exportieren Sie die Daten eines Besitzers (FILE kann sein – für stdout)\n    Daten löschen --owner <prefix> [--yes]\n                             Löschen Sie einen Eigentümer und seine Ressourcen\n    Compliance-Bericht Drucken Sie eine Compliance-Zusammenfassung\n    E-Mail-Test [--to ADDRESS] [--dry-run]\n                           E-Mail-Vorlagen senden oder in der Vorschau anzeigen\n    Scheduler-Liste|show|run|enable|disable|history\n                           Überprüfen und steuern Sie geplante Aufgaben\n    --help Wartungsbefehle anzeigen\n\nAktualisierungen:\n  --update [Unterbefehl] Updateverwaltung:\n    check Nach verfügbaren Updates suchen\n    ja Update herunterladen und installieren (Standard)\n    Zweig <name> Update-Zweig festlegen (stable|beta|devel; Aliase: Daily, Rolling, Dev, Development)\n\nVersteckter Tor-Dienst:\n  --maintenance tor <subcommand> Tor versteckte Dienstverwaltung (spricht mit einem laufenden\n                           Server über seinen Loopback-Kontrollendpunkt):\n    Status Zeigen Sie den Status des versteckten Tor-Dienstes an\n    validieren Validieren Sie die Tor-Konfiguration\n    restart Starten Sie den Tor-Prozess neu\n    regenerate Generiert die .onion-Adresse neu\n    Vanity Start <prefix> Vanity-Adresssuche starten\n    vanity apply Übernimmt die gefundene Vanity-Adresseimport-keys <path> Importieren Sie eine vorhandene Tor-Schlüsseldatei\n\nUmgebungsvariablen:\n  DOMAIN Überschreibung des öffentlichen Hostnamens\n  MODE Anwendungsmodus (Produktion|Entwicklung|Debug)\n  DATABASE_DRIVER Datenbanktreiber\n  DATABASE_URL Datenbankverbindungszeichenfolge\n  SMTP_HOST, SMTP_PORT SMTP Serververbindung\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-Authentifizierung\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP Absenderidentität und Transport\n  I2P_ENABLED Aktivieren oder deaktivieren Sie die Eepsite I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Konfigurations-, Daten- und Protokollverzeichnisse\n  DATABASE_DIR, BACKUP_DIR Datenbank- und Sicherungsverzeichnisse\n  PORT, LISTEN Server-Port und Abhöradresse, bei jedem Start geprüft\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Ersttitel und Beschreibung\n  DEBUG Debugfunktionen aktivieren\n  NO_COLOR, TERM Standard-Terminalverhalten\n\nBeispiele:\n  {binary} Server mit Standardeinstellungen starten\n  {binary} --port 8080 Start auf Port 8080\n  {binary} --mode Entwicklung Starten Sie im Entwicklungsmodus\n  {binary} --config /etc/scourli --data /var/lib/scourli Benutzerdefinierte Verzeichnisse\n  {binary} --service --install Als Systemdienst installieren\n  {binary} --service reload Konfiguration neu laden\n  {binary} --update check Nach Updates suchen\n\nWeitere Informationen: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

@@ -8,7 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,10 +18,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )

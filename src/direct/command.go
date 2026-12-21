@@ -3,7 +3,7 @@ package direct
 import (
 	"context"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"html"
 	"io"
 	"net/http"
@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/version"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
 	xhtml "golang.org/x/net/html"
 )
 

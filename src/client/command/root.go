@@ -23,20 +23,20 @@ import (
 	"golang.org/x/mod/semver"
 	"golang.org/x/term"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/clicfg"
-	"github.com/apimgr/search/src/client/gui"
-	"github.com/apimgr/search/src/client/path"
-	"github.com/apimgr/search/src/client/setup"
-	"github.com/apimgr/search/src/client/surface"
-	"github.com/apimgr/search/src/client/tui"
-	clientupdate "github.com/apimgr/search/src/client/update"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/gui"
+	"github.com/apimgr/scourli/src/client/path"
+	"github.com/apimgr/scourli/src/client/setup"
+	"github.com/apimgr/scourli/src/client/surface"
+	"github.com/apimgr/scourli/src/client/tui"
+	clientupdate "github.com/apimgr/scourli/src/client/update"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/config"
 )
 
 var (
-	ProjectName  = "search"
+	ProjectName  = "scourli"
 	Version      = "devel"
 	CommitID     = "N/A"
 	BuildDate    = "N/A"
@@ -196,8 +196,8 @@ var rootCmd = newRootCommand()
 func newRootCommand() *command {
 	c := &command{
 		Use:         getBinaryName() + " [args] [flags]",
-		Short:       "CLI client for Search API",
-		Long:        `search-cli is a command-line interface for interacting with the Search API server.`,
+		Short:       "CLI client for Scourli API",
+		Long:        `scourli-cli is a command-line interface for interacting with the Scourli API server.`,
 		subcommands: make(map[string]*command),
 	}
 
@@ -1117,7 +1117,7 @@ func executeArgs(args []string) error {
 	if err := consumeUpdateCompletionMarker(); err != nil {
 		return localizedFailure{message: localizedCLIText("client update failed"), cause: err}
 	}
-	if handled, err := HandleShellFlag(append([]string{"search-cli"}, args...)); handled {
+	if handled, err := HandleShellFlag(append([]string{"scourli-cli"}, args...)); handled {
 		return err
 	}
 	if showHelp {

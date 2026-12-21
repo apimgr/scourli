@@ -17,13 +17,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/display"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/common/display"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/security"
 )
 
 // pgpActor returns the identifier to attribute PGP maintenance actions to in

@@ -72,9 +72,9 @@ func TestInfoShort(t *testing.T) {
 
 func TestInfoUserAgent(t *testing.T) {
 	info := GetVersionInfo()
-	ua := info.UserAgent("search")
-	if !strings.HasPrefix(ua, "search/") {
-		t.Errorf("UserAgent() = %q, should start with 'search/'", ua)
+	ua := info.UserAgent("scourli")
+	if !strings.HasPrefix(ua, "scourli/") {
+		t.Errorf("UserAgent() = %q, should start with 'scourli/'", ua)
 	}
 }
 

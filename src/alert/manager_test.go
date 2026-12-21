@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 	_ "modernc.org/sqlite"
 )
 

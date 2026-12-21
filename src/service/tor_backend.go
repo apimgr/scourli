@@ -8,7 +8,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/pires/go-proxyproto"
 )
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ============================================================
@@ -20,7 +20,7 @@ import (
 
 func TestHandleLegacyArgsHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--help"})
+	withArgs(t, []string{"scourli", "--help"})
 	out := captureStdout(t, handleLegacyArgs)
 	if !strings.Contains(out, "--version") {
 		t.Errorf("handleLegacyArgs(--help) missing --version in output: %q", out)
@@ -29,7 +29,7 @@ func TestHandleLegacyArgsHelp(t *testing.T) {
 
 func TestHandleLegacyArgsVersion(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--version"})
+	withArgs(t, []string{"scourli", "--version"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--version) produced no output")
@@ -38,7 +38,7 @@ func TestHandleLegacyArgsVersion(t *testing.T) {
 
 func TestHandleLegacyArgsShortVersion(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "-v"})
+	withArgs(t, []string{"scourli", "-v"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(-v) produced no output")
@@ -47,7 +47,7 @@ func TestHandleLegacyArgsShortVersion(t *testing.T) {
 
 func TestHandleLegacyArgsShortHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "-h"})
+	withArgs(t, []string{"scourli", "-h"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(-h) produced no output")
@@ -58,7 +58,7 @@ func TestHandleLegacyArgsStatus(t *testing.T) {
 	// showStatus() calls exitFunc(1) when no server is running; without this
 	// the real os.Exit(1) would kill the whole test binary.
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--status"})
+	withArgs(t, []string{"scourli", "--status"})
 	out := captureStderr(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--status) produced no output")
@@ -67,14 +67,14 @@ func TestHandleLegacyArgsStatus(t *testing.T) {
 
 func TestHandleLegacyArgsServiceMissingSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service"})
+	withArgs(t, []string{"scourli", "--service"})
 	// No panic is the contract; the function logs to slog.Error (stderr)
 	handleLegacyArgs()
 }
 
 func TestHandleLegacyArgsServiceWithSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "--help"})
+	withArgs(t, []string{"scourli", "--service", "--help"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--service --help) produced no output")
@@ -83,14 +83,14 @@ func TestHandleLegacyArgsServiceWithSubcmd(t *testing.T) {
 
 func TestHandleLegacyArgsMaintenanceMissingSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance"})
+	withArgs(t, []string{"scourli", "--maintenance"})
 	// No panic is the contract; the function logs to slog.Error (stderr)
 	handleLegacyArgs()
 }
 
 func TestHandleLegacyArgsMaintenanceWithSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "--help"})
+	withArgs(t, []string{"scourli", "--maintenance", "--help"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--maintenance help) produced no output")
@@ -100,7 +100,7 @@ func TestHandleLegacyArgsMaintenanceWithSubcmd(t *testing.T) {
 func TestHandleLegacyArgsUpdateCheck(t *testing.T) {
 	// Use "check" (read-only) instead of bare --update which defaults to "yes"
 	// and would attempt a real download+install when running as root in Docker.
-	withArgs(t, []string{"search", "--update", "check"})
+	withArgs(t, []string{"scourli", "--update", "check"})
 	withExitFunc(t)
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
@@ -110,7 +110,7 @@ func TestHandleLegacyArgsUpdateCheck(t *testing.T) {
 
 func TestHandleLegacyArgsUpdateWithSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "help"})
+	withArgs(t, []string{"scourli", "--update", "help"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--update help) produced no output")
@@ -119,7 +119,7 @@ func TestHandleLegacyArgsUpdateWithSubcmd(t *testing.T) {
 
 func TestHandleLegacyArgsShellDefault(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--shell"})
+	withArgs(t, []string{"scourli", "--shell"})
 	out := captureStdout(t, handleLegacyArgs)
 	// --help path; output expected
 	if strings.TrimSpace(out) == "" {
@@ -129,7 +129,7 @@ func TestHandleLegacyArgsShellDefault(t *testing.T) {
 
 func TestHandleLegacyArgsShellWithSubcmd(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--shell", "--help"})
+	withArgs(t, []string{"scourli", "--shell", "--help"})
 	out := captureStdout(t, handleLegacyArgs)
 	if strings.TrimSpace(out) == "" {
 		t.Error("handleLegacyArgs(--shell --help) produced no output")
@@ -144,7 +144,7 @@ func TestHandleLegacyArgsShellWithSubcmd(t *testing.T) {
 
 func TestHandleLegacyArgsUnknown(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--completely-unknown-flag-xyz"})
+	withArgs(t, []string{"scourli", "--completely-unknown-flag-xyz"})
 	// Logs to slog.Error; no panic
 	handleLegacyArgs()
 }
@@ -156,7 +156,7 @@ func TestHandleLegacyArgsUnknown(t *testing.T) {
 
 func TestRunUpdateHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "help"})
+	withArgs(t, []string{"scourli", "--update", "help"})
 	out := captureStdout(t, func() { runUpdate("help") })
 	if !strings.Contains(out, "check") {
 		t.Errorf("runUpdate(help) expected 'check' in output, got: %q", out)
@@ -165,7 +165,7 @@ func TestRunUpdateHelp(t *testing.T) {
 
 func TestRunUpdateHelpAlias(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "--help"})
+	withArgs(t, []string{"scourli", "--update", "--help"})
 	out := captureStdout(t, func() { runUpdate("--help") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runUpdate(--help) produced no output")
@@ -174,7 +174,7 @@ func TestRunUpdateHelpAlias(t *testing.T) {
 
 func TestRunUpdateRejectsRollbackSubcommand(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "rollback"})
+	withArgs(t, []string{"scourli", "--update", "rollback"})
 	out := captureStderr(t, func() { runUpdate("rollback") })
 	if !strings.Contains(out, "Unknown subcommand") {
 		t.Errorf("runUpdate(rollback) output = %q, want unknown subcommand", out)
@@ -183,7 +183,7 @@ func TestRunUpdateRejectsRollbackSubcommand(t *testing.T) {
 
 func TestRunUpdateBranchDailyAliasStoresCanonicalChannel(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "branch", "daily"})
+	withArgs(t, []string{"scourli", "--update", "branch", "daily"})
 	parent := filepath.Join(os.TempDir(), config.ProjectOrg)
 	if err := os.MkdirAll(parent, 0700); err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestRunUpdateBranchDailyAliasStoresCanonicalChannel(t *testing.T) {
 
 func TestRunMaintenancePGPHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "help"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "help"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp help) produced no output")
@@ -226,7 +226,7 @@ func TestRunMaintenancePGPHelp(t *testing.T) {
 
 func TestRunMaintenancePGPEmpty(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp) with no subcommand produced no output")
@@ -235,7 +235,7 @@ func TestRunMaintenancePGPEmpty(t *testing.T) {
 
 func TestRunMaintenancePGPGenerate(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "generate"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "generate"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp generate) produced no output")
@@ -244,7 +244,7 @@ func TestRunMaintenancePGPGenerate(t *testing.T) {
 
 func TestRunMaintenancePGPRotate(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "rotate"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "rotate"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp rotate) produced no output")
@@ -253,7 +253,7 @@ func TestRunMaintenancePGPRotate(t *testing.T) {
 
 func TestRunMaintenancePGPPublish(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "publish"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "publish"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp publish) produced no output")
@@ -262,7 +262,7 @@ func TestRunMaintenancePGPPublish(t *testing.T) {
 
 func TestRunMaintenancePGPExportPublic(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "export", "public"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "export", "public"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp export public) produced no output")
@@ -271,7 +271,7 @@ func TestRunMaintenancePGPExportPublic(t *testing.T) {
 
 func TestRunMaintenancePGPExportPrivate(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "export", "private"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "export", "private"})
 	out := captureStderr(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp export private) produced no output")
@@ -280,7 +280,7 @@ func TestRunMaintenancePGPExportPrivate(t *testing.T) {
 
 func TestRunMaintenancePGPExportNoKeyType(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "export"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "export"})
 	out := captureStderr(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp export) with no key type produced no output")
@@ -289,7 +289,7 @@ func TestRunMaintenancePGPExportNoKeyType(t *testing.T) {
 
 func TestRunMaintenancePGPImport(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "import"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "import"})
 	out := captureStderr(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp import) produced no output")
@@ -298,7 +298,7 @@ func TestRunMaintenancePGPImport(t *testing.T) {
 
 func TestRunMaintenancePGPDelete(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "delete"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "delete"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp delete) produced no output")
@@ -307,7 +307,7 @@ func TestRunMaintenancePGPDelete(t *testing.T) {
 
 func TestRunMaintenancePGPUnknown(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "unknown-action"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "unknown-action"})
 	out := captureStderr(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp unknown-action) produced no output")
@@ -316,7 +316,7 @@ func TestRunMaintenancePGPUnknown(t *testing.T) {
 
 func TestRunMaintenancePGPHelpFlag(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "pgp", "--help"})
+	withArgs(t, []string{"scourli", "--maintenance", "pgp", "--help"})
 	out := captureStdout(t, func() { runMaintenance("pgp") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(pgp --help) produced no output")
@@ -325,7 +325,7 @@ func TestRunMaintenancePGPHelpFlag(t *testing.T) {
 
 func TestRunMaintenanceHelpFlag(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "--help"})
+	withArgs(t, []string{"scourli", "--maintenance", "--help"})
 	out := captureStdout(t, func() { runMaintenance("--help") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(--help) produced no output")
@@ -371,7 +371,7 @@ func TestDaemonizeAlreadyChild(t *testing.T) {
 // ============================================================
 
 func TestRunShellHelpAlias(t *testing.T) {
-	withArgs(t, []string{"search", "--shell", "help"})
+	withArgs(t, []string{"scourli", "--shell", "help"})
 	out := captureStdout(t, func() { runShell("help") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runShell(help) produced no output")
@@ -396,7 +396,7 @@ func TestPrintShellInitUnsupported(t *testing.T) {
 
 func TestRunMaintenanceUpdateAlias(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "update"})
+	withArgs(t, []string{"scourli", "--maintenance", "update"})
 	out := captureStdout(t, func() { runMaintenance("update") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(update) produced no output")
@@ -409,7 +409,7 @@ func TestRunMaintenanceUpdateAlias(t *testing.T) {
 
 func TestRunMaintenanceSetupNotFirstRunNotRoot(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "setup"})
+	withArgs(t, []string{"scourli", "--maintenance", "setup"})
 	out := captureStdout(t, func() { runMaintenance("setup") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runMaintenance(setup) produced no output")
@@ -422,7 +422,7 @@ func TestRunMaintenanceSetupNotFirstRunNotRoot(t *testing.T) {
 
 func TestRunUpdateCheck(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "check"})
+	withArgs(t, []string{"scourli", "--update", "check"})
 	out := captureStdout(t, func() { runUpdate("check") })
 	if strings.TrimSpace(out) == "" {
 		t.Error("runUpdate(check) produced no output")
@@ -431,7 +431,7 @@ func TestRunUpdateCheck(t *testing.T) {
 
 func TestRunUpdateListIsRejected(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "list"})
+	withArgs(t, []string{"scourli", "--update", "list"})
 	out := captureStderr(t, func() { runUpdate("list") })
 	if !strings.Contains(out, "Unknown subcommand") {
 		t.Fatalf("runUpdate(list) output = %q, want unsupported-subcommand message", out)
@@ -444,7 +444,7 @@ func TestRunUpdateListIsRejected(t *testing.T) {
 
 func TestRunMaintenanceBackupWithPassword(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "backup"})
+	withArgs(t, []string{"scourli", "--maintenance", "backup"})
 
 	orig, had := os.LookupEnv("BACKUP_PASSWORD")
 	os.Setenv("BACKUP_PASSWORD", "test-secret-password")
@@ -475,7 +475,7 @@ func TestShowStatusRunningProcess(t *testing.T) {
 	if config.IsRunningInContainer() {
 		t.Skip("PID files are disabled in containers by specification")
 	}
-	withArgs(t, []string{"search"})
+	withArgs(t, []string{"scourli"})
 	withExitFunc(t)
 
 	pid := os.Getpid()
@@ -549,7 +549,7 @@ func TestRunMaintenanceRestoreNoFileShowsHelp(t *testing.T) {
 	if _, err := backup.NewManager().CreateBackup(""); err != nil {
 		t.Fatalf("create temporary restore backup: %v", err)
 	}
-	withArgs(t, []string{"search", "--maintenance", "restore"})
+	withArgs(t, []string{"scourli", "--maintenance", "restore"})
 	pipeStdin(t, "no\n")
 	out := captureStdout(t, func() { runMaintenance("restore") })
 	if !strings.Contains(out, "Restore cancelled") {

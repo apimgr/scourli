@@ -11,8 +11,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/security"
 	"github.com/go-chi/chi/v5"
 )
 

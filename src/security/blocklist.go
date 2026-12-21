@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net"
@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/retryhttp"
-	"github.com/apimgr/search/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/urlutil"
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
 )

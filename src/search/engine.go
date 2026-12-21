@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // Engine represents a search engine interface

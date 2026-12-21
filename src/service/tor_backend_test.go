@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // TestCircuitIDFromAddr covers the decode of the rendezvous circuit ID that

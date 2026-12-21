@@ -7,10 +7,10 @@ import (
 
 func TestRenderResponsiveLayouts(t *testing.T) {
 	b := Banner{
-		AppName: "Search",
+		AppName: "Scourli",
 		URLs:    []string{"https://search.example.test"},
 		Lines: []Line{
-			{Icon: "🚀 📦", Plain: "Search: 1.2.3"},
+			{Icon: "🚀 📦", Plain: "Scourli: 1.2.3"},
 			{Icon: "🔒", Plain: "mode: production"},
 			{Icon: "👤", Plain: "running as: search search"},
 			{Icon: "🌐", Plain: "https://search.example.test"},
@@ -22,7 +22,7 @@ func TestRenderResponsiveLayouts(t *testing.T) {
 		want  string
 		avoid string
 	}{
-		{name: "small", width: 39, want: "Search https://search.example.test"},
+		{name: "small", width: 39, want: "Scourli https://search.example.test"},
 		{name: "medium", width: 40, want: "mode: production", avoid: "🔒"},
 		{name: "large", width: 60, want: "🔒 mode: production", avoid: "╭"},
 		{name: "boxed", width: 80, want: "╭", avoid: "├"},

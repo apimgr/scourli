@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/client/api"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/client/api"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // registerAPICommands wires every server API operation to a subcommand.

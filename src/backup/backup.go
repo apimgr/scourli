@@ -20,11 +20,11 @@ import (
 	"strings"
 	"time"
 
-	commonformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	commonformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 	"gopkg.in/yaml.v3"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // BackupMetadata contains the current manifest fields and legacy import state.
@@ -480,13 +480,13 @@ func (m *Manager) databaseArchivePath() string {
 
 // normalizeBackupFilename resolves the on-disk archive name for a requested
 // backup filename. An empty name becomes the PART 21 timestamped manual format
-// (search_backup_YYYY-MM-DD_HHMMSS.tar.gz); a caller-supplied ".enc" suffix is
+// ({project_name}_backup_YYYY-MM-DD_HHMMSS.tar.gz); a caller-supplied ".enc" suffix is
 // dropped because encryption appends it, and ".tar.gz" is always ensured so
-// names like "search-daily.tar.gz.enc" never become
-// "search-daily.tar.gz.enc.tar.gz.enc".
+// names like "{project_name}-daily.tar.gz.enc" never become
+// "{project_name}-daily.tar.gz.enc.tar.gz.enc".
 func normalizeBackupFilename(filename string) string {
 	if filename == "" {
-		return fmt.Sprintf("search_backup_%s.tar.gz", time.Now().Format("2006-01-02_150405"))
+		return fmt.Sprintf("%s_backup_%s.tar.gz", config.ProjectName, time.Now().Format("2006-01-02_150405"))
 	}
 
 	filename = strings.TrimSuffix(filename, ".enc")
@@ -836,8 +836,7 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 	secretDigest := sha256.Sum256(appSecrets)
 	checksums[secretHeader.Name] = hex.EncodeToString(secretDigest[:])
 
-	serverTitle := "Search"
-	serverTitle = cfg.Server.Title
+	serverTitle := cfg.Server.Title
 
 	// Determine the operator recorded in the manifest.
 	createdBy := m.createdBy
@@ -2408,7 +2407,7 @@ func fullBackupFilenameDate(filename string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	stem := strings.TrimSuffix(filename, ".tar.gz")
-	prefix := config.InternalName + "_backup_"
+	prefix := config.ProjectName + "_backup_"
 	if !strings.HasPrefix(stem, prefix) {
 		return time.Time{}, false
 	}

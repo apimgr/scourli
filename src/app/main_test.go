@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 func TestExplicitHelp(t *testing.T) {
@@ -52,7 +52,7 @@ func TestMissingLegacyCommandUsesUsageExit(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create stderr pipe: %v", err)
 			}
-			os.Args = []string{"search", tt.arg}
+			os.Args = []string{"scourli", tt.arg}
 			os.Stderr = writePipe
 			var exitCode int
 			exitFunc = func(code int) { exitCode = code }
@@ -204,7 +204,7 @@ func TestBackupPasswordFromEnvironment(t *testing.T) {
 }
 
 func TestMaintenanceBackupTestUsesOnePasswordForEncryptedSet(t *testing.T) {
-	paths := []string{"full.tar.gz.enc", "search-daily.tar.gz.enc", "search-hourly.tar.gz"}
+	paths := []string{"full.tar.gz.enc", "scourli-daily.tar.gz.enc", "search-hourly.tar.gz"}
 	promptCalls := 0
 	password, err := maintenanceBackupTestPassword(paths, "", func() string {
 		promptCalls++

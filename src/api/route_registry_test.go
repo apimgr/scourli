@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 )

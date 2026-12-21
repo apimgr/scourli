@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func runMaintenanceConfig(action string) {

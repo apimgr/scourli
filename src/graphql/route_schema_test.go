@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/graphql-go/graphql"
 )
 

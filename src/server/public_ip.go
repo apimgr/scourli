@@ -13,7 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net"
@@ -22,9 +22,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	sslresolver "github.com/apimgr/search/src/ssl"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	sslresolver "github.com/apimgr/scourli/src/ssl"
 )
 
 // publicIPProviders is the fallback chain used to discover the server's

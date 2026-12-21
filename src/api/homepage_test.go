@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -42,7 +42,7 @@ func TestHomepageRouteReturnsCanonicalDefaults(t *testing.T) {
 	if err := json.Unmarshal(payload.Data, &homepage); err != nil {
 		t.Fatalf("decode homepage: %v", err)
 	}
-	if homepage.Title != "Search" || homepage.Description != "Search the web privately with search." || homepage.Badge != nil || homepage.LeadComponent == nil || *homepage.LeadComponent != "Search form and suggestions" || homepage.Actions == nil || len(homepage.Actions) != 0 || len(homepage.Stats) != 0 || len(homepage.Sections) != 2 {
+	if homepage.Title != "Search" || homepage.Description != "Search the web privately with scourli." || homepage.Badge != nil || homepage.LeadComponent == nil || *homepage.LeadComponent != "Search form and suggestions" || homepage.Actions == nil || len(homepage.Actions) != 0 || len(homepage.Stats) != 0 || len(homepage.Sections) != 2 {
 		t.Fatalf("homepage defaults = %#v, want localized copy, search lead, empty optional arrays, and declared sections", homepage)
 	}
 	if homepage.Sections[0].ID != "history" || homepage.Sections[0].Component != "Search history" || homepage.Sections[0].Items != nil {
@@ -64,7 +64,7 @@ func TestHomepageRouteUsesRequestLocale(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode localized homepage: %v", err)
 	}
-	if payload.Data.Title != "Rechercher" || payload.Data.Description != "Recherchez le Web en privé avec search." {
+	if payload.Data.Title != "Rechercher" || payload.Data.Description != "Recherchez le Web en privé avec scourli." {
 		t.Fatalf("localized homepage = %#v", payload.Data)
 	}
 }
@@ -75,7 +75,7 @@ func TestLocalizedHomepageHasCompleteTranslations(t *testing.T) {
 		t.Fatalf("load locale catalog: %v", err)
 	}
 	for _, language := range manager.SupportedLanguageCodes() {
-		homepage := LocalizedHomepage(manager, language, "search")
+		homepage := LocalizedHomepage(manager, language, "scourli")
 		wantTitle := manager.T(language, "homepage.sections.search.title")
 		if homepage.Title != wantTitle {
 			t.Errorf("%s homepage title = %q, want localized search title %q", language, homepage.Title, wantTitle)

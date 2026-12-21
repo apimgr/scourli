@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/alert"
-	searchbang "github.com/apimgr/search/src/search/bang"
-	"github.com/apimgr/search/src/swagger"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/alert"
+	searchbang "github.com/apimgr/scourli/src/search/bang"
+	"github.com/apimgr/scourli/src/swagger"
+	"github.com/apimgr/scourli/src/widget"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -440,7 +440,7 @@ func routePathParam(r *http.Request, name string) string {
 type emptyRoutePath struct{}
 
 type cliBinaryPath struct {
-	Filename string `path:"filename" required:"true" description:"Published search-cli platform filename"`
+	Filename string `path:"filename" required:"true" description:"Published scourli-cli platform filename"`
 }
 
 type enginePath struct {

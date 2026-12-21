@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1179" height="2556" viewBox="0 0 1179 2556" role="img" aria-labelledby="title description">
   <title id="title">Search startup screen</title>
-  <desc id="description">The Search app mark centered on a dark navy field.</desc>
+  <desc id="description">The Scourli app mark centered on a dark navy field.</desc>
   <defs><radialGradient id="ambient" cx="0" cy="0" r="1" gradientTransform="translate(589.5 1073.5) rotate(90) scale(1022.4 495.2)" gradientUnits="userSpaceOnUse"><stop stop-color="#0B2850"/><stop offset="1" stop-color="#03091C"/></radialGradient></defs>
   <rect width="1179" height="2556" fill="url(#ambient)"/>
   <circle cx="589.5" cy="1073.5" r="495.2" fill="none" stroke="#1264FF" stroke-opacity=".13" stroke-width="2"/>
@@ -41,5 +41,5 @@
   <path d="m211 154-30 11v24m0 54 30 12 22-8" fill="none" stroke="#8AF7FF" stroke-opacity=".8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 
   </g>
-  <text x="589.5" y="1723.5" text-anchor="middle" fill="#F2FCFF" font-family="Arial, sans-serif" font-size="84" font-weight="600" letter-spacing="1">Search</text>
+  <text x="589.5" y="1723.5" text-anchor="middle" fill="#F2FCFF" font-family="Arial, sans-serif" font-size="84" font-weight="600" letter-spacing="1">Scourli</text>
 </svg>

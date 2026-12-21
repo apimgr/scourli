@@ -18,12 +18,12 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/owner"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/owner"
 )
 
 type requestStatsStore interface {

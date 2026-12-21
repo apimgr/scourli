@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 // maxReportBodyBytes caps the size of a browser-emitted report body. Reports are

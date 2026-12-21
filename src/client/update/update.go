@@ -8,8 +8,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/requestid"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"hash"
 	"io"
 	"net/http"
@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/urlutil"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ErrRestartStarted indicates that a replacement process was started on
@@ -214,7 +214,7 @@ func copyStagedBinary(stagedPath, destination string) (resultErr error) {
 	if err != nil {
 		return classifiedFileError("stat staged client binary", err)
 	}
-	target, err := os.CreateTemp(filepath.Dir(destination), ".search-cli-update-*")
+	target, err := os.CreateTemp(filepath.Dir(destination), ".scourli-cli-update-*")
 	if err != nil {
 		return classifiedFileError("create atomic replacement file", err)
 	}

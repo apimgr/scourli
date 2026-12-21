@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	appgraphql "github.com/apimgr/search/src/graphql"
-	"github.com/apimgr/search/src/server"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/api"
+	appgraphql "github.com/apimgr/scourli/src/graphql"
+	"github.com/apimgr/scourli/src/server"
+	"github.com/apimgr/scourli/src/swagger"
 	graphql "github.com/graphql-go/graphql"
 	"github.com/graphql-go/graphql/language/parser"
 )

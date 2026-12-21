@@ -1,6 +1,6 @@
 # Configuration
 
-Search merges configuration from `server.yml`, optional ordered `server.d/`
+Scourli merges configuration from `server.yml`, optional ordered `server.d/`
 drop-ins, and `secrets.yml`. Any non-secret setting may be placed in
 `server.yml` or a drop-in; credentials belong in `secrets.yml`. Only the
 environment variables documented below are read. Every-start environment
@@ -23,7 +23,7 @@ Default location:
 - FreeBSD (user): `~/.config/apimgr/scourli/server.yml`
 - Docker: `/config/scourli/server.yml`
 
-On first run, Search creates a minimal `server.yml` and `secrets.yml` for
+On first run, Scourli creates a minimal `server.yml` and `secrets.yml` for
 generated credentials. There is no admin web UI; configuration is file-only.
 
 | File | Purpose |
@@ -413,7 +413,7 @@ For DNS-01, set `dns_provider` to any provider supported by lego and put its
 flat environment-variable-to-string credential map in `dns_credentials`.
 Credential values are encrypted at rest in `secrets.yml`.
 
-Search validates the provider credentials when the TLS manager starts and
+Scourli validates the provider credentials when the TLS manager starts and
 reconstructs the provider immediately before each DNS-01 issuance. A startup
 validation error is logged without preventing an existing valid certificate
 from loading. If credentials are missing, cannot be decrypted, or become
@@ -427,19 +427,19 @@ usable certificate and Let's Encrypt is disabled, startup fails with the
 checked paths; it never falls back to HTTP or creates a self-signed
 certificate.
 
-When both `ssl.cert` and `ssl.key` name a readable, valid pair, Search uses
+When both `ssl.cert` and `ssl.key` name a readable, valid pair, Scourli uses
 that user-managed pair instead of automatic discovery. Otherwise it checks
 these locations in order, accepting only an unexpired certificate that matches
 the resolved public FQDN:
 
 | Order | Certificate and key | Owner and renewal |
 |-------|----------------------|------------------|
-| 1 | `/etc/letsencrypt/live/domain/{fullchain.pem,privkey.pem}` | System-managed; Search does not renew it |
-| 2 | `/etc/letsencrypt/live/{fqdn}/{fullchain.pem,privkey.pem}` | System-managed; Search does not renew it |
-| 3 | `{config_dir}/ssl/letsencrypt/{fqdn}/{fullchain.pem,privkey.pem}` | Search-managed; renews when 30 days or fewer remain |
+| 1 | `/etc/letsencrypt/live/domain/{fullchain.pem,privkey.pem}` | System-managed; Scourli does not renew it |
+| 2 | `/etc/letsencrypt/live/{fqdn}/{fullchain.pem,privkey.pem}` | System-managed; Scourli does not renew it |
+| 3 | `{config_dir}/ssl/letsencrypt/{fqdn}/{fullchain.pem,privkey.pem}` | Scourli-managed; renews when 30 days or fewer remain |
 | 4 | `{config_dir}/ssl/local/{fqdn}/{cert.pem,key.pem}` | User-managed; manual renewal |
 
-The daily `ssl_renewal` task checks Search-managed certificates at
+The daily `ssl_renewal` task checks Scourli-managed certificates at
 `scheduler.ssl_renewal.schedule` (default `03:00`). The 30-day renewal window
 is fixed. Let's Encrypt supports HTTP-01, TLS-ALPN-01, and DNS-01; HTTP-01
 uses the existing HTTP listener and TLS-ALPN-01 the existing HTTPS listener.
@@ -581,7 +581,7 @@ an engine with a selected chain fail closed if the chain is missing or cannot
 connect; they never fall back to a direct connection.
 
 Proxy chains are used only for application-owned provider requests. Visitor
-input cannot select a chain or destination, and Search does not expose an
+input cannot select a chain or destination, and Scourli does not expose an
 inbound proxy endpoint.
 
 If Tor loses its control connection, the server waits 5, 15, and 45 seconds
@@ -733,7 +733,7 @@ it does not contact Loki or expose log content or destination details.
 
 ### Image Proxy
 
-Search and Wikipedia thumbnails are proxied through signed same-origin
+Scourli and Wikipedia thumbnails are proxied through signed same-origin
 `/image-proxy` URLs to prevent third-party tracking and open-relay use. The
 proxy accepts public HTTPS sources on port 443, rejects redirects and private
 or reserved IP addresses, and serves validated PNG, JPEG, GIF, or WebP images.
@@ -772,7 +772,7 @@ Hostname resolution checks trusted-proxy URL headers, a valid request `Host`,
 `DOMAIN`, `os.Hostname()`, the OS-provided `HOSTNAME`, then a public interface
 IP. `DOMAIN` restricts accepted public hosts when set. `HOSTNAME` is an OS or
 container value, not an application override. Saved `server.fqdn` is
-informational and does not change resolution. If nothing resolves, Search
+informational and does not change resolution. If nothing resolves, Scourli
 omits the public URL and logs one warning; it never substitutes `localhost`.
 
 Trusted reverse-proxy hosts can be learned using the rolling settings in
@@ -796,12 +796,12 @@ url_detection:
 
 ### SMTP initialization and autodetection
 
-When `notify.email.smtp_host` is empty on first run, Search probes
+When `notify.email.smtp_host` is empty on first run, Scourli probes
 local SMTP servers on ports 25, 465, and 587. It tries loopback, the Docker
 bridge and default gateway, then the detected FQDN, public IPv4 address, and
 `mail.`/`smtp.` hostnames. Each candidate must complete an SMTP EHLO handshake.
 The first working host and port are used in memory for the current process;
-Search does not write autodetected values to a configuration file, so it
+Scourli does not write autodetected values to a configuration file, so it
 repeats detection after a restart. TLS mode remains `auto`; explicitly
 configured values stay saved. If no candidate responds, email features stay
 disabled and startup continues. A configured host is checked at startup
@@ -889,7 +889,7 @@ configuration. Saved values take precedence on later starts; change them in
 | `SMTP_TLS` | `auto`, `starttls`, `tls`, or `none` | `auto` |
 | `SMTP_FROM_NAME` | Sender name | application title |
 | `SMTP_FROM_EMAIL` | Sender email | `no-reply@{fqdn}` |
-| `APPLICATION_NAME` | Application title | `Search` |
+| `APPLICATION_NAME` | Application title | `Scourli` |
 | `APPLICATION_TAGLINE` | Application tagline | project default |
 
 `DB_TYPE` takes precedence over its deprecated `DATABASE_DRIVER` alias. The
@@ -1024,16 +1024,16 @@ Client-side (`scourli-cli` talking to a remote server):
 
 ## Upgrading
 
-Earlier releases used `yaml.d/`; when `server.d/` is absent, Search renames
+Earlier releases used `yaml.d/`; when `server.d/` is absent, Scourli renames
 that directory once. If both directories exist, `server.d/` wins. A read-only
 configuration directory keeps using `yaml.d/` with a warning.
 
 At startup, legacy configuration keys are renamed or removed in place in the
-file where they were found; Search does not move ordinary settings between
+file where they were found; Scourli does not move ordinary settings between
 files. Before changing a file, it writes a byte-for-byte `.bak` beside it
 (for example, `server.yml.bak`). The backup is owner-only, replaced when that
 file is migrated again, and never loaded as configuration. When migration
-cannot write a source file, Search leaves it unchanged and reads supported
+cannot write a source file, Scourli leaves it unchanged and reads supported
 legacy aliases for that run with a warning. Examples include `server.tor.*`
 to `tor.*`, `server.rate_limit.*` to `limit.*`, `server.logging.*` to `log.*`,
 and `server.pages.*` to `page.*`.
@@ -1535,7 +1535,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 
 ### Project-specific keys from IDEA.md
 
-These credentials extend the server key reference for Search-specific
+These credentials extend the server key reference for Scourli-specific
 providers. They are optional; an unavailable provider is omitted or reports an
 unknown reputation result as described below.
 

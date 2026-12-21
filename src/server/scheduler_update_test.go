@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func TestUpdateManualCommandPrivilegeInstructions(t *testing.T) {
@@ -13,9 +13,9 @@ func TestUpdateManualCommandPrivilegeInstructions(t *testing.T) {
 		startedElevated bool
 		want            string
 	}{
-		{name: "root started unix process", goos: "linux", startedElevated: true, want: "search --update yes"},
-		{name: "non-elevated unix process", goos: "linux", want: "sudo search --update yes"},
-		{name: "windows process", goos: "windows", want: "search --update yes (run from an elevated prompt)"},
+		{name: "root started unix process", goos: "linux", startedElevated: true, want: "scourli --update yes"},
+		{name: "non-elevated unix process", goos: "linux", want: "sudo scourli --update yes"},
+		{name: "windows process", goos: "windows", want: "scourli --update yes (run from an elevated prompt)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

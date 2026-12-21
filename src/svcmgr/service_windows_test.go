@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestPrepareWindowsServiceDirectoriesCreatesThenGrantsVSAAccess(t *testing.T) {
@@ -21,15 +21,15 @@ func TestPrepareWindowsServiceDirectoriesCreatesThenGrantsVSAAccess(t *testing.T
 		actions = append(actions, name+":"+fmt.Sprint(args))
 		return nil
 	}
-	paths := []string{`C:\ProgramData\org\search\config`, `C:\ProgramData\org\search\data`}
-	if err := prepareWindowsServiceDirectories(`NT SERVICE\search`, paths, makeDir, run); err != nil {
+	paths := []string{`C:\ProgramData\org\scourli\config`, `C:\ProgramData\org\scourli\data`}
+	if err := prepareWindowsServiceDirectories(`NT SERVICE\scourli`, paths, makeDir, run); err != nil {
 		t.Fatalf("prepareWindowsServiceDirectories() error = %v", err)
 	}
 	want := []string{
-		`mkdir:C:\ProgramData\org\search\config:755`,
-		`icacls[C:\ProgramData\org\search\config /grant NT SERVICE\search:(OI)(CI)F /T]`,
-		`mkdir:C:\ProgramData\org\search\data:755`,
-		`icacls[C:\ProgramData\org\search\data /grant NT SERVICE\search:(OI)(CI)F /T]`,
+		`mkdir:C:\ProgramData\org\scourli\config:755`,
+		`icacls[C:\ProgramData\org\scourli\config /grant NT SERVICE\scourli:(OI)(CI)F /T]`,
+		`mkdir:C:\ProgramData\org\scourli\data:755`,
+		`icacls[C:\ProgramData\org\scourli\data /grant NT SERVICE\scourli:(OI)(CI)F /T]`,
 	}
 	if !reflect.DeepEqual(actions, want) {
 		t.Fatalf("directory preparation actions = %#v, want %#v", actions, want)

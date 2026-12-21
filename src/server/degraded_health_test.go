@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestFrontendHealthTextShowsTranslatedDegradedReasons(t *testing.T) {

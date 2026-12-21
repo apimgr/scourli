@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestWebhookAppURLUsesConfiguredResolver(t *testing.T) {
@@ -62,7 +62,7 @@ func TestWebhookAppURLRemainsEmptyWithoutResolvedOrigin(t *testing.T) {
 }
 
 func TestWebhookRequestAdapters(t *testing.T) {
-	event := Event{Role: "general", Name: "contact.received", Subject: "Question", Body: "Hello", Severity: "info", AppName: "Search", ProjectName: "search", ProjectVersion: "1.0", AppURL: "https://search.example", Timestamp: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), SourceIP: "192.0.2.4"}
+	event := Event{Role: "general", Name: "contact.received", Subject: "Question", Body: "Hello", Severity: "info", AppName: "Scourli", ProjectName: "scourli", ProjectVersion: "1.0", AppURL: "https://scourli.example", Timestamp: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), SourceIP: "192.0.2.4"}
 	tests := []struct {
 		name      string
 		transport string
@@ -77,7 +77,7 @@ func TestWebhookRequestAdapters(t *testing.T) {
 		}},
 		{name: "discord", transport: "discord", url: "https://discord.example/hook", check: func(t *testing.T, _ string, body []byte, contentType string) {
 			var payload map[string]string
-			if err := json.Unmarshal(body, &payload); err != nil || payload["content"] != "Question\n\nHello" || payload["username"] != "Search" || contentType != "application/json" {
+			if err := json.Unmarshal(body, &payload); err != nil || payload["content"] != "Question\n\nHello" || payload["username"] != "Scourli" || contentType != "application/json" {
 				t.Fatalf("unexpected Discord request: %s %q %v", body, contentType, err)
 			}
 		}},
@@ -152,7 +152,7 @@ func TestWebhookDeliverySignsExactBodyAndSetsHeaders(t *testing.T) {
 		if got, want := r.Header.Get("X-Webhook-Signature"), "sha256="+hex.EncodeToString(mac.Sum(nil)); got != want {
 			t.Errorf("signature %q does not match expected body HMAC", got)
 		}
-		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || r.Header.Get("X-Webhook-Timestamp") != "1767323045" || !strings.HasPrefix(r.Header.Get("User-Agent"), "search/1.0 (+") {
+		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || r.Header.Get("X-Webhook-Timestamp") != "1767323045" || !strings.HasPrefix(r.Header.Get("User-Agent"), "scourli/1.0 (+") {
 			t.Errorf("missing webhook metadata headers: %#v", r.Header)
 		}
 		w.WriteHeader(http.StatusAccepted)
@@ -160,7 +160,7 @@ func TestWebhookDeliverySignsExactBodyAndSetsHeaders(t *testing.T) {
 	defer server.Close()
 	client := server.Client()
 	manager := NewManager(nil, client, nil)
-	event := Event{Role: "general", Name: "contact.received", Subject: "Question", Body: "Hello", ProjectName: "search", ProjectVersion: "1.0", AppURL: "https://search.example", Timestamp: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+	event := Event{Role: "general", Name: "contact.received", Subject: "Question", Body: "Hello", ProjectName: "scourli", ProjectVersion: "1.0", AppURL: "https://scourli.example", Timestamp: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
 	err := manager.deliver(context.Background(), delivery{url: server.URL, transport: "generic", secret: secret, event: event, id: "event-id"})
 	if err != nil {
 		t.Fatal(err)

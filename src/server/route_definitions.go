@@ -6,12 +6,12 @@ import (
 	"net/http/pprof"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/apiroute"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	graphqlpkg "github.com/apimgr/search/src/graphql"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/apiroute"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	graphqlpkg "github.com/apimgr/scourli/src/graphql"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func (s *Server) routeDefinitions() []apiroute.Route {

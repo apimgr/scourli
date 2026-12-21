@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // TestDdgDecodeRedirect verifies that DDG redirect URLs are decoded correctly.

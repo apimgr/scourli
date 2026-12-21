@@ -82,7 +82,7 @@
     "decline": "Refuser",
     "dismiss": "Ignorer",
     "upload": "Téléverser",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "Autre",
     "details": "Détails",
     "saved": "Enregistré",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "Impossible de charger les informations du serveur.",
       "application": "Application",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Version Go",
       "system": "Système",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "Aucun (non sécurisé)",
       "from_address": "Adresse d’expéditeur",
       "from_name": "Nom de l’expéditeur",
-      "from_name_placeholder": "Search (par défaut : nom de l’application)",
+      "from_name_placeholder": "Scourli (par défaut : nom de l’application)",
       "from_email": "E-mail d’expéditeur",
       "from_email_placeholder": "noreply@example.com (par défaut : no-reply@fqdn)",
       "save_email_settings": "Enregistrer les paramètres e-mail",
@@ -1336,7 +1336,7 @@
     "view_source_code": "Voir le code source",
     "version_info_heading": "Informations de version",
     "attribution_heading": "Attribution des données",
-    "original_content_description": "Les éléments de marque de Search appartiennent au propriétaire du projet et sont publics. Aucune licence ni aucun droit d’auteur n’est revendiqué.",
+    "original_content_description": "Les éléments de marque de Scourli appartiennent au propriétaire du projet et sont publics. Aucune licence ni aucun droit d’auteur n’est revendiqué.",
     "rules_original_content_description": "Les règles d’Internet sont un contenu original appartenant à apimgr, rédigé avec l’aide de l’IA à la demande du propriétaire et publié sous licence MIT.",
     "original_content_heading": "Contenu original",
     "version_label": "Version",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "Dépannage",
       "search": "Essayez une requête plus large ou supprimez les opérateurs ; un moteur sélectionné peut ne rien trouver. Si un moteur est temporairement indisponible, réessayez plus tard.",
-      "access": "Si la section Tor est absente, vérifiez avec search --maintenance tor status que le service fonctionne et qu’une adresse onion est publiée. Si I2P est absent, demandez à l’opérateur de vérifier le fournisseur et l’adresse publiée.",
+      "access": "Si la section Tor est absente, vérifiez avec scourli --maintenance tor status que le service fonctionne et qu’une adresse onion est publiée. Si I2P est absent, demandez à l’opérateur de vérifier le fournisseur et l’adresse publiée.",
       "alerts": "Si un lien de gestion d’alerte ne s’ouvre pas, utilisez le lien complet du message de confirmation ; le jeton peut être invalide ou l’alerte supprimée. Corrigez le champ indiqué dans l’erreur et renvoyez le formulaire."
     },
     "page_title": "Aide",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "Reconnexion au serveur…",
     "offline": "Vous êtes hors ligne. Certaines fonctionnalités peuvent être indisponibles.",
     "install": "Installer l’application",
-    "install_title": "Ajouter Search à l’écran d’accueil",
+    "install_title": "Ajouter Scourli à l’écran d’accueil",
     "ios_share": "Touchez le bouton Partager dans Safari.",
     "ios_add_to_home": "Choisissez « Sur l’écran d’accueil ».",
     "ios_add": "Touchez « Ajouter » en haut à droite.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "Aide de connexion MCP",
-    "subtitle": "Connecter un assistant à Search",
+    "subtitle": "Connecter un assistant à Scourli",
     "contents_label": "Sommaire de l’aide MCP",
     "contents_title": "Sur cette page",
     "overview_title": "Présentation",
@@ -2623,7 +2623,7 @@
     "description_column": "Description",
     "limits_title": "Fonctionnement et limites",
     "troubleshooting_title": "Dépannage",
-    "project_title": "Outils Search",
+    "project_title": "Outils Scourli",
     "overview_body": "{app_name} rend les opérations publiques de l’API accessibles aux assistants via Streamable HTTP distant.",
     "endpoint_intro": "Utilisez cette URL pour les requêtes MCP.",
     "copy_endpoint": "Copier l’URL du point de terminaison",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "Le point de terminaison accepte uniquement POST.",
     "error_405_fix": "Envoyez une requête JSON-RPC avec POST.",
     "description": "Connectez des outils et des clients au point de terminaison MCP.",
-    "project_empty": "Les conseils spécifiques aux outils Search ne sont pas configurés."
+    "project_empty": "Les conseils spécifiques aux outils Scourli ne sont pas configurés."
   },
   "dpo": {
     "title": "Délégué à la protection des données"
@@ -2885,7 +2885,7 @@
       "scheduler_tasks_843cdef0ec8b": "Tâches du planificateur",
       "scheduler_unavailable_1a5883e67454": "Planificateur indisponible",
       "search_49c266baaaa7": "Rechercher",
-      "search_api_aa054f98c3d9": "API de recherche",
+      "scourli_api_e3c86ad9faa7": "API de recherche",
       "search_api_server_fad8bea9d238": "Serveur de l’API Search",
       "search_category_general_images_videos_news_files_2cc399044abe": "Catégorie de recherche (général, images, vidéos, actualités, fichiers)",
       "search_query_9eef05233ecf": "Requête de recherche",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "API GraphQL de Search",
+      "title": "API GraphQL de Scourli",
       "heading": "Explorateur d’API GraphiQL",
       "endpoint_label": "Point de terminaison de l’API JSON",
       "query_label": "Requête",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "résultats par page",
       "schedule_5a40b6fdb0ca": "CALENDRIER",
       "score_a60ffbb10dc4": "SCORE",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli est une interface de ligne de commande permettant d'interagir avec le serveur API de recherche.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli est une interface de ligne de commande permettant d'interagir avec le serveur API de recherche.",
       "search_the_index_b43869b3e850": "Rechercher dans l'index",
       "server_address_8091b104291c": "adresse du serveur",
       "shell_integration_commands_047e8b3b096c": "Commandes d'intégration Shell",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "CLI Search",
+      "title": "CLI Scourli",
       "menu_title": "Commandes du serveur",
       "choose_command": "Choisissez une commande du serveur.",
       "command_description": "Exécute la commande {command} sur le serveur configuré.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "Laissez vide pour un accès anonyme",
       "setup.connect_button": "Tester la connexion et enregistrer",
       "setup.connect_accessibility": "Valider le serveur et enregistrer la configuration",
-      "setup.window_title": "Configuration de Search CLI",
+      "setup.window_title": "Configuration de Scourli CLI",
       "setup.save_option": "Enregistrer la configuration",
       "setup.default_option": "Définir comme serveur par défaut",
       "setup.autostart_option": "Lancer à la connexion",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Adresse onion : inconnue",
       "applied_vanity": "Adresse vanity appliquée : {address}\n",
       "bootstrap": "Initialisation : {percent}%\n",
-      "check_progress": "Utilisez `search --maintenance tor status` pour suivre la progression.",
+      "check_progress": "Utilisez `scourli --maintenance tor status` pour suivre la progression.",
       "circuit_established": "Circuit établi : {state}\n",
       "config_invalid": "La configuration Tor est invalide :",
       "config_missing": "Fichier de configuration Tor : introuvable",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                Redémarrer Tor et afficher son état",
       "help_status": "  status                 Afficher l’état du service caché Tor",
       "help_subcommands": "Sous-commandes :",
-      "help_usage": "Utilisation : search --maintenance tor <subcommand>",
+      "help_usage": "Utilisation : scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Valider la configuration Tor",
       "help_vanity_apply": "  vanity apply [address] Appliquer une adresse vanity générée",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Générer une adresse vanity",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Fichier de configuration Tor manquant : {path}",
       "unknown_option": "Option inconnue : {option}",
       "unknown_subcommand": "Sous-commande Tor inconnue : {command}",
-      "usage_import_keys": "Utilisation : search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "Utilisation : search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "Utilisation : search --maintenance tor vanity stop",
+      "usage_import_keys": "Utilisation : scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "Utilisation : scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "Utilisation : scourli --maintenance tor vanity stop",
       "vanity_candidates": "Adresses vanity candidates :",
       "vanity_not_running": "La génération vanity n’est pas en cours.",
       "vanity_started": "Génération d’adresse vanity démarrée.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "Échec de la création du compte de service système"
     },
     "help": {
-      "full": "{binary} - Moteur de métarecherche respectueux de la confidentialité\n\nUtilisation :\n  {binary} [options] Démarrez le serveur avec des indicateurs facultatifs\n  {binary} [commande] Exécuter une commande\n\nIndicateurs d'exécution :\n  --mode <mode> Définir le mode d'application (production|développement|débogage)\n  --data <dir> Définir le répertoire de données\n  --config <dir> Définir le répertoire de configuration\n  --cache <dir> Définir le répertoire de cache\n  --log <dir> Définir le répertoire des journaux\n  --backup <dir> Définir le répertoire de sauvegarde\n  --pid <file> Définir le chemin du fichier PID\n  --address <addr> Définir l'adresse d'écoute\n  --port <port[,https]> Définir le(s) port(s) d'écoute\n  --baseurl <path> Définir le préfixe de chemin URL pour le proxy inverse (par défaut : /)\n  --color <mode> Définir le mode de sortie couleur (auto|on|off)\n  --lang <code> Définir la langue de sortie (par défaut : auto, à partir de LANG env)\n  --daemon Démoniser (détacher du terminal, Unix uniquement)\n  --debug Activer le mode débogage (journalisation détaillée, points de terminaison de débogage)\n\nInformations :\n  --help, -h Afficher ce message d'aide\n  --version, -v Afficher les informations sur la version\n  --status Afficher l'état et la santé du serveur\n\nIntégration du shell :\n  Complétions --shell [SHELL] Script de complétion du shell d'impression\n  --shell init [SHELL] Imprimer la commande d'initialisation du shell pour l'évaluation\n  --shell --help Afficher l'aide du shell\n\nGestion des services :\n  --service <action> Gestion des services (nécessite des privilèges) :\n    --install Installer, activer et démarrer le service système\n    --uninstall Arrêter, désactiver et supprimer le service système\n    démarrer Démarrer le service\n    stop Arrêter le service\n    redémarrer Redémarrer le service\n    reload Recharger la configuration (SIGHUP)\n    --disable Arrêter et désactiver le démarrage automatique du service\n    --help Afficher les commandes de service et l'état actuel\n\nEntretien :--maintenance <action> Commandes de maintenance :\n    sauvegarde [fichier] Créer une archive de sauvegarde\n    test de sauvegarde [fichier] Vérifier une sauvegarde sans la restaurer\n                           Configurez server.backup.encryption_password dans secrets.yml pour le chiffrement\n    restaurer <file> Restaurer à partir d'une sauvegarde\n                           Entrez le mot de passe lorsque vous y êtes invité s'il est crypté\n    mettre à jour l'alias pour --update oui\n    mode Basculer en mode maintenance\n    configuration Réinitialiser la configuration aux valeurs par défaut\n    pgp <action> PGP gestion des paires de clés (générer/exporter/importer)\n    rotation du secret <name> Rotation d'un secret d'installation ou de chiffrement\n    liste de jetons|révoquer <prefix> Gérer les jetons API\n    exportation de données --owner <prefix> [--output FILE]\n                             Exporter les données d'un propriétaire (FILE peut être - pour la sortie standard)\n    suppression de données --owner <prefix> [--yes]\n                             Supprimer un propriétaire et ses ressources\n    rapport de conformité Imprimer un résumé de conformité\n    test de courrier électronique [--to ADDRESS] [--dry-run]\n                           Envoyer ou prévisualiser des modèles d'e-mails\n    liste des planificateurs | afficher | exécuter | activer | désactiver | historique\n                           Inspecter et contrôler les tâches planifiées\n    --help Afficher les commandes de maintenance\n\nMises à jour :\n  --update [sous-commande] Gestion des mises à jour :\n    check Rechercher les mises à jour disponibles\n    oui Téléchargez et installez la mise à jour (par défaut)\n    branch <name> Définir la branche de mise à jour (stable|bêta|devel ; alias : quotidien, continu, dev, développement)\n\nService caché Tor :\n  --maintenance to <subcommand> Tor gestion des services cachés (parle à un\n                           serveur sur son point de terminaison de contrôle de bouclage) :\n    état Afficher l'état du service caché Tor\n    valider Valider la configuration de Tor\n    restart Redémarrer le processus Tor\n    regenerate Régénérer l'adresse .onion\n    démarrage personnalisé <prefix> Démarrer la recherche d'adresse personnalisée\n    vanity apply Appliquer l'adresse personnalisée trouvéeimport-keys <path> Importer un fichier de clé Tor existant\n\nVariables d'environnement :\n  DOMAIN Remplacement du nom d'hôte public\n  MODE Mode application (production|développement|débogage)\n  Pilote de base de données DATABASE_DRIVER\n  DATABASE_URL Chaîne de connexion à la base de données\n  Connexion au serveur SMTP_HOST, SMTP_PORT SMTP\n  SMTP_USERNAME, SMTP_PASSWORD\n                           Authentification SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identité et transport de l'expéditeur\n  I2P_ENABLED Activer ou désactiver le site eep I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Répertoires de configuration, de données et de journaux\n  DATABASE_DIR, BACKUP_DIR Répertoires de base de données et de sauvegarde\n  PORT, LISTEN Port du serveur et adresse d'écoute, vérifiés à chaque démarrage\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titre et description de la première diffusion\n  DEBUG Activer les fonctionnalités de débogage\n  NO_COLOR, TERM Comportement des terminaux standard\n\nExemples :\n  {binary} Démarrer le serveur avec les valeurs par défaut\n  {binary} --port 8080 Démarrage sur le port 8080\n  Développement {binary} --mode Démarrage en mode développement\n  {binary} --config /etc/search --data /var/lib/search Répertoires personnalisés\n  {binary} --service --install Installer en tant que service système\n  {binary} --service recharger Recharger la configuration\n  {binary} --update vérifier Rechercher les mises à jour\n\nPour plus d'informations : https://github.com/apimgr/search"
+      "full": "{binary} - Moteur de métarecherche respectueux de la confidentialité\n\nUtilisation :\n  {binary} [options] Démarrez le serveur avec des indicateurs facultatifs\n  {binary} [commande] Exécuter une commande\n\nIndicateurs d'exécution :\n  --mode <mode> Définir le mode d'application (production|développement|débogage)\n  --data <dir> Définir le répertoire de données\n  --config <dir> Définir le répertoire de configuration\n  --cache <dir> Définir le répertoire de cache\n  --log <dir> Définir le répertoire des journaux\n  --backup <dir> Définir le répertoire de sauvegarde\n  --pid <file> Définir le chemin du fichier PID\n  --address <addr> Définir l'adresse d'écoute\n  --port <port[,https]> Définir le(s) port(s) d'écoute\n  --baseurl <path> Définir le préfixe de chemin URL pour le proxy inverse (par défaut : /)\n  --color <mode> Définir le mode de sortie couleur (auto|on|off)\n  --lang <code> Définir la langue de sortie (par défaut : auto, à partir de LANG env)\n  --daemon Démoniser (détacher du terminal, Unix uniquement)\n  --debug Activer le mode débogage (journalisation détaillée, points de terminaison de débogage)\n\nInformations :\n  --help, -h Afficher ce message d'aide\n  --version, -v Afficher les informations sur la version\n  --status Afficher l'état et la santé du serveur\n\nIntégration du shell :\n  Complétions --shell [SHELL] Script de complétion du shell d'impression\n  --shell init [SHELL] Imprimer la commande d'initialisation du shell pour l'évaluation\n  --shell --help Afficher l'aide du shell\n\nGestion des services :\n  --service <action> Gestion des services (nécessite des privilèges) :\n    --install Installer, activer et démarrer le service système\n    --uninstall Arrêter, désactiver et supprimer le service système\n    démarrer Démarrer le service\n    stop Arrêter le service\n    redémarrer Redémarrer le service\n    reload Recharger la configuration (SIGHUP)\n    --disable Arrêter et désactiver le démarrage automatique du service\n    --help Afficher les commandes de service et l'état actuel\n\nEntretien :--maintenance <action> Commandes de maintenance :\n    sauvegarde [fichier] Créer une archive de sauvegarde\n    test de sauvegarde [fichier] Vérifier une sauvegarde sans la restaurer\n                           Configurez server.backup.encryption_password dans secrets.yml pour le chiffrement\n    restaurer <file> Restaurer à partir d'une sauvegarde\n                           Entrez le mot de passe lorsque vous y êtes invité s'il est crypté\n    mettre à jour l'alias pour --update oui\n    mode Basculer en mode maintenance\n    configuration Réinitialiser la configuration aux valeurs par défaut\n    pgp <action> PGP gestion des paires de clés (générer/exporter/importer)\n    rotation du secret <name> Rotation d'un secret d'installation ou de chiffrement\n    liste de jetons|révoquer <prefix> Gérer les jetons API\n    exportation de données --owner <prefix> [--output FILE]\n                             Exporter les données d'un propriétaire (FILE peut être - pour la sortie standard)\n    suppression de données --owner <prefix> [--yes]\n                             Supprimer un propriétaire et ses ressources\n    rapport de conformité Imprimer un résumé de conformité\n    test de courrier électronique [--to ADDRESS] [--dry-run]\n                           Envoyer ou prévisualiser des modèles d'e-mails\n    liste des planificateurs | afficher | exécuter | activer | désactiver | historique\n                           Inspecter et contrôler les tâches planifiées\n    --help Afficher les commandes de maintenance\n\nMises à jour :\n  --update [sous-commande] Gestion des mises à jour :\n    check Rechercher les mises à jour disponibles\n    oui Téléchargez et installez la mise à jour (par défaut)\n    branch <name> Définir la branche de mise à jour (stable|bêta|devel ; alias : quotidien, continu, dev, développement)\n\nService caché Tor :\n  --maintenance to <subcommand> Tor gestion des services cachés (parle à un\n                           serveur sur son point de terminaison de contrôle de bouclage) :\n    état Afficher l'état du service caché Tor\n    valider Valider la configuration de Tor\n    restart Redémarrer le processus Tor\n    regenerate Régénérer l'adresse .onion\n    démarrage personnalisé <prefix> Démarrer la recherche d'adresse personnalisée\n    vanity apply Appliquer l'adresse personnalisée trouvéeimport-keys <path> Importer un fichier de clé Tor existant\n\nVariables d'environnement :\n  DOMAIN Remplacement du nom d'hôte public\n  MODE Mode application (production|développement|débogage)\n  Pilote de base de données DATABASE_DRIVER\n  DATABASE_URL Chaîne de connexion à la base de données\n  Connexion au serveur SMTP_HOST, SMTP_PORT SMTP\n  SMTP_USERNAME, SMTP_PASSWORD\n                           Authentification SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identité et transport de l'expéditeur\n  I2P_ENABLED Activer ou désactiver le site eep I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Répertoires de configuration, de données et de journaux\n  DATABASE_DIR, BACKUP_DIR Répertoires de base de données et de sauvegarde\n  PORT, LISTEN Port du serveur et adresse d'écoute, vérifiés à chaque démarrage\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titre et description de la première diffusion\n  DEBUG Activer les fonctionnalités de débogage\n  NO_COLOR, TERM Comportement des terminaux standard\n\nExemples :\n  {binary} Démarrer le serveur avec les valeurs par défaut\n  {binary} --port 8080 Démarrage sur le port 8080\n  Développement {binary} --mode Démarrage en mode développement\n  {binary} --config /etc/scourli --data /var/lib/scourli Répertoires personnalisés\n  {binary} --service --install Installer en tant que service système\n  {binary} --service recharger Recharger la configuration\n  {binary} --update vérifier Rechercher les mises à jour\n\nPour plus d'informations : https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 )
 
 // WHOISHandler handles domain WHOIS lookups

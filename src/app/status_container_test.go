@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestShowStatusContainerUsesHealthWithoutPID(t *testing.T) {
@@ -85,7 +85,7 @@ func TestShowStatusContainerUsesHealthWithoutPID(t *testing.T) {
 			statusContainerDetector = func() bool { return test.containerMode }
 			t.Cleanup(func() { statusContainerDetector = originalContainerDetector })
 			withExitFunc(t)
-			withArgs(t, []string{"search", "--status"})
+			withArgs(t, []string{"scourli", "--status"})
 			exitCode := -1
 			originalExit := exitFunc
 			exitFunc = func(code int) { exitCode = code }

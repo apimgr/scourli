@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func TestMaintenanceStatePersistsAndClaimsOnce(t *testing.T) {

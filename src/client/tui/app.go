@@ -11,10 +11,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/surface"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/terminal"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/surface"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/terminal"
 )
 
 // styles are derived from CurrentTUITheme (see theme.go) rather than

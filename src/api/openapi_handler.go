@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 // ServeOpenAPISpec serves the generated OpenAPI JSON specification.

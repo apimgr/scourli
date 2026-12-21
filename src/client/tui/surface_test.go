@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 func TestCommandMenuAndScreensRenderEveryCommand(t *testing.T) {

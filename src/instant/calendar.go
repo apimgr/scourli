@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	localizedformat "github.com/apimgr/search/src/common/format"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
 )
 
 // CalendarHandler handles date calculations and queries

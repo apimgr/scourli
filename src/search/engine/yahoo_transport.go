@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 	utls "github.com/refraction-networking/utls"
 	"golang.org/x/net/http2"
 )

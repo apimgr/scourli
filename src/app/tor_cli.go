@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // torCLIClient is a short-timeout HTTP client used only to reach the
@@ -88,7 +88,7 @@ func requireRunningServer() {
 	}
 }
 
-// runTor dispatches `search --maintenance tor <subcommand>` per AI.md PART 31.
+// runTor dispatches `scourli --maintenance tor <subcommand>` per AI.md PART 31.
 func runTor(args []string) {
 	yes := false
 	filtered := make([]string, 0, len(args))
@@ -214,7 +214,7 @@ func printTorHelpTo(w io.Writer) {
 	}
 }
 
-// runTorStatus handles `search --maintenance tor status`, falling back to on-disk state
+// runTorStatus handles `scourli --maintenance tor status`, falling back to on-disk state
 // when no server is running (AI.md PART 31: status/validate MAY fall back
 // since they are read-only).
 func runTorStatus() {
@@ -242,7 +242,7 @@ func runTorStatus() {
 	}
 }
 
-// runTorValidate handles `search --maintenance tor validate`, with the same offline
+// runTorValidate handles `scourli --maintenance tor validate`, with the same offline
 // fallback as status.
 func runTorValidate() {
 	out, status, err := torInternalRequest(http.MethodPost, "/server/tor/validate", nil)

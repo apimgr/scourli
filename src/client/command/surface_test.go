@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/client/gui"
-	"github.com/apimgr/search/src/client/surface"
-	"github.com/apimgr/search/src/client/tui"
+	"github.com/apimgr/scourli/src/client/gui"
+	"github.com/apimgr/scourli/src/client/surface"
+	"github.com/apimgr/scourli/src/client/tui"
 )
 
 func TestEveryServerCommandHasGUIAndTUIViewInCLIHelpOrder(t *testing.T) {

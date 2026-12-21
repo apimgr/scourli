@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestServiceManagerHasRunit(t *testing.T) {
@@ -49,10 +49,10 @@ func TestLinuxStartCommandUsesDetectedManager(t *testing.T) {
 		path   string
 		want   string
 	}{
-		{name: "systemd", system: initSystemd, want: "'systemctl' 'start' 'search'"},
-		{name: "openrc", system: initOpenRC, want: "'rc-service' 'search' 'start'"},
-		{name: "runit", system: initRunit, want: "'sv' 'start' 'search'"},
-		{name: "s6", system: initS6, path: "/etc/s6/search service", want: "'s6-svc' '-u' '/etc/s6/search service'"},
+		{name: "systemd", system: initSystemd, want: "'systemctl' 'start' 'scourli'"},
+		{name: "openrc", system: initOpenRC, want: "'rc-service' 'scourli' 'start'"},
+		{name: "runit", system: initRunit, want: "'sv' 'start' 'scourli'"},
+		{name: "s6", system: initS6, path: "/etc/s6/scourli service", want: "'s6-svc' '-u' '/etc/s6/scourli service'"},
 		{name: "sysvinit", system: initSysVinit, want: "'" + sysVInitScriptPath + "' 'start'"},
 	}
 	for _, test := range tests {
@@ -87,18 +87,18 @@ func TestIsSysVinitEligibleUsesRunningInit(t *testing.T) {
 }
 
 func TestServiceNameInListingMatchesWholeField(t *testing.T) {
-	listing := "boot | default\nsearch | default\nsearch-worker | default\n"
-	if !serviceNameInListing(listing, "search") {
+	listing := "boot | default\nscourli | default\nscourli-worker | default\n"
+	if !serviceNameInListing(listing, "scourli") {
 		t.Fatal("expected exact service name to be found")
 	}
-	if serviceNameInListing(listing, "search-extra") {
+	if serviceNameInListing(listing, "scourli-extra") {
 		t.Fatal("service name must not match a longer service identifier")
 	}
 }
 
 func TestSystemdUserUnitFile(t *testing.T) {
-	want := filepath.Join("/home/operator", ".config", "systemd", "user", "search.service")
-	if got := systemdUserUnitFile("/home/operator", "search"); got != want {
+	want := filepath.Join("/home/operator", ".config", "systemd", "user", "scourli.service")
+	if got := systemdUserUnitFile("/home/operator", "scourli"); got != want {
 		t.Fatalf("systemdUserUnitFile() = %q, want %q", got, want)
 	}
 }
@@ -110,8 +110,8 @@ func TestServiceManagerGetRunitServiceDir(t *testing.T) {
 	dir := sm.getRunitServiceDir()
 	// Should be one of the expected paths
 	validPaths := map[string]bool{
-		"/etc/sv/search":       true,
-		"/etc/runit/sv/search": true,
+		"/etc/sv/scourli":       true,
+		"/etc/runit/sv/scourli": true,
 	}
 
 	if !validPaths[dir] {
@@ -161,12 +161,12 @@ func TestSystemdTemplate(t *testing.T) {
 	if systemdTemplate == "" {
 		t.Fatal("systemdTemplate is empty")
 	}
-	unit, err := systemdUnitContents("/opt/search/bin/search", []string{
-		"/etc/apimgr/search",
-		"/var/lib/apimgr/search",
-		"/var/lib/search/database-custom",
-		"/mnt/Backups/apimgr/search-custom",
-		"/var/lib/search/data with spaces",
+	unit, err := systemdUnitContents("/opt/scourli/bin/scourli", []string{
+		"/etc/apimgr/scourli",
+		"/var/lib/apimgr/scourli",
+		"/var/lib/scourli/database-custom",
+		"/mnt/Backups/apimgr/scourli-custom",
+		"/var/lib/scourli/data with spaces",
 	})
 	if err != nil {
 		t.Fatalf("systemdUnitContents() error = %v", err)
@@ -176,17 +176,17 @@ func TestSystemdTemplate(t *testing.T) {
 		"[Unit]",
 		"[Service]",
 		"[Install]",
-		`ExecStart="/opt/search/bin/search"`,
+		`ExecStart="/opt/scourli/bin/scourli"`,
 		"Restart=on-failure",
 		"ProtectSystem=true",
 		"ProtectHome=yes",
 		"PrivateTmp=yes",
-		"ReadWritePaths=-/etc/apimgr/search",
-		"ReadWritePaths=-/var/lib/search/database-custom",
-		"ReadWritePaths=-/mnt/Backups/apimgr/search-custom",
-		"ReadWritePaths=-/opt/search/bin",
-		`ReadWritePaths=-/var/lib/search/data\x20with\x20spaces`,
-		`ExecStartPre=+/usr/bin/install -d -m 0755 "/etc/apimgr/search" "/var/lib/apimgr/search" "/var/lib/search/database-custom" "/mnt/Backups/apimgr/search-custom" "/var/lib/search/data with spaces" "/opt/search/bin"`,
+		"ReadWritePaths=-/etc/apimgr/scourli",
+		"ReadWritePaths=-/var/lib/scourli/database-custom",
+		"ReadWritePaths=-/mnt/Backups/apimgr/scourli-custom",
+		"ReadWritePaths=-/opt/scourli/bin",
+		`ReadWritePaths=-/var/lib/scourli/data\x20with\x20spaces`,
+		`ExecStartPre=+/usr/bin/install -d -m 0755 "/etc/apimgr/scourli" "/var/lib/apimgr/scourli" "/var/lib/scourli/database-custom" "/mnt/Backups/apimgr/scourli-custom" "/var/lib/scourli/data with spaces" "/opt/scourli/bin"`,
 	}
 
 	for _, req := range required {
@@ -200,11 +200,11 @@ func TestSystemdTemplate(t *testing.T) {
 }
 
 func TestSystemdWritableDirectoriesOmitRootWhenPIDFileDisabled(t *testing.T) {
-	directories := normalizedSystemdWritableDirectories([]string{"/etc/apimgr/search"}, "")
-	if len(directories) != 1 || directories[0] != "/etc/apimgr/search" {
-		t.Fatalf("writable directories with PID disabled = %v, want only /etc/apimgr/search", directories)
+	directories := normalizedSystemdWritableDirectories([]string{"/etc/apimgr/scourli"}, "")
+	if len(directories) != 1 || directories[0] != "/etc/apimgr/scourli" {
+		t.Fatalf("writable directories with PID disabled = %v, want only /etc/apimgr/scourli", directories)
 	}
-	directories = normalizedSystemdWritableDirectories([]string{"/etc/apimgr/search"}, "/run/apimgr/search.pid")
+	directories = normalizedSystemdWritableDirectories([]string{"/etc/apimgr/scourli"}, "/run/apimgr/scourli.pid")
 	if len(directories) != 2 || directories[1] != "/run/apimgr" {
 		t.Fatalf("writable directories with PID enabled = %v, want PID directory included", directories)
 	}
@@ -212,11 +212,11 @@ func TestSystemdWritableDirectoriesOmitRootWhenPIDFileDisabled(t *testing.T) {
 
 func TestSystemdUserArgs(t *testing.T) {
 	for action, want := range map[string][]string{
-		"start":   {"--user", "start", "search"},
-		"stop":    {"--user", "stop", "search"},
-		"restart": {"--user", "restart", "search"},
-		"enable":  {"--user", "enable", "search"},
-		"disable": {"--user", "disable", "search"},
+		"start":   {"--user", "start", "scourli"},
+		"stop":    {"--user", "stop", "scourli"},
+		"restart": {"--user", "restart", "scourli"},
+		"enable":  {"--user", "enable", "scourli"},
+		"disable": {"--user", "disable", "scourli"},
 	} {
 		got := systemdUserArgs(action)
 		if strings.Join(got, " ") != strings.Join(want, " ") {
@@ -250,7 +250,7 @@ func TestSysVInitTemplateUsesSupervisorPIDAndPrivilegeDrop(t *testing.T) {
 		}
 	}
 	for _, forbidden := range []string{
-		"PIDFILE=/var/run/apimgr/search/search.pid",
+		"PIDFILE=/var/run/apimgr/scourli/scourli.pid",
 		"--chuid",
 		"$(dirname $PIDFILE)",
 	} {
@@ -382,7 +382,7 @@ func TestInstallSystemdUserServiceWritesUnitFile(t *testing.T) {
 	_ = sm.installSystemdUserService()
 
 	unitDir := filepath.Join(homeDir, ".config", "systemd", "user")
-	unitPath := filepath.Join(unitDir, "search.service")
+	unitPath := filepath.Join(unitDir, "scourli.service")
 
 	if _, err := os.Stat(unitDir); os.IsNotExist(err) {
 		t.Errorf("unit directory %q was not created by InstallUserService", unitDir)
@@ -449,7 +449,7 @@ func TestInstallSystemdUserServiceWritesTemplate(t *testing.T) {
 	// installSystemdUserService errors at systemctl but still writes the file
 	_ = sm.installSystemdUserService()
 
-	unitPath := filepath.Join(homeDir, ".config", "systemd", "user", "search.service")
+	unitPath := filepath.Join(homeDir, ".config", "systemd", "user", "scourli.service")
 	content, err := os.ReadFile(unitPath)
 	if err != nil {
 		t.Fatalf("unit file not written: %v", err)
@@ -471,8 +471,8 @@ func TestParseRunitStatus(t *testing.T) {
 		input string
 		want  string
 	}{
-		{"run prefix", "run: search (pid 1234) 5s", "active"},
-		{"down prefix", "down: search 2s, normally up", "inactive"},
+		{"run prefix", "run: scourli (pid 1234) 5s", "active"},
+		{"down prefix", "down: scourli 2s, normally up", "inactive"},
 		{"unknown output", "warning: unable to open supervise/ok", "unknown"},
 	}
 	for _, tt := range tests {
@@ -746,7 +746,7 @@ func TestEnableRunitBranch(t *testing.T) {
 	_ = err
 
 	// Cleanup any stale symlink
-	os.Remove("/var/service/search")
+	os.Remove("/var/service/scourli")
 }
 
 // TestDisableRunitBranch covers the hasRunit() == true branch of Disable().
@@ -782,7 +782,7 @@ func TestDisableRunitBranch(t *testing.T) {
 		t.Fatal("runit host indicators were not detected")
 	}
 
-	// Disable removes /var/service/search symlink — it may not exist, os.Remove returns error
+	// Disable removes /var/service/scourli symlink — it may not exist, os.Remove returns error
 	err := sm.Disable()
 	_ = err
 }
@@ -825,7 +825,7 @@ func TestGetRunitServiceDirEtcSv(t *testing.T) {
 	sm := NewServiceManager(cfg)
 
 	dir := sm.getRunitServiceDir()
-	if dir != "/etc/sv/search" {
-		t.Errorf("getRunitServiceDir() = %q, want /etc/sv/search", dir)
+	if dir != "/etc/sv/scourli" {
+		t.Errorf("getRunitServiceDir() = %q, want /etc/sv/scourli", dir)
 	}
 }

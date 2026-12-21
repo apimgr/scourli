@@ -1,6 +1,6 @@
 # Integrations
 
-Search supports several machine-readable integration protocols for CLI tools,
+Scourli supports several machine-readable integration protocols for CLI tools,
 browser plugins, automation, and monitoring agents.
 
 ## Autodiscovery
@@ -46,7 +46,7 @@ updates and enforce `cli_min_version`.
 
 ## Search Bar Widget
 
-Add a native HTML form to another site to send searches to a Search instance.
+Add a native HTML form to another site to send searches to a Scourli instance.
 Replace `https://YOUR_SERVER` with the instance's public base URL. Change the input ID if the
 page already uses `search-query`:
 
@@ -64,9 +64,9 @@ iframes. The instance's normal search privacy and result preferences apply.
 
 ## OpenSearch
 
-Search ships a standard OpenSearch description file at `/opensearch.xml`.
+Scourli ships a standard OpenSearch description file at `/opensearch.xml`.
 Modern browsers (Chrome, Firefox, Edge, Safari) can import this file so users
-can set Search as a browser search engine directly from the address bar.
+can set Scourli as a browser search engine directly from the address bar.
 
 ```xml
 <!-- The browser discovers the description via this <link> tag in the HTML head -->
@@ -147,7 +147,7 @@ token.
 
 ## Prometheus Metrics
 
-Search exposes Prometheus and Grafana dashboard services under
+Scourli exposes Prometheus and Grafana dashboard services under
 `/server/metrics`, `/api/v1/server/metrics`, `/api/metrics`, and (by default)
 `/metrics`. Metrics are enabled by default, but each service requires its own
 bearer token. Configure `metrics.prometheus.token` for Prometheus,
@@ -187,7 +187,7 @@ metrics settings.
 
 ## GraphQL
 
-Search exposes a read-only GraphQL API. The interactive GraphiQL explorer is
+Scourli exposes a read-only GraphQL API. The interactive GraphiQL explorer is
 served at `GET /server/docs/graphql`. Both `/api/v1/server/graphql` and the
 direct `/api/graphql` alias accept queries over GET or POST. GET uses `query`
 and optional JSON `variables` and `operationName` URL parameters. POST accepts
@@ -206,7 +206,7 @@ curl -q -LSsf -X POST https://YOUR_SERVER/api/v1/server/graphql \
 
 ## Model Context Protocol (MCP)
 
-Search exposes an MCP Streamable HTTP endpoint backed by the REST API. It uses
+Scourli exposes an MCP Streamable HTTP endpoint backed by the REST API. It uses
 JSON-RPC over `POST`; there is no stdio mode or separate MCP service. The
 canonical endpoint is `/api/v1/server/mcp`, with direct aliases at `/api/mcp`
 and `/mcp`. MCP is always enabled; there is no configuration, environment, or
@@ -251,17 +251,17 @@ response-generation time for the required feed-level `updated` element; empty
 RSS feeds omit `lastBuildDate`. Both feeds are always served;
 `seo.feed.max_items` controls their entry limit.
 
-Search does not enable WebFinger, OpenID Provider Metadata, Android App Links,
+Scourli does not enable WebFinger, OpenID Provider Metadata, Android App Links,
 or Apple app-site-association endpoints. Unknown `/.well-known/*` paths return
 `404`. See [Security](security.md) for the security-reporting endpoints and
 configuration.
 
 ## Security.txt / Well-Known
 
-Search serves a `/.well-known/security.txt` file for responsible disclosure.
+Scourli serves a `/.well-known/security.txt` file for responsible disclosure.
 Operators configure the contact and PGP publication settings under
 `web.security` in `server.yml` or any `server.d/` drop-in. Manage the keypair with
 `scourli --maintenance pgp`; see [Security](security.md) for details. On Tor,
 the file contains the onion contact form and optional `tor.contact_email` only;
-if both are unavailable, Search returns `404` instead of publishing clearnet
+if both are unavailable, Scourli returns `404` instead of publishing clearnet
 contacts.

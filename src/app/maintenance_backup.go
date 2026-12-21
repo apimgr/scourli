@@ -16,10 +16,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/security"
 )
 
 func maintenanceBackupConfig(load func() (*config.ServerConfig, error)) (*config.ServerConfig, error) {

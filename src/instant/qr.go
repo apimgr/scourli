@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/qr"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/qr"
 	qrcode "github.com/skip2/go-qrcode"
 )
 

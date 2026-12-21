@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // GetServiceUser returns the canonical service account name.

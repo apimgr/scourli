@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	commonformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	commonformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 // StopwatchHandler handles timer and stopwatch queries

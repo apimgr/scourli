@@ -7,7 +7,7 @@ import (
 )
 
 func TestRestoreStartCommandLineIncludesDetectedCommand(t *testing.T) {
-	const command = "systemctl start search"
+	const command = "systemctl start scourli"
 	got := restoreStartCommandLine(command, nil)
 	if !strings.Contains(got, command) {
 		t.Fatalf("restoreStartCommandLine() = %q, want detected command %q", got, command)

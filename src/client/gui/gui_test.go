@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	searchapi "github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/surface"
+	searchapi "github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/surface"
 	"github.com/gogpu/ui/primitives"
 )
 

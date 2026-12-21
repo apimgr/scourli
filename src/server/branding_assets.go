@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"image"
 	_ "image/jpeg"
 	"image/png"
@@ -29,9 +29,9 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -674,7 +674,7 @@ func fetchBrandingImage(ctx context.Context, target *url.URL) ([]byte, string, e
 	if err != nil {
 		return nil, "", fmt.Errorf("create branding image request: %w", err)
 	}
-	request.Header.Set("User-Agent", "Search/branding-image")
+	request.Header.Set("User-Agent", "Scourli/branding-image")
 	request.Header.Set("Accept", "image/png, image/jpeg, image/webp, image/x-icon")
 	response, err := client.Do(request)
 	if err != nil {

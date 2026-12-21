@@ -3,7 +3,7 @@ package geoip
 import (
 	"errors"
 	"fmt"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"io"
 	"log/slog"
 	"net"

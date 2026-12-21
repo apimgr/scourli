@@ -8,6 +8,7 @@ func TestErrorCodes(t *testing.T) {
 		want string
 	}{
 		{ErrCodeBadRequest, "BAD_REQUEST"},
+		{ErrCodeRequestTimeout, "REQUEST_TIMEOUT"},
 		{ErrCodeContentTooLarge, "CONTENT_TOO_LARGE"},
 		{ErrCodeValidation, "VALIDATION_FAILED"},
 		{ErrCodeUnauthorized, "UNAUTHORIZED"},
@@ -41,6 +42,7 @@ func TestHTTPStatusCode(t *testing.T) {
 		status int
 	}{
 		{ErrCodeBadRequest, 400},
+		{ErrCodeRequestTimeout, 408},
 		{ErrCodeContentTooLarge, 413},
 		{ErrCodeValidation, 400},
 		{ErrCodeUnauthorized, 401},
@@ -79,6 +81,7 @@ func TestErrorCodeFromHTTP(t *testing.T) {
 		code   string
 	}{
 		{400, ErrCodeBadRequest},
+		{408, ErrCodeRequestTimeout},
 		{413, ErrCodeContentTooLarge},
 		{401, ErrCodeUnauthorized},
 		{403, ErrCodeForbidden},
@@ -115,6 +118,7 @@ func TestErrorCodeToHTTPMap(t *testing.T) {
 	// Verify all error codes have mappings
 	codes := []string{
 		ErrCodeBadRequest,
+		ErrCodeRequestTimeout,
 		ErrCodeContentTooLarge,
 		ErrCodeValidation,
 		ErrCodeUnauthorized,

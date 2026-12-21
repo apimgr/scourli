@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/model"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -185,7 +185,7 @@ func TestNoJSSearchFormsRenderInstantAnswerCompletions(t *testing.T) {
 		Lang:                     "en",
 		CSRFToken:                csrfToken,
 		InstantAnswerCompletions: completions,
-		Homepage:                 api.HomepageResponse{Title: "Search", Description: "Search"},
+		Homepage:                 api.HomepageResponse{Title: "Scourli", Description: "Search"},
 	})
 	searchResponse := httptest.NewRecorder()
 	server.renderNoJSSearch(searchResponse, httptest.NewRequest(http.MethodGet, "/search?q=fixture", nil), &SearchPageData{

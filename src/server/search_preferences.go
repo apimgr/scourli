@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 type searchPreferences struct {

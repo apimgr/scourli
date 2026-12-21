@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/config"
 )
 
 const maxWidgetProviderResponseBytes = 8 << 20

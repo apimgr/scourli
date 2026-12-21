@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/search/engine"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/search/engine"
 )
 
 const enginePreferenceCookie = "search_pref_engines"

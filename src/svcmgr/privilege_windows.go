@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/term"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 // dropPrivilegesUnix is a no-op on Windows

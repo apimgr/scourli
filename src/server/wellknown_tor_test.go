@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/httputil"
 )
 
 func TestTorSecurityTxtUsesOnlyOverlayContacts(t *testing.T) {

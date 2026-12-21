@@ -28,10 +28,10 @@ import (
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/security"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/security"
 )
 
 // renewalThreshold is how long before expiry an app-managed certificate is

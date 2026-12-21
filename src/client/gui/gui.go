@@ -27,9 +27,9 @@ import (
 	"github.com/gogpu/ui/theme/material3"
 	"github.com/gogpu/ui/widget"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/clicfg"
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 // Available reports whether this build includes native GUI support.
@@ -84,7 +84,7 @@ func showMessageDialog(ui *app.App, request dialogRequest, theme *material3.Them
 	return messageDialog
 }
 
-// Launch opens the native Search client window.
+// Launch opens the native Scourli client window.
 func Launch(client *api.Client, titleLines ...string) error {
 	if client == nil {
 		return fmt.Errorf("%s", surface.Text("client.surface.api_client_missing"))

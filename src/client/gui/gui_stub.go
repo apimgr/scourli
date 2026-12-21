@@ -5,8 +5,8 @@ package gui
 import (
 	"errors"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/surface"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/surface"
 )
 
 var errUnavailable = errors.New(surface.Text("client.surface.gui_unavailable"))

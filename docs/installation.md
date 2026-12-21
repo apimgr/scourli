@@ -129,7 +129,7 @@ unavailable, Linux uses a systemd user service and macOS uses a LaunchAgent;
 platforms without a user service manager report that limitation.
 
 On Windows, an explicit system-service install can request UAC elevation from
-an interactive desktop. In an interactive console without a desktop, Search
+an interactive desktop. In an interactive console without a desktop, Scourli
 offers the Windows `runas` fallback only after you choose the elevated install
 and enter the target account name; Windows handles password entry. Background
 and other non-interactive runs never request elevation.
@@ -138,7 +138,7 @@ and other non-interactive runs never request elevation.
 
 For the Docker command above, access the web interface at `http://172.17.0.1:64580`. A binary installation prints its selected URL when it starts.
 
-On first run, Search auto-generates `server.yml` with defaults and stores the random operator token in the private `secrets.yml` file. The final startup banner shows the resolved server URLs, effective user and group, known public listener addresses, startup time, and any active Tor/I2P addresses. If this start generated the operator token, the banner includes it once; configured outbound SMTP settings are not shown as a listener. No setup wizard or admin account is required for server startup.
+On first run, Scourli auto-generates `server.yml` with defaults and stores the random operator token in the private `secrets.yml` file. The final startup banner shows the resolved server URLs, effective user and group, known public listener addresses, startup time, and any active Tor/I2P addresses. If this start generated the operator token, the banner includes it once; configured outbound SMTP settings are not shown as a listener. No setup wizard or admin account is required for server startup.
 
 ## Installable Browser App
 
@@ -149,7 +149,7 @@ HTTPS, except on browser-recognized local development origins. The worker caches
 it does not promise that every search or private page works offline. After a
 page loads, it stores the current language's offline title and message so a
 later network failure can show a translated fallback. The worker synthesizes
-that fallback; Search does not publish a static `/offline.html` page. Eligible
+that fallback; Scourli does not publish a static `/offline.html` page. Eligible
 public information pages are cached separately for the current theme, language,
 and consent choice, so offline pages keep the same shared layout and privacy
 banner state as the corresponding online view. The worker caps its cache at

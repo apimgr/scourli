@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 const torOwnerHelperEnv = "SEARCH_TOR_OWNER_HELPER_DIR"

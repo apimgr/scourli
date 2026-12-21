@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	apiRoutes "github.com/apimgr/search/src/api"
-	graphqlpkg "github.com/apimgr/search/src/graphql"
-	"github.com/apimgr/search/src/swagger"
+	apiRoutes "github.com/apimgr/scourli/src/api"
+	graphqlpkg "github.com/apimgr/scourli/src/graphql"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 func TestServerRouteResponseModelsMatchRegisteredContracts(t *testing.T) {

@@ -329,7 +329,7 @@ async function storeOfflineStrings() {
     unavailable_message: read('unavailable-message'),
     reload: read('reload')
   };
-  const cache = await caches.open('search-offline-strings');
+  const cache = await caches.open('scourli-offline-strings');
   await cache.put('/offline-strings.json', new Response(JSON.stringify(strings), {
     headers: { 'Content-Type': 'application/json' }
   }));
@@ -350,43 +350,70 @@ function postOfflineState(registration) {
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.getRegistrations().then((registrations) => {
-    const rootScope = new URL('/', window.location.origin).href;
-    return registrations.find((registration) => registration.scope === rootScope) || navigator.serviceWorker.register('/sw.js');
-  }).then((registration) => {
-    if (navigator.onLine) {
-      postOfflineVariant(registration);
-      storeOfflineStrings().catch(() => {});
+  window.addEventListener('load', async () => {
+    const required = document.querySelector('meta[name="service-worker"][content="required"]') !== null;
+    if (!isInstalledApp() && !required) {
+      await removeServiceWorkers();
+      return;
     }
-    postOfflineState(registration);
-    window.setInterval(() => {
-      navigator.serviceWorker.ready.then((ready) => ready.update()).catch(() => {});
-    }, 60 * 60 * 1000);
-    if (registration.waiting && navigator.serviceWorker.controller) showUpdateNotification(registration.waiting);
-    activeRegistration = registration;
-    window.addEventListener('offline', () => {
-      postOfflineState(activeRegistration);
-      const template = document.getElementById('offline-indicator-template');
-      if (template && !document.querySelector('[data-offline-indicator]')) {
-        const indicator = template.content.firstElementChild.cloneNode(true);
-        indicator.dataset.offlineIndicator = 'true';
-        document.body.prepend(indicator);
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', {
+        scope: '/',
+        updateViaCache: 'none'
+      });
+      activeRegistration = registration;
+      if (navigator.onLine) {
+        postOfflineVariant(registration);
+        storeOfflineStrings().catch(() => {});
       }
-    });
-    window.addEventListener('online', () => {
-      postOfflineState(activeRegistration);
-      document.querySelector('[data-offline-indicator]')?.remove();
-    });
-    registration.addEventListener('updatefound', () => {
-      const worker = registration.installing;
-      if (!worker) return;
-      worker.addEventListener('statechange', () => {
-        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-          showUpdateNotification(registration.waiting || worker);
+      postOfflineState(registration);
+      const checkForUpdate = () => registration.update().catch(() => {});
+      checkForUpdate();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate();
+      });
+      window.addEventListener('online', checkForUpdate);
+      window.setInterval(checkForUpdate, 60 * 60 * 1000);
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        updateAccepted = true;
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        window.setTimeout(reloadOnce, 5000);
+      }
+      window.addEventListener('offline', () => {
+        postOfflineState(activeRegistration);
+        const template = document.getElementById('offline-indicator-template');
+        if (template && !document.querySelector('[data-offline-indicator]')) {
+          const indicator = template.content.firstElementChild.cloneNode(true);
+          indicator.dataset.offlineIndicator = 'true';
+          document.body.prepend(indicator);
         }
       });
-    });
-  }).catch(() => {});
+      window.addEventListener('online', () => {
+        postOfflineState(activeRegistration);
+        document.querySelector('[data-offline-indicator]')?.remove();
+      });
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateNotification(registration.waiting || worker);
+          }
+        });
+      });
+    } catch (error) {
+      console.error('SW registration failed:', error);
+    }
+  });
+}
+
+async function removeServiceWorkers() {
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((registration) => registration.unregister()));
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name.startsWith('scourli-')).map((name) => caches.delete(name)));
+  } catch {}
 }
 
 function setupInstallPrompt() {

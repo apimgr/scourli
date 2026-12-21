@@ -20,17 +20,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/health"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/owner"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/search/bang"
-	"github.com/apimgr/search/src/search/engine"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/health"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/owner"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/search/bang"
+	"github.com/apimgr/scourli/src/search/engine"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
@@ -1206,7 +1206,7 @@ func TestAutodiscoverEndpointMethodNotAllowed(t *testing.T) {
 
 func TestCLIBinaryMetadataAndDownload(t *testing.T) {
 	dir := t.TempDir()
-	filename := "search-cli-linux-amd64"
+	filename := "scourli-cli-linux-amd64"
 	binary := []byte("verified cli fixture")
 	if err := os.WriteFile(filepath.Join(dir, filename), binary, 0o600); err != nil {
 		t.Fatal(err)
@@ -1252,7 +1252,7 @@ func TestCLIBinaryMetadataAndDownload(t *testing.T) {
 
 func TestCLIBinaryMetadataRejectsChecksumMismatch(t *testing.T) {
 	dir := t.TempDir()
-	filename := "search-cli-linux-amd64"
+	filename := "scourli-cli-linux-amd64"
 	if err := os.WriteFile(filepath.Join(dir, filename), []byte("unverified"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1277,7 +1277,7 @@ func TestCLIBinaryMetadataRejectsChecksumMismatch(t *testing.T) {
 
 func TestOpenVerifiedCLIBinaryReturnsHashedRegularFile(t *testing.T) {
 	dir := t.TempDir()
-	filename := "search-cli-linux-amd64"
+	filename := "scourli-cli-linux-amd64"
 	content := []byte("descriptor-specific cli content")
 	if err := os.WriteFile(filepath.Join(dir, filename), content, 0o600); err != nil {
 		t.Fatal(err)
@@ -2189,7 +2189,7 @@ func TestFormatHealthTextEmitsI2PCheckOnce(t *testing.T) {
 
 func TestAPIHealthTextGoldenFieldOrder(t *testing.T) {
 	body := formatHealthText(HealthResponse{
-		Project: ProjectInfo{Name: "Search", Tagline: "Private", Description: "Metasearch"},
+		Project: ProjectInfo{Name: "Scourli", Tagline: "Private", Description: "Metasearch"},
 		Status:  "healthy", Version: "1.2.3", GoVersion: "go1.x",
 		Build: BuildInfo{Commit: "abc123", Date: "2026-01-02T03:04:05Z"}, Uptime: "2h 5m", Mode: "production", DBType: "sqlite", DBLocality: "local", Timestamp: time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC),
 		Features: FeaturesInfo{Tor: TorInfo{Status: "disabled"}, I2P: I2PInfo{Status: "disabled"}},
@@ -2707,7 +2707,7 @@ func TestStatsInfoSerialization(t *testing.T) {
 
 func TestInfoResponseSerialization(t *testing.T) {
 	resp := InfoResponse{
-		Name:        "Search API",
+		Name:        "Scourli API",
 		Version:     "1.0.0",
 		Description: "A search API server",
 		Uptime:      "24h 30m",
@@ -2869,7 +2869,7 @@ func TestNewHandlerInitialization(t *testing.T) {
 
 func TestAutodiscoverResponseSerialization(t *testing.T) {
 	resp := AutodiscoverResponse{
-		Name: "Search Server", Version: "1.0.0",
+		Name: "Scourli Server", Version: "1.0.0",
 		API:         AutodiscoverAPIInfo{CurrentVersion: "v1"},
 		URLs:        []string{"https://search.example.com"},
 		CLIVersions: map[string]CLIBinaryInfo{},

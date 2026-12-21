@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/scheduler"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/scheduler"
 )
 
 func TestApplyTaskConfigReconcilesPublicIPRefresh(t *testing.T) {

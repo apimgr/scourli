@@ -17,13 +17,13 @@ fi
 update=${1:-}
 RUNS_DIR="$PROJECT_TMP_DIR/runs"
 mkdir -p "$RUNS_DIR"
-candidate=$(mktemp -d "$RUNS_DIR/search-generated-XXXXXX")
+candidate=$(mktemp -d "$RUNS_DIR/${PROJECT_NAME}-generated-XXXXXX")
 
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
   case "$candidate" in
-    "$RUNS_DIR"/search-generated-*) rm -r -- "$candidate" || status=1 ;;
+    "$RUNS_DIR"/"$PROJECT_NAME"-generated-*) rm -r -- "$candidate" || status=1 ;;
     *) printf 'Refusing to remove unexpected candidate directory: %s\n' "$candidate" >&2; status=1 ;;
   esac
   exit "$status"

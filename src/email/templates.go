@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	emailtemplates "github.com/apimgr/search/src/server/template/email"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	emailtemplates "github.com/apimgr/scourli/src/server/template/email"
 )
 
 // loadDefaultTemplate returns the embedded default template text for the given
@@ -354,7 +354,7 @@ func (et *EmailTemplate) PreviewTemplateLocalized(templateType TemplateType, lan
 		"task_name":             "geoip_update",
 		"hostname":              "search.example.com",
 		"mode":                  "production",
-		"path":                  "/var/lib/search",
+		"path":                  "/var/lib/" + config.InternalOrg + "/" + config.InternalName,
 		"used_percent":          "91.4",
 		"free":                  "4.2 GB",
 		"threshold_percent":     "85",
@@ -546,13 +546,13 @@ func previewVariableNamesForLocale(lang, siteName, siteURL string) map[string]st
 		"label_channel":         i18n.T(lang, "email.update_available.label_channel"),
 		"label_release_notes":   i18n.T(lang, "email.update_available.label_release_notes"),
 		"label_view_update":     i18n.T(lang, "email.update_available.label_view_update"),
-		"manual_update_command": "search --update yes", "subject_prefix": "[Search]",
+		"manual_update_command": config.ProjectName + " --update yes", "subject_prefix": "[Scourli]",
 		"size": "12.5 MB", "error": previewText("error"), "since": localizeEmailTimestamp("2026-06-14 02:00:00 UTC", lang),
 		"replayed": "12", "conflicts": "1",
 		"expires_in": "14 days", "expiry_date": localizeEmailDate("2026-07-01", lang), "valid_until": localizeEmailDate("2027-07-01", lang),
 		"days_left": "3", "next_retry": localizeEmailTimestamp("2026-06-14 03:00:00 UTC", lang), "previous_version": "1.0.0",
 		"domain": templateURLHostname(siteURL), "certificate_domain": templateURLHostname(siteURL), "task_name": "geoip_update", "hostname": "search.example.com",
-		"mode": "production", "path": "/var/lib/search", "used_percent": "91.4",
+		"mode": "production", "path": "/var/lib/" + config.InternalOrg + "/" + config.InternalName, "used_percent": "91.4",
 		"free": "4.2 GB", "threshold_percent": "85", "next_run": localizeEmailTimestamp("2026-06-14 03:00:00 UTC", lang),
 		"alert_type": previewText("alert_type"), "alert_level": "warning", "message": previewText("message"),
 		"period_start": "2026-06-06", "period_end": "2026-06-13", "total_searches": "15000",

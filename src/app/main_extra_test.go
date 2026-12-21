@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ============================================================
@@ -315,7 +315,7 @@ func TestPrintCompletions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.shell, func(t *testing.T) {
 			out := captureStdout(t, func() {
-				printCompletions("search", tt.shell)
+				printCompletions("scourli", tt.shell)
 			})
 			for _, kw := range tt.mustHave {
 				if !strings.Contains(out, kw) {
@@ -339,7 +339,7 @@ func TestPrintCompletionsNonProgrammableShellsExitWithUsageError(t *testing.T) {
 		t.Run(shell, func(t *testing.T) {
 			exitCode := 0
 			exitFunc = func(code int) { exitCode = code }
-			stderr := captureStderr(t, func() { printCompletions("search", shell) })
+			stderr := captureStderr(t, func() { printCompletions("scourli", shell) })
 			if exitCode != 2 {
 				t.Errorf("printCompletions(%q) exit code = %d, want 2", shell, exitCode)
 			}
@@ -352,10 +352,10 @@ func TestPrintCompletionsNonProgrammableShellsExitWithUsageError(t *testing.T) {
 
 func TestMaintenanceTorHelpDispatch(t *testing.T) {
 	oldArgs := os.Args
-	os.Args = []string{"search", "--maintenance", "tor", "--help"}
+	os.Args = []string{"scourli", "--maintenance", "tor", "--help"}
 	t.Cleanup(func() { os.Args = oldArgs })
 	out := captureStdout(t, func() { runMaintenance("tor") })
-	if !strings.Contains(out, "Usage: search --maintenance tor <subcommand>") {
+	if !strings.Contains(out, "Usage: scourli --maintenance tor <subcommand>") {
 		t.Fatalf("Tor maintenance dispatch help = %q", out)
 	}
 }
@@ -367,7 +367,7 @@ func TestTopLevelTorCommandIsRejected(t *testing.T) {
 	oldVersion, oldHelp, oldStatus := flagVersion, flagHelp, flagStatus
 	oldService, oldMaintenance, oldUpdate, oldShell := flagService, flagMaintenance, flagUpdate, flagShell
 	oldBackupSSL, oldBackupData := flagBackupIncludeSSL, flagBackupIncludeData
-	os.Args = []string{"search", "tor"}
+	os.Args = []string{"scourli", "tor"}
 	processRawArgs = []string{"tor"}
 	loadedServerConfig = nil
 	flagColor = "no"
@@ -408,7 +408,7 @@ func TestPrintCompletionsUnsupportedShellExits(t *testing.T) {
 		}
 	})
 
-	printCompletions("search", "unsupported")
+	printCompletions("scourli", "unsupported")
 	if err := writePipe.Close(); err != nil {
 		t.Fatalf("close stderr writer: %v", err)
 	}
@@ -460,7 +460,7 @@ func TestPrintShellInit(t *testing.T) {
 
 func TestPrintShellHelp(t *testing.T) {
 	out := captureStdout(t, func() {
-		printShellHelp("search")
+		printShellHelp("scourli")
 	})
 
 	mustContain := []string{"bash", "zsh", "fish", "powershell", "completions", "init"}
@@ -535,15 +535,15 @@ func TestApplyCliOverridesDirectories(t *testing.T) {
 		originalPIDEnabled := config.PIDFileEnabled()
 		t.Cleanup(func() { config.SetPIDFileEnabled(originalPIDEnabled) })
 
-		flagPID = "/tmp/test-search.pid"
+		flagPID = "/tmp/test-scourli.pid"
 		applyCliOverrides()
 
 		if config.IsRunningInContainer() {
 			if config.GetPIDFile() != "" {
 				t.Errorf("GetPIDFile() = %q, want empty path in a container", config.GetPIDFile())
 			}
-		} else if got := config.GetPIDFile(); got != "/tmp/test-search.pid" {
-			t.Errorf("GetPIDFile() = %q, want /tmp/test-search.pid", got)
+		} else if got := config.GetPIDFile(); got != "/tmp/test-scourli.pid" {
+			t.Errorf("GetPIDFile() = %q, want /tmp/test-scourli.pid", got)
 		}
 		config.SetPIDFileOverride("")
 	})

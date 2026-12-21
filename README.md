@@ -179,12 +179,12 @@ export TOKEN="your-api-token"
 The CLI checks server candidates in this order: `--server`,
 `SEARCH_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary` in
 `cli.yml`, then the embedded official-site URL. It accepts a candidate only
-when `GET /api/autodiscover` identifies the Search project. `SEARCH_TOKEN`
+when `GET /api/autodiscover` identifies the Scourli project. `SEARCH_TOKEN`
 takes precedence over `TOKEN`; neither environment value is saved. An explicit
 `--token` is saved only after the server confirms it at
 `/api/v1/server/auth/check`; an existing token is replaced only after it gets
 `401`. An invalid explicit address reports an error. Invalid configured
-defaults are skipped; if no candidate identifies a Search server, the CLI
+defaults are skipped; if no candidate identifies a Scourli server, the CLI
 starts its setup wizard. Autodiscovery is performed without an API token, and
 only a verified address may be saved as `server.primary`.
 
@@ -213,7 +213,7 @@ the full-screen TUI is not required to support screen readers.
 
 ## Configuration
 
-On first run, Search creates a minimal `server.yml` and stores credentials in
+On first run, Scourli creates a minimal `server.yml` and stores credentials in
 `secrets.yml`. The final startup banner shows the operator token once when this start generated it, including in container stdout. Any
 non-secret setting may be stored in `server.yml` or an ordered `server.d/`
 drop-in. The server does not split files or move ordinary settings between
@@ -429,7 +429,7 @@ Quick redirects with `!` prefix: `!g` Google, `!w` Wikipedia, `!gh` GitHub, `!yt
 
 ### Tor Integration
 
-When the Tor binary is available, Search starts and manages its own isolated Tor
+When the Tor binary is available, Scourli starts and manages its own isolated Tor
 process for the hidden service; it does not use a system Tor daemon. The binary
 is discovered from `server.tor.binary` or `PATH`. Configuration in the merged
 server config (in `server.yml` or any `server.d/` drop-in):

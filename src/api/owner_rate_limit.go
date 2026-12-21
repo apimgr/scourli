@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/httputil"
 )
 
 func (h *Handler) strictOwnerAction(next http.HandlerFunc) http.HandlerFunc {

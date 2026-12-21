@@ -17,14 +17,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/instant"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/instant"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/security"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -1224,7 +1224,7 @@ func TestAboutPageKeepsTaglineAndDescriptionDistinct(t *testing.T) {
 	if strings.Contains(body, "Number Resource Organization") || strings.Contains(body, "CC BY 4.0") {
 		t.Fatal("about page attributed PDDL country and ASN data under an incorrect license")
 	}
-	if !strings.Contains(body, `<strong>Original content:</strong> Search branding assets are owned by the project owner and are public. No license or copyright is claimed.`) {
+	if !strings.Contains(body, `<strong>Original content:</strong> Scourli branding assets are owned by the project owner and are public. No license or copyright is claimed.`) {
 		t.Fatal("about page omitted the owner-provided branding asset provenance")
 	}
 	if !strings.Contains(body, "The Rules of the Internet records are original content owned by apimgr") {

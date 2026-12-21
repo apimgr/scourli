@@ -566,6 +566,8 @@ func TestDetectMacOSDisplay(t *testing.T) {
 		restoreEnv("MOSH", origMosh)
 		restoreEnv("MOSH_CONNECTION", origMoshConn)
 	}()
+	oldGUIAvailable := macOSGUIAvailableFunc
+	t.Cleanup(func() { macOSGUIAvailableFunc = oldGUIAvailable })
 
 	tests := []struct {
 		name            string
@@ -589,18 +591,18 @@ func TestDetectMacOSDisplay(t *testing.T) {
 			wantDisplayType: DisplayTypeNone,
 		},
 		{
-			name:            "Interactive macOS has display",
+			name:            "GUI session has display",
 			isSSH:           false,
 			isMosh:          false,
 			wantHasDisplay:  true,
 			wantDisplayType: DisplayTypeMacOS,
 		},
 		{
-			name:            "Display does not depend on launch session",
+			name:            "LaunchDaemon has no display",
 			isSSH:           false,
 			isMosh:          false,
-			wantHasDisplay:  true,
-			wantDisplayType: DisplayTypeMacOS,
+			wantHasDisplay:  false,
+			wantDisplayType: DisplayTypeNone,
 		},
 		{
 			name:            "SSH and Mosh both suppress display",
@@ -613,6 +615,7 @@ func TestDetectMacOSDisplay(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			macOSGUIAvailableFunc = func() bool { return tt.name != "LaunchDaemon has no display" }
 			// Clear relevant env vars
 			os.Unsetenv("SSH_CLIENT")
 			os.Unsetenv("SSH_TTY")

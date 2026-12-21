@@ -14,6 +14,15 @@ func TestCIUsesCanonicalGoCachesAndSnapshotGeneration(t *testing.T) {
 		t.Fatal("runtime.Caller did not return the test source path")
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "../.."))
+	for _, name := range []string{".gitignore", ".dockerignore"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), ".ci-tmp/") {
+			t.Errorf("%s does not ignore the forbidden legacy CI temp directory", name)
+		}
+	}
 	workflowFiles := []string{
 		".github/workflows/ci.yml", ".github/workflows/beta.yml",
 		".github/workflows/devel.yml", ".github/workflows/release.yml",
@@ -30,14 +39,19 @@ func TestCIUsesCanonicalGoCachesAndSnapshotGeneration(t *testing.T) {
 			}
 			text := string(data)
 			for _, want := range []string{
-				"GOMODCACHE:", "GOCACHE:", "PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search",
+				"GOMODCACHE: /usr/local/share/go/pkg/mod", "GOCACHE: /usr/local/share/go/cache",
+				"PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli",
 				"TMPDIR: /root/.local/tmp", "bash scripts/check-generated.sh",
 			} {
 				if !strings.Contains(text, want) {
 					t.Errorf("workflow is missing %q", want)
 				}
 			}
-			for _, forbidden := range []string{"go run ./src/apigen", "go generate ./src/swagger/...", "TMPDIR:-/tmp"} {
+			for _, forbidden := range []string{
+				"go run ./src/apigen", "go generate ./src/swagger/...", "TMPDIR:-/tmp",
+				"/root/.local/tmp/apimgr/scourli/go/mod", "/root/.local/tmp/apimgr/scourli/go/build",
+				`GOMODCACHE="$PROJECT_TMP_DIR/go/mod"`, `GOCACHE="$PROJECT_TMP_DIR/go/build"`,
+			} {
 				if strings.Contains(text, forbidden) {
 					t.Errorf("workflow still contains in-place generation or a forbidden temp fallback %q", forbidden)
 				}
@@ -59,13 +73,13 @@ func TestCIUsesCanonicalGoCachesAndSnapshotGeneration(t *testing.T) {
 			}
 			if name == ".gitlab-ci.yml" {
 				for _, want := range []string{
-					`TMPDIR: "$CI_PROJECT_DIR/.ci-tmp"`,
-					`PROJECT_TMP_DIR: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search"`,
-					`GOMODCACHE: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search/go/mod"`,
-					`GOCACHE: "$CI_PROJECT_DIR/.ci-tmp/apimgr/search/go/build"`,
+					`TMPDIR: "/root/.local/tmp"`,
+					`PROJECT_TMP_DIR: "/root/.local/tmp/apimgr/scourli"`,
+					`GOMODCACHE: "/usr/local/share/go/pkg/mod"`,
+					`GOCACHE: "/usr/local/share/go/cache"`,
 				} {
 					if !strings.Contains(text, want) {
-						t.Errorf("GitLab cache setup is missing %q", want)
+						t.Errorf("GitLab configuration is missing %q", want)
 					}
 				}
 			}
@@ -76,7 +90,7 @@ func TestCIUsesCanonicalGoCachesAndSnapshotGeneration(t *testing.T) {
 			}
 			if name == "Jenkinsfile" {
 				goRuns := strings.Count(text, "casjaysdev/go:latest")
-				for _, variable := range []string{"-e GOMODCACHE=${GO_CACHE}", "-e GOCACHE=${GO_BUILD}"} {
+				for _, variable := range []string{"-e GOMODCACHE=/usr/local/share/go/pkg/mod", "-e GOCACHE=/usr/local/share/go/cache"} {
 					if count := strings.Count(text, variable); count != goRuns {
 						t.Errorf("Jenkins Go container count = %d, want %d cache assignments for %q", goRuns, count, variable)
 					}
@@ -85,8 +99,14 @@ func TestCIUsesCanonicalGoCachesAndSnapshotGeneration(t *testing.T) {
 					t.Error("Jenkins still uses a provider-specific cache path")
 				}
 			}
-			if name == ".gitlab-ci.yml" && !strings.Contains(text, "rm -r -- \"$CI_PROJECT_DIR/.ci-tmp\"") {
-				t.Error("GitLab does not remove its workspace-local temporary cache tree after jobs")
+			if name == ".gitlab-ci.yml" && !strings.Contains(text, `rm -r -- "$PROJECT_TMP_DIR"`) {
+				t.Error("GitLab does not remove its external project temporary tree after jobs")
+			}
+			if name == ".gitlab-ci.yml" && strings.Contains(text, ".ci-tmp") {
+				t.Error("GitLab creates a forbidden workspace-local temporary directory")
+			}
+			if name == ".gitlab-ci.yml" && (strings.HasPrefix(text, "cache:") || strings.Contains(text, "\ncache:")) {
+				t.Error("GitLab configures a forbidden workspace-relative cache")
 			}
 		})
 	}

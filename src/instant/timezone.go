@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )

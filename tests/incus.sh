@@ -408,7 +408,7 @@ if [ "$QUERY_STATUS" = "401" ]; then __pass "query-string operator token rejecte
 
 echo "=== Project-Specific Endpoint Tests ==="
 # The project's public search features are part of the required integration suite.
-curl -q -LSsf --max-time 30 "$(__api_base)/search?q=test" -o /dev/null || __fail "Search API"
+curl -q -LSsf --max-time 30 "$(__api_base)/search?q=test" -o /dev/null || __fail "Scourli API"
 curl -q -LSsf --max-time 20 "$(__api_base)/autocomplete?q=test" -o /dev/null || __fail "Autocomplete API"
 curl -q -LSsf --max-time 20 "$(__api_base)/engines" -o /dev/null || __fail "Engine catalog API"
 curl -q -LSsf --max-time 20 "$(__api_base)/search/related?q=test" -o /dev/null || __fail "Related search API"

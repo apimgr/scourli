@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"math/big"
 	"net/http"
 	"net/netip"
@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 const (
@@ -138,7 +138,7 @@ func (h *ASNHandler) fetchRIPEStatData(ctx context.Context, endpoint, resource s
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", "search/"+version.Version+" (ASN lookup; RIPEstat Data API)")
+	request.Header.Set("User-Agent", "scourli/"+version.Version+" (ASN lookup; RIPEstat Data API)")
 	response, err := h.client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("RIPEstat %s request failed: %w", endpoint, err)

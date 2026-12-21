@@ -1,10 +1,10 @@
-site_name: SEARCH
-site_url: https://apimgr-search.readthedocs.io
+site_name: Scourli
+site_url: https://apimgr-scourli.readthedocs.io
 site_description: Privacy-respecting metasearch engine
 site_author: apimgr
 
-repo_name: apimgr/search
-repo_url: https://github.com/apimgr/search
+repo_name: apimgr/scourli
+repo_url: https://github.com/apimgr/scourli
 edit_uri: edit/main/docs/
 
 theme:
@@ -83,7 +83,7 @@ markdown_extensions:
   - pymdownx.magiclink:
       repo_url_shorthand: true
       user: apimgr
-      repo: search
+      repo: scourli
   - pymdownx.mark
   - pymdownx.smartsymbols
   - pymdownx.superfences:
@@ -117,5 +117,5 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/apimgr/search
+      link: https://github.com/apimgr/scourli
   generator: false

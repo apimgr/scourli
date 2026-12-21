@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/apiroute"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/apiroute"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/graphql-go/graphql"
 )
 

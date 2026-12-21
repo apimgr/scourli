@@ -38,7 +38,7 @@ days.
 
 ### Security Headers
 
-Search sets the following security headers on every response:
+Scourli sets the following security headers on every response:
 
 | Header | Value |
 |--------|-------|
@@ -80,13 +80,13 @@ data-URL images before the template marks the content safe.
 ### Privacy
 
 - **Full client IP retention** — access, security, audit, rate-limit, and abuse records retain the full normalized client IP; IPv6 addresses are never truncated or grouped by prefix
-- **Third-party disclosure** — Search does not send the raw client IP in its
+- **Third-party disclosure** — Scourli does not send the raw client IP in its
   server-side analytics data. A browser-connected third party may receive the
   visitor's network address; enabled services and data sent are listed on the
   privacy page.
 - **Debug logging** — request-body and SQL logging can expose sensitive data and should only be enabled in a controlled environment
 - **Consent-based analytics** — analytics runs only when configured and after
-  the visitor opts in; Search does not fingerprint visitors
+  the visitor opts in; Scourli does not fingerprint visitors
 - **Consent controls** — visitors can change preference and analytics consent from the privacy page; the granular dialog also submits as a normal form when JavaScript is unavailable
 - **Image proxy** to prevent third-party tracking of search results
 - **Encrypted backups** (AES-256-GCM, Argon2id KDF)
@@ -165,7 +165,7 @@ The built-in `firehol_level1` source is always active and cannot be disabled or 
 
 ### Regular Updates
 
-Keep Search updated to receive security patches:
+Keep Scourli updated to receive security patches:
 
 ```bash
 scourli --update yes
@@ -219,7 +219,7 @@ is rejected with HTTP 400 instead of silently disabling the option.
 
 ## Well-Known Namespace
 
-Search serves a fixed set of `/.well-known/*` entries (listed above). Any
+Scourli serves a fixed set of `/.well-known/*` entries (listed above). Any
 unrecognized `/.well-known/*` path returns `404`. Feature-gated entries such as
 WebFinger, OpenID Provider Metadata, App Links, or Apple app-site-association are
 **not** enabled for this project and are not served.
@@ -273,7 +273,7 @@ environment.
 
 ## Tor Hidden Service
 
-For enhanced privacy, Search automatically starts and manages an isolated Tor
+For enhanced privacy, Scourli automatically starts and manages an isolated Tor
 process for its hidden service when a Tor binary is found on `PATH` or configured
 in `tor.binary`. It does not attach to or manage the machine's system Tor
 daemon. Install the Tor binary on the deployment machine yourself:
@@ -285,13 +285,13 @@ on the deployment machine.
 # Install Tor
 apt-get install tor
 
-# Start Search — it launches its own Tor process and creates an .onion address
-search
+# Start Scourli — it launches its own Tor process and creates an .onion address
+scourli
 ```
 
 The .onion address is displayed in the startup banner.
 
-When `tor.use_network` is enabled, Search routes its application-owned
+When `tor.use_network` is enabled, Scourli routes its application-owned
 search-engine requests through the managed Tor SOCKS listener and fails those
 requests closed if Tor is unavailable. Requests to destinations supplied by a
 visitor, including favicon lookup and image proxying, use their separate

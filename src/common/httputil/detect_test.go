@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestTrustedProxyDNSNamesAreNotTrusted(t *testing.T) {
@@ -23,8 +23,8 @@ func TestTrustedProxyDNSNamesAreNotTrusted(t *testing.T) {
 }
 
 func TestProjectName(t *testing.T) {
-	if ProjectName != "search" {
-		t.Errorf("ProjectName = %q, want %q", ProjectName, "search")
+	if ProjectName != "scourli" {
+		t.Errorf("ProjectName = %q, want %q", ProjectName, "scourli")
 	}
 }
 
@@ -33,8 +33,8 @@ func TestIsOurCliClient(t *testing.T) {
 		userAgent string
 		want      bool
 	}{
-		{"search-cli/1.0.0", true},
-		{"search-cli/2.0.0 Linux", true},
+		{"scourli-cli/1.0.0", true},
+		{"scourli-cli/2.0.0 Linux", true},
 		{"Mozilla/5.0 Chrome", false},
 		{"curl/7.68.0", false},
 		{"", false},
@@ -146,7 +146,7 @@ func TestIsBrowser(t *testing.T) {
 		{"Mozilla/5.0 Edge/91.0", "", true},
 		{"Opera/9.80", "", true},
 		{"curl/7.68.0", "", false},
-		{"search-cli/1.0.0", "", false},
+		{"scourli-cli/1.0.0", "", false},
 		{"Lynx/2.8.9", "", false},
 		{"Unknown Agent", "text/html", true},
 		{"Unknown Agent", "application/json", false},
@@ -197,13 +197,13 @@ func TestDetectClientType(t *testing.T) {
 		accept    string
 		want      ClientType
 	}{
-		{"our cli", "search-cli/1.0.0", "", ClientTypeOurCLI},
+		{"our cli", "scourli-cli/1.0.0", "", ClientTypeOurCLI},
 		{"text browser", "Lynx/2.8.9", "", ClientTypeTextBrowser},
 		{"http tool", "curl/7.68.0", "", ClientTypeHttpTool},
 		{"api client", "Custom Agent", "application/json", ClientTypeAPI},
 		{"browser", "Mozilla/5.0 Chrome", "", ClientTypeBrowser},
 		{"unknown defaults to browser", "Unknown", "", ClientTypeBrowser},
-		{"JSON Accept overrides CLI", "search-cli/1.0.0", "application/json", ClientTypeAPI},
+		{"JSON Accept overrides CLI", "scourli-cli/1.0.0", "application/json", ClientTypeAPI},
 		{"HTML Accept overrides HTTP tool", "curl/7.68.0", "text/html", ClientTypeBrowser},
 		{"plain Accept", "Mozilla/5.0", "text/plain", ClientTypePlainText},
 		{"JSON sequence is not JSON", "curl/7.68.0", "application/json-seq", ClientTypeHttpTool},
@@ -239,7 +239,7 @@ func TestGetPreferredFormat(t *testing.T) {
 		{"html accept", "/page", "", "text/html", "text/html"},
 		{"html takes precedence over plain", "/page", "", "text/html, text/plain", "text/html"},
 		{"JSON takes precedence over HTML", "/page", "curl/7.68.0", "application/json, text/html", "application/json"},
-		{"our cli", version.APIPrefix + "/status", "search-cli/1.0.0", "", "application/json"},
+		{"our cli", version.APIPrefix + "/status", "scourli-cli/1.0.0", "", "application/json"},
 		{"http tool", version.APIPrefix + "/status", "curl/7.68.0", "", "text/plain"},
 		{"browser", "/page", "Mozilla/5.0 Chrome", "", "text/html"},
 		{"api path without User-Agent", version.APIPrefix + "/status", "", "", "application/json"},

@@ -17,7 +17,7 @@ func TestSecurityOverviewUsesTypedContactsAndNullUnavailablePGP(t *testing.T) {
 	s.config.Server.BaseURL = "/prefix"
 	s.config.Server.Pages.Contact.Enabled = true
 	s.config.Web.Security.PublishPGPKey = false
-	s.config.Web.Security.ReportURL = "https://github.com/apimgr/search/security/advisories/new"
+	s.config.Web.Security.ReportURL = "https://github.com/apimgr/scourli/security/advisories/new"
 	s.config.Server.Contact.Security.Email = "security@example.com"
 	request := httptest.NewRequest(http.MethodGet, "http://search.example.test/server/security", nil)
 	request.Host = "search.example.test"

@@ -1,6 +1,6 @@
 # CLI Reference
 
-Search provides a comprehensive command-line interface for server management and a separate CLI client for searching from the terminal.
+Scourli provides a comprehensive command-line interface for server management and a separate CLI client for searching from the terminal.
 
 ## Server CLI
 
@@ -466,7 +466,7 @@ X forwarding is available. A `TERM=dumb` or narrower-than-40-column terminal
 uses inline prompts instead; without an interactive terminal, configure
 `server.primary` in `cli.yml` or pass `--server`. Server candidates are checked
 with `GET /api/autodiscover`; a candidate is accepted only when its discovery
-document identifies Search. Resolution checks `--server`,
+document identifies Scourli. Resolution checks `--server`,
 `SEARCH_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary`, and
 the embedded official site, in that order. An invalid explicit address is an
 error; invalid configured or default addresses are skipped.

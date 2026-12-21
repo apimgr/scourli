@@ -24,12 +24,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/i2p"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/i2p"
 )
 
 // Testable variables for dependency injection in tests
@@ -172,8 +172,8 @@ func normalizeSMTPTLSMode(mode string) string {
 // server.yml config, resolving the same from-address/from-name/language
 // defaults and admin recipient (AI.md PART 12 "Contact Configuration":
 // server.contact.admin.email) used by every mailer construction site in
-// this project (the running server, the `search --maintenance email test` CLI
-// subcommand, and the `search --update yes` self-update completion
+// this project (the running server, the `scourli --maintenance email test` CLI
+// subcommand, and the `scourli --update yes` self-update completion
 // notification). Returns (nil, false) when SMTP is not configured, per
 // AI.md PART 17: "Email-dependent features disabled until SMTP configured."
 func NewMailerFromConfig(cfg *config.ServerConfig) (*Mailer, bool) {
@@ -202,7 +202,7 @@ func NewMailerFromConfig(cfg *config.ServerConfig) (*Mailer, bool) {
 	if fromName == "" {
 		fromName = cfg.Branding.Title
 		if fromName == "" {
-			fromName = "Search"
+			fromName = "Scourli"
 		}
 	}
 	emailLang := cfg.Server.I18n.DefaultLanguage
@@ -855,7 +855,7 @@ func (ml *Mailer) SendUpdateAvailable(currentVersion, newVersion, releaseDate, r
 // AI.md PART 17 "Default Templates" → update_installed ("Includes previous
 // version and new version") and the Operator Notifications matrix
 // ("Update installed | INFO | ✓ | Important change record") and PART 22
-// (Update Command): fired after `search --update yes` successfully installs
+// (Update Command): fired after `scourli --update yes` successfully installs
 // a new version.
 func (ml *Mailer) SendUpdateInstalled(previousVersion, newVersion string) error {
 	if !ml.CanSend() || !ml.config.Events.UpdateInstalled {

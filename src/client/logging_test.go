@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/clicfg"
 )
 
 // Tests for LogConfig

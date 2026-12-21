@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func testRoutes() []Route {
@@ -258,7 +258,7 @@ func TestAssignOperationIDsAreStableAndUniqueForSharedRoutes(t *testing.T) {
 
 func TestInfoStruct(t *testing.T) {
 	info := OpenAPIInfo{
-		Title:       "Search API",
+		Title:       "Scourli API",
 		Description: "A search API",
 		Version:     "2.0.0",
 		Contact: &Contact{
@@ -268,7 +268,7 @@ func TestInfoStruct(t *testing.T) {
 		},
 	}
 
-	if info.Title != "Search API" {
+	if info.Title != "Scourli API" {
 		t.Errorf("Title = %q", info.Title)
 	}
 	if info.Contact == nil {
@@ -430,7 +430,7 @@ func TestGenerateSpec(t *testing.T) {
 	if spec.OpenAPI != "3.0.0" {
 		t.Errorf("OpenAPI = %q, want 3.0.0", spec.OpenAPI)
 	}
-	if spec.Info.Title != "Search API" {
+	if spec.Info.Title != "Scourli API" {
 		t.Errorf("Info.Title = %q", spec.Info.Title)
 	}
 	if len(spec.Servers) != 1 {
@@ -805,8 +805,8 @@ func TestSpecHandlerLocalizesOpenAPITextFromRequestLanguage(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&spec); err != nil {
 		t.Fatalf("decode localized spec: %v", err)
 	}
-	if spec.Info.Title != "API de búsqueda" {
-		t.Errorf("localized OpenAPI title = %q, want %q", spec.Info.Title, "API de búsqueda")
+	if spec.Info.Title != "Scourli API" {
+		t.Errorf("localized OpenAPI title = %q, want %q", spec.Info.Title, "Scourli API")
 	}
 	search := spec.Paths["/api/v1/search"].Get
 	if search == nil {
@@ -818,8 +818,8 @@ func TestSpecHandlerLocalizesOpenAPITextFromRequestLanguage(t *testing.T) {
 }
 
 func TestOpenAPILocalizationKeyIsStable(t *testing.T) {
-	const want = "swagger.text.search_api_aa054f98c3d9"
-	if got := openAPILocalizationKey("Search API"); got != want {
+	const want = "swagger.text.scourli_api_e3c86ad9faa7"
+	if got := openAPILocalizationKey("Scourli API"); got != want {
 		t.Errorf("openAPILocalizationKey() = %q, want %q", got, want)
 	}
 }
@@ -1710,7 +1710,7 @@ func TestGenerateSpecInfoContact(t *testing.T) {
 		t.Errorf("Contact.Name = %q, want apimgr", spec.Info.Contact.Name)
 	}
 
-	if spec.Info.Contact.URL != "https://github.com/apimgr/search" {
+	if spec.Info.Contact.URL != "https://github.com/apimgr/scourli" {
 		t.Errorf("Contact.URL = %q", spec.Info.Contact.URL)
 	}
 }
@@ -1724,7 +1724,7 @@ func TestGenerateSpecServerDescription(t *testing.T) {
 		t.Fatal("Should have at least one server")
 	}
 
-	if spec.Servers[0].Description != "Search API Server" {
+	if spec.Servers[0].Description != "Scourli API Server" {
 		t.Errorf("Server description = %q", spec.Servers[0].Description)
 	}
 }

@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 // newWidgetManager builds a widget.Manager with widgets enabled.

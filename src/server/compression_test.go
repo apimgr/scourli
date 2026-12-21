@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestCompressionHonorsEnabledFlag(t *testing.T) {

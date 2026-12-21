@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ gitea.ref == 'refs/heads/main' }}
 
 env:
-  PROJECTNAME: search
+  PROJECTNAME: scourli
   PROJECTORG: apimgr
 
 jobs:
@@ -49,10 +49,10 @@ jobs:
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -buildvcs=false
-      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search
+      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli
       TMPDIR: /root/.local/tmp
-      GOMODCACHE: /root/.local/tmp/apimgr/search/go/mod
-      GOCACHE: /root/.local/tmp/apimgr/search/go/build
+      GOMODCACHE: /usr/local/share/go/pkg/mod
+      GOCACHE: /usr/local/share/go/cache
     strategy:
       matrix:
         include:
@@ -194,11 +194,13 @@ jobs:
       # SBOM tooling lives in the build image — never install it on the runner
       - name: Generate SBOM (CycloneDX)
         run: |
-          PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/search"
+          PROJECT_TMP_DIR="${TMPDIR:-$HOME/.local/tmp}/apimgr/scourli"
           mkdir -p "$PROJECT_TMP_DIR/go/mod" "$PROJECT_TMP_DIR/go/build" "$PROJECT_TMP_DIR/runs"
           docker run --rm -v "$PWD":/app -v "$PROJECT_TMP_DIR:$PROJECT_TMP_DIR" -w /app \
-            -e GOMODCACHE="$PROJECT_TMP_DIR/go/mod" \
-            -e GOCACHE="$PROJECT_TMP_DIR/go/build" \
+            -v "$PROJECT_TMP_DIR/go/mod:/usr/local/share/go/pkg/mod" \
+            -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+            -v "$PROJECT_TMP_DIR/go/build:/usr/local/share/go/cache" \
+            -e GOCACHE=/usr/local/share/go/cache \
             -e TMPDIR="$PROJECT_TMP_DIR/runs" \
             -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false casjaysdev/go:latest \
             cyclonedx-gomod mod -json -output "binaries/${PROJECTNAME}-${VERSION}-sbom.cdx.json"

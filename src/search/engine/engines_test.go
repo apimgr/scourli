@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/retryhttp"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // Testing policy: all engine tests in this package are self-contained unit

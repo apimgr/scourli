@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/scheduler"
-	"github.com/apimgr/search/src/server"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/scheduler"
+	"github.com/apimgr/scourli/src/server"
 )
 
 func runMaintenanceScheduler(action, taskID string) {

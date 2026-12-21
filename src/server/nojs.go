@@ -13,17 +13,17 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/instant"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/instant"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // renderJSONSearchResults encodes search results as a canonical JSON response
-// for our CLI client (User-Agent: search-cli/*).
+// for our CLI client (User-Agent: scourli-cli/*).
 // Per AI.md PART 14: our client is INTERACTIVE, receives JSON, renders its own TUI/GUI.
 func (s *Server) renderJSONSearchResults(w http.ResponseWriter, results *model.SearchResults) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

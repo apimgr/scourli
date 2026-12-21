@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestNewServiceManager(t *testing.T) {
@@ -90,8 +90,8 @@ func TestServiceManagerRenderTemplateWithMap(t *testing.T) {
 
 	tmpl := "User: {{.User}}, Binary: {{.Binary}}"
 	data := map[string]string{
-		"User":   "search",
-		"Binary": "/usr/local/bin/search",
+		"User":   "scourli",
+		"Binary": "/usr/local/bin/scourli",
 	}
 
 	result, err := sm.renderTemplate(tmpl, data)
@@ -99,7 +99,7 @@ func TestServiceManagerRenderTemplateWithMap(t *testing.T) {
 		t.Fatalf("renderTemplate() error = %v", err)
 	}
 
-	expected := "User: search, Binary: /usr/local/bin/search"
+	expected := "User: scourli, Binary: /usr/local/bin/scourli"
 	if result != expected {
 		t.Errorf("renderTemplate() = %q, want %q", result, expected)
 	}

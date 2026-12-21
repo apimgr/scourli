@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/client/api"
-	clientupdate "github.com/apimgr/search/src/client/update"
+	"github.com/apimgr/scourli/src/client/api"
+	clientupdate "github.com/apimgr/scourli/src/client/update"
 )
 
 // TestExitCodeForError covers every branch of the sentinel-error-to-exit-code
@@ -52,7 +52,7 @@ func TestExitCodeForError(t *testing.T) {
 }
 
 func TestLocalizedClientUpdateFailureKeepsExitClassAndHidesSystemDetails(t *testing.T) {
-	cause := fmt.Errorf("replace /home/private/search-cli: %w", os.ErrPermission)
+	cause := fmt.Errorf("replace /home/private/scourli-cli: %w", os.ErrPermission)
 	err := localizedClientUpdateFailure(fmt.Errorf("%w: %v", clientupdate.ErrPermission, cause))
 	if !errors.Is(err, clientupdate.ErrPermission) {
 		t.Fatalf("localized update failure lost permission classification: %v", err)
@@ -60,7 +60,7 @@ func TestLocalizedClientUpdateFailureKeepsExitClassAndHidesSystemDetails(t *test
 	if got := ExitCodeForError(err); got != 77 {
 		t.Fatalf("localized update failure exit code = %d, want 77", got)
 	}
-	if strings.Contains(err.Error(), "/home/private/search-cli") || strings.Contains(err.Error(), "replace /home/private") {
+	if strings.Contains(err.Error(), "/home/private/scourli-cli") || strings.Contains(err.Error(), "replace /home/private") {
 		t.Fatalf("localized update failure exposed local filesystem details: %v", err)
 	}
 }

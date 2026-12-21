@@ -3,7 +3,7 @@ package setup
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/clicfg"
 )
 
 func TestIsConfiguredUsesCanonicalServerPrimary(t *testing.T) {

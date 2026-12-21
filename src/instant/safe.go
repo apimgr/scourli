@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net"
 	"net/http"
 	"net/url"
@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	localizedformat "github.com/apimgr/search/src/common/format"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // SafeHandler performs basic URL safety checks

@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/apimgr/search/src/common/output"
+	"github.com/apimgr/scourli/src/common/output"
 	xhtml "golang.org/x/net/html"
 )
 

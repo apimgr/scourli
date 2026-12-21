@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/apimgr/search/src/apiroute"
+	"github.com/apimgr/scourli/src/apiroute"
 )
 
 // CanonicalRouteDefinitions returns the API route declarations used by the

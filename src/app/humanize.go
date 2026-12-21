@@ -3,8 +3,8 @@ package app
 import (
 	"time"
 
-	commonformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	commonformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 func formatStartupUptime(value time.Duration) string {

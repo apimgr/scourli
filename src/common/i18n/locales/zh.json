@@ -82,7 +82,7 @@
     "decline": "拒绝",
     "dismiss": "关闭",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "其他",
     "details": "详情",
     "saved": "已保存",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "无法加载服务器信息。",
       "application": "应用程序",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Go 版本",
       "system": "系统",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "无（不安全）",
       "from_address": "发件人地址",
       "from_name": "发件人名称",
-      "from_name_placeholder": "Search（默认应用名称）",
+      "from_name_placeholder": "Scourli（默认应用名称）",
       "from_email": "发件人邮箱",
       "from_email_placeholder": "noreply@example.com（默认 no-reply@fqdn）",
       "save_email_settings": "保存电子邮件设置",
@@ -1336,7 +1336,7 @@
     "view_source_code": "查看源代码",
     "version_info_heading": "版本信息",
     "attribution_heading": "数据来源署名",
-    "original_content_description": "Search 品牌素材归项目所有者所有并向公众开放。不主张任何许可或版权。",
+    "original_content_description": "Scourli 品牌素材归项目所有者所有并向公众开放。不主张任何许可或版权。",
     "rules_original_content_description": "互联网规则记录是 apimgr 拥有的原创内容，由所有者指导并借助 AI 撰写，依据 MIT 许可证发布。",
     "original_content_heading": "原创内容",
     "version_label": "版本",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "故障排除",
       "search": "请尝试更宽泛的查询或移除搜索运算符；所选引擎可能没有匹配结果。若引擎暂时不可用，请稍后重试。",
-      "access": "如果没有 Tor 部分，请使用 search --maintenance tor status 检查服务是否运行且已发布 onion 地址。如果没有 I2P，请管理员检查提供程序和已发布地址。",
+      "access": "如果没有 Tor 部分，请使用 scourli --maintenance tor status 检查服务是否运行且已发布 onion 地址。如果没有 I2P，请管理员检查提供程序和已发布地址。",
       "alerts": "如果提醒管理链接无法打开，请使用确认消息中的完整链接；令牌可能无效或提醒已删除。请修正表单错误指出的字段并重新提交。"
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "MCP 服务器",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "正在重新连接服务器…",
     "offline": "您已离线。部分功能可能不可用。",
     "install": "安装应用",
-    "install_title": "将 Search 添加到主屏幕",
+    "install_title": "将 Scourli 添加到主屏幕",
     "ios_share": "轻点 Safari 中的“共享”按钮。",
     "ios_add_to_home": "选择“添加到主屏幕”。",
     "ios_add": "轻点右上角的“添加”。",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "MCP 连接帮助",
-    "subtitle": "将助手连接到 Search",
+    "subtitle": "将助手连接到 Scourli",
     "contents_label": "MCP 帮助目录",
     "contents_title": "本页内容",
     "overview_title": "概览",
@@ -2623,7 +2623,7 @@
     "description_column": "描述",
     "limits_title": "行为与限制",
     "troubleshooting_title": "故障排除",
-    "project_title": "Search 工具",
+    "project_title": "Scourli 工具",
     "overview_body": "{app_name} 通过远程 Streamable HTTP 向助手提供公开 API 操作。",
     "endpoint_intro": "MCP 请求请使用此端点 URL。",
     "copy_endpoint": "复制端点 URL",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "此端点仅接受 POST。",
     "error_405_fix": "使用 POST 发送 JSON-RPC 请求。",
     "description": "将工具和客户端连接到 MCP 端点。",
-    "project_empty": "尚未配置 Search 专用工具说明。"
+    "project_empty": "尚未配置 Scourli 专用工具说明。"
   },
   "dpo": {
     "title": "数据保护官"
@@ -2718,7 +2718,7 @@
       "direct_answer_result_77a347830379": "直接答案结果",
       "direct_answers_5b96827ab18b": "直接答案",
       "docs_7af023c43013": "文档",
-      "download_a_verified_cli_release_binary_387d03d6dbb0": "下载经过验证的 search-cli 发布版二进制文件",
+      "download_a_verified_cli_release_binary_387d03d6dbb0": "下载经过验证的 scourli-cli 发布版二进制文件",
       "dpo_contact_c41336243f6e": "DPO 联系方式",
       "effective_server_configuration_with_secrets_reda_b262b66e5aac": "已生效的服务器配置（机密已隐藏）。需要操作员 Bearer 令牌（AI.md PART 11）",
       "end_date_for_custom_range_yyyy_mm_dd_82268a9a9ea8": "自定义范围结束日期（YYYY-MM-DD）",
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "尊重隐私的元搜索引擎 API",
       "prometheus_text_exposition_f6fe0d707baa": "Prometheus 文本格式输出",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "代理网站图标，使浏览器不会联系第三方",
-      "published_search_cli_platform_filename_9c4443d93f70": "已发布的 search-cli 平台文件名",
+      "published_search_cli_platform_filename_9c4443d93f70": "已发布的 scourli-cli 平台文件名",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "要处理即时答案的查询",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "读取已保存的国家列表预设但不应用；需要操作员 Bearer 令牌",
       "read_grafana_metrics_f1d00866b80f": "读取 Grafana 指标",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "调度器任务",
       "scheduler_unavailable_1a5883e67454": "调度器不可用",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "Search API 服务器",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "Scourli API 服务器",
       "search_category_general_images_videos_news_files_2cc399044abe": "搜索类别（通用、图片、视频、新闻、文件）",
       "search_query_9eef05233ecf": "搜索查询",
       "search_results_e978b00de465": "搜索结果",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "Search GraphQL API",
+      "title": "Scourli GraphQL API",
       "heading": "GraphiQL API 浏览器",
       "endpoint_label": "JSON API 端点",
       "query_label": "查询",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "每页结果",
       "schedule_5a40b6fdb0ca": "日程",
       "score_a60ffbb10dc4": "分数",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli 是一个用于与搜索 API 服务器交互的命令行界面。",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli 是一个用于与搜索 API 服务器交互的命令行界面。",
       "search_the_index_b43869b3e850": "搜索索引",
       "server_address_8091b104291c": "服务器地址",
       "shell_integration_commands_047e8b3b096c": "Shell 集成命令",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "服务器命令",
       "choose_command": "请选择服务器命令。",
       "command_description": "在已配置的服务器上运行 {command} 命令。",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "匿名访问请留空",
       "setup.connect_button": "测试连接并保存",
       "setup.connect_accessibility": "验证服务器并保存配置",
-      "setup.window_title": "Search CLI 设置",
+      "setup.window_title": "Scourli CLI 设置",
       "setup.save_option": "保存配置",
       "setup.default_option": "设为默认服务器",
       "setup.autostart_option": "登录时启动",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Onion 地址：未知",
       "applied_vanity": "已应用 Vanity 地址：{address}\n",
       "bootstrap": "引导进度：{percent}%\n",
-      "check_progress": "使用 `search --maintenance tor status` 查看进度。",
+      "check_progress": "使用 `scourli --maintenance tor status` 查看进度。",
       "circuit_established": "线路已建立：{state}\n",
       "config_invalid": "Tor 配置无效：",
       "config_missing": "Tor 配置文件缺失",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                重启 Tor 并显示状态",
       "help_status": "  status                 显示 Tor 隐藏服务状态",
       "help_subcommands": "子命令：",
-      "help_usage": "用法：search --maintenance tor <subcommand>",
+      "help_usage": "用法：scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               验证 Tor 配置",
       "help_vanity_apply": "  vanity apply [address] 应用生成的 Vanity 地址",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  生成 Vanity 地址",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Tor 配置文件缺失：{path}",
       "unknown_option": "未知选项：{option}",
       "unknown_subcommand": "未知 Tor 子命令：{command}",
-      "usage_import_keys": "用法：search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "用法：search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "用法：search --maintenance tor vanity stop",
+      "usage_import_keys": "用法：scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "用法：scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "用法：scourli --maintenance tor vanity stop",
       "vanity_candidates": "Vanity 地址候选项：",
       "vanity_not_running": "Vanity 生成未运行。",
       "vanity_started": "Vanity 地址生成已启动。",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "创建系统服务帐户失败"
     },
     "help": {
-      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/search --data /var/lib/search 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/search"
+      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/scourli --data /var/lib/scourli 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

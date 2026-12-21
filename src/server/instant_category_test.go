@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/instant"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	"github.com/apimgr/scourli/src/instant"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 )
 
 func TestHandleSearchRendersInstantAnswersForEveryCategory(t *testing.T) {

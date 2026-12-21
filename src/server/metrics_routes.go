@@ -8,9 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 // metricsServiceNames are the three metrics services defined by AI.md PART 20.

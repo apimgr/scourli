@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // ResultCache wraps cache.Cache to store search results.

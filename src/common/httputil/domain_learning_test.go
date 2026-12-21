@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func resetDomainLearningForTest(t *testing.T) {

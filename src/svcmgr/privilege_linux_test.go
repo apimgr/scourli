@@ -84,7 +84,7 @@ func TestValidateLinuxExistingServiceAccount(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			account, err := validateLinuxExistingServiceAccount("search", test.uid, test.gid, "/var/lib/search", test.shell)
+			account, err := validateLinuxExistingServiceAccount("scourli", test.uid, test.gid, "/var/lib/scourli", test.shell)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("validateLinuxExistingServiceAccount() error = %v, wantErr %t", err, test.wantErr)
 			}

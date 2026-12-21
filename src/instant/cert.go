@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	localizedformat "github.com/apimgr/search/src/common/format"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
 )
 
 // AnswerTypeCert is the answer type for certificate information

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 // DatabaseRuntimeConfig converts the configured database settings into the

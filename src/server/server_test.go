@@ -22,21 +22,21 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/requestid"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/health"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/search/engine"
-	"github.com/apimgr/search/src/security"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/health"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/search/engine"
+	"github.com/apimgr/scourli/src/security"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -907,7 +907,7 @@ func TestFrontendHealthTextGoldenSectionOrder(t *testing.T) {
 	}
 	s := &Server{config: config.DefaultServerConfig(), i18nManager: manager}
 	response := &HealthResponse{
-		Project: ProjectInfo{Name: "Search", Tagline: "Private"}, Status: "healthy", Version: "1.2.3",
+		Project: ProjectInfo{Name: "Scourli", Tagline: "Private"}, Status: "healthy", Version: "1.2.3",
 		Features: FeaturesInfo{Tor: TorInfo{Status: "disabled"}, I2P: I2PInfo{Status: "disabled"}},
 		Checks:   ChecksInfo{Database: "ok", Cache: "ok", Disk: "ok", Scheduler: "ok", Extra: []health.Check{{Key: "geoip_country", Status: "ok"}}},
 		Stats:    StatsInfo{RequestsTotal: 1, Requests24h: 1, ActiveConns: 1, Extra: []health.Stat{{Key: "engines_total", Value: 2}}},
@@ -925,7 +925,7 @@ func TestFrontendHealthTextUsesTranslatedGenericLabels(t *testing.T) {
 	}
 	s := &Server{config: config.DefaultServerConfig(), i18nManager: manager}
 	response := &HealthResponse{
-		Project: ProjectInfo{Name: "Search"}, Status: "healthy",
+		Project: ProjectInfo{Name: "Scourli"}, Status: "healthy",
 		Features: FeaturesInfo{Tor: TorInfo{Status: "disabled"}, I2P: I2PInfo{Status: "disabled"}},
 		Checks:   ChecksInfo{Database: "ok", Cache: "ok", Disk: "ok", Scheduler: "ok", Extra: []health.Check{{Key: "blocklist_custom_feed", Status: "degraded"}}},
 		Stats:    StatsInfo{Extra: []health.Stat{{Key: "engines_healthy", Value: 1}}},
@@ -1140,7 +1140,7 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 	}
 	workerText := string(worker)
 	for _, marker := range []string{
-		"const STRINGS_CACHE = 'search-offline-strings'",
+		"const STRINGS_CACHE = 'scourli-offline-strings'",
 		"const OFFLINE_VARIANT_KEY = '/__offline/current-variant'",
 		"lang: 'en', dir: 'ltr'",
 		"offline-strings.json",
@@ -1792,7 +1792,7 @@ func TestHandleHomeAcceptJSON(t *testing.T) {
 		t.Fatalf("JSON response missing success envelope: %s", recorder.Body.String())
 	}
 	homepage, ok := payload["data"].(map[string]interface{})
-	if !ok || len(homepage) != 7 || homepage["title"] != "Search" || homepage["description"] != "Search the web privately with search." {
+	if !ok || len(homepage) != 7 || homepage["title"] != "Search" || homepage["description"] != "Search the web privately with scourli." {
 		t.Fatalf("homepage data = %#v, want canonical defaults", payload["data"])
 	}
 	if homepage["badge"] != nil || homepage["lead_component"] != "Search form and suggestions" {
@@ -1826,7 +1826,7 @@ func TestHomepageHTMLUsesLocalizedHomepageModel(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("home status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if !strings.Contains(response.Body.String(), "Recherchez le Web en privé avec search.") {
+	if !strings.Contains(response.Body.String(), "Recherchez le Web en privé avec scourli.") {
 		t.Fatal("HTML homepage did not render the request-localized homepage description")
 	}
 	body := response.Body.String()
@@ -3875,7 +3875,7 @@ func TestThemeInfoStruct(t *testing.T) {
 
 func TestBannerInfoStruct(t *testing.T) {
 	info := BannerInfo{
-		AppName:    "Search",
+		AppName:    "Scourli",
 		Version:    "1.0.0",
 		Mode:       "production",
 		Debug:      false,
@@ -3889,8 +3889,8 @@ func TestBannerInfoStruct(t *testing.T) {
 		IsHTTPS:    true,
 	}
 
-	if info.AppName != "Search" {
-		t.Errorf("AppName = %q, want 'Search'", info.AppName)
+	if info.AppName != "Scourli" {
+		t.Errorf("AppName = %q, want 'Scourli'", info.AppName)
 	}
 	if info.Version != "1.0.0" {
 		t.Errorf("Version = %q, want '1.0.0'", info.Version)
@@ -4990,7 +4990,7 @@ func TestExtractBearerToken(t *testing.T) {
 
 func TestRejectedCLITokenHashRequiresClientIdentityAndNeverReturnsToken(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/server/auth/check", nil)
-	request.Header.Set("User-Agent", "search-cli/1.2.3")
+	request.Header.Set("User-Agent", "scourli-cli/1.2.3")
 	request.Header.Set("Authorization", "Bearer secret-token")
 	hash, ok := rejectedCLITokenHash(request)
 	if !ok || len(hash) != 8 || hash == "secret-token" {
@@ -5418,12 +5418,12 @@ func TestRespondError(t *testing.T) {
 
 func TestDebugCommandLineRedactsProcessArguments(t *testing.T) {
 	originalArgs := os.Args
-	os.Args = []string{"/usr/local/bin/search", "--token", "sensitive-test-token"}
+	os.Args = []string{"/usr/local/bin/scourli", "--token", "sensitive-test-token"}
 	t.Cleanup(func() { os.Args = originalArgs })
 
 	response := httptest.NewRecorder()
 	(&Server{}).handleDebugCommandLine(response, httptest.NewRequest(http.MethodGet, "/debug/pprof/cmdline", nil))
-	if got, want := response.Body.String(), "search\n"; got != want {
+	if got, want := response.Body.String(), "scourli\n"; got != want {
 		t.Fatalf("cmdline body = %q, want only binary name %q", got, want)
 	}
 	if strings.Contains(response.Body.String(), "sensitive-test-token") {
@@ -5433,7 +5433,7 @@ func TestDebugCommandLineRedactsProcessArguments(t *testing.T) {
 
 func TestDebugVarsRedactsProcessArguments(t *testing.T) {
 	originalArgs := os.Args
-	os.Args = []string{"/usr/local/bin/search", "--token", "sensitive-test-token"}
+	os.Args = []string{"/usr/local/bin/scourli", "--token", "sensitive-test-token"}
 	t.Cleanup(func() { os.Args = originalArgs })
 
 	response := httptest.NewRecorder()
@@ -5446,7 +5446,7 @@ func TestDebugVarsRedactsProcessArguments(t *testing.T) {
 		t.Fatalf("decode vars response: %v", err)
 	}
 	commandLine, ok := values["cmdline"].([]any)
-	if !ok || len(commandLine) != 1 || commandLine[0] != "search" {
+	if !ok || len(commandLine) != 1 || commandLine[0] != "scourli" {
 		t.Fatalf("vars cmdline = %#v, want only the executable name", values["cmdline"])
 	}
 	if strings.Contains(response.Body.String(), "sensitive-test-token") {
@@ -5456,7 +5456,7 @@ func TestDebugVarsRedactsProcessArguments(t *testing.T) {
 
 func TestDebugVarsUsesFixedExpvarAllowlist(t *testing.T) {
 	filtered, err := json.Marshal(allowDebugVariableFields(map[string]any{
-		"cmdline":        []string{"search"},
+		"cmdline":        []string{"scourli"},
 		"uptime_seconds": 12.0,
 		"memory": map[string]any{
 			"alloc":          100,

@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/prefsync"
 )
 
 func (s *Server) handlePreferencesImport(w http.ResponseWriter, r *http.Request) {

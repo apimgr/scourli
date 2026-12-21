@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/scheduler"
+	"github.com/apimgr/scourli/src/scheduler"
 )
 
 func TestHealthProbeUsesRequiredSchedulerIdentity(t *testing.T) {

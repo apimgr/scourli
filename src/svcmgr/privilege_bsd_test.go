@@ -23,7 +23,7 @@ func TestValidateBSDExistingServiceAccount(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			account, err := validateBSDExistingServiceAccount("search", test.uid, test.gid, "/var/lib/search", test.shell)
+			account, err := validateBSDExistingServiceAccount("scourli", test.uid, test.gid, "/var/lib/scourli", test.shell)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("validateBSDExistingServiceAccount() error = %v, wantErr %t", err, test.wantErr)
 			}

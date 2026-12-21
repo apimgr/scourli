@@ -12,7 +12,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // initSystem identifies the detected Linux init system.

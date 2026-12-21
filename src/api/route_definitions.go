@@ -3,11 +3,11 @@ package api
 import (
 	"encoding/json"
 
-	"github.com/apimgr/search/src/apiroute"
-	"github.com/apimgr/search/src/common/prefsync"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/swagger"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/apiroute"
+	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/swagger"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 // routeDefinitions is the sole declaration of API routes and their handlers.

@@ -10,9 +10,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 // registerDebugRoutes registers debug endpoints under /debug/* (DEBUG=true only).

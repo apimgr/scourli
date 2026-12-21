@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 // TestWidgetAnswerCoversSpecdWidgets guards the bridge that makes the nine

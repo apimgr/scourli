@@ -215,7 +215,7 @@ func TestCompletionsIncludeUpdateAndShellValues(t *testing.T) {
 func TestHandleShellFlagReturnsNoCompletionErrorForPosixShells(t *testing.T) {
 	for _, shell := range []string{"sh", "dash", "ksh"} {
 		t.Run(shell, func(t *testing.T) {
-			handled, err := HandleShellFlag([]string{"search-cli", "--shell", "completions", shell})
+			handled, err := HandleShellFlag([]string{"scourli-cli", "--shell", "completions", shell})
 			if !handled {
 				t.Fatal("HandleShellFlag did not claim --shell completions")
 			}
@@ -373,7 +373,7 @@ func TestHandleShellFlagWithOtherFlags(t *testing.T) {
 }
 
 func TestHandleShellFlagRejectsUnknownAction(t *testing.T) {
-	handled, err := HandleShellFlag([]string{"search-cli", "--shell", "unknown"})
+	handled, err := HandleShellFlag([]string{"scourli-cli", "--shell", "unknown"})
 	if !handled {
 		t.Fatal("HandleShellFlag did not claim an unknown --shell action")
 	}

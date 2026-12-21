@@ -106,6 +106,8 @@ $RECYCLE.BIN/
 binaries/
 releases/
 coverage.out
+# Older copies of this spec told CI to create this directory: it is never created now, and it is ignored so it can never be committed
+.ci-tmp/
 
 # Go test binaries produced by go test -c
 *.test

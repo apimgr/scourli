@@ -8,7 +8,7 @@ import (
 )
 
 func TestDarwinServiceAccountUsesInternalName(t *testing.T) {
-	const internalName = "search"
+	const internalName = "scourli"
 	if got := GetServiceUser(internalName); got != internalName {
 		t.Fatalf("GetServiceUser(%q) = %q, want the exact internal name", internalName, got)
 	}
@@ -32,7 +32,7 @@ func TestFindAvailableMacOSSystemID(t *testing.T) {
 }
 
 func TestParseMacOSAccountIDsIncludesUserAndGroupIDs(t *testing.T) {
-	got := parseMacOSAccountIDs("_legacy 398\nsearch 397\n", "_legacy 396\nsearch 395\n")
+	got := parseMacOSAccountIDs("_legacy 398\nscourli 397\n", "_legacy 396\nscourli 395\n")
 	want := map[int]bool{395: true, 396: true, 397: true, 398: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("parseMacOSAccountIDs() = %#v, want %#v", got, want)
@@ -68,7 +68,7 @@ func TestValidateMacOSExistingServiceAccount(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			account, err := validateMacOSExistingServiceAccount("search", test.uid, test.gid, "/var/lib/search", test.shell)
+			account, err := validateMacOSExistingServiceAccount("scourli", test.uid, test.gid, "/var/lib/scourli", test.shell)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("validateMacOSExistingServiceAccount() error = %v, wantErr %t", err, test.wantErr)
 			}
@@ -80,10 +80,10 @@ func TestValidateMacOSExistingServiceAccount(t *testing.T) {
 }
 
 func TestMacOSAccountDeleteCommandsUseCanonicalName(t *testing.T) {
-	got := macOSAccountDeleteCommands("search")
+	got := macOSAccountDeleteCommands("scourli")
 	want := [][]string{
-		{"dscl", ".", "-delete", "/Users/search"},
-		{"dscl", ".", "-delete", "/Groups/search"},
+		{"dscl", ".", "-delete", "/Users/scourli"},
+		{"dscl", ".", "-delete", "/Groups/scourli"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("macOSAccountDeleteCommands() = %#v, want %#v", got, want)

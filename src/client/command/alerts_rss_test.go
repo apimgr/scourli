@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/common/urlutil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 func TestRunAlertRSSPrintsPrivateFeed(t *testing.T) {

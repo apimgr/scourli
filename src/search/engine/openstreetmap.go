@@ -4,18 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 	"golang.org/x/time/rate"
@@ -91,9 +91,9 @@ type nominatimResult struct {
 func (e *OpenStreetMap) userAgent() string {
 	contact := e.GetConfig().GetSetting("contact_email")
 	if contact != "" {
-		return fmt.Sprintf("search/1.0 (+%s)", contact)
+		return fmt.Sprintf("scourli/1.0 (+%s)", contact)
 	}
-	return "search/1.0 (contact not configured)"
+	return "scourli/1.0 (contact not configured)"
 }
 
 // Search performs an OpenStreetMap/Nominatim search

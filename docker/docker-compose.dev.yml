@@ -1,7 +1,7 @@
 # nginx proxy address - http://172.17.0.1:64580
-# search - development
+# Scourli - development
 
-name: search
+name: scourli
 
 x-logging: &default-logging
   options:
@@ -10,10 +10,10 @@ x-logging: &default-logging
   driver: json-file
 
 services:
-  search:
-    image: ghcr.io/apimgr/search:${IMAGE_TAG:-devel}
-    container_name: search-app
-    hostname: search
+  scourli:
+    image: ghcr.io/apimgr/scourli:${IMAGE_TAG:-devel}
+    container_name: scourli-app
+    hostname: scourli
     restart: always
     pull_policy: always
     logging: *default-logging
@@ -30,15 +30,15 @@ services:
       # Development: accessible from all interfaces, no 172.17.0.1 bind
       - "${PORT:-64580}:80"
     healthcheck:
-      test: ["CMD", "/usr/local/bin/search", "--status"]
+      test: ["CMD", "/usr/local/bin/scourli", "--status"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 90s
     networks:
-      - search
+      - scourli
 
 networks:
-  search:
-    name: search
+  scourli:
+    name: scourli
     external: false

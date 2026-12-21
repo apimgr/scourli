@@ -128,7 +128,7 @@ func TestPathsEnsureDirs(t *testing.T) {
 		CacheDir:    "/tmp/paths-test-cache",
 		LogDir:      "/tmp/paths-test-logs",
 		BackupDir:   "/tmp/paths-test-backup",
-		PIDFile:     "/tmp/paths-test-search.pid",
+		PIDFile:     "/tmp/paths-test-scourli.pid",
 		SSLDir:      "/tmp/paths-test-ssl",
 		SecurityDir: "/tmp/paths-test-security",
 		DBDir:       "/tmp/paths-test-db",

@@ -15,16 +15,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/alert"
-	"github.com/apimgr/search/src/common/banner"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/scheduler"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/alert"
+	"github.com/apimgr/scourli/src/common/banner"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/scheduler"
+	"github.com/apimgr/scourli/src/security"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -105,10 +105,10 @@ func TestPrintBanner(t *testing.T) {
 		name string
 		info *BannerInfo
 	}{
-		{"minimal", &BannerInfo{AppName: "Search", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"}},
+		{"minimal", &BannerInfo{AppName: "Scourli", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"}},
 		{"debug dev", &BannerInfo{AppName: "Test", Version: "dev", Mode: "development", Debug: true, HTTPAddr: "http://localhost:8080", ListenAddr: "0.0.0.0:8080"}},
-		{"with tor", &BannerInfo{AppName: "Search", Version: "1.0.0", Mode: "production", TorAddr: "http://abc.onion", ListenAddr: "0.0.0.0:80"}},
-		{"with i2p and https", &BannerInfo{AppName: "Search", Version: "1.0.0", Mode: "production", I2PAddr: "http://abc.i2p", HTTPSAddr: "https://example.com", ListenAddr: "0.0.0.0:443", IsHTTPS: true}},
+		{"with tor", &BannerInfo{AppName: "Scourli", Version: "1.0.0", Mode: "production", TorAddr: "http://abc.onion", ListenAddr: "0.0.0.0:80"}},
+		{"with i2p and https", &BannerInfo{AppName: "Scourli", Version: "1.0.0", Mode: "production", I2PAddr: "http://abc.i2p", HTTPSAddr: "https://example.com", ListenAddr: "0.0.0.0:443", IsHTTPS: true}},
 		{"empty appname", &BannerInfo{Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"}},
 	}
 	for _, tt := range tests {
@@ -3797,7 +3797,7 @@ func TestCreatePIDFile_WritesFile(t *testing.T) {
 	dir := t.TempDir()
 	s := newTestServer(t)
 	origPIDFile := s.pidFile
-	s.pidFile = filepath.Join(dir, "search.pid")
+	s.pidFile = filepath.Join(dir, "scourli.pid")
 	t.Cleanup(func() {
 		s.pidFile = origPIDFile
 	})
@@ -3834,8 +3834,7 @@ func TestRemovePIDFile_NoFile(t *testing.T) {
 	s.removePIDFile()
 }
 
-// TestCreatePIDFile_UsingDataDirEnv calls createPIDFile() via the DATA_DIR env override
-// so GetDataDir() returns a test-owned temp directory instead of the real data dir.
+// TestCreatePIDFile_UsingDataDirEnv verifies the PID-file path and container skip rule.
 func TestCreatePIDFile_UsingDataDirEnv(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DATA_DIR", dir)
@@ -3847,9 +3846,18 @@ func TestCreatePIDFile_UsingDataDirEnv(t *testing.T) {
 	if err := s.createPIDFile(); err != nil {
 		t.Fatalf("createPIDFile() error = %v", err)
 	}
+	if config.IsRunningInContainer() {
+		if s.pidFile != "" {
+			t.Fatalf("createPIDFile() path = %q in a container, want PID file skipped", s.pidFile)
+		}
+		return
+	}
 
 	if s.pidFile == "" {
 		t.Fatal("createPIDFile() did not set s.pidFile")
+	}
+	if filepath.Base(s.pidFile) != "scourli.pid" {
+		t.Fatalf("createPIDFile() path = %q, want a scourli.pid file", s.pidFile)
 	}
 
 	data, err := os.ReadFile(s.pidFile)

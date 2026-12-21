@@ -3,17 +3,17 @@ package instant
 import (
 	"context"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/urlutil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // AnswerTypeExpand is the answer type for URL expansion

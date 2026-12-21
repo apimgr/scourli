@@ -26,7 +26,7 @@ RUN go generate ./src/swagger/...
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -buildvcs=false -trimpath \
     -ldflags "-s -w -X 'main.Version=${VERSION}' -X 'main.CommitID=${COMMIT_ID}' -X 'main.BuildEpoch=${BUILD_EPOCH}' -X 'main.OfficialSite=${OFFICIAL_SITE}'" \
-    -o /app/binary/search ./src
+    -o /app/binary/scourli ./src
 
 # =============================================================================
 # Runtime Stage - Minimal Alpine image
@@ -65,7 +65,7 @@ RUN apk add --no-cache \
 # Docker volume mounts auto-create mount points
 
 # Copy binary from builder stage (multi-stage build)
-COPY --from=builder /app/binary/search /usr/local/bin/search
+COPY --from=builder /app/binary/scourli /usr/local/bin/scourli
 
 # Copy BUILD-TIME overlay (entrypoint.sh) from docker/rootfs/ into image
 # Note: This is docker/rootfs/ (build context), NOT runtime ./volumes/ mounts
@@ -95,7 +95,7 @@ STOPSIGNAL SIGRTMIN+3
 
 # Health check (long start period for services that need initialization)
 HEALTHCHECK --start-period=10m --interval=5m --timeout=15s --retries=3 \
-    CMD /usr/local/bin/search --status || exit 1
+    CMD /usr/local/bin/scourli --status || exit 1
 
 # Use tini as init with signal propagation
 # -p SIGTERM: propagate SIGTERM to child processes

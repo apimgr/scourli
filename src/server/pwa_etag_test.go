@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestSecurityHeadersExposeBuildStampOnAPIResponses(t *testing.T) {

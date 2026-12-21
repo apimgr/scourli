@@ -15,7 +15,7 @@ func setAutostart(enabled bool, executable string) error {
 	}
 	defer key.Close()
 	if !enabled {
-		err := key.DeleteValue("search-cli")
+		err := key.DeleteValue("scourli-cli")
 		if err == registry.ErrNotExist {
 			return nil
 		}
@@ -27,7 +27,7 @@ func setAutostart(enabled bool, executable string) error {
 			return err
 		}
 	}
-	return key.SetStringValue("search-cli", `"`+executable+`"`)
+	return key.SetStringValue("scourli-cli", `"`+executable+`"`)
 }
 
 func autostartEnabled() bool {
@@ -36,6 +36,6 @@ func autostartEnabled() bool {
 		return false
 	}
 	defer key.Close()
-	_, _, err = key.GetStringValue("search-cli")
+	_, _, err = key.GetStringValue("scourli-cli")
 	return err == nil
 }

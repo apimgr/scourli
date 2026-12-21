@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 func TestReencryptTokenCopiesIsRestartable(t *testing.T) {

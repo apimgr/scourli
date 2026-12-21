@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/apimgr/search/src/geoip"
+	"github.com/apimgr/scourli/src/geoip"
 )
 
 // IPHandler handles IP address lookups — both "what is my ip" queries and

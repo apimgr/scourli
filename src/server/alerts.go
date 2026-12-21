@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/alert"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/alert"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/model"
 )
 
 type AlertNewPageData struct {

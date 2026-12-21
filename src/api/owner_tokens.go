@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/owner"
+	"github.com/apimgr/scourli/src/owner"
 	"github.com/google/uuid"
 )
 

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // Argument defines one structured value accepted by a command screen.

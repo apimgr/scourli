@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -404,7 +404,7 @@ func TestBinaryAPIRoutesBypassTextAndRejectTxtAliases(t *testing.T) {
 
 func TestHealthRouteTextNegotiationUsesCanonicalFlatFormatter(t *testing.T) {
 	health := HealthResponse{
-		Project:   ProjectInfo{Name: "Search", Tagline: "Fast", Description: "Private search"},
+		Project:   ProjectInfo{Name: "Scourli", Tagline: "Fast", Description: "Private search"},
 		Status:    "healthy",
 		Version:   "1.2.3",
 		GoVersion: "go1.test",

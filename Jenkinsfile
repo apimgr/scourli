@@ -8,11 +8,11 @@ pipeline {
     }
 
     environment {
-        PROJECT_NAME = 'search'
+        PROJECT_NAME = 'scourli'
         PROJECT_ORG = 'apimgr'
         BINDIR = 'binaries'
         RELDIR = 'releases'
-        INTERNAL_NAME = 'search'
+        INTERNAL_NAME = 'scourli'
 
         // =========================================================================
         // GIT PROVIDER CONFIGURATION
@@ -118,10 +118,10 @@ pipeline {
                         --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                         -v ${WORKSPACE}:/app \
                         -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                        -v ${GO_CACHE}:${GO_CACHE} \
-                        -e GOMODCACHE=${GO_CACHE} \
-                        -v ${GO_BUILD}:${GO_BUILD} \
-                        -e GOCACHE=${GO_BUILD} \
+                        -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                        -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                        -v ${GO_BUILD}:/usr/local/share/go/cache \
+                        -e GOCACHE=/usr/local/share/go/cache \
                         -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -e PROJECT_TMP_DIR=${PROJECT_TMP_DIR} \
                         -w /app \
@@ -145,11 +145,11 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                        -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                        -e GOCACHE=${GO_BUILD} \
-                        -e TMPDIR=${PROJECT_TMP_DIR}/runs \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
+                                -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
                                 -e GOOS=linux \
@@ -167,10 +167,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -190,10 +190,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -212,10 +212,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -235,10 +235,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -257,10 +257,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -280,10 +280,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -302,10 +302,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -333,10 +333,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -355,10 +355,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -377,10 +377,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -399,10 +399,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -421,10 +421,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -443,10 +443,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -465,10 +465,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -487,10 +487,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -519,10 +519,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -541,10 +541,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -563,10 +563,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -585,10 +585,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -607,10 +607,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -629,10 +629,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 -e CGO_ENABLED=0 \
@@ -658,10 +658,10 @@ pipeline {
                         -v ${WORKSPACE}:/app \
                         -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
                         -v "$COVDIR":/cov \
-                        -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                        -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                        -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                        -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                        -v ${GO_BUILD}:/usr/local/share/go/cache \
+                        -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -w /app \
                         casjaysdev/go:latest \
@@ -704,10 +704,10 @@ pipeline {
                             docker run --rm \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 casjaysdev/go:latest \
@@ -724,10 +724,10 @@ pipeline {
                                 --name "${PROJECT_NAME}-$(head -c4 /dev/urandom | od -An -tx1 | tr -d '[:space:]')" \
                                 -v ${WORKSPACE}:/app \
                                 -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                                -v ${GO_CACHE}:${GO_CACHE} \
-                                -e GOMODCACHE=${GO_CACHE} \
-                                -v ${GO_BUILD}:${GO_BUILD} \
-                                -e GOCACHE=${GO_BUILD} \
+                                -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                                -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                                -v ${GO_BUILD}:/usr/local/share/go/cache \
+                                -e GOCACHE=/usr/local/share/go/cache \
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                                 -w /app \
                                 casjaysdev/go:latest \
@@ -781,12 +781,12 @@ pipeline {
                         --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                         -v ${WORKSPACE}:/app \
                         -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                        -v ${GO_CACHE}:${GO_CACHE} \
-                        -v ${GO_BUILD}:${GO_BUILD} \
+                        -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                        -v ${GO_BUILD}:/usr/local/share/go/cache \
                         -w /app \
                         -e PROJECT_TMP_DIR=${PROJECT_TMP_DIR} \
-                        -e GOMODCACHE=${GO_CACHE} \
-                        -e GOCACHE=${GO_BUILD} \
+                        -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                        -e GOCACHE=/usr/local/share/go/cache \
                         -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -e GOFLAGS=-buildvcs=false \
                         casjaysdev/go:latest \
@@ -828,12 +828,12 @@ pipeline {
                         --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                         -v ${WORKSPACE}:/app \
                         -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                        -v ${GO_CACHE}:${GO_CACHE} \
-                        -v ${GO_BUILD}:${GO_BUILD} \
+                        -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                        -v ${GO_BUILD}:/usr/local/share/go/cache \
                         -w /app \
                         -e PROJECT_TMP_DIR=${PROJECT_TMP_DIR} \
-                        -e GOMODCACHE=${GO_CACHE} \
-                        -e GOCACHE=${GO_BUILD} \
+                        -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                        -e GOCACHE=/usr/local/share/go/cache \
                         -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -e GOFLAGS=-buildvcs=false \
                         casjaysdev/go:latest \
@@ -878,12 +878,12 @@ pipeline {
                         --name "${PROJECT_NAME}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8)" \
                         -v ${WORKSPACE}:/app \
                         -v ${PROJECT_TMP_DIR}:${PROJECT_TMP_DIR} \
-                        -v ${GO_CACHE}:${GO_CACHE} \
-                        -v ${GO_BUILD}:${GO_BUILD} \
+                        -v ${GO_CACHE}:/usr/local/share/go/pkg/mod \
+                        -v ${GO_BUILD}:/usr/local/share/go/cache \
                         -w /app \
                         -e PROJECT_TMP_DIR=${PROJECT_TMP_DIR} \
-                        -e GOMODCACHE=${GO_CACHE} \
-                        -e GOCACHE=${GO_BUILD} \
+                        -e GOMODCACHE=/usr/local/share/go/pkg/mod \
+                        -e GOCACHE=/usr/local/share/go/cache \
                         -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -e GOFLAGS=-buildvcs=false \
                         casjaysdev/go:latest \

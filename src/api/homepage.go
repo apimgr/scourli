@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 var homepageSectionIDPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -67,7 +67,7 @@ func DefaultHomepage() HomepageResponse {
 	leadComponent := "Search form and suggestions"
 	return HomepageResponse{
 		Title:         "Search",
-		Description:   "Search the web privately with search.",
+		Description:   "Search the web privately with scourli.",
 		LeadComponent: &leadComponent,
 		Actions:       []HomepageAction{},
 		Stats:         []HomepageStat{},
@@ -87,7 +87,7 @@ func LocalizedHomepage(manager *i18n.Manager, lang, projectName string) Homepage
 		return DefaultHomepage()
 	}
 	if projectName == "" {
-		projectName = "search"
+		projectName = "scourli"
 	}
 	if lang == "" {
 		lang = manager.DefaultLanguage()
@@ -228,7 +228,7 @@ func (h *Handler) handleHomepage(w http.ResponseWriter, r *http.Request) {
 	if manager != nil {
 		lang = manager.DetectLanguage(r)
 	}
-	homepage := LocalizedHomepage(manager, lang, config.InternalName)
+	homepage := LocalizedHomepage(manager, lang, config.ProjectName)
 	if err := ValidateHomepage(homepage); err != nil {
 		h.errorResponse(w, http.StatusInternalServerError, "Internal server error", err.Error(), r)
 		return

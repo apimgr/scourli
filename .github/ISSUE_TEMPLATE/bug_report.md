@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug in search
+about: Report a bug in Scourli
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -9,7 +9,7 @@ assignees: ''
 ## Bug Report
 
 **Version / Commit**
-<!-- search --version output or git commit SHA -->
+<!-- scourli --version output or git commit SHA -->
 
 **Environment / Platform**
 <!-- OS, architecture, Docker/bare-metal, Go version if built from source -->

@@ -26,6 +26,54 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+func installedAppMedia() chromedp.Action {
+	return emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "standalone"}})
+}
+
+func TestBrowserOrdinaryTabRemovesStaleServiceWorkerAndCaches(t *testing.T) {
+	site := newTestSite(t)
+	ctx := newBrowserContext(t)
+	var controlled bool
+	var cacheSeeded bool
+	var registered bool
+	var remainingCaches []string
+	if err := chromedp.Run(ctx,
+		installedAppMedia(),
+		chromedp.Navigate(site.URL+"/"),
+		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
+		chromedp.Evaluate(`caches.open('scourli-cache-previous-build').then(() => true)`, &cacheSeeded),
+	); err != nil {
+		t.Fatalf("seed stale installed-app worker and cache: %v", err)
+	}
+	if !controlled {
+		t.Fatal("installed-app page did not become controlled by the service worker")
+	}
+	if !cacheSeeded {
+		t.Fatal("could not seed the previous build cache")
+	}
+	if err := chromedp.Run(ctx,
+		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "browser"}}),
+		chromedp.Navigate(site.URL+"/"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
+		chromedp.Poll(`navigator.serviceWorker.getRegistrations().then(items => items.length === 0)`, &registered,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
+		chromedp.Navigate(site.URL+"/server/about"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
+		chromedp.Evaluate(`caches.keys()`, &remainingCaches),
+	); err != nil {
+		t.Fatalf("ordinary tab stale-worker cleanup: %v", err)
+	}
+	if !registered {
+		t.Fatal("ordinary tab retained a service worker registration")
+	}
+	for _, name := range remainingCaches {
+		if strings.HasPrefix(name, "scourli-") {
+			t.Errorf("ordinary tab retained application cache %q", name)
+		}
+	}
+}
+
 func TestBrowserWordDirectAnswerUpdatesStatistics(t *testing.T) {
 	site := newCoreSearchTestSite(t)
 	ctx := newBrowserContext(t)
@@ -235,10 +283,11 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 	var body string
 	var document string
 	if err := chromedp.Run(ctx,
+		installedAppMedia(),
 		chromedp.Navigate(site.URL+"/?lang=de"),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
-		chromedp.Poll(`caches.open('search-offline-strings').then(cache => cache.match('/offline-strings.json')).then(response => response !== undefined)`, &stored,
+		chromedp.Poll(`caches.open('scourli-offline-strings').then(cache => cache.match('/offline-strings.json')).then(response => response !== undefined)`, &stored,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 	); err != nil {
 		t.Fatalf("service worker setup: %v", err)
@@ -254,6 +303,7 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 	var otherControlled bool
 	var otherOnline bool
 	if err := chromedp.Run(otherCtx,
+		installedAppMedia(),
 		chromedp.Navigate(site.URL+"/?lang=de"),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &otherControlled,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
@@ -314,6 +364,7 @@ func TestBrowserServiceWorkerRetriesAndDistinguishesUnavailableFromOffline(t *te
 	var body string
 	var document string
 	if err := chromedp.Run(ctx,
+		installedAppMedia(),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
@@ -383,6 +434,7 @@ func TestBrowserServiceWorkerLeavesAPIAliasesNetworkOnly(t *testing.T) {
 	var controlled bool
 	var results string
 	if err := chromedp.Run(ctx,
+		installedAppMedia(),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
@@ -394,6 +446,7 @@ func TestBrowserServiceWorkerLeavesAPIAliasesNetworkOnly(t *testing.T) {
 	}
 	if err := chromedp.Run(ctx,
 		network.Enable(),
+		installedAppMedia(),
 		network.OverrideNetworkState(true, 0, -1, -1),
 		chromedp.Poll(`Promise.all([
 			'/api/v1/server/healthz', '/graphql', '/api/graphql', '/mcp', '/api/mcp'
@@ -424,7 +477,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 	var variants int
 	var controlled bool
 	countVariants := `caches.keys().then(async names => {
-		const name = names.find(value => value.startsWith('search-cache-'));
+		const name = names.find(value => value.startsWith('scourli-cache-'));
 		if (!name) return 0;
 		const keys = await (await caches.open(name)).keys();
 		return keys.filter(key => {
@@ -434,6 +487,7 @@ func TestBrowserServiceWorkerCachesPublicPageByThemeLanguageAndConsent(t *testin
 	})`
 	if err := chromedp.Run(ctx,
 		network.Enable(),
+		installedAppMedia(),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),

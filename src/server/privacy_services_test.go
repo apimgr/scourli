@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/search/engine"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/search/engine"
 )
 
 func TestCollectPrivacyThirdPartyServicesIncludesAvailableProviders(t *testing.T) {

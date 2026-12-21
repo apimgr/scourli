@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 // ContentNegotiationMiddleware normalizes API .txt aliases and returns API

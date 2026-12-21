@@ -386,7 +386,7 @@ else
 fi
 
 echo '=== Project-Specific Endpoint Tests ==='
-__check_http 'Search API' "$BASE_URL/api/v1/search?q=test"
+__check_http 'Scourli API' "$BASE_URL/api/v1/search?q=test"
 __check_http 'Autocomplete API' "$BASE_URL/api/v1/autocomplete?q=test"
 __check_http 'Engine catalog API' "$BASE_URL/api/v1/engines"
 __check_http 'Related search API' "$BASE_URL/api/v1/search/related?q=test"

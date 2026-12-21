@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/security"
 	"gopkg.in/yaml.v3"
 )
 
@@ -647,7 +647,7 @@ func TestMigrateRemovedGeoIPSettingsFromDropIns(t *testing.T) {
 func TestMigrateTopLevelCLIConfigStaysInServerYML(t *testing.T) {
 	dir := t.TempDir()
 	serverPath := filepath.Join(dir, "server.yml")
-	if err := os.WriteFile(serverPath, []byte("server:\n  cluster:\n    enabled: true\ncli:\n  binary_download:\n    dir: /data/search/cli\n    require_auth: true\n"), 0o600); err != nil {
+	if err := os.WriteFile(serverPath, []byte("server:\n  cluster:\n    enabled: true\ncli:\n  binary_download:\n    dir: /data/scourli/cli\n    require_auth: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := migrateLegacyConfiguration(serverPath)

@@ -9,8 +9,8 @@ import (
 )
 
 func TestEscapeWindowsArguments(t *testing.T) {
-	got := escapeWindowsArguments([]string{`C:\Program Files\search.exe`, "--config", `C:\Users\Test User\config`})
-	want := `"C:\Program Files\search.exe" --config "C:\Users\Test User\config"`
+	got := escapeWindowsArguments([]string{`C:\Program Files\scourli.exe`, "--config", `C:\Users\Test User\config`})
+	want := `"C:\Program Files\scourli.exe" --config "C:\Users\Test User\config"`
 	if got != want {
 		t.Fatalf("escapeWindowsArguments() = %q, want %q", got, want)
 	}
@@ -45,7 +45,7 @@ func TestExecElevatedCommandRejectsNonInteractiveFallback(t *testing.T) {
 	}
 	defer stdin.Close()
 
-	err = execElevatedCommand("search.exe", []string{"--service", "--install"}, false, stdin, os.Stdout, os.Stderr)
+	err = execElevatedCommand("scourli.exe", []string{"--service", "--install"}, false, stdin, os.Stdout, os.Stderr)
 	if err == nil || !strings.Contains(err.Error(), "interactive console") {
 		t.Fatalf("execElevatedCommand() error = %v, want interactive-console error", err)
 	}

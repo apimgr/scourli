@@ -19,8 +19,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/apimgr/search/src/client/path"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/client/path"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // store holds the configuration state behind a single mutex.

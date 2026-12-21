@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/service"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/service"
 	"github.com/go-chi/chi/v5"
 )
 

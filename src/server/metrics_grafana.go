@@ -3,8 +3,8 @@ package server
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
 )
 
 // grafanaTarget is one Prometheus query inside a dashboard panel.

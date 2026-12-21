@@ -163,7 +163,7 @@ func (m *Manager) DetectLanguage(r *http.Request) string {
 		if lang := m.normalizeSupportedLanguage(raw); lang != "" {
 			return lang
 		}
-		return m.defaultLang
+		return "en"
 	}
 
 	// Check cookie first
@@ -172,6 +172,7 @@ func (m *Manager) DetectLanguage(r *http.Request) string {
 		if m.IsSupported(lang) {
 			return lang
 		}
+		return "en"
 	}
 
 	// Parse Accept-Language header
@@ -196,7 +197,7 @@ func (m *Manager) ResolveLanguage(w http.ResponseWriter, r *http.Request, canPer
 			}
 			return lang
 		}
-		return m.defaultLang
+		return "en"
 	}
 
 	return m.DetectLanguage(r)

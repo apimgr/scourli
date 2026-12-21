@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func (s *Server) dualPortHTTPHandler(application http.Handler, httpsPort int) http.Handler {

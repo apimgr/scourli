@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func captureMaintenanceOutput(t *testing.T, fn func()) (string, string, int) {
@@ -90,14 +90,14 @@ func TestMaintenanceUsageErrorsUseStderrAndExitTwo(t *testing.T) {
 		{
 			name: "missing configured mode",
 			call: func() {
-				withArgs(t, []string{"search", "--maintenance", "mode"})
+				withArgs(t, []string{"scourli", "--maintenance", "mode"})
 				runMaintenance("mode")
 			},
 		},
 		{
 			name: "unknown configured mode",
 			call: func() {
-				withArgs(t, []string{"search", "--maintenance", "mode", "staging"})
+				withArgs(t, []string{"scourli", "--maintenance", "mode", "staging"})
 				runMaintenance("mode")
 			},
 		},
@@ -150,7 +150,7 @@ func TestMaintenanceModeConfigFailureUsesExitCode78(t *testing.T) {
 	}
 	config.SetConfigDirOverride(configPath)
 	t.Cleanup(func() { config.SetConfigDirOverride("") })
-	withArgs(t, []string{"search", "--maintenance", "mode", "development"})
+	withArgs(t, []string{"scourli", "--maintenance", "mode", "development"})
 
 	_, stderr, exitCode := captureMaintenanceOutput(t, func() { runMaintenance("mode") })
 	if exitCode != 78 {

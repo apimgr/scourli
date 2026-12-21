@@ -9,7 +9,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"math"
 	"net"
@@ -25,12 +25,12 @@ import (
 
 	"golang.org/x/mod/modfile"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/widget"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -2246,7 +2246,7 @@ func (h *PkgHandler) fetchPackageJSON(ctx context.Context, apiURL string, destin
 		return err
 	}
 	if strings.HasPrefix(apiURL, "https://crates.io/api/") {
-		req.Header.Set("User-Agent", "search/"+version.Version+" (+https://scour.li)")
+		req.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
 	} else {
 		req.Header.Set("User-Agent", version.BrowserUserAgent)
 	}
@@ -2346,7 +2346,7 @@ func (h *PkgHandler) fetchPackageBytes(ctx context.Context, apiURL string, maxim
 		return nil, err
 	}
 	if strings.HasPrefix(apiURL, "https://crates.io/api/") {
-		req.Header.Set("User-Agent", "search/"+version.Version+" (+https://scour.li)")
+		req.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
 	} else {
 		req.Header.Set("User-Agent", version.BrowserUserAgent)
 	}

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
 )
 
 func TestBuildArchiveIncludesOnlineDatabaseSnapshot(t *testing.T) {
@@ -352,7 +352,7 @@ func TestCumulativeIncrementalBackupAndRestore(t *testing.T) {
 	m := &Manager{backupDir: backupDir, configDir: configDir, dataDir: dataDir, includeData: true}
 	m.SetSourceDriver("postgres")
 	snapshot := time.Date(2026, 11, 21, 2, 0, 0, 0, time.UTC)
-	fullPath, err := m.CreateAt("search_backup_2026-11-21.tar.gz", snapshot)
+	fullPath, err := m.CreateAt("scourli_backup_2026-11-21.tar.gz", snapshot)
 	if err != nil {
 		t.Fatalf("CreateAt(): %v", err)
 	}
@@ -373,7 +373,7 @@ func TestCumulativeIncrementalBackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	incSnapshot := snapshot.Add(24 * time.Hour)
-	incPath, err := m.CreateIncrementalAt("search-daily.tar.gz", incSnapshot)
+	incPath, err := m.CreateIncrementalAt("scourli-daily.tar.gz", incSnapshot)
 	if err != nil {
 		t.Fatalf("CreateIncrementalAt(): %v", err)
 	}
@@ -452,7 +452,7 @@ func TestDailyPairUsesOneCapturedArchive(t *testing.T) {
 	}
 	m := &Manager{backupDir: backupDir, configDir: configDir, dataDir: dataDir, includeData: true}
 	baseAt := time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC)
-	basePath, err := m.CreateAt("search_backup_2026-11-20.tar.gz", baseAt)
+	basePath, err := m.CreateAt("scourli_backup_2026-11-20.tar.gz", baseAt)
 	if err != nil {
 		t.Fatalf("CreateAt(base): %v", err)
 	}
@@ -460,7 +460,7 @@ func TestDailyPairUsesOneCapturedArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t0 := baseAt.Add(24 * time.Hour)
-	incPath, fullPath, incResult, fullResult, skipped, err := m.CreateDailyPairAndVerify("search-daily.tar.gz", "search_backup_2026-11-21.tar.gz", t0)
+	incPath, fullPath, incResult, fullResult, skipped, err := m.CreateDailyPairAndVerify("scourli-daily.tar.gz", "scourli_backup_2026-11-21.tar.gz", t0)
 	if err != nil {
 		t.Fatalf("CreateDailyPairAndVerify(): %v", err)
 	}
@@ -513,14 +513,14 @@ func TestEncryptedDailyPairHeaderAndPasswordChange(t *testing.T) {
 	}
 	manager := &Manager{backupDir: backupDir, configDir: configDir, dataDir: dataDir, includeData: true, password: "first-password"}
 	t0 := time.Date(2026, 11, 22, 2, 0, 0, 0, time.UTC)
-	_, fullPath, _, _, skipped, err := manager.CreateDailyPairAndVerify("search-daily.tar.gz", "search_backup_2026-11-22.tar.gz", t0)
+	_, fullPath, _, _, skipped, err := manager.CreateDailyPairAndVerify("scourli-daily.tar.gz", "scourli_backup_2026-11-22.tar.gz", t0)
 	if err != nil || !skipped {
 		t.Fatalf("first CreateDailyPairAndVerify(): skipped=%v err=%v", skipped, err)
 	}
 	if err := os.WriteFile(stateFile, []byte("updated"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	incPath, _, _, _, skipped, err := manager.CreateDailyPairAndVerify("search-daily.tar.gz", "search_backup_2026-11-22.tar.gz", t0.Add(time.Hour))
+	incPath, _, _, _, skipped, err := manager.CreateDailyPairAndVerify("scourli-daily.tar.gz", "scourli_backup_2026-11-22.tar.gz", t0.Add(time.Hour))
 	if err != nil || skipped {
 		t.Fatalf("same-password CreateDailyPairAndVerify(): skipped=%v err=%v", skipped, err)
 	}
@@ -552,7 +552,7 @@ func TestEncryptedDailyPairHeaderAndPasswordChange(t *testing.T) {
 
 	oldIncremental := incPath
 	manager.password = "second-password"
-	newIncremental, newFull, _, _, skipped, err := manager.CreateDailyPairAndVerify("search-daily.tar.gz", "search_backup_2026-11-22.tar.gz", t0.Add(2*time.Hour))
+	newIncremental, newFull, _, _, skipped, err := manager.CreateDailyPairAndVerify("scourli-daily.tar.gz", "scourli_backup_2026-11-22.tar.gz", t0.Add(2*time.Hour))
 	if err != nil {
 		t.Fatalf("rotated-password CreateDailyPairAndVerify(): %v", err)
 	}
@@ -729,9 +729,9 @@ func TestRestoreLimitsCountDirectoryEntries(t *testing.T) {
 
 func TestPrepareScheduledBackupSweepsOnlyIncompleteArtifacts(t *testing.T) {
 	directory := t.TempDir()
-	valid := filepath.Join(directory, "search_backup_2026-11-28.tar.gz")
+	valid := filepath.Join(directory, "scourli_backup_2026-11-28.tar.gz")
 	staged := filepath.Join(directory, ".backup-stage-old.tar.gz")
-	partial := filepath.Join(directory, "search-daily.tar.gz.tmp-old")
+	partial := filepath.Join(directory, "scourli-daily.tar.gz.tmp-old")
 	other := filepath.Join(directory, "notes.tmp-old")
 	for path, contents := range map[string]string{valid: "valid", staged: "partial", partial: "partial", other: "keep"} {
 		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
@@ -762,7 +762,7 @@ func TestIncrementalBackupRequiresFullBase(t *testing.T) {
 		}
 	}
 	m := &Manager{backupDir: filepath.Join(root, "backups"), configDir: filepath.Join(root, "config"), dataDir: filepath.Join(root, "data")}
-	_, err := m.CreateIncremental("search-daily.tar.gz")
+	_, err := m.CreateIncremental("scourli-daily.tar.gz")
 	if !errors.Is(err, ErrNoFullBackup) {
 		t.Fatalf("CreateIncremental() error = %v, want ErrNoFullBackup", err)
 	}
@@ -1450,8 +1450,8 @@ func TestBackupMetadataPerSpec(t *testing.T) {
 
 func TestBackupInfoStruct(t *testing.T) {
 	info := BackupInfo{
-		Filename: "search_backup_2024-01-01_120000.tar.gz",
-		Path:     "/backups/search_backup_2024-01-01_120000.tar.gz",
+		Filename: "scourli_backup_2024-01-01_120000.tar.gz",
+		Path:     "/backups/scourli_backup_2024-01-01_120000.tar.gz",
 		// 1 MB
 		Size:        1024 * 1024,
 		CreatedAt:   time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
@@ -1460,7 +1460,7 @@ func TestBackupInfoStruct(t *testing.T) {
 		FileCount:   10,
 	}
 
-	if info.Filename != "search_backup_2024-01-01_120000.tar.gz" {
+	if info.Filename != "scourli_backup_2024-01-01_120000.tar.gz" {
 		t.Errorf("Filename = %q", info.Filename)
 	}
 	if info.Size != 1024*1024 {
@@ -3076,9 +3076,9 @@ func TestBackupFilenameFormat(t *testing.T) {
 
 	filename := filepath.Base(backupPath)
 
-	// Per AI.md PART 22: Format is search_backup_YYYY-MM-DD_HHMMSS.tar.gz
-	if !strings.HasPrefix(filename, "search_backup_") {
-		t.Errorf("Filename should start with 'search_backup_': %s", filename)
+	// Per AI.md PART 22: Format is scourli_backup_YYYY-MM-DD_HHMMSS.tar.gz
+	if !strings.HasPrefix(filename, "scourli_backup_") {
+		t.Errorf("Filename should start with 'scourli_backup_': %s", filename)
 	}
 	if !strings.HasSuffix(filename, ".tar.gz") {
 		t.Errorf("Filename should end with '.tar.gz': %s", filename)
@@ -5368,7 +5368,7 @@ func TestCheckDiskSpaceSmallFixtureBackupOK(t *testing.T) {
 	tempDir := t.TempDir()
 	m := &Manager{backupDir: tempDir}
 
-	fixture := filepath.Join(tempDir, "search_backup_2099-01-01_000000.tar.gz")
+	fixture := filepath.Join(tempDir, "scourli_backup_2099-01-01_000000.tar.gz")
 	if err := os.WriteFile(fixture, []byte("x"), 0644); err != nil {
 		t.Fatalf("failed to write fixture backup: %v", err)
 	}
@@ -5407,7 +5407,7 @@ func TestEnforceMaxTotalSizeDisabled(t *testing.T) {
 	tempDir := t.TempDir()
 	m := &Manager{backupDir: tempDir}
 
-	fixture := filepath.Join(tempDir, "search_backup_2020-01-01_000000.tar.gz")
+	fixture := filepath.Join(tempDir, "scourli_backup_2020-01-01_000000.tar.gz")
 	if err := os.WriteFile(fixture, make([]byte, 1024), 0644); err != nil {
 		t.Fatalf("failed to write fixture backup: %v", err)
 	}
@@ -5429,9 +5429,9 @@ func TestEnforceMaxTotalSizePrunesOldestFirst(t *testing.T) {
 
 	// Three 1KB full backups, oldest to newest.
 	names := []string{
-		"search_backup_2020-01-01_000000.tar.gz",
-		"search_backup_2020-01-02_000000.tar.gz",
-		"search_backup_2020-01-03_000000.tar.gz",
+		"scourli_backup_2020-01-01_000000.tar.gz",
+		"scourli_backup_2020-01-02_000000.tar.gz",
+		"scourli_backup_2020-01-03_000000.tar.gz",
 	}
 	times := []time.Time{
 		time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
@@ -5471,8 +5471,8 @@ func TestEnforceMaxTotalSizeKeepsPairWhenProtectedBaseExceedsCap(t *testing.T) {
 	tempDir := t.TempDir()
 	m := &Manager{backupDir: tempDir}
 
-	full := filepath.Join(tempDir, "search_backup_2020-01-01_000000.tar.gz")
-	incremental := filepath.Join(tempDir, "search_backup_2020-01-02_000000-daily.tar.gz")
+	full := filepath.Join(tempDir, "scourli_backup_2020-01-01_000000.tar.gz")
+	incremental := filepath.Join(tempDir, "scourli_backup_2020-01-02_000000-daily.tar.gz")
 
 	if err := os.WriteFile(full, make([]byte, 1024), 0644); err != nil {
 		t.Fatalf("failed to write fixture full backup: %v", err)

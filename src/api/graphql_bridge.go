@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
 )
 
 var errGraphQLRouteUnavailable = errors.New("API route is unavailable")

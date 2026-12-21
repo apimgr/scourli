@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/timing"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/common/timing"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 type timingCaptureWriter struct {

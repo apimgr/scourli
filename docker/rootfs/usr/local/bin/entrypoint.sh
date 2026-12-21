@@ -7,7 +7,7 @@ set -eo pipefail
 # Binary handles: directories, permissions, user/group, Tor, etc.
 # =============================================================================
 
-APP_NAME="search"
+APP_NAME="scourli"
 APP_BIN="/usr/local/bin/${APP_NAME}"
 
 # Export environment defaults (binary reads these)
@@ -18,17 +18,26 @@ export CACHE_DIR="${CACHE_DIR:-/data/${APP_NAME}/cache}"
 export LOG_DIR="${LOG_DIR:-/data/log/${APP_NAME}}"
 export BACKUP_DIR="${BACKUP_DIR:-/data/backups/${APP_NAME}}"
 
-log() { echo "[entrypoint] $(date '+%Y-%m-%dT%H:%M:%S%z') $*"; }
+__log() { echo "[entrypoint] $(date '+%Y-%m-%dT%H:%M:%S%z') $*"; }
+
+# Use the inherited hard descriptor ceiling for the server's long-lived connections.
+APP_NOFILE_SOFT="$(ulimit -Sn)"
+APP_NOFILE_HARD="$(ulimit -Hn)"
+if [ "$APP_NOFILE_SOFT" != "$APP_NOFILE_HARD" ]; then
+  if ! ulimit -Sn "$APP_NOFILE_HARD"; then
+    __log "Unable to use the inherited hard file-descriptor limit"
+  fi
+fi
 
 # =============================================================================
 # Start main application
 # =============================================================================
-log "Starting ${APP_NAME}..."
+__log "Starting ${APP_NAME}..."
 
 # Build flags from environment
 APP_FLAGS=(--address "${LISTEN:-[::]}" --port "${PORT:-80}")
 if [ "${DEBUG:-false}" = "true" ]; then
-    APP_FLAGS+=(--debug)
+  APP_FLAGS+=(--debug)
 fi
 
 # Start binary (binary handles ALL setup: dirs, perms, user/group, Tor, etc.)

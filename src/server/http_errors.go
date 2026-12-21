@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 type debugErrorContextKey struct{}

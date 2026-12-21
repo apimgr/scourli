@@ -15,8 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/security"
 	"gopkg.in/yaml.v3"
 )
 

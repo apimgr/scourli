@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/health"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/ssl"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/health"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/ssl"
 )
 
 var healthKeySeparators = regexp.MustCompile(`[^a-z0-9]+`)

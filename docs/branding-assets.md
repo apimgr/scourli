@@ -1,10 +1,10 @@
 # Branding Assets
 
-Search's favicon and install artwork use a faceted C inside a search lens. The
+Scourli's favicon and install artwork use a faceted C inside a search lens. The
 palette follows CasjaysDev Brand Identity & Artwork Generation Standard v3.0:
 navy `#03091C`, cyan `#00D9F5`, blue `#1264FF`, and ice white `#F2FCFF`.
 The icon masters are self-contained SVG. PNG variants were rendered from those
-masters with `rsvg-convert` 2.50.7; splash screens include the app name `Search`.
+masters with `rsvg-convert` 2.50.7; splash screens include the app name `Scourli`.
 
 ## Asset inventory
 

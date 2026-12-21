@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 type encryptionRotationPlan struct {

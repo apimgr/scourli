@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	commonformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
+	commonformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 func formatLocalizedDuration(value time.Duration, lang string, manager *i18n.Manager) string {

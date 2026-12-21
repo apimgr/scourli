@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 type orderedField struct {

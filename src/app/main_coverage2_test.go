@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // withExitFunc overrides exitFunc to a no-op during the test.
@@ -36,7 +36,7 @@ func TestShowStatusNotRunning(t *testing.T) {
 	// showStatus() calls exitFunc(1) when no server is running; without this
 	// the real os.Exit(1) would kill the whole test binary.
 	withExitFunc(t)
-	withArgs(t, []string{"search"})
+	withArgs(t, []string{"scourli"})
 	pidFile := filepath.Join(t.TempDir(), "missing.pid")
 	config.SetPIDFileOverride(pidFile)
 	t.Cleanup(func() { config.SetPIDFileOverride("") })
@@ -54,7 +54,7 @@ func TestShowStatusNotRunning(t *testing.T) {
 
 // TestRunShellCompletions verifies runShell("completions") calls printCompletions.
 func TestRunShellCompletions(t *testing.T) {
-	withArgs(t, []string{"search", "--shell", "completions"})
+	withArgs(t, []string{"scourli", "--shell", "completions"})
 	out := captureStdout(t, func() { runShell("completions") })
 	if out == "" {
 		t.Error("runShell(completions) produced no output")
@@ -63,7 +63,7 @@ func TestRunShellCompletions(t *testing.T) {
 
 // TestRunShellInit verifies runShell("init") calls printShellInit.
 func TestRunShellInit(t *testing.T) {
-	withArgs(t, []string{"search", "--shell", "init"})
+	withArgs(t, []string{"scourli", "--shell", "init"})
 	out := captureStdout(t, func() { runShell("init") })
 	if out == "" {
 		t.Error("runShell(init) produced no output")
@@ -72,7 +72,7 @@ func TestRunShellInit(t *testing.T) {
 
 // TestRunShellHelp verifies runShell("--help") calls printShellHelp.
 func TestRunShellHelp(t *testing.T) {
-	withArgs(t, []string{"search", "--shell", "--help"})
+	withArgs(t, []string{"scourli", "--shell", "--help"})
 	out := captureStdout(t, func() { runShell("--help") })
 	if out == "" {
 		t.Error("runShell(--help) produced no output")
@@ -82,7 +82,7 @@ func TestRunShellHelp(t *testing.T) {
 // TestRunShellUnknown verifies runShell with an unknown subcommand prints an error.
 func TestRunShellUnknown(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--shell", "unknown-xyz"})
+	withArgs(t, []string{"scourli", "--shell", "unknown-xyz"})
 	out := captureStderr(t, func() { runShell("unknown-xyz") })
 	if out == "" {
 		t.Error("runShell(unknown-xyz) expected error output, got none")
@@ -92,7 +92,7 @@ func TestRunShellUnknown(t *testing.T) {
 // TestRunMaintenanceHelp verifies runMaintenance("--help") prints maintenance commands.
 func TestRunMaintenanceHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "--help"})
+	withArgs(t, []string{"scourli", "--maintenance", "--help"})
 	out := captureStdout(t, func() { runMaintenance("--help") })
 	if out == "" {
 		t.Error("runMaintenance(help) produced no output")
@@ -117,7 +117,7 @@ func TestRunMaintenanceHelp(t *testing.T) {
 // TestRunMaintenanceDefault verifies runMaintenance with unknown action prints an error.
 func TestRunMaintenanceDefault(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "unknown-xyz-action"})
+	withArgs(t, []string{"scourli", "--maintenance", "unknown-xyz-action"})
 	out := captureStderr(t, func() { runMaintenance("unknown-xyz-action") })
 	if out == "" {
 		t.Error("runMaintenance(unknown-xyz-action) expected error output, got none")
@@ -131,7 +131,7 @@ func TestRunMaintenanceRestoreNoFile(t *testing.T) {
 	if _, err := backup.NewManager().CreateBackup(""); err != nil {
 		t.Fatalf("create temporary restore backup: %v", err)
 	}
-	withArgs(t, []string{"search", "--maintenance", "restore"})
+	withArgs(t, []string{"scourli", "--maintenance", "restore"})
 	pipeStdin(t, "no\n")
 	out := captureStdout(t, func() { runMaintenance("restore") })
 	if !strings.Contains(out, "Restore cancelled") {
@@ -142,7 +142,7 @@ func TestRunMaintenanceRestoreNoFile(t *testing.T) {
 // TestRunMaintenanceBackupNoPassword verifies runMaintenance("backup") runs without panicking.
 func TestRunMaintenanceBackupNoPassword(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "backup"})
+	withArgs(t, []string{"scourli", "--maintenance", "backup"})
 	os.Unsetenv("BACKUP_PASSWORD")
 	out := captureStdout(t, func() { runMaintenance("backup") })
 	if out == "" {
@@ -153,7 +153,7 @@ func TestRunMaintenanceBackupNoPassword(t *testing.T) {
 // TestRunUpdateDefault verifies runUpdate with unknown subcommand prints an error.
 func TestRunUpdateDefault(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "unknown-xyz"})
+	withArgs(t, []string{"scourli", "--update", "unknown-xyz"})
 	out := captureStdout(t, func() { runUpdate("unknown-xyz") })
 	if out == "" {
 		t.Error("runUpdate(unknown-xyz) expected error output, got none")
@@ -163,7 +163,7 @@ func TestRunUpdateDefault(t *testing.T) {
 // TestRunUpdateBranchNoArgs verifies runUpdate("branch") with no branch name prints usage.
 func TestRunUpdateBranchNoArgs(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "branch"})
+	withArgs(t, []string{"scourli", "--update", "branch"})
 	out := captureStdout(t, func() { runUpdate("branch") })
 	if out == "" {
 		t.Error("runUpdate(branch) with no args expected usage output, got none")
@@ -173,7 +173,7 @@ func TestRunUpdateBranchNoArgs(t *testing.T) {
 // TestRunUpdateBranchStable verifies runUpdate("branch") with stable branch succeeds.
 func TestRunUpdateBranchStable(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "branch", "stable"})
+	withArgs(t, []string{"scourli", "--update", "branch", "stable"})
 	out := captureStdout(t, func() { runUpdate("branch") })
 	if !strings.Contains(out, "stable") {
 		t.Errorf("runUpdate(branch stable) unexpected output: %q", out)
@@ -183,7 +183,7 @@ func TestRunUpdateBranchStable(t *testing.T) {
 // TestRunUpdateBranchBeta verifies runUpdate("branch") with beta branch succeeds.
 func TestRunUpdateBranchBeta(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "branch", "beta"})
+	withArgs(t, []string{"scourli", "--update", "branch", "beta"})
 	out := captureStdout(t, func() { runUpdate("branch") })
 	if !strings.Contains(out, "beta") {
 		t.Errorf("runUpdate(branch beta) unexpected output: %q", out)
@@ -193,7 +193,7 @@ func TestRunUpdateBranchBeta(t *testing.T) {
 // TestRunUpdateBranchInvalid verifies runUpdate("branch") with invalid branch name prints error.
 func TestRunUpdateBranchInvalid(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "branch", "invalid-branch"})
+	withArgs(t, []string{"scourli", "--update", "branch", "invalid-branch"})
 	out := captureStdout(t, func() { runUpdate("branch") })
 	if out == "" {
 		t.Error("runUpdate(branch invalid-branch) expected error output, got none")
@@ -203,7 +203,7 @@ func TestRunUpdateBranchInvalid(t *testing.T) {
 // TestRunUpdateNotPrivileged verifies runUpdate("yes") runs without panicking.
 func TestRunUpdateNotPrivileged(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--update", "yes"})
+	withArgs(t, []string{"scourli", "--update", "yes"})
 	out := captureStdout(t, func() { runUpdate("yes") })
 	if out == "" {
 		t.Error("runUpdate(yes) produced no output")
@@ -213,7 +213,7 @@ func TestRunUpdateNotPrivileged(t *testing.T) {
 // TestRunServiceHelp verifies runService("--help") prints service commands.
 func TestRunServiceHelp(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "--help"})
+	withArgs(t, []string{"scourli", "--service", "--help"})
 	out := captureStdout(t, func() { runService("--help") })
 	if out == "" {
 		t.Error("runService(--help) produced no output")
@@ -223,7 +223,7 @@ func TestRunServiceHelp(t *testing.T) {
 // TestRunServiceDefault verifies runService with unknown action prints an error.
 func TestRunServiceDefault(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "unknown-xyz"})
+	withArgs(t, []string{"scourli", "--service", "unknown-xyz"})
 	out := captureStderr(t, func() { runService("unknown-xyz") })
 	if out == "" {
 		t.Error("runService(unknown-xyz) expected error output, got none")
@@ -233,7 +233,7 @@ func TestRunServiceDefault(t *testing.T) {
 // TestRunServiceRejectsUnlistedStatus verifies service status is available through --status, not --service status.
 func TestRunServiceRejectsUnlistedStatus(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "status"})
+	withArgs(t, []string{"scourli", "--service", "status"})
 	out := captureStderr(t, func() { runService("status") })
 	if !strings.Contains(out, "status") {
 		t.Errorf("runService(status) did not report the unsupported action: %q", out)
@@ -243,7 +243,7 @@ func TestRunServiceRejectsUnlistedStatus(t *testing.T) {
 // TestRunServiceInstallNotPrivileged verifies install checks for privileges.
 func TestRunServiceInstallNotPrivileged(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "--install"})
+	withArgs(t, []string{"scourli", "--service", "--install"})
 	out := captureStdout(t, func() { runService("--install") })
 	if out == "" {
 		t.Error("runService(--install) produced no output")
@@ -253,7 +253,7 @@ func TestRunServiceInstallNotPrivileged(t *testing.T) {
 // TestRunServiceStart verifies runService("start") runs without panic.
 func TestRunServiceStart(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "start"})
+	withArgs(t, []string{"scourli", "--service", "start"})
 	started := false
 	captureStdout(t, func() {
 		runServiceWithRuntime("start", func() bool { return true }, func() { started = true })
@@ -266,28 +266,28 @@ func TestRunServiceStart(t *testing.T) {
 // TestRunServiceStop verifies runService("stop") runs without panic.
 func TestRunServiceStop(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "stop"})
+	withArgs(t, []string{"scourli", "--service", "stop"})
 	captureStdout(t, func() { runService("stop") })
 }
 
 // TestRunServiceRestart verifies runService("restart") runs without panic.
 func TestRunServiceRestart(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "restart"})
+	withArgs(t, []string{"scourli", "--service", "restart"})
 	captureStdout(t, func() { runService("restart") })
 }
 
 // TestRunServiceReload verifies runService("reload") runs without panic.
 func TestRunServiceReload(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "reload"})
+	withArgs(t, []string{"scourli", "--service", "reload"})
 	captureStdout(t, func() { runService("reload") })
 }
 
 // TestRunServiceUninstall verifies runService("--uninstall") checks privileges.
 func TestRunServiceUninstall(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "--uninstall"})
+	withArgs(t, []string{"scourli", "--service", "--uninstall"})
 	out := captureStdout(t, func() { runService("--uninstall") })
 	if out == "" {
 		t.Error("runService(uninstall) produced no output")
@@ -297,7 +297,7 @@ func TestRunServiceUninstall(t *testing.T) {
 // TestRunServiceEnableIsRejected verifies that no separate enable action exists.
 func TestRunServiceEnableIsRejected(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "enable"})
+	withArgs(t, []string{"scourli", "--service", "enable"})
 	out := captureStderr(t, func() { runService("enable") })
 	if !strings.Contains(out, "Unknown service action") {
 		t.Fatalf("runService(enable) output = %q, want unsupported-action message", out)
@@ -307,13 +307,13 @@ func TestRunServiceEnableIsRejected(t *testing.T) {
 // TestRunServiceDisable verifies runService("--disable") checks privileges.
 func TestRunServiceDisable(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--service", "--disable"})
+	withArgs(t, []string{"scourli", "--service", "--disable"})
 	captureStdout(t, func() { runService("--disable") })
 }
 
 // TestRunMaintenanceMode verifies the configured-mode command returns safely.
 func TestRunMaintenanceMode(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--maintenance", "mode", "development"})
+	withArgs(t, []string{"scourli", "--maintenance", "mode", "development"})
 	captureStdout(t, func() { runMaintenance("mode") })
 }

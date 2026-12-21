@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/model"
 )
 
 func TestResultCacheProbeWritesReadsAndRemovesProbeKey(t *testing.T) {

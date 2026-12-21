@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 // redirectToTestServer is a RoundTripper that rewrites all requests to a test server,

@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/apimgr/search/src/apiroute"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/apiroute"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 type routeMethodRouter interface {

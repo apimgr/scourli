@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PROJECTNAME: search
+  PROJECTNAME: scourli
   PROJECTORG: apimgr
 
 jobs:
@@ -40,10 +40,10 @@ jobs:
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -buildvcs=false
-      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search
+      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli
       TMPDIR: /root/.local/tmp
-      GOMODCACHE: /root/.local/tmp/apimgr/search/go/mod
-      GOCACHE: /root/.local/tmp/apimgr/search/go/build
+      GOMODCACHE: /usr/local/share/go/pkg/mod
+      GOCACHE: /usr/local/share/go/cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -76,10 +76,10 @@ jobs:
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -buildvcs=false
-      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search
+      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli
       TMPDIR: /root/.local/tmp
-      GOMODCACHE: /root/.local/tmp/apimgr/search/go/mod
-      GOCACHE: /root/.local/tmp/apimgr/search/go/build
+      GOMODCACHE: /usr/local/share/go/pkg/mod
+      GOCACHE: /usr/local/share/go/cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -108,10 +108,10 @@ jobs:
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -buildvcs=false
-      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search
+      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli
       TMPDIR: /root/.local/tmp
-      GOMODCACHE: /root/.local/tmp/apimgr/search/go/mod
-      GOCACHE: /root/.local/tmp/apimgr/search/go/build
+      GOMODCACHE: /usr/local/share/go/pkg/mod
+      GOCACHE: /usr/local/share/go/cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Compile server and client for the toolchain platform
@@ -163,10 +163,10 @@ jobs:
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -buildvcs=false
-      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/search
+      PROJECT_TMP_DIR: /root/.local/tmp/apimgr/scourli
       TMPDIR: /root/.local/tmp
-      GOMODCACHE: /root/.local/tmp/apimgr/search/go/mod
-      GOCACHE: /root/.local/tmp/apimgr/search/go/build
+      GOMODCACHE: /usr/local/share/go/pkg/mod
+      GOCACHE: /usr/local/share/go/cache
       GOTOOLCHAIN: auto
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -224,19 +224,19 @@ jobs:
           platforms: linux/amd64
           push: false
           load: true
-          tags: search:scan
+          tags: scourli:scan
           build-args: |
             VERSION=scan
             BUILD_DATE=scan
             COMMIT_ID=scan
 
       - name: Verify image runtime and Tor health
-        run: bash tests/docker-image-check.sh search:scan
+        run: bash tests/docker-image-check.sh scourli:scan
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
-          image-ref: 'search:scan'
+          image-ref: 'scourli:scan'
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true

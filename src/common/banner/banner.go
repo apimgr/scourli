@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/terminal"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/terminal"
+	"github.com/apimgr/scourli/src/logging"
 	"github.com/mattn/go-runewidth"
 )
 

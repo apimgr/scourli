@@ -24,13 +24,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/netutil"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/netutil"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/security"
 	"github.com/fsnotify/fsnotify"
 	"gopkg.in/yaml.v3"
 )
@@ -2664,16 +2664,16 @@ type EngineConfig struct {
 func DefaultServerConfig() *ServerConfig {
 	cfg := &ServerConfig{
 		Branding: BrandingConfig{
-			Title:         "Search",
+			Title:         "Scourli",
 			Tagline:       "Privacy-respecting metasearch",
 			Description:   "A privacy-respecting metasearch engine",
-			SourceCodeURL: "https://github.com/apimgr/search",
+			SourceCodeURL: "https://github.com/apimgr/scourli",
 			Theme:         "dark",
 			PrimaryColor:  "#bd93f9",
 		},
 		SEO: SEOConfig{
 			Enabled:            true,
-			DefaultTitle:       "Search",
+			DefaultTitle:       "Scourli",
 			TitleSeparator:     " - ",
 			DefaultDescription: "A privacy-respecting metasearch engine",
 			Keywords:           []string{"search", "privacy", "metasearch"},
@@ -2700,7 +2700,7 @@ func DefaultServerConfig() *ServerConfig {
 			LLMS:    LLMSConfig{IncludeEndpoints: true, CustomSections: []LLMSCustomSection{}},
 			Reports: WebReportsConfig{RateLimitPerMinute: 60, RateLimitPerIPBurst: 10},
 			Security: WebSecurityConfig{
-				ReportURL:     "https://github.com/apimgr/search/security/advisories/new",
+				ReportURL:     "https://github.com/apimgr/scourli/security/advisories/new",
 				Expires:       time.Now().AddDate(1, 0, 0).Format("2006-01-02T15:04:05Z"),
 				Keyservers:    []string{"https://keys.openpgp.org"},
 				PublishPGPKey: true,
@@ -2717,13 +2717,13 @@ func DefaultServerConfig() *ServerConfig {
 		Database: DatabaseDriverConfig{
 			Driver:   "sqlite",
 			Host:     "localhost",
-			Name:     "search",
-			Username: "search",
+			Name:     "scourli",
+			Username: "scourli",
 			Pool:     DatabasePoolConfig{MaxOpen: 25, MaxIdle: 5, MaxLifetime: "5m", MaxIdleTime: "1m"},
 			Cache:    DatabaseMirrorConfig{SyncInterval: "30s", MaxAge: "1h"},
 		},
 		Server: ServerSettings{
-			Title:       "Search",
+			Title:       "Scourli",
 			Description: "Privacy-Respecting Metasearch Engine",
 			Port:        0,
 			Address:     "[::]",
@@ -2744,8 +2744,8 @@ func DefaultServerConfig() *ServerConfig {
 			PIDFile:   "true",
 			Daemonize: false,
 			// System service user and group (auto-created by binary on first root run)
-			User:  "search",
-			Group: "search",
+			User:  "scourli",
+			Group: "scourli",
 			SSL: SSLConfig{
 				Enabled:    false,
 				AutoTLS:    false,
@@ -2797,14 +2797,14 @@ func DefaultServerConfig() *ServerConfig {
 					Loki: RemoteLokiConfig{
 						PushURL:       "",
 						Auth:          RemoteLokiAuthConfig{Type: "none"},
-						Labels:        RemoteLokiLabels{Service: "search"},
+						Labels:        RemoteLokiLabels{Service: "scourli"},
 						BatchSize:     1000,
 						FlushInterval: "1s",
 						QueueCapacity: 10000,
 					},
 					Syslog: RemoteSyslogConfig{
 						Transport: "udp",
-						AppName:   "search",
+						AppName:   "scourli",
 						Facility:  "user",
 						TLS:       RemoteSyslogTLSConfig{VerifyPeer: true},
 					},
@@ -6900,9 +6900,9 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		warnings = append(warnings, ValidationWarning{
 			Field:   "server.title",
 			Message: "Title is empty, using default",
-			Default: "Search",
+			Default: "Scourli",
 		})
-		c.Server.Title = "Search"
+		c.Server.Title = "Scourli"
 	}
 
 	// Port validation

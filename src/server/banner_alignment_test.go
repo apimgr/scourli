@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/config"
 )
 
 type bannerWriteCounter struct {
@@ -98,7 +98,7 @@ func TestBannerLabelsUseLocalizedCatalogKeys(t *testing.T) {
 
 func TestServerBannerUsesOneOrderedGroup(t *testing.T) {
 	info := &BannerInfo{
-		AppName: "search-cli", Version: "1.2.3", Language: "en", Mode: "production", Debug: true,
+		AppName: "scourli-cli", Version: "1.2.3", Language: "en", Mode: "production", Debug: true,
 		RunUser: "search", RunGroup: "search", GlobalIPv4: "198.51.100.8", HTTPPort: 8080,
 		TorAddr: "http://exampleonion.onion", I2PAddr: "http://example.b32.i2p",
 		HTTPAddr: "http://search.example.test:8080", SetupToken: "adm_generated",
@@ -110,7 +110,7 @@ func TestServerBannerUsesOneOrderedGroup(t *testing.T) {
 	}
 	lines := b.Groups[0]
 	want := []string{
-		"search-cli: 1.2.3",
+		"scourli-cli: 1.2.3",
 		"mode: production [debugging]",
 		"running as: search search",
 		"listening on: 198.51.100.8:8080",
@@ -142,7 +142,7 @@ func TestBannerDisclosesSetupTokenWithoutInteractiveTerminal(t *testing.T) {
 	}
 	os.Stdout = writer
 	t.Cleanup(func() { os.Stdout = previous })
-	PrintBanner(&BannerInfo{AppName: "Search", Language: "en", Version: "1.0.0", Mode: "production", SetupToken: "adm_test-token"})
+	PrintBanner(&BannerInfo{AppName: "Scourli", Language: "en", Version: "1.0.0", Mode: "production", SetupToken: "adm_test-token"})
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestStartupBannerUsesOneWrite(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	writer := &bannerWriteCounter{}
 	if err := writeBanner(writer, &BannerInfo{
-		AppName: "Search", Language: "en", Version: "1.0.0", Mode: "production",
+		AppName: "Scourli", Language: "en", Version: "1.0.0", Mode: "production",
 		SetupToken: "adm_example",
 	}); err != nil {
 		t.Fatalf("writeBanner() error = %v", err)
@@ -183,7 +183,7 @@ func TestStartupBannerUsesOneWrite(t *testing.T) {
 func TestStartupBannerOmitsTokenWhenNotGenerated(t *testing.T) {
 	writer := &bannerWriteCounter{}
 	if err := writeBanner(writer, &BannerInfo{
-		AppName: "Search", Language: "en", Version: "1.0.0", Mode: "production",
+		AppName: "Scourli", Language: "en", Version: "1.0.0", Mode: "production",
 	}); err != nil {
 		t.Fatalf("writeBanner() error = %v", err)
 	}
@@ -201,7 +201,7 @@ func TestCompactBannerIncludesI2PAddress(t *testing.T) {
 	os.Stdout = writer
 	t.Cleanup(func() { os.Stdout = previous })
 	printBannerCompact(&BannerInfo{
-		AppName: "Search", Language: "en", Version: "1.0.0", Mode: "production",
+		AppName: "Scourli", Language: "en", Version: "1.0.0", Mode: "production",
 		I2PAddr: "http://search.b32.i2p", ListenAddr: "search.example.com:8080",
 		StartupDatetime: "November 28, 2026 at 12:00:00 EST", SMTPAddress: "smtp.example.test:2525",
 	})
@@ -238,7 +238,7 @@ func TestPlainBannerPreservesOverlayAndSMTPLines(t *testing.T) {
 	os.Stdout = writer
 	t.Cleanup(func() { os.Stdout = previous })
 	printBannerPlain(&BannerInfo{
-		AppName: "Search", Language: "en", Version: "1.0.0", Mode: "production",
+		AppName: "Scourli", Language: "en", Version: "1.0.0", Mode: "production",
 		TorAddr: "http://search.onion", I2PAddr: "http://search.b32.i2p",
 		SMTPAddress: "smtp.example.test:2525", StartupDatetime: "November 28, 2026 at 12:00:00 EST",
 	})

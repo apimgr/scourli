@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	clientpath "github.com/apimgr/search/src/client/path"
+	clientpath "github.com/apimgr/scourli/src/client/path"
 )
 
 // reset clears global state between tests so they do not leak into each other.

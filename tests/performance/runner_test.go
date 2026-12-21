@@ -70,10 +70,10 @@ func TestMakeRequestUsesExistingHealthPathAndCountsValidResponses(t *testing.T) 
 	}
 	defer connection.Close()
 	var counts counters
-	var baseline, hold sampleSet
-	var baselineEnd, measurementStart atomic.Int64
+	var baseline, hold, soak sampleSet
+	var baselineEnd, measurementStart, holdEnd, soakStart atomic.Int64
 	baselineEnd.Store(time.Now().Add(time.Minute).UnixNano())
-	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &baselineEnd, &measurementStart, 1); err != nil {
+	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &soak, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 1); err != nil {
 		t.Fatalf("makeRequest() error = %v", err)
 	}
 	if got := counts.valid.Load(); got != 1 {
@@ -81,6 +81,149 @@ func TestMakeRequestUsesExistingHealthPathAndCountsValidResponses(t *testing.T) 
 	}
 	if got, _ := baseline.percentile(0.99); got != 1 {
 		t.Fatalf("baseline sample count = %d, want 1", got)
+	}
+}
+
+func TestMakeRequestSeparatesHoldAndSoakLatency(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer server.Close()
+
+	endpoint, err := http.NewRequest(http.MethodGet, server.URL+"/server/healthz", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+
+	var counts counters
+	var baseline, hold, soak sampleSet
+	var baselineEnd, measurementStart, holdEnd, soakStart atomic.Int64
+	before := time.Now().Add(-time.Minute).UnixNano()
+	baselineEnd.Store(before)
+	measurementStart.Store(before)
+	holdEnd.Store(time.Now().Add(time.Minute).UnixNano())
+	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &soak, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 10); err != nil {
+		t.Fatalf("hold makeRequest() error = %v", err)
+	}
+	if got, _ := hold.percentile(0.99); got != 1 {
+		t.Fatalf("hold sample count = %d, want 1", got)
+	}
+
+	holdEnd.Store(time.Now().Add(-time.Minute).UnixNano())
+	soakStart.Store(time.Now().Add(-time.Minute).UnixNano())
+	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &soak, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 1); err != nil {
+		t.Fatalf("soak makeRequest() error = %v", err)
+	}
+	if got, _ := soak.percentile(0.99); got != 1 {
+		t.Fatalf("soak sample count = %d, want 1", got)
+	}
+	if got, _ := hold.percentile(0.99); got != 1 {
+		t.Fatalf("hold sample count after soak = %d, want 1", got)
+	}
+}
+
+func TestMakeRequestUsesStartTimeForHoldLatency(t *testing.T) {
+	requestReceived := make(chan struct{})
+	allowResponse := make(chan struct{})
+	responseReleased := false
+	releaseResponse := func() {
+		if !responseReleased {
+			close(allowResponse)
+			responseReleased = true
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(requestReceived)
+		<-allowResponse
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer server.Close()
+	defer releaseResponse()
+
+	endpoint, err := http.NewRequest(http.MethodGet, server.URL+"/server/healthz", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+
+	var counts counters
+	var baseline, hold, soak sampleSet
+	var baselineEnd, measurementStart, holdEnd, soakStart atomic.Int64
+	before := time.Now().Add(-time.Minute).UnixNano()
+	baselineEnd.Store(before)
+	measurementStart.Store(before)
+	holdEndAt := time.Now().Add(4 * time.Second)
+	holdEnd.Store(holdEndAt.UnixNano())
+	requestDone := make(chan error, 1)
+	go func() {
+		requestDone <- makeRequest(connection, bufio.NewReader(connection), endpoint, 6*time.Second, &counts, &baseline, &hold, &soak, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 10)
+	}()
+	select {
+	case <-requestReceived:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server did not receive the hold request")
+	}
+	if remaining := time.Until(holdEndAt); remaining > 0 {
+		time.Sleep(remaining)
+	}
+	releaseResponse()
+	if err := <-requestDone; err != nil {
+		t.Fatalf("makeRequest() error = %v", err)
+	}
+	if got, _ := hold.percentile(0.99); got != 1 {
+		t.Fatalf("hold sample count = %d, want 1 for a request completed after holdEnd", got)
+	}
+}
+
+func TestConnectionThresholdMatchesAIContract(t *testing.T) {
+	tests := []struct {
+		active int64
+		want   bool
+	}{
+		{active: 499500, want: true},
+		{active: 499499, want: false},
+	}
+	for _, test := range tests {
+		if got := connectionThresholdMet(test.active, 500000); got != test.want {
+			t.Errorf("connectionThresholdMet(%d, 500000) = %t, want %t", test.active, got, test.want)
+		}
+	}
+}
+
+func TestCloseExcessConnectionsUsesBoundedSteps(t *testing.T) {
+	requests := make([]chan struct{}, 7)
+	for index := range requests {
+		requests[index] = make(chan struct{})
+	}
+	var waits []time.Duration
+	closeExcessConnections(requests, 2, 2, func(duration time.Duration) {
+		waits = append(waits, duration)
+	})
+	if len(waits) != 2 || waits[0] != time.Second || waits[1] != time.Second {
+		t.Fatalf("ramp waits = %v, want two one-second waits for groups of two", waits)
+	}
+	for index, request := range requests {
+		select {
+		case <-request:
+			if index < 2 {
+				t.Errorf("soak connection %d was closed", index)
+			}
+		default:
+			if index >= 2 {
+				t.Errorf("excess connection %d was not closed", index)
+			}
+		}
 	}
 }
 
@@ -102,10 +245,10 @@ func TestMakeRequestRejectsHealthResponsesWithoutStatus(t *testing.T) {
 	}
 	defer connection.Close()
 	var counts counters
-	var baseline, hold sampleSet
-	var baselineEnd, measurementStart atomic.Int64
+	var baseline, hold, soak sampleSet
+	var baselineEnd, measurementStart, holdEnd, soakStart atomic.Int64
 	baselineEnd.Store(time.Now().Add(time.Minute).UnixNano())
-	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &baselineEnd, &measurementStart, 1); err == nil {
+	if err := makeRequest(connection, bufio.NewReader(connection), endpoint, time.Second, &counts, &baseline, &hold, &soak, &baselineEnd, &measurementStart, &holdEnd, &soakStart, 1); err == nil {
 		t.Fatal("makeRequest() accepted a health response without a status")
 	}
 }

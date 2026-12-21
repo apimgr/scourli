@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/apimgr/search/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/i18n"
 )
 
 var diffPattern = regexp.MustCompile(`(?s)^diff:(.*)\|\|\|(.*)$`)

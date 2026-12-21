@@ -12,7 +12,7 @@ import (
 
 const (
 	projectOrg  = "apimgr"
-	projectName = "search"
+projectName = "scourli"
 )
 
 // osGetter returns the current OS. Abstracted for testing.
@@ -22,8 +22,8 @@ var osGetter = func() string { return runtime.GOOS }
 var chmodFunc = os.Chmod
 
 // ConfigDir returns the CLI config directory.
-// Linux: ~/.config/apimgr/search/
-// Windows: %APPDATA%\apimgr\search\
+// Linux: ~/.config/apimgr/scourli/
+// Windows: %APPDATA%\apimgr\scourli\
 func ConfigDir() (string, error) {
 	if osGetter() == "windows" {
 		return filepath.Join(os.Getenv("APPDATA"), projectOrg, projectName), nil
@@ -51,8 +51,8 @@ func getHomeDir() (string, error) {
 }
 
 // DataDir returns the CLI data directory.
-// Linux: ~/.local/share/apimgr/search/
-// Windows: %LOCALAPPDATA%\apimgr\search\data\
+// Linux: ~/.local/share/apimgr/scourli/
+// Windows: %LOCALAPPDATA%\apimgr\scourli\data\
 func DataDir() (string, error) {
 	if osGetter() == "windows" {
 		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "data"), nil
@@ -65,8 +65,8 @@ func DataDir() (string, error) {
 }
 
 // CacheDir returns the CLI cache directory.
-// Linux: ~/.cache/apimgr/search/
-// Windows: %LOCALAPPDATA%\apimgr\search\cache\
+// Linux: ~/.cache/apimgr/scourli/
+// Windows: %LOCALAPPDATA%\apimgr\scourli\cache\
 func CacheDir() (string, error) {
 	if osGetter() == "windows" {
 		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "cache"), nil
@@ -79,8 +79,8 @@ func CacheDir() (string, error) {
 }
 
 // LogDir returns the CLI log directory.
-// Linux: ~/.local/log/apimgr/search/
-// Windows: %LOCALAPPDATA%\apimgr\search\log\
+// Linux: ~/.local/log/apimgr/scourli/
+// Windows: %LOCALAPPDATA%\apimgr\scourli\log\
 func LogDir() (string, error) {
 	if osGetter() == "windows" {
 		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "log"), nil

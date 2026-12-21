@@ -9,9 +9,9 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/svcmgr"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/svcmgr"
 )
 
 func privilegedPortPromptRequired(port int, elevated, escalationAvailable, interactive bool) bool {

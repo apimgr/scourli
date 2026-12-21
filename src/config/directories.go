@@ -15,17 +15,13 @@ const (
 	// ProjectOrg is the organization name
 	ProjectOrg = "apimgr"
 	// ProjectName is the project name
-	ProjectName = "search"
+	ProjectName = "scourli"
 	// InternalOrg is the frozen on-disk organization identity (per AI.md
 	// PART 0/23: set once at first install from ProjectOrg, then immutable
 	// for the project's lifetime even if ProjectOrg is renamed later).
 	InternalOrg = "apimgr"
-	// InternalName is the frozen on-disk/service-account identity (per
-	// AI.md PART 0/23: set once at first install from ProjectName, then
-	// immutable for the project's lifetime). Used for the privilege-drop
-	// system user/group and backup directory paths so a project rename
-	// never orphans them.
-	InternalName = "search"
+	// InternalName identifies the on-disk and service namespace for this project.
+	InternalName = "scourli"
 )
 
 // SafeDirPath validates a filesystem path while preserving absolute paths.

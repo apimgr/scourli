@@ -1,4 +1,4 @@
-module github.com/apimgr/search
+module github.com/apimgr/scourli
 
 go 1.27
 

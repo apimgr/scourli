@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/urlutil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // apiOKResp wraps data in the canonical {"ok":true,"data":...} envelope.

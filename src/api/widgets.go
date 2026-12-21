@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 // widgetFetchTimeout bounds how long a single widget data fetch may run.

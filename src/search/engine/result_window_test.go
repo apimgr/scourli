@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/model"
 )
 
 func TestProviderRequestsHonorConfiguredResultWindow(t *testing.T) {

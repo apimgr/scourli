@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // coverage2_test.go targets functions that were at 0 % or low coverage after
@@ -33,21 +33,21 @@ func TestPrintBannerCompact(t *testing.T) {
 		{
 			"https addr only",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", IsHTTPS: true, ListenAddr: "0.0.0.0:443",
 			},
 		},
 		{
 			"http addr only",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "development",
+				AppName: "Scourli", Version: "1.0.0", Mode: "development",
 				HTTPAddr: "http://localhost:8080", ListenAddr: "0.0.0.0:8080",
 			},
 		},
 		{
 			"both https and http dual-port",
 			&BannerInfo{
-				AppName: "Search", Version: "2.0.0", Mode: "production",
+				AppName: "Scourli", Version: "2.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", HTTPAddr: "http://example.com",
 				HTTPSPort: 443, HTTPPort: 80, IsHTTPS: true, ListenAddr: "0.0.0.0:80",
 			},
@@ -55,7 +55,7 @@ func TestPrintBannerCompact(t *testing.T) {
 		{
 			"tor addr set",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				TorAddr: "http://abc.onion", ListenAddr: "0.0.0.0:8080",
 			},
 		},
@@ -88,19 +88,19 @@ func TestPrintBannerMinimal(t *testing.T) {
 	}{
 		{
 			"no addr",
-			&BannerInfo{AppName: "Search", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"},
+			&BannerInfo{AppName: "Scourli", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"},
 		},
 		{
 			"https addr — primaryURLHost returns https",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", ListenAddr: "0.0.0.0:443",
 			},
 		},
 		{
 			"http addr only — primaryURLHost returns http",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "development",
+				AppName: "Scourli", Version: "1.0.0", Mode: "development",
 				HTTPAddr: "http://localhost:8080", ListenAddr: "0.0.0.0:8080",
 			},
 		},
@@ -131,13 +131,13 @@ func TestPrintBannerMicro(t *testing.T) {
 		{
 			"with https addr — prints addr",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", ListenAddr: "0.0.0.0:443",
 			},
 		},
 		{
 			"no addr — prints appname only",
-			&BannerInfo{AppName: "Search", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"},
+			&BannerInfo{AppName: "Scourli", Version: "1.0.0", Mode: "production", ListenAddr: "0.0.0.0:8080"},
 		},
 		{
 			"empty appname defaults to Search",
@@ -173,21 +173,21 @@ func TestPrintBannerPlain(t *testing.T) {
 		{
 			"http only plain",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPAddr: "http://localhost:8080", ListenAddr: "0.0.0.0:8080",
 			},
 		},
 		{
 			"https only plain",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", IsHTTPS: true, ListenAddr: "0.0.0.0:443",
 			},
 		},
 		{
 			"dual-port plain",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				HTTPSAddr: "https://example.com", HTTPAddr: "http://example.com",
 				HTTPSPort: 443, HTTPPort: 80, IsHTTPS: true, ListenAddr: "0.0.0.0:80",
 			},
@@ -195,7 +195,7 @@ func TestPrintBannerPlain(t *testing.T) {
 		{
 			"tor plain",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				TorAddr: "http://abc.onion", ListenAddr: "0.0.0.0:8080",
 			},
 		},
@@ -206,7 +206,7 @@ func TestPrintBannerPlain(t *testing.T) {
 		{
 			"is-https sets proto in listen line",
 			&BannerInfo{
-				AppName: "Search", Version: "1.0.0", Mode: "production",
+				AppName: "Scourli", Version: "1.0.0", Mode: "production",
 				IsHTTPS: true, ListenAddr: "0.0.0.0:443",
 			},
 		},
@@ -418,6 +418,7 @@ func TestMapHTTPStatusToCode(t *testing.T) {
 		want   string
 	}{
 		{http.StatusBadRequest, "BAD_REQUEST"},
+		{http.StatusRequestTimeout, "REQUEST_TIMEOUT"},
 		{http.StatusRequestEntityTooLarge, "CONTENT_TOO_LARGE"},
 		{http.StatusUnauthorized, "UNAUTHORIZED"},
 		{http.StatusForbidden, "FORBIDDEN"},

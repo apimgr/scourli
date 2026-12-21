@@ -11,19 +11,19 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search"
-	"github.com/apimgr/search/src/ssl"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/ssl"
 )
 
 type Frequency string

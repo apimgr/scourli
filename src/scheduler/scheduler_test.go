@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 	_ "modernc.org/sqlite"
 )
 

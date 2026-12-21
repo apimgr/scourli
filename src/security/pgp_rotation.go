@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 )
 
 // StagePGPRotation writes every rotation file before the database commit.

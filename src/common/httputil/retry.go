@@ -3,7 +3,7 @@ package httputil
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/retryhttp"
 )
 
 // RetryTransport is kept here for callers that use the HTTP utility package.

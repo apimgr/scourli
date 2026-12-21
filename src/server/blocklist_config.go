@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/security"
 )
 
 func blocklistSources(configured []config.BlocklistSourceConfig) []security.BlocklistSource {

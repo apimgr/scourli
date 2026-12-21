@@ -19,15 +19,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/config"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/owner"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/owner"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 const mcpProtocolVersion = "2026-07-28"

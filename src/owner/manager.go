@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/database"
+	"github.com/apimgr/scourli/src/database"
 	"github.com/google/uuid"
 )
 

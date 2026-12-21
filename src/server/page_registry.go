@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/hubpage"
+	"github.com/apimgr/scourli/src/common/hubpage"
 )
 
 type HubPage = hubpage.Page

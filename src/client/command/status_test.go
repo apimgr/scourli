@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/apimgr/search/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/clicfg"
 
-	searchapi "github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/client/api"
+	searchapi "github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/client/api"
 )
 
 // Tests for statusCmd

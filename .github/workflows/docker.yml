@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 env:
-  PROJECTNAME: search
+  PROJECTNAME: scourli
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
@@ -110,7 +110,7 @@ jobs:
             org.opencontainers.image.authors=apimgr
             org.opencontainers.image.title=${{ env.PROJECTNAME }}
             org.opencontainers.image.base.name=${{ env.PROJECTNAME }}
-            org.opencontainers.image.description=search - Privacy-respecting self-hosted metasearch engine
+            org.opencontainers.image.description=scourli - Privacy-respecting self-hosted metasearch engine
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.schema-version=${{ env.VERSION }}
             org.opencontainers.image.created=${{ env.BUILD_DATE }}
@@ -145,7 +145,7 @@ jobs:
             org.opencontainers.image.authors=apimgr
             org.opencontainers.image.title=${{ env.PROJECTNAME }}
             org.opencontainers.image.base.name=${{ env.PROJECTNAME }}
-            org.opencontainers.image.description=search - Privacy-respecting self-hosted metasearch engine
+            org.opencontainers.image.description=scourli - Privacy-respecting self-hosted metasearch engine
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.schema-version=${{ env.VERSION }}
             org.opencontainers.image.created=${{ env.BUILD_DATE }}
@@ -243,7 +243,7 @@ jobs:
             org.opencontainers.image.authors=apimgr
             org.opencontainers.image.title=${{ env.PROJECTNAME }}
             org.opencontainers.image.base.name=${{ env.PROJECTNAME }}
-            org.opencontainers.image.description=search - Privacy-respecting self-hosted metasearch engine
+            org.opencontainers.image.description=scourli - Privacy-respecting self-hosted metasearch engine
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.schema-version=${{ env.VERSION }}
             org.opencontainers.image.created=${{ env.BUILD_DATE }}
@@ -278,7 +278,7 @@ jobs:
             org.opencontainers.image.authors=apimgr
             org.opencontainers.image.title=${{ env.PROJECTNAME }}
             org.opencontainers.image.base.name=${{ env.PROJECTNAME }}
-            org.opencontainers.image.description=search - Privacy-respecting self-hosted metasearch engine
+            org.opencontainers.image.description=scourli - Privacy-respecting self-hosted metasearch engine
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.schema-version=${{ env.VERSION }}
             org.opencontainers.image.created=${{ env.BUILD_DATE }}

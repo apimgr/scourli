@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/server"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/server"
 )
 
 func TestRunningServerExercisesCanonicalAPIRouteInventory(t *testing.T) {
@@ -104,7 +104,7 @@ func inventoryPath(routePath string) string {
 			case "term":
 				segments[index] = url.PathEscape("2+2")
 			case "filename":
-				segments[index] = "search-cli-linux-amd64"
+				segments[index] = "scourli-cli-linux-amd64"
 			default:
 				segments[index] = url.PathEscape("e2e-fixture")
 			}

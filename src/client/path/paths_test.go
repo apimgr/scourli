@@ -554,8 +554,8 @@ func TestConstantsValues(t *testing.T) {
 	if projectOrg != "apimgr" {
 		t.Errorf("projectOrg = %q, want 'apimgr'", projectOrg)
 	}
-	if projectName != "search" {
-		t.Errorf("projectName = %q, want 'search'", projectName)
+	if projectName != "scourli" {
+		t.Errorf("projectName = %q, want 'scourli'", projectName)
 	}
 }
 

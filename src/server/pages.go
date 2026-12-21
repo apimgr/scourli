@@ -21,21 +21,21 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/api"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/health"
-	"github.com/apimgr/search/src/i2p"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/notify"
-	"github.com/apimgr/search/src/security"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/api"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/health"
+	"github.com/apimgr/scourli/src/i2p"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/notify"
+	"github.com/apimgr/scourli/src/security"
+	"github.com/apimgr/scourli/src/widget"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -74,7 +74,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := s.newPageData(w, r, "", "home")
-	data.Homepage = api.LocalizedHomepage(s.getI18nManager(), data.Lang, config.InternalName)
+	data.Homepage = api.LocalizedHomepage(s.getI18nManager(), data.Lang, config.ProjectName)
 	if err := api.ValidateHomepage(data.Homepage); err != nil {
 		s.handleInternalError(w, r, "homepage validation", err)
 		return
@@ -928,7 +928,7 @@ func (s *Server) SubmitContact(ctx context.Context, message api.ContactMessage) 
 	if mailEnabled {
 		appName := strings.TrimSpace(s.config.Branding.Title)
 		if appName == "" {
-			appName = "Search"
+			appName = "Scourli"
 		}
 		mailMessage := email.NewMessage([]string{recipient}, "["+appName+" contact] "+message.Subject,
 			contactMessageBody(message))
@@ -1372,7 +1372,7 @@ func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, res
 		appName = strings.TrimSpace(s.config.Server.Title)
 	}
 	if appName == "" {
-		appName = "Search"
+			appName = "Scourli"
 	}
 	vars := map[string]string{
 		"app_name":    appName,

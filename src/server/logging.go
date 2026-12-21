@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
 )
 
 func effectiveServerLogLevel(cfg *config.ServerConfig) string {

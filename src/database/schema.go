@@ -401,6 +401,9 @@ func initServerSchema(ctx context.Context, db *DB) error {
 			return fmt.Errorf("schema statement failed: %w\nSQL: %s", err, sql)
 		}
 	}
+	if err := ensureServerSchemaColumns(ctx, db); err != nil {
+		return fmt.Errorf("prepare server schema columns: %w", err)
+	}
 	if err := migrateLegacyBlockedIPs(ctx, db); err != nil {
 		return fmt.Errorf("migrate legacy IP blocks: %w", err)
 	}
@@ -507,6 +510,130 @@ func initServerSchema(ctx context.Context, db *DB) error {
 				continue
 			}
 			return fmt.Errorf("schema index failed: %w\nSQL: %s", err, stmt)
+		}
+	}
+	return nil
+}
+
+func ensureServerSchemaColumns(ctx context.Context, db *DB) error {
+	rateLimits := ServerTableName(db, "rate_limits")
+	for _, column := range []struct{ name, definition string }{
+		{"key", "TEXT"},
+		{"prev_count", "INTEGER NOT NULL DEFAULT 0"},
+		{"updated_at", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		if err := ensureColumn(ctx, db, rateLimits, column.name, column.definition); err != nil {
+			return fmt.Errorf("add %s.%s: %w", rateLimits, column.name, err)
+		}
+	}
+
+	appSecrets := ServerTableName(db, "app_secrets")
+	if err := ensureColumn(ctx, db, appSecrets, "updated_at", "TEXT"); err != nil {
+		return fmt.Errorf("add %s.updated_at: %w", appSecrets, err)
+	}
+
+	tasks := ServerTableName(db, "scheduler_tasks")
+	for _, rename := range [][2]string{{"task_id", "id"}, {"task_name", "name"}} {
+		if err := renameColumnIfNeeded(ctx, db, tasks, rename[0], rename[1]); err != nil {
+			return fmt.Errorf("rename scheduler task column %s: %w", rename[0], err)
+		}
+	}
+	history := ServerTableName(db, "scheduler_history")
+	if err := renameColumnIfNeeded(ctx, db, history, "ran_at", "started_at"); err != nil {
+		return fmt.Errorf("rename scheduler history start time: %w", err)
+	}
+	for _, column := range []struct{ name, definition string }{
+		{"finished_at", "INTEGER"},
+		{"status", "TEXT"},
+		{"error", "TEXT"},
+		{"duration_ms", "INTEGER"},
+	} {
+		if err := ensureColumn(ctx, db, history, column.name, column.definition); err != nil {
+			return fmt.Errorf("add %s.%s: %w", history, column.name, err)
+		}
+	}
+
+	alerts := ServerTableName(db, "search_alerts")
+	if err := ensureColumn(ctx, db, alerts, "owner_id", "TEXT REFERENCES "+ServerTableName(db, "owners")+"(id)"); err != nil {
+		return fmt.Errorf("add %s.owner_id: %w", alerts, err)
+	}
+
+	reports := ServerTableName(db, "security_reports")
+	reportColumns, err := tableColumns(ctx, db, reports)
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", reports, err)
+	}
+	if reportColumns["created_at"] == "" {
+		var rowCount int64
+		if err := db.QueryRowWithTimeout(ctx, TimeoutMigration, "SELECT COUNT(*) FROM "+reports).Scan(&rowCount); err != nil {
+			return fmt.Errorf("count legacy rows without %s.created_at: %w", reports, err)
+		}
+		if rowCount != 0 {
+			return fmt.Errorf("cannot add %s.created_at while %d legacy rows lack a timestamp", reports, rowCount)
+		}
+		if err := ensureColumn(ctx, db, reports, "created_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"); err != nil {
+			return fmt.Errorf("add %s.created_at: %w", reports, err)
+		}
+	}
+	if err := ensureColumn(ctx, db, reports, "id_window", "BIGINT"); err != nil {
+		return fmt.Errorf("add %s.id_window: %w", reports, err)
+	}
+	for _, column := range []struct{ name, definition string }{
+		{"severity", "VARCHAR(16) NOT NULL DEFAULT 'informational'"},
+		{"component", "VARCHAR(255) NOT NULL DEFAULT ''"},
+		{"status", "VARCHAR(16) NOT NULL DEFAULT 'received'"},
+		{"body_enc", "BLOB"},
+		{"body_alg", "VARCHAR(16) NOT NULL DEFAULT 'aes-256-gcm'"},
+		{"contact_enc", "BLOB"},
+		{"researcher_language", "VARCHAR(255) NOT NULL DEFAULT 'en'"},
+		{"credit_pref", "VARCHAR(8) NOT NULL DEFAULT 'no'"},
+		{"credit_name", "VARCHAR(120)"},
+		{"researcher_comment", "TEXT NOT NULL DEFAULT ''"},
+		{"disclosure_date", "DATE"},
+		{"cve_requested", "BOOLEAN NOT NULL DEFAULT FALSE"},
+		{"token_hash", "VARCHAR(64) NOT NULL DEFAULT ''"},
+		{"token_last_used", "DATE"},
+		{"updated_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"},
+		{"closed_at", "TIMESTAMP"},
+	} {
+		definition := column.definition
+		if normalizeDriver(db.driver) == "sqlite" && strings.Contains(definition, "DEFAULT CURRENT_TIMESTAMP") {
+			definition = strings.TrimSuffix(strings.TrimSuffix(definition, " NOT NULL DEFAULT CURRENT_TIMESTAMP"), " DEFAULT CURRENT_TIMESTAMP")
+		}
+		if err := ensureColumn(ctx, db, reports, column.name, definition); err != nil {
+			return fmt.Errorf("add %s.%s: %w", reports, column.name, err)
+		}
+	}
+
+	tokens := ServerTableName(db, "api_tokens")
+	tokenColumns, err := tableColumns(ctx, db, tokens)
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", tokens, err)
+	}
+	if idType := tokenColumns["id"]; strings.Contains(strings.ToUpper(idType), "INT") {
+		if tokenColumns["legacy_id"] == "" {
+			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `ALTER TABLE `+tokens+` RENAME COLUMN id TO legacy_id`); err != nil {
+				return fmt.Errorf("preserve legacy integer token IDs in %s: %w", tokens, err)
+			}
+		}
+		if err := ensureColumn(ctx, db, tokens, "id", "TEXT"); err != nil {
+			return fmt.Errorf("add %s.id: %w", tokens, err)
+		}
+	}
+	for _, column := range []struct{ name, definition string }{
+		{"owner_id", "TEXT REFERENCES " + ServerTableName(db, "owners") + "(id)"},
+		{"kind", "TEXT NOT NULL DEFAULT 'primary' CHECK (kind IN ('primary', 'linked'))"},
+		{"name", "TEXT NOT NULL DEFAULT ''"},
+		{"scope", "TEXT NOT NULL DEFAULT 'read-write' CHECK (scope IN ('read', 'read-write', 'global'))"},
+		{"token_last4", "TEXT NOT NULL DEFAULT ''"},
+		{"token_enc", "TEXT NOT NULL DEFAULT ''"},
+		{"rotated_at", "INTEGER"},
+		{"last_used_at", "INTEGER"},
+		{"revoked_at", "INTEGER"},
+		{"revoked_reason", "TEXT"},
+	} {
+		if err := ensureColumn(ctx, db, tokens, column.name, column.definition); err != nil {
+			return fmt.Errorf("add %s.%s: %w", tokens, column.name, err)
 		}
 	}
 	return nil

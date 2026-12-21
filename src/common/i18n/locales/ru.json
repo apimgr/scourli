@@ -82,7 +82,7 @@
     "decline": "Отклонить",
     "dismiss": "Закрыть",
     "upload": "Загрузить",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "Другое",
     "details": "Подробности",
     "saved": "Сохранено",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "Не удалось загрузить информацию о сервере.",
       "application": "Приложение",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Версия Go",
       "system": "Система",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "Нет (небезопасно)",
       "from_address": "Адрес отправителя",
       "from_name": "Имя отправителя",
-      "from_name_placeholder": "Search (по умолчанию имя приложения)",
+      "from_name_placeholder": "Scourli (по умолчанию имя приложения)",
       "from_email": "E-mail отправителя",
       "from_email_placeholder": "noreply@example.com (по умолчанию no-reply@fqdn)",
       "save_email_settings": "Сохранить настройки e-mail",
@@ -1336,7 +1336,7 @@
     "view_source_code": "Посмотреть исходный код",
     "version_info_heading": "Информация о версии",
     "attribution_heading": "Указание источника данных",
-    "original_content_description": "Материалы бренда Search принадлежат владельцу проекта и доступны публике. Никакие лицензия или авторские права не заявляются.",
+    "original_content_description": "Материалы бренда Scourli принадлежат владельцу проекта и доступны публике. Никакие лицензия или авторские права не заявляются.",
     "rules_original_content_description": "Записи «Правил интернета» — оригинальный контент apimgr, созданный с помощью ИИ по указанию владельца и опубликованный по лицензии MIT.",
     "original_content_heading": "Оригинальный контент",
     "version_label": "Версия",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "Устранение неполадок",
       "search": "Попробуйте более общий запрос или удалите операторы; выбранная система может не найти результатов. Если система временно недоступна, повторите попытку позже.",
-      "access": "Если раздел Tor отсутствует, проверьте командой search --maintenance tor status, что служба работает и onion-адрес опубликован. Если отсутствует I2P, попросите оператора проверить провайдера и адрес.",
+      "access": "Если раздел Tor отсутствует, проверьте командой scourli --maintenance tor status, что служба работает и onion-адрес опубликован. Если отсутствует I2P, попросите оператора проверить провайдера и адрес.",
       "alerts": "Если ссылка управления оповещением не открывается, используйте полную ссылку из сообщения подтверждения; токен может быть недействительным или оповещение удалено. Исправьте поле, указанное в ошибке формы, и отправьте снова."
     },
     "page_title": "Справка",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "Повторное подключение к серверу…",
     "offline": "Вы не в сети. Некоторые функции могут быть недоступны.",
     "install": "Установить приложение",
-    "install_title": "Добавьте Search на главный экран",
+    "install_title": "Добавьте Scourli на главный экран",
     "ios_share": "Нажмите «Поделиться» в Safari.",
     "ios_add_to_home": "Выберите «На экран Домой».",
     "ios_add": "Нажмите «Добавить» в правом верхнем углу.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "Справка по подключению MCP",
-    "subtitle": "Подключение ассистента к Search",
+    "subtitle": "Подключение ассистента к Scourli",
     "contents_label": "Содержание справки MCP",
     "contents_title": "На этой странице",
     "overview_title": "Обзор",
@@ -2623,7 +2623,7 @@
     "description_column": "Описание",
     "limits_title": "Поведение и ограничения",
     "troubleshooting_title": "Устранение неполадок",
-    "project_title": "Инструменты Search",
+    "project_title": "Инструменты Scourli",
     "overview_body": "{app_name} предоставляет ассистентам публичные операции API через удалённый Streamable HTTP.",
     "endpoint_intro": "Используйте этот URL конечной точки для запросов MCP.",
     "copy_endpoint": "Копировать URL конечной точки",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "Конечная точка принимает только POST.",
     "error_405_fix": "Отправьте запрос JSON-RPC методом POST.",
     "description": "Подключите инструменты и клиенты к конечной точке MCP.",
-    "project_empty": "Специальные рекомендации по инструментам Search не настроены."
+    "project_empty": "Специальные рекомендации по инструментам Scourli не настроены."
   },
   "dpo": {
     "title": "Специалист по защите данных"
@@ -2718,7 +2718,7 @@
       "direct_answer_result_77a347830379": "Результат прямого ответа",
       "direct_answers_5b96827ab18b": "Прямые ответы",
       "docs_7af023c43013": "Документация",
-      "download_a_verified_cli_release_binary_387d03d6dbb0": "Скачать проверенный бинарный файл релиза search-cli",
+      "download_a_verified_cli_release_binary_387d03d6dbb0": "Скачать проверенный бинарный файл релиза scourli-cli",
       "dpo_contact_c41336243f6e": "Контакт DPO",
       "effective_server_configuration_with_secrets_reda_b262b66e5aac": "Действующая конфигурация сервера с удалёнными секретами. Требуется Bearer-токен оператора (AI.md PART 11)",
       "end_date_for_custom_range_yyyy_mm_dd_82268a9a9ea8": "Дата окончания пользовательского диапазона (YYYY-MM-DD)",
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "API метапоисковой системы, уважающей конфиденциальность",
       "prometheus_text_exposition_f6fe0d707baa": "Текстовое представление Prometheus",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "Проксировать фавикон сайта, чтобы браузер не обращался к третьим сторонам",
-      "published_search_cli_platform_filename_9c4443d93f70": "Опубликованное имя файла search-cli для платформы",
+      "published_search_cli_platform_filename_9c4443d93f70": "Опубликованное имя файла scourli-cli для платформы",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "Запрос для обработки мгновенного ответа",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "Прочитать сохранённый пресет списка стран без его применения; требуется Bearer-токен оператора",
       "read_grafana_metrics_f1d00866b80f": "Прочитать метрики Grafana",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "Задачи планировщика",
       "scheduler_unavailable_1a5883e67454": "Планировщик недоступен",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "Сервер Search API",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "Сервер Scourli API",
       "search_category_general_images_videos_news_files_2cc399044abe": "Категория поиска (общая, изображения, видео, новости, файлы)",
       "search_query_9eef05233ecf": "Поисковый запрос",
       "search_results_e978b00de465": "Результаты поиска",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "GraphQL API Search",
+      "title": "GraphQL API Scourli",
       "heading": "Обозреватель API GraphiQL",
       "endpoint_label": "Конечная точка JSON API",
       "query_label": "Запрос",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "результатов на странице",
       "schedule_5a40b6fdb0ca": "РАСПИСАНИЕ",
       "score_a60ffbb10dc4": "СЧЕТ",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli — это интерфейс командной строки для взаимодействия с сервером API поиска.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli — это интерфейс командной строки для взаимодействия с сервером API поиска.",
       "search_the_index_b43869b3e850": "Поиск по индексу",
       "server_address_8091b104291c": "адрес сервера",
       "shell_integration_commands_047e8b3b096c": "Команды интеграции оболочки",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "Команды сервера",
       "choose_command": "Выберите команду сервера.",
       "command_description": "Выполняет команду {command} на настроенном сервере.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "Оставьте пустым для анонимного доступа",
       "setup.connect_button": "Проверить подключение и сохранить",
       "setup.connect_accessibility": "Проверить сервер и сохранить конфигурацию",
-      "setup.window_title": "Настройка Search CLI",
+      "setup.window_title": "Настройка Scourli CLI",
       "setup.save_option": "Сохранить конфигурацию",
       "setup.default_option": "Установить сервером по умолчанию",
       "setup.autostart_option": "Запускать при входе",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Onion-адрес: неизвестен",
       "applied_vanity": "Применён vanity-адрес: {address}\n",
       "bootstrap": "Подключение: {percent}%\n",
-      "check_progress": "Для проверки хода используйте `search --maintenance tor status`.",
+      "check_progress": "Для проверки хода используйте `scourli --maintenance tor status`.",
       "circuit_established": "Циркуляр установлен: {state}\n",
       "config_invalid": "Конфигурация Tor недействительна:",
       "config_missing": "Файл конфигурации Tor отсутствует",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                Перезапустить Tor и показать состояние",
       "help_status": "  status                 Показать состояние скрытого сервиса Tor",
       "help_subcommands": "Подкоманды:",
-      "help_usage": "Использование: search --maintenance tor <subcommand>",
+      "help_usage": "Использование: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Проверить конфигурацию Tor",
       "help_vanity_apply": "  vanity apply [address] Применить созданный vanity-адрес",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Создать vanity-адрес",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Отсутствует файл конфигурации Tor: {path}",
       "unknown_option": "Неизвестная опция: {option}",
       "unknown_subcommand": "Неизвестная подкоманда Tor: {command}",
-      "usage_import_keys": "Использование: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "Использование: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "Использование: search --maintenance tor vanity stop",
+      "usage_import_keys": "Использование: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "Использование: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "Использование: scourli --maintenance tor vanity stop",
       "vanity_candidates": "Варианты vanity-адреса:",
       "vanity_not_running": "Создание vanity-адреса не запущено.",
       "vanity_started": "Создание vanity-адреса запущено.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "Не удалось создать системную учетную запись службы"
     },
     "help": {
-      "full": "{binary} — Метапоисковая система с соблюдением конфиденциальности\n\nИспользование:\n  {binary} [опции] Запустить сервер с необязательными флагами.\n  {binary} [команда] Выполнить команду\n\nФлаги времени выполнения:\n  --mode <mode> Установить режим приложения (производство|разработка|отладка)\n  --data <dir> Установить каталог данных\n  --config <dir> Установить каталог конфигурации\n  --cache <dir> Установить каталог кэша\n  --log <dir> Установить каталог журнала\n  --backup <dir> Установить каталог резервного копирования\n  --pid <file> Установить путь к файлу PID\n  --address <addr> Установить адрес прослушивания\n  --port <port[,https]> Установить порт(ы) прослушивания\n  --baseurl <path> Установить префикс пути URL для обратного прокси-сервера (по умолчанию: /)\n  --color <mode> Установить режим вывода цвета (auto|on|off)\n  --lang <code> Установить язык вывода (по умолчанию: автоматически, из среды LANG)\n  --daemon Daemonize (отсоединиться от терминала, только для Unix)\n  --debug Включить режим отладки (подробное ведение журнала, конечные точки отладки)\n\nИнформация:\n  --help, -h Показать это справочное сообщение\n  --version, -v Показать информацию о версии\n  --status Показать состояние и работоспособность сервера\n\nИнтеграция с оболочкой:\n  Завершения --shell [SHELL] Печать сценария завершения оболочки\n  --shell init [SHELL] Распечатать команду инициализации оболочки для оценки\n  --shell --help Показать справку оболочки\n\nУправление услугами:\n  --service <action> Управление службами (требуются права):\n    --install Установка, включение и запуск системной службы\n    --uninstall Остановить, отключить и удалить системную службу\n    запустить Запустить службу\n    стоп Остановить службу\n    перезапустить Перезапустить службу\n    перезагрузить Перезагрузить конфигурацию (SIGHUP)\n    --disable Остановить и отключить автозапуск службы.\n    --help Показать служебные команды и текущий статус\n\nТехническое обслуживание:--maintenance <action> Команды обслуживания:\n    резервная копия [файл] Создать архив резервной копии\n    тест резервной копии [файл] Проверка резервной копии без ее восстановления\n                           Настройте server.backup.encryption_password в secrets.yml для шифрования.\n    восстановить <file> Восстановление из резервной копии\n                           Введите пароль при появлении запроса, если он зашифрован.\n    обновить псевдоним для --update да\n    mode Переключить режим обслуживания\n    настройка Сбросить конфигурацию к настройкам по умолчанию\n    pgp <action> PGP управление парой ключей (генерация/экспорт/импорт)\n    секретный поворот <name> Поворот секрета установки или шифрования\n    список токенов|отозвать <prefix> Управление токенами API\n    экспорт данных --owner <prefix> [--output FILE]\n                             Экспортировать данные одного владельца (может быть FILE - для стандартного вывода)\n    удаление данных --owner <prefix> [--yes]\n                             Удаление одного владельца и его ресурсов\n    отчет о соответствии Распечатайте сводку о соответствии\n    тест по электронной почте [--to ADDRESS] [--dry-run]\n                           Отправка или предварительный просмотр шаблонов электронной почты\n    список планировщика|показать|запустить|включить|отключить|историю\n                           Проверяйте и контролируйте запланированные задачи\n    --help Показать команды обслуживания\n\nОбновления:\n  --update [подкоманда] Управление обновлениями:\n    check Проверить наличие доступных обновлений\n    да Загрузите и установите обновление (по умолчанию)\n    ветка <name> Установить ветку обновления (стабильная|бета|разработка; псевдонимы: daily,rolling,dev,development)\n\nСкрытый сервис Tor:\n  --maintenance to <subcommand> Управление скрытыми службами Tor (общается с работающим\n                           сервер через конечную точку управления обратной связью):\n    status Просмотр статуса скрытого сервиса Tor\n    проверить проверить конфигурацию Tor\n    перезапустить Перезапустить процесс Tor\n    regenerate Восстановить адрес .onion\n    начало тщеславия <prefix> Начать поиск личного адреса\n    Vanity Apply Применить найденный тщеславный адресimport-keys <path> Импортируйте существующий файл ключей Tor.\n\nПеременные среды:\n  DOMAIN Переопределение общедоступного имени хоста\n  MODE Режим приложения (производство|разработка|отладка)\n  DATABASE_DRIVER Драйвер базы данных\n  DATABASE_URL Строка подключения к базе данных\n  SMTP_HOST, SMTP_PORT SMTP подключение к серверу\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP аутентификация\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP Идентификация и транспорт отправителя\n  I2P_ENABLED Включить или отключить сайт I2P.\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Каталоги конфигурации, данных и журналов\n  DATABASE_DIR, BACKUP_DIR База данных и каталоги резервных копий\n  PORT, LISTEN Порт сервера и адрес прослушивания, проверяются при каждом запуске\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Название и описание первого запуска\n  DEBUG Включить функции отладки\n  NO_COLOR, TERM Стандартное поведение терминала\n\nПримеры:\n  {binary} Запустить сервер с настройками по умолчанию.\n  {binary} --port 8080 Запуск через порт 8080\n  {binary} --mode разработка Запуск в режиме разработки\n  {binary} --config /etc/search --data /var/lib/search Пользовательские каталоги\n  {binary} --service --install Установить как системную службу\n  {binary} --service перезагрузка Перезагрузить конфигурацию\n  {binary} --update проверка Проверить наличие обновлений\n\nДля получения дополнительной информации: https://github.com/apimgr/search."
+      "full": "{binary} — Метапоисковая система с соблюдением конфиденциальности\n\nИспользование:\n  {binary} [опции] Запустить сервер с необязательными флагами.\n  {binary} [команда] Выполнить команду\n\nФлаги времени выполнения:\n  --mode <mode> Установить режим приложения (производство|разработка|отладка)\n  --data <dir> Установить каталог данных\n  --config <dir> Установить каталог конфигурации\n  --cache <dir> Установить каталог кэша\n  --log <dir> Установить каталог журнала\n  --backup <dir> Установить каталог резервного копирования\n  --pid <file> Установить путь к файлу PID\n  --address <addr> Установить адрес прослушивания\n  --port <port[,https]> Установить порт(ы) прослушивания\n  --baseurl <path> Установить префикс пути URL для обратного прокси-сервера (по умолчанию: /)\n  --color <mode> Установить режим вывода цвета (auto|on|off)\n  --lang <code> Установить язык вывода (по умолчанию: автоматически, из среды LANG)\n  --daemon Daemonize (отсоединиться от терминала, только для Unix)\n  --debug Включить режим отладки (подробное ведение журнала, конечные точки отладки)\n\nИнформация:\n  --help, -h Показать это справочное сообщение\n  --version, -v Показать информацию о версии\n  --status Показать состояние и работоспособность сервера\n\nИнтеграция с оболочкой:\n  Завершения --shell [SHELL] Печать сценария завершения оболочки\n  --shell init [SHELL] Распечатать команду инициализации оболочки для оценки\n  --shell --help Показать справку оболочки\n\nУправление услугами:\n  --service <action> Управление службами (требуются права):\n    --install Установка, включение и запуск системной службы\n    --uninstall Остановить, отключить и удалить системную службу\n    запустить Запустить службу\n    стоп Остановить службу\n    перезапустить Перезапустить службу\n    перезагрузить Перезагрузить конфигурацию (SIGHUP)\n    --disable Остановить и отключить автозапуск службы.\n    --help Показать служебные команды и текущий статус\n\nТехническое обслуживание:--maintenance <action> Команды обслуживания:\n    резервная копия [файл] Создать архив резервной копии\n    тест резервной копии [файл] Проверка резервной копии без ее восстановления\n                           Настройте server.backup.encryption_password в secrets.yml для шифрования.\n    восстановить <file> Восстановление из резервной копии\n                           Введите пароль при появлении запроса, если он зашифрован.\n    обновить псевдоним для --update да\n    mode Переключить режим обслуживания\n    настройка Сбросить конфигурацию к настройкам по умолчанию\n    pgp <action> PGP управление парой ключей (генерация/экспорт/импорт)\n    секретный поворот <name> Поворот секрета установки или шифрования\n    список токенов|отозвать <prefix> Управление токенами API\n    экспорт данных --owner <prefix> [--output FILE]\n                             Экспортировать данные одного владельца (может быть FILE - для стандартного вывода)\n    удаление данных --owner <prefix> [--yes]\n                             Удаление одного владельца и его ресурсов\n    отчет о соответствии Распечатайте сводку о соответствии\n    тест по электронной почте [--to ADDRESS] [--dry-run]\n                           Отправка или предварительный просмотр шаблонов электронной почты\n    список планировщика|показать|запустить|включить|отключить|историю\n                           Проверяйте и контролируйте запланированные задачи\n    --help Показать команды обслуживания\n\nОбновления:\n  --update [подкоманда] Управление обновлениями:\n    check Проверить наличие доступных обновлений\n    да Загрузите и установите обновление (по умолчанию)\n    ветка <name> Установить ветку обновления (стабильная|бета|разработка; псевдонимы: daily,rolling,dev,development)\n\nСкрытый сервис Tor:\n  --maintenance to <subcommand> Управление скрытыми службами Tor (общается с работающим\n                           сервер через конечную точку управления обратной связью):\n    status Просмотр статуса скрытого сервиса Tor\n    проверить проверить конфигурацию Tor\n    перезапустить Перезапустить процесс Tor\n    regenerate Восстановить адрес .onion\n    начало тщеславия <prefix> Начать поиск личного адреса\n    Vanity Apply Применить найденный тщеславный адресimport-keys <path> Импортируйте существующий файл ключей Tor.\n\nПеременные среды:\n  DOMAIN Переопределение общедоступного имени хоста\n  MODE Режим приложения (производство|разработка|отладка)\n  DATABASE_DRIVER Драйвер базы данных\n  DATABASE_URL Строка подключения к базе данных\n  SMTP_HOST, SMTP_PORT SMTP подключение к серверу\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP аутентификация\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP Идентификация и транспорт отправителя\n  I2P_ENABLED Включить или отключить сайт I2P.\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Каталоги конфигурации, данных и журналов\n  DATABASE_DIR, BACKUP_DIR База данных и каталоги резервных копий\n  PORT, LISTEN Порт сервера и адрес прослушивания, проверяются при каждом запуске\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Название и описание первого запуска\n  DEBUG Включить функции отладки\n  NO_COLOR, TERM Стандартное поведение терминала\n\nПримеры:\n  {binary} Запустить сервер с настройками по умолчанию.\n  {binary} --port 8080 Запуск через порт 8080\n  {binary} --mode разработка Запуск в режиме разработки\n  {binary} --config /etc/scourli --data /var/lib/scourli Пользовательские каталоги\n  {binary} --service --install Установить как системную службу\n  {binary} --service перезагрузка Перезагрузить конфигурацию\n  {binary} --update проверка Проверить наличие обновлений\n\nДля получения дополнительной информации: https://github.com/apimgr/scourli."
     },
     "version": {
       "binary": "{binary} {version}",

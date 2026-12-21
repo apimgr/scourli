@@ -11,7 +11,7 @@ func TestValidateRuntimeDirectoryEnvironmentPaths(t *testing.T) {
 	flagCache, flagPID = "", ""
 	t.Cleanup(func() { flagCache, flagPID = originalCache, originalPID })
 	t.Setenv("CACHE_DIR", "relative/store")
-	t.Setenv("PID_FILE", "relative/search.pid")
+	t.Setenv("PID_FILE", "relative/scourli.pid")
 
 	if err := validateCLIPathOverrides(); err != nil {
 		t.Fatalf("validateCLIPathOverrides() error = %v", err)
@@ -23,7 +23,7 @@ func TestValidateRuntimeDirectoryEnvironmentPaths(t *testing.T) {
 	if got := os.Getenv("CACHE_DIR"); got != cacheDir {
 		t.Errorf("CACHE_DIR = %q, want %q", got, cacheDir)
 	}
-	pidFile, err := filepath.Abs("relative/search.pid")
+	pidFile, err := filepath.Abs("relative/scourli.pid")
 	if err != nil {
 		t.Fatal(err)
 	}

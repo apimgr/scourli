@@ -18,7 +18,7 @@ Security bugs can expose user search queries, admin credentials, or server infra
 **Reporting paths (in order of preference):**
 
 1. **GitHub private advisory** — [Submit a private advisory](https://github.com/apimgr/scourli/security/advisories/new)
-2. **Email** — Send details to `apimgr@casjay.cc` with subject `[SECURITY] search - <brief description>`
+2. **Email** — Send details to `apimgr@casjay.cc` with subject `[SECURITY] scourli - <brief description>`
 
 **What to include:**
 - Affected version or commit SHA
@@ -32,7 +32,7 @@ Security bugs can expose user search queries, admin credentials, or server infra
 - Status update within 7 days
 - Fix and coordinated disclosure within 90 days for valid reports
 
-**Important:** search does not log user queries or IPs by design (privacy is the product). If you discover a path that leaks query data, that is a critical vulnerability.
+**Important:** Scourli does not log user queries or IPs by design (privacy is the product). If you discover a path that leaks query data, that is a critical vulnerability.
 
 ## Security Design Notes
 

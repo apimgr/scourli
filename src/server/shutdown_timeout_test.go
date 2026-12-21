@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/logging"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/logging"
 )
 
 func TestShutdownCompletesCleanupAfterHTTPDrainTimeout(t *testing.T) {
@@ -53,7 +53,7 @@ func TestShutdownCompletesCleanupAfterHTTPDrainTimeout(t *testing.T) {
 
 	logDir := t.TempDir()
 	logManager := logging.NewManager(logDir)
-	pidFile := filepath.Join(t.TempDir(), "search.pid")
+	pidFile := filepath.Join(t.TempDir(), "scourli.pid")
 	if err := os.WriteFile(pidFile, []byte("123"), 0o600); err != nil {
 		t.Fatal(err)
 	}

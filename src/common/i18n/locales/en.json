@@ -82,7 +82,7 @@
     "decline": "Decline",
     "dismiss": "Dismiss",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "Other",
     "details": "Details",
     "saved": "Saved",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "Unable to load server info.",
       "application": "Application",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Go Version",
       "system": "System",
       "cpus": "CPUs",
@@ -920,7 +920,7 @@
       "tls_none": "None (insecure)",
       "from_address": "From Address",
       "from_name": "From Name",
-      "from_name_placeholder": "Search (defaults to app name)",
+      "from_name_placeholder": "Scourli (defaults to app name)",
       "from_email": "From Email",
       "from_email_placeholder": "noreply@example.com (defaults to no-reply@fqdn)",
       "save_email_settings": "Save Email Settings",
@@ -1336,7 +1336,7 @@
     "view_source_code": "View Source Code",
     "version_info_heading": "Version Information",
     "attribution_heading": "Data attribution",
-    "original_content_description": "Search branding assets are owned by the project owner and are public. No license or copyright is claimed.",
+    "original_content_description": "Scourli branding assets are owned by the project owner and are public. No license or copyright is claimed.",
     "rules_original_content_description": "The Rules of the Internet records are original content owned by apimgr, written with AI assistance at the owner's direction, and released under the MIT License.",
     "original_content_heading": "Original content",
     "version_label": "Version",
@@ -1565,7 +1565,7 @@
     "qr_short_url_label": "Short URL:"
   },
   "home": {
-    "brand_fallback": "Search",
+    "brand_fallback": "Scourli",
     "search_placeholder": "Search the web privately...",
     "feature_no_tracking": "No Tracking",
     "feature_multiple_engines": "Multiple Engines",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "Troubleshooting",
       "search": "Try a broader query or remove search operators; a selected engine may not find matches. If an engine is temporarily unavailable, try again later.",
-      "access": "If the Tor section is absent, check that the service is running and an onion address is published with search --maintenance tor status. If I2P is absent, ask the operator to check that its provider is running and its address is published.",
+      "access": "If the Tor section is absent, check that the service is running and an onion address is published with scourli --maintenance tor status. If I2P is absent, ask the operator to check that its provider is running and its address is published.",
       "alerts": "If an alert management link will not open, use the complete link from its confirmation message; the token may be invalid or the alert deleted. Correct the field named in any form error and submit again."
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "MCP Server",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "Reconnecting to the server…",
     "offline": "You are offline. Some features may be unavailable.",
     "install": "Install app",
-    "install_title": "Install Search on your Home Screen",
+    "install_title": "Install Scourli on your Home Screen",
     "ios_share": "Tap the Share button in Safari.",
     "ios_add_to_home": "Select ‘Add to Home Screen.’",
     "ios_add": "Tap ‘Add’ in the top right.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "MCP connection help",
-    "subtitle": "Connect an assistant to Search",
+    "subtitle": "Connect an assistant to Scourli",
     "contents_label": "MCP help contents",
     "contents_title": "On this page",
     "overview_title": "Overview",
@@ -2623,7 +2623,7 @@
     "description_column": "Description",
     "limits_title": "Behavior and limits",
     "troubleshooting_title": "Troubleshooting",
-    "project_title": "Search tools",
+    "project_title": "Scourli tools",
     "overview_body": "{app_name} exposes public API operations to assistants through remote Streamable HTTP.",
     "endpoint_intro": "Use this endpoint URL for MCP requests.",
     "copy_endpoint": "Copy endpoint URL",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "The endpoint accepts POST only.",
     "error_405_fix": "Send a JSON-RPC request with POST.",
     "description": "Connect tools and clients to the MCP endpoint.",
-    "project_empty": "Project-specific Search tool guidance is not configured."
+    "project_empty": "Project-specific Scourli tool guidance is not configured."
   },
   "dpo": {
     "title": "Data Protection Officer"
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "Privacy-respecting metasearch engine API",
       "prometheus_text_exposition_f6fe0d707baa": "Prometheus text exposition",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "Proxy a site favicon so the browser never contacts a third party",
-      "published_search_cli_platform_filename_9c4443d93f70": "Published search-cli platform filename",
+      "published_search_cli_platform_filename_9c4443d93f70": "Published scourli-cli platform filename",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "Query to process for instant answer",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "Read a saved country-list preset without applying it; operator bearer token required",
       "read_grafana_metrics_f1d00866b80f": "Read Grafana metrics",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "Scheduler tasks",
       "scheduler_unavailable_1a5883e67454": "Scheduler unavailable",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "Search API Server",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "Scourli API Server",
       "search_category_general_images_videos_news_files_2cc399044abe": "Search category (general, images, videos, news, files)",
       "search_query_9eef05233ecf": "Search query",
       "search_results_e978b00de465": "Search results",
@@ -2942,14 +2942,14 @@
       "widgets_1fda79ffb659": "Widgets"
     },
     "ui": {
-      "title": "Search API - Swagger UI",
+      "title": "Scourli API - Swagger UI",
       "spec_link": "OpenAPI specification (JSON)",
       "javascript_required": "Interactive explorer requires JavaScript."
     }
   },
   "graphql": {
     "ui": {
-      "title": "Search GraphQL API",
+      "title": "Scourli GraphQL API",
       "heading": "GraphiQL API Explorer",
       "endpoint_label": "JSON API endpoint",
       "query_label": "Query",
@@ -3060,7 +3060,7 @@
       "category_cef706da9fac": "CATEGORY",
       "check_for_or_install_a_client_update_check_yes_eb5478269f32": "check for or install a client update: check|yes",
       "check_server_status_and_health_fe2b7103191c": "Check server status and health",
-      "cli_client_for_search_api_3d22116a5a64": "CLI client for Search API",
+      "cli_client_for_search_api_3d22116a5a64": "CLI client for Scourli API",
       "commands_b269dc4e81a5": "Commands",
       "config_file_path_e75bbf3deaf6": "config file path",
       "description_9cc358405149": "DESCRIPTION",
@@ -3098,7 +3098,7 @@
       "results_per_page_bcd97e0bf686": "results per page",
       "schedule_5a40b6fdb0ca": "SCHEDULE",
       "score_a60ffbb10dc4": "SCORE",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli is a command-line interface for interacting with the Search API server.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli is a command-line interface for interacting with the Scourli API server.",
       "search_the_index_b43869b3e850": "Search the index",
       "server_address_8091b104291c": "server address",
       "shell_integration_commands_047e8b3b096c": "Shell integration commands",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "Server commands",
       "choose_command": "Choose a server command.",
       "command_description": "Run the {command} command on the configured server.",
@@ -3266,7 +3266,7 @@
         "widget.label": "Widget",
         "parameters.label": "Parameters"
       },
-      "setup.initial_status": "Connect to a Search server to continue.",
+      "setup.initial_status": "Connect to a Scourli server to continue.",
       "setup.invalid_url": "Enter a valid http:// or https:// server URL.",
       "setup.connection_failed": "Connection failed: {error}",
       "setup.config_directory_failed": "Unable to create configuration directory: {error}",
@@ -3274,15 +3274,15 @@
       "setup.save_failed": "Unable to save configuration: {error}",
       "setup.secure_failed": "Unable to secure configuration file: {error}",
       "setup.connected": "Connected and saved. Close this window to continue.",
-      "setup.title": "Connect to Search",
-      "setup.instructions": "Enter the URL of the Search server you want to use.",
+      "setup.title": "Connect to Scourli",
+      "setup.instructions": "Enter the URL of the Scourli server you want to use.",
       "setup.server_label": "Server URL",
       "setup.server_placeholder": "https://search.example.com",
       "setup.token_label": "API token (optional)",
       "setup.token_placeholder": "Leave blank for anonymous access",
       "setup.connect_button": "Test connection and save",
       "setup.connect_accessibility": "Validate the server and save configuration",
-      "setup.window_title": "Search CLI Setup",
+      "setup.window_title": "Scourli CLI Setup",
       "setup.save_option": "Save configuration",
       "setup.default_option": "Set as default server",
       "setup.autostart_option": "Launch at login",
@@ -3442,7 +3442,7 @@
       "address_unknown": "Onion address: unknown",
       "applied_vanity": "Vanity address applied: {address}\n",
       "bootstrap": "Bootstrap: {percent}%\n",
-      "check_progress": "Use `search --maintenance tor status` to check progress.",
+      "check_progress": "Use `scourli --maintenance tor status` to check progress.",
       "circuit_established": "Circuit established: {state}\n",
       "config_invalid": "Tor configuration is invalid:",
       "config_missing": "Tor configuration file: missing",
@@ -3457,7 +3457,7 @@
       "help_restart": "  restart                Restart Tor and show status",
       "help_status": "  status                 Show Tor hidden-service status",
       "help_subcommands": "Subcommands:",
-      "help_usage": "Usage: search --maintenance tor <subcommand>",
+      "help_usage": "Usage: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Validate the Tor configuration",
       "help_vanity_apply": "  vanity apply [address] Apply a generated vanity address",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Generate a vanity address",
@@ -3480,9 +3480,9 @@
       "torrc_missing": "Tor configuration file is missing: {path}",
       "unknown_option": "Unknown option: {option}",
       "unknown_subcommand": "Unknown Tor subcommand: {command}",
-      "usage_import_keys": "Usage: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "Usage: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "Usage: search --maintenance tor vanity stop",
+      "usage_import_keys": "Usage: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "Usage: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "Usage: scourli --maintenance tor vanity stop",
       "vanity_candidates": "Vanity address candidates:",
       "vanity_not_running": "Vanity generation is not running.",
       "vanity_started": "Vanity address generation started.",
@@ -3574,8 +3574,8 @@
       "rotation_transaction_failed": "Rotation transaction failed; previous key remains active: {error}",
       "security_txt_removed_next_request": "Encryption: line removed from security.txt on next request.",
       "source_required": "A source file is required.",
-      "usage_export_private": "Usage: search --maintenance pgp export private <path>",
-      "usage_import": "Usage: search --maintenance pgp import <file>",
+      "usage_export_private": "Usage: scourli --maintenance pgp export private <path>",
+      "usage_import": "Usage: scourli --maintenance pgp import <file>",
       "export_key_type_required": "Please specify key type: public or private",
       "export_usage": "Usage: {project} --maintenance pgp export <public|private> [path]",
       "help_usage": "Usage: {binary} --maintenance pgp help",
@@ -4009,7 +4009,7 @@
       "shell_help_auto_detect": "The shell is detected automatically when you omit it."
     },
     "help": {
-      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without touching live data\n                           Without a file, tests the newest full backup; encrypted backups prompt for a password\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Set application mode\n    setup                  Initialize first-run state or provide privileged recovery guidance; never reset existing configuration\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/search --data /var/lib/search  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/search"
+      "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without touching live data\n                           Without a file, tests the newest full backup; encrypted backups prompt for a password\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Set application mode\n    setup                  Initialize first-run state or provide privileged recovery guidance; never reset existing configuration\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/scourli --data /var/lib/scourli  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

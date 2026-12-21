@@ -8,9 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/model"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/model"
 )
 
 func writeResponseText(w io.Writer, value string) {
@@ -70,6 +70,8 @@ func mapHTTPStatusToCode(status int) string {
 		return model.ErrCodeMethodNotAllowed
 	case http.StatusNotAcceptable:
 		return model.ErrCodeNotAcceptable
+	case http.StatusRequestTimeout:
+		return model.ErrCodeRequestTimeout
 	case http.StatusRequestEntityTooLarge:
 		return model.ErrCodeContentTooLarge
 	case http.StatusUnsupportedMediaType:

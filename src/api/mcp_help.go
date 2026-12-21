@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 type MCPHelpTool struct {

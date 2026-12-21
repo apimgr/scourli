@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/apimgr/search/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/clicfg"
 	"golang.org/x/term"
 )
 

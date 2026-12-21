@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestPGPAuthorizationRequiresPresentedOperatorToken(t *testing.T) {

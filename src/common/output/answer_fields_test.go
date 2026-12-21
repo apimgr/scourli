@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/instant"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/instant"
 )
 
 type DirectAnswerResponse struct {

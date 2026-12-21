@@ -7,10 +7,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/server"
-	"github.com/apimgr/search/src/swagger"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/server"
+	"github.com/apimgr/scourli/src/swagger"
 )
 
 func main() {

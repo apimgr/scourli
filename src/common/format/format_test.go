@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/httputil"
 )
 
 func TestDuration(t *testing.T) {

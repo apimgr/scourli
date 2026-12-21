@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
+	"github.com/apimgr/scourli/src/cache"
 )
 
 func TestSynonymHandlerFetchesAndCachesDatamuseResults(t *testing.T) {

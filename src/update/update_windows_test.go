@@ -12,7 +12,7 @@ import (
 
 func TestReplaceBinaryReportsFailedOldBinaryCleanupScheduling(t *testing.T) {
 	dir := t.TempDir()
-	currentPath := filepath.Join(dir, "search.exe")
+	currentPath := filepath.Join(dir, "scourli.exe")
 	newBinaryPath := filepath.Join(dir, "search.new")
 	if err := os.WriteFile(currentPath, []byte("old binary"), 0600); err != nil {
 		t.Fatal(err)

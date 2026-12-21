@@ -14,11 +14,11 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/client/clicfg"
-	"github.com/apimgr/search/src/client/gui"
-	"github.com/apimgr/search/src/client/surface"
-	"github.com/apimgr/search/src/common/display"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	"github.com/apimgr/scourli/src/client/gui"
+	"github.com/apimgr/scourli/src/client/surface"
+	"github.com/apimgr/scourli/src/common/display"
 )
 
 // ErrNoTerminal is returned when the wizard is required but the process has no

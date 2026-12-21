@@ -7,8 +7,8 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/svcmgr"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/svcmgr"
 )
 
 // restartService restarts the service on Linux.

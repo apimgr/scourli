@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/mode"
-	sslresolver "github.com/apimgr/search/src/ssl"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/mode"
+	sslresolver "github.com/apimgr/scourli/src/ssl"
 )
 
 // SSLManager handles SSL/TLS configuration

@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestRequiresTLSListener(t *testing.T) {

@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/apimgr/search/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/httputil"
 )
 
 func overlayURLContextMiddleware(next http.Handler, addresses func() (torAddress, i2pAddress string, i2pEnabled bool, httpPort, httpsPort int, baseURL string)) http.Handler {

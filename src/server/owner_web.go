@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/owner"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/owner"
 	"github.com/go-chi/chi/v5"
 )
 

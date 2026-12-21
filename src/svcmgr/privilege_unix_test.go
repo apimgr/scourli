@@ -105,7 +105,7 @@ func TestEscalationMethodOrder(t *testing.T) {
 func TestTryEscalationMethodsOrderAndFallback(t *testing.T) {
 	t.Run("tries detected methods in order", func(t *testing.T) {
 		var tried []string
-		err := tryEscalationMethods([]string{"sudo", "doas", "pkexec"}, []string{"search", "--service"}, false, func(method string, _ []string) error {
+		err := tryEscalationMethods([]string{"sudo", "doas", "pkexec"}, []string{"scourli", "--service"}, false, func(method string, _ []string) error {
 			tried = append(tried, method)
 			if method == "doas" {
 				return nil
@@ -122,7 +122,7 @@ func TestTryEscalationMethodsOrderAndFallback(t *testing.T) {
 
 	t.Run("uses su only as terminal fallback", func(t *testing.T) {
 		var tried []string
-		err := tryEscalationMethods([]string{"sudo", "doas"}, []string{"search"}, true, func(method string, _ []string) error {
+		err := tryEscalationMethods([]string{"sudo", "doas"}, []string{"scourli"}, true, func(method string, _ []string) error {
 			tried = append(tried, method)
 			return errors.New("denied")
 		})
@@ -136,7 +136,7 @@ func TestTryEscalationMethodsOrderAndFallback(t *testing.T) {
 
 	t.Run("does not use su without a terminal", func(t *testing.T) {
 		var tried []string
-		err := tryEscalationMethods([]string{"sudo"}, []string{"search"}, false, func(method string, _ []string) error {
+		err := tryEscalationMethods([]string{"sudo"}, []string{"scourli"}, false, func(method string, _ []string) error {
 			tried = append(tried, method)
 			return errors.New("denied")
 		})

@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/terminal"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/terminal"
 )
 
 // LayoutConfig describes the responsive layout for a terminal size tier.

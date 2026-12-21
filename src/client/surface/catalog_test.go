@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestCommandScreensAndViewsCoverEachAPIFacingLeaf(t *testing.T) {
@@ -138,7 +138,7 @@ func TestSurfaceAndOwnerTokenTranslationsExistForEveryLocale(t *testing.T) {
 
 func TestTextUsesSystemLocale(t *testing.T) {
 	t.Setenv("LANG", "es")
-	if got := Text("client.surface.title"); got != "CLI de Search" {
+	if got := Text("client.surface.title"); got != "CLI de Scourli" {
 		t.Fatalf("Text() = %q, want Spanish translation", got)
 	}
 }

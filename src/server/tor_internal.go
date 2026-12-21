@@ -9,14 +9,14 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/service"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/service"
 	"github.com/go-chi/chi/v5"
 )
 
 // registerTorInternalRoutes registers the internal-only Tor control endpoints
-// used by `search --maintenance tor <subcommand>` to reach the running server's embedded
+// used by `scourli --maintenance tor <subcommand>` to reach the running server's embedded
 // Tor process. Per AI.md PART 31: "No REST API for Tor configuration" means
 // no PUBLIC REST API — these endpoints are loopback-gated, never documented,
 // versioned, or reachable through /api/{api_version}/**, and sit at the same
@@ -77,7 +77,7 @@ func torUnavailable(w http.ResponseWriter) {
 }
 
 // torError responds with a Tor operation failure. These endpoints are
-// loopback-only and consumed exclusively by the trusted `search --maintenance tor`
+// loopback-only and consumed exclusively by the trusted `scourli --maintenance tor`
 // CLI operated by the same user running the server, so the underlying
 // error text is genuinely operator-actionable diagnostic detail (e.g.
 // "prefix too long", "tor process is not running") rather than a

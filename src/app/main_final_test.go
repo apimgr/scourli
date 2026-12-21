@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/backup"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/backup"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // pipeStdin replaces os.Stdin with a pipe that delivers input, then restores on cleanup.
@@ -78,7 +78,7 @@ func pipeStdin(t *testing.T, input string) {
 func TestPrintCompletionsUnsupportedShellOutput(t *testing.T) {
 	withExitFunc(t)
 	out := captureStderr(t, func() {
-		printCompletions("search", "tcsh")
+		printCompletions("scourli", "tcsh")
 	})
 	if !strings.Contains(out, "Unsupported shell") {
 		t.Errorf("expected 'Unsupported shell' in output, got: %q", out)
@@ -96,14 +96,14 @@ func TestPrintCompletionsUnsupportedShellOutput(t *testing.T) {
 // With 4 args the branch is taken, overriding the detected shell.
 func TestRunShellWith4thArg(t *testing.T) {
 	withExitFunc(t)
-	withArgs(t, []string{"search", "--shell", "completions", "bash"})
+	withArgs(t, []string{"scourli", "--shell", "completions", "bash"})
 	restore := saveEnvKeys("SHELL")
 	t.Cleanup(restore)
 	os.Setenv("SHELL", "/bin/zsh")
 
 	out := captureStdout(t, func() { runShell("completions") })
 	// os.Args[3] = "bash" overrides SHELL=/bin/zsh so bash completions are printed
-	if !strings.Contains(strings.ToLower(out), "bash completion") || !strings.Contains(out, "complete -F _search_completions search") {
+	if !strings.Contains(strings.ToLower(out), "bash completion") || !strings.Contains(out, "complete -F _scourli_completions scourli") {
 		t.Errorf("expected bash completions when 4th arg is 'bash', got: %q", out)
 	}
 }
@@ -129,7 +129,7 @@ func TestMainVersionDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--version"})
+	withArgs(t, []string{"scourli", "--version"})
 	out := captureStdout(t, main)
 	if out == "" {
 		t.Error("--version: expected non-empty output from main()")
@@ -143,7 +143,7 @@ func TestMainHelpDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--help"})
+	withArgs(t, []string{"scourli", "--help"})
 	out := captureStdout(t, main)
 	if out == "" {
 		t.Error("--help: expected non-empty output from main()")
@@ -157,7 +157,7 @@ func TestMainStatusDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--status"})
+	withArgs(t, []string{"scourli", "--status"})
 	out := captureStderr(t, main)
 	if out == "" {
 		t.Error("--status: expected non-empty output from main()")
@@ -171,7 +171,7 @@ func TestMainServiceDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--service", "--help"})
+	withArgs(t, []string{"scourli", "--service", "--help"})
 	out := captureStdout(t, main)
 	if !strings.Contains(out, "Service") {
 		t.Errorf("--service help: expected 'Service' in output, got: %q", out)
@@ -185,7 +185,7 @@ func TestMainMaintenanceDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--maintenance", "--help"})
+	withArgs(t, []string{"scourli", "--maintenance", "--help"})
 	out := captureStdout(t, main)
 	if !strings.Contains(out, "Maintenance") {
 		t.Errorf("--maintenance help: expected 'Maintenance' in output, got: %q", out)
@@ -200,7 +200,7 @@ func TestMainUpdateDispatch(t *testing.T) {
 	t.Cleanup(restore)
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--update", "help"})
+	withArgs(t, []string{"scourli", "--update", "help"})
 	out := captureStdout(t, main)
 	if !strings.Contains(out, "Update") {
 		t.Errorf("--update help: expected 'Update' in output, got: %q", out)
@@ -216,7 +216,7 @@ func TestMainShellDispatch(t *testing.T) {
 	os.Setenv("SHELL", "/bin/bash")
 
 	resetAllFlagVars()
-	withArgs(t, []string{"search", "--shell", "completions"})
+	withArgs(t, []string{"scourli", "--shell", "completions"})
 	out := captureStdout(t, main)
 	if out == "" {
 		t.Error("--shell completions: expected non-empty output from main()")
@@ -336,7 +336,7 @@ func TestRunMaintenanceRestoreFileCancelNoPassword(t *testing.T) {
 		t.Fatalf("failed to create real backup for test: %v", err)
 	}
 
-	withArgs(t, []string{"search", "--maintenance", "restore", backupPath})
+	withArgs(t, []string{"scourli", "--maintenance", "restore", backupPath})
 	pipeStdin(t, "no\n")
 	out := captureStdout(t, func() { runMaintenance("restore") })
 	if !strings.Contains(out, "cancelled") && !strings.Contains(out, "Restore cancelled") {
@@ -362,7 +362,7 @@ func TestRunMaintenanceRestoreFileWithLegacyEnvCancel(t *testing.T) {
 		t.Fatalf("failed to create real backup for test: %v", err)
 	}
 
-	withArgs(t, []string{"search", "--maintenance", "restore", backupPath})
+	withArgs(t, []string{"scourli", "--maintenance", "restore", backupPath})
 	pipeStdin(t, "no\n")
 	out := captureStdout(t, func() { runMaintenance("restore") })
 	if !strings.Contains(out, "cancelled") && !strings.Contains(out, "Restore cancelled") {
@@ -404,7 +404,7 @@ func TestRunMaintenanceRestoreFileYesError(t *testing.T) {
 	os.Unsetenv("BACKUP_PASSWORD")
 
 	fakePath := "/tmp/nonexistent-fake-backup-xyz-abc-123.tar.gz"
-	withArgs(t, []string{"search", "--maintenance", "restore", fakePath})
+	withArgs(t, []string{"scourli", "--maintenance", "restore", fakePath})
 	pipeStdin(t, "yes\n")
 	captureStdout(t, func() { runMaintenance("restore") })
 }
@@ -439,7 +439,7 @@ func TestRunMaintenanceModePersistsConfiguredMode(t *testing.T) {
 	}
 	config.SetConfigDirOverride(tmpDir)
 
-	withArgs(t, []string{"search", "--maintenance", "mode", "development"})
+	withArgs(t, []string{"scourli", "--maintenance", "mode", "development"})
 	out := captureStdout(t, func() { runMaintenance("mode") })
 	if !strings.Contains(out, "Restart the server") {
 		t.Errorf("expected restart-required message, got: %q", out)
@@ -495,7 +495,7 @@ func TestRunMaintenanceSetupDoesNotChangeExistingConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read test config before setup: %v", err)
 	}
-	withArgs(t, []string{"search", "--maintenance", "setup"})
+	withArgs(t, []string{"scourli", "--maintenance", "setup"})
 	out := captureStdout(t, func() { runMaintenance("setup") })
 	after, err := os.ReadFile(config.GetConfigPath())
 	if err != nil {
@@ -525,7 +525,7 @@ func TestRunMaintenanceBackupWithFilename(t *testing.T) {
 	config.SetBackupDirOverride(tmpDir)
 	t.Cleanup(func() { config.SetBackupDirOverride("") })
 
-	withArgs(t, []string{"search", "--maintenance", "backup", "mytest-backup.tar.gz"})
+	withArgs(t, []string{"scourli", "--maintenance", "backup", "mytest-backup.tar.gz"})
 	captureStdout(t, func() { runMaintenance("backup") })
 }
 
@@ -614,7 +614,7 @@ func TestMainUpdateEmptySubCmd(t *testing.T) {
 	resetAllFlagVars()
 	restore := saveEnvKeys("MODE", "MODE")
 	t.Cleanup(restore)
-	withArgs(t, []string{"search", "--update", ""})
+	withArgs(t, []string{"scourli", "--update", ""})
 	captureStdout(t, main)
 }
 
@@ -629,7 +629,7 @@ func TestMainShellEmptySubCmd(t *testing.T) {
 	resetAllFlagVars()
 	restore := saveEnvKeys("MODE", "MODE", "SHELL")
 	t.Cleanup(restore)
-	withArgs(t, []string{"search", "--shell", ""})
+	withArgs(t, []string{"scourli", "--shell", ""})
 	out := captureStdout(t, main)
 	_ = out
 }
@@ -643,7 +643,7 @@ func TestFirstRunOperatorTokenIsStored(t *testing.T) {
 	config.SetLogDirOverride(filepath.Join(dir, "log"))
 	config.SetCacheDirOverride(filepath.Join(dir, "cache"))
 	config.SetBackupDirOverride(filepath.Join(dir, "backup"))
-	config.SetPIDFileOverride(filepath.Join(dir, "run", "search.pid"))
+	config.SetPIDFileOverride(filepath.Join(dir, "run", "scourli.pid"))
 	t.Cleanup(func() {
 		config.SetConfigDirOverride("")
 		config.SetDataDirOverride("")
@@ -686,7 +686,7 @@ func TestRunServiceInitError(t *testing.T) {
 	withExitFunc(t)
 	config.SetConfigDirOverride("/dev/null/impossible")
 	t.Cleanup(func() { config.SetConfigDirOverride("") })
-	withArgs(t, []string{"search", "--service", "start"})
+	withArgs(t, []string{"scourli", "--service", "start"})
 	captureStdout(t, func() { runService("start") })
 }
 
@@ -704,7 +704,7 @@ func TestRunMaintenanceBackupCreateError(t *testing.T) {
 	restore := saveEnvKeys("BACKUP_PASSWORD")
 	t.Cleanup(restore)
 	os.Unsetenv("BACKUP_PASSWORD")
-	withArgs(t, []string{"search", "--maintenance", "backup"})
+	withArgs(t, []string{"scourli", "--maintenance", "backup"})
 	out := captureStdout(t, func() { runMaintenance("backup") })
 	if !strings.Contains(out, "Backup failed") && !strings.Contains(out, "ERROR") {
 		t.Logf("backup create error output: %q", out)
@@ -729,7 +729,7 @@ func TestRunMaintenanceModeInitError(t *testing.T) {
 	withExitFunc(t)
 	config.SetConfigDirOverride("/dev/null/impossible")
 	t.Cleanup(func() { config.SetConfigDirOverride("") })
-	withArgs(t, []string{"search", "--maintenance", "mode", "debug"})
+	withArgs(t, []string{"scourli", "--maintenance", "mode", "debug"})
 	captureStdout(t, func() { runMaintenance("mode") })
 }
 
@@ -747,7 +747,7 @@ func TestRunMaintenanceSetupInitError(t *testing.T) {
 	withExitFunc(t)
 	config.SetConfigDirOverride("/dev/null/impossible")
 	t.Cleanup(func() { config.SetConfigDirOverride("") })
-	withArgs(t, []string{"search", "--maintenance", "setup"})
+	withArgs(t, []string{"scourli", "--maintenance", "setup"})
 	captureStdout(t, func() { runMaintenance("setup") })
 }
 

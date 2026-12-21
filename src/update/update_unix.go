@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/svcmgr"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/svcmgr"
 )
 
 // replaceBinary replaces the running binary (Unix).

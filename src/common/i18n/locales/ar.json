@@ -82,7 +82,7 @@
     "decline": "رفض",
     "dismiss": "اغلاق",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "أخرى",
     "details": "التفاصيل",
     "saved": "تم الحفظ",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "تعذر تحميل معلومات الخادم.",
       "application": "التطبيق",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "إصدار Go",
       "system": "النظام",
       "cpus": "المعالجات",
@@ -920,7 +920,7 @@
       "tls_none": "بدون (غير آمن)",
       "from_address": "عنوان المرسل",
       "from_name": "اسم المرسل",
-      "from_name_placeholder": "Search (الافتراضي: اسم التطبيق)",
+      "from_name_placeholder": "Scourli (الافتراضي: اسم التطبيق)",
       "from_email": "بريد المرسل الإلكتروني",
       "from_email_placeholder": "noreply@example.com (الافتراضي: no-reply@fqdn)",
       "save_email_settings": "حفظ إعدادات البريد الإلكتروني",
@@ -1336,7 +1336,7 @@
     "view_source_code": "عرض الشفرة المصدرية",
     "version_info_heading": "معلومات الاصدار",
     "attribution_heading": "إسناد البيانات",
-    "original_content_description": "أصول علامة Search التجارية مملوكة لمالك المشروع ومتاحة للعامة. لا يُدّعى وجود ترخيص أو حقوق نشر.",
+    "original_content_description": "أصول علامة Scourli التجارية مملوكة لمالك المشروع ومتاحة للعامة. لا يُدّعى وجود ترخيص أو حقوق نشر.",
     "rules_original_content_description": "سجلات قواعد الإنترنت محتوى أصلي مملوك لـ apimgr، كُتب بمساعدة الذكاء الاصطناعي بتوجيه من المالك، وصدر بموجب رخصة MIT.",
     "original_content_heading": "محتوى أصلي",
     "version_label": "الاصدار",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "استكشاف الأخطاء وإصلاحها",
       "search": "جرّب عبارة أوسع أو أزل عوامل البحث؛ فقد لا يجد محرك محدد نتائج. إذا كان المحرك غير متاح مؤقتًا، أعد المحاولة لاحقًا.",
-      "access": "إذا لم يظهر قسم Tor، فتحقق من أن الخدمة تعمل وأن عنوان onion منشور؛ استخدم search --maintenance tor status. إذا لم يظهر I2P، اطلب من المشغّل التحقق من حالة الموفر والعنوان المنشور.",
+      "access": "إذا لم يظهر قسم Tor، فتحقق من أن الخدمة تعمل وأن عنوان onion منشور؛ استخدم scourli --maintenance tor status. إذا لم يظهر I2P، اطلب من المشغّل التحقق من حالة الموفر والعنوان المنشور.",
       "alerts": "إذا تعذر فتح رابط إدارة التنبيه، استخدم الرابط الكامل من رسالة التأكيد؛ قد يكون الرمز غير صالح أو التنبيه محذوفًا. صحح الحقل المشار إليه في رسالة خطأ النموذج وأعد الإرسال."
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "خادم MCP",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "جارٍ إعادة الاتصال بالخادم…",
     "offline": "أنت غير متصل بالإنترنت. قد تكون بعض الميزات غير متاحة.",
     "install": "تثبيت التطبيق",
-    "install_title": "أضف Search إلى الشاشة الرئيسية",
+    "install_title": "أضف Scourli إلى الشاشة الرئيسية",
     "ios_share": "اضغط على زر المشاركة في Safari.",
     "ios_add_to_home": "اختر «إضافة إلى الشاشة الرئيسية».",
     "ios_add": "اضغط على «إضافة» في أعلى اليمين.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "مساعدة اتصال MCP",
-    "subtitle": "ربط مساعد بـ Search",
+    "subtitle": "ربط مساعد بـ Scourli",
     "contents_label": "محتويات مساعدة MCP",
     "contents_title": "في هذه الصفحة",
     "overview_title": "نظرة عامة",
@@ -2623,7 +2623,7 @@
     "description_column": "الوصف",
     "limits_title": "السلوك والحدود",
     "troubleshooting_title": "استكشاف الأخطاء وإصلاحها",
-    "project_title": "أدوات Search",
+    "project_title": "أدوات Scourli",
     "overview_body": "يوفر {app_name} عمليات API العامة للمساعدين عبر Streamable HTTP عن بُعد.",
     "endpoint_intro": "استخدم عنوان نقطة النهاية هذا لطلبات MCP.",
     "copy_endpoint": "نسخ عنوان نقطة النهاية",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "تقبل نقطة النهاية POST فقط.",
     "error_405_fix": "أرسل طلب JSON-RPC باستخدام POST.",
     "description": "وصّل الأدوات والعملاء بنقطة نهاية MCP.",
-    "project_empty": "لم يتم إعداد إرشادات خاصة بأدوات Search."
+    "project_empty": "لم يتم إعداد إرشادات خاصة بأدوات Scourli."
   },
   "dpo": {
     "title": "مسؤول حماية البيانات"
@@ -2718,7 +2718,7 @@
       "direct_answer_result_77a347830379": "نتيجة الإجابة المباشرة",
       "direct_answers_5b96827ab18b": "الإجابات المباشرة",
       "docs_7af023c43013": "الوثائق",
-      "download_a_verified_cli_release_binary_387d03d6dbb0": "تنزيل إصدار موثوق من الملف التنفيذي لـ search-cli",
+      "download_a_verified_cli_release_binary_387d03d6dbb0": "تنزيل إصدار موثوق من الملف التنفيذي لـ scourli-cli",
       "dpo_contact_c41336243f6e": "جهة اتصال DPO",
       "effective_server_configuration_with_secrets_reda_b262b66e5aac": "إعدادات الخادم الفعلية بعد حجب الأسرار. تتطلب رمز الحامل الخاص بالمشغّل (AI.md PART 11)",
       "end_date_for_custom_range_yyyy_mm_dd_82268a9a9ea8": "تاريخ الانتهاء للنطاق المخصص (YYYY-MM-DD)",
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "API لمحرك بحث فائق يحترم الخصوصية",
       "prometheus_text_exposition_f6fe0d707baa": "عرض Prometheus النصي",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "تمرير أيقونة موقع عبر وكيل كي لا يتصل المتصفح بأي جهة خارجية",
-      "published_search_cli_platform_filename_9c4443d93f70": "اسم ملف منصة search-cli المنشور",
+      "published_search_cli_platform_filename_9c4443d93f70": "اسم ملف منصة scourli-cli المنشور",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "الاستعلام المطلوب معالجته للإجابة الفورية",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "قراءة إعداد محفوظ مسبقًا لقائمة البلدان دون تطبيقه؛ يلزم رمز الحامل الخاص بالمشغّل",
       "read_grafana_metrics_f1d00866b80f": "قراءة مقاييس Grafana",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "مهام المجدول",
       "scheduler_unavailable_1a5883e67454": "المجدول غير متاح",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "واجهة برمجة Search",
-      "search_api_server_fad8bea9d238": "خادم Search API",
+      "scourli_api_e3c86ad9faa7": "واجهة برمجة Search",
+      "search_api_server_fad8bea9d238": "خادم Scourli API",
       "search_category_general_images_videos_news_files_2cc399044abe": "فئة البحث (عام وصور وفيديوهات وأخبار وملفات)",
       "search_query_9eef05233ecf": "استعلام البحث",
       "search_results_e978b00de465": "نتائج البحث",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "واجهة GraphQL لـ Search",
+      "title": "واجهة GraphQL لـ Scourli",
       "heading": "مستكشف GraphiQL API",
       "endpoint_label": "نقطة نهاية JSON API",
       "query_label": "استعلام",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "النتائج لكل صفحة",
       "schedule_5a40b6fdb0ca": "جدول",
       "score_a60ffbb10dc4": "نتيجة",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli هي واجهة سطر أوامر للتفاعل مع خادم Search API.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli هي واجهة سطر أوامر للتفاعل مع خادم Scourli API.",
       "search_the_index_b43869b3e850": "ابحث في الفهرس",
       "server_address_8091b104291c": "عنوان الخادم",
       "shell_integration_commands_047e8b3b096c": "أوامر التكامل شل",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "واجهة Search CLI",
+      "title": "واجهة Scourli CLI",
       "menu_title": "أوامر الخادم",
       "choose_command": "اختر أمرًا للخادم.",
       "command_description": "يشغّل الأمر {command} على الخادم المُعدّ.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "اتركه فارغًا للوصول المجهول",
       "setup.connect_button": "اختبار الاتصال والحفظ",
       "setup.connect_accessibility": "التحقق من الخادم وحفظ الإعدادات",
-      "setup.window_title": "إعداد Search CLI",
+      "setup.window_title": "إعداد Scourli CLI",
       "setup.save_option": "حفظ الإعدادات",
       "setup.default_option": "تعيين كخادم افتراضي",
       "setup.autostart_option": "التشغيل عند تسجيل الدخول",
@@ -3392,7 +3392,7 @@
       "address_unknown": "عنوان onion: غير معروف",
       "applied_vanity": "تم تطبيق عنوان vanity: {address}\n",
       "bootstrap": "التهيئة: {percent}%\n",
-      "check_progress": "استخدم `search --maintenance tor status` للتحقق من التقدم.",
+      "check_progress": "استخدم `scourli --maintenance tor status` للتحقق من التقدم.",
       "circuit_established": "تم إنشاء الدائرة: {state}\n",
       "config_invalid": "إعداد Tor غير صالح:",
       "config_missing": "ملف إعداد Tor غير موجود",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                إعادة تشغيل Tor وعرض الحالة",
       "help_status": "  status                 عرض حالة خدمة Tor المخفية",
       "help_subcommands": "الأوامر الفرعية:",
-      "help_usage": "الاستخدام: search --maintenance tor <subcommand>",
+      "help_usage": "الاستخدام: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               التحقق من إعداد Tor",
       "help_vanity_apply": "  vanity apply [address] تطبيق عنوان vanity مُنشأ",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  إنشاء عنوان vanity",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "ملف إعداد Tor مفقود: {path}",
       "unknown_option": "خيار غير معروف: {option}",
       "unknown_subcommand": "أمر Tor فرعي غير معروف: {command}",
-      "usage_import_keys": "الاستخدام: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "الاستخدام: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "الاستخدام: search --maintenance tor vanity stop",
+      "usage_import_keys": "الاستخدام: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "الاستخدام: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "الاستخدام: scourli --maintenance tor vanity stop",
       "vanity_candidates": "عناوين vanity المرشحة:",
       "vanity_not_running": "إنشاء vanity غير قيد التشغيل.",
       "vanity_started": "بدأ إنشاء عنوان vanity.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "فشل إنشاء حساب خدمة النظام"
     },
     "help": {
-      "full": "{binary} - محرك بحث ميتا يحترم الخصوصية\n\nالاستخدام:\n  {binary} [خيارات] ابدأ تشغيل الخادم بإشارات اختيارية\n  {binary} [command] تنفيذ أمر\n\nأعلام وقت التشغيل:\n  --mode <mode> تعيين وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  --data <dir> تعيين دليل البيانات\n  --config <dir> قم بتعيين دليل التكوين\n  --cache <dir> قم بتعيين دليل ذاكرة التخزين المؤقت\n  --log <dir> تعيين دليل السجل\n  --backup <dir> قم بتعيين دليل النسخ الاحتياطي\n  --pid <file> تعيين مسار الملف PID\n  --address <addr> تعيين عنوان الاستماع\n  --port <port[,https]> تعيين منفذ (منافذ) الاستماع\n  --baseurl <path> تعيين بادئة مسار URL للوكيل العكسي (الافتراضي: /)\n  --color <mode> تعيين وضع إخراج الألوان (auto|on|off)\n  --lang <code> تعيين لغة الإخراج (الافتراضي: تلقائي، من LANG env)\n  --daemon Daemonize (منفصل عن الوحدة الطرفية، Unix فقط)\n  --debug تمكين وضع التصحيح (التسجيل المطول، نقاط نهاية التصحيح)\n\nالمعلومات:\n  --help, -h عرض رسالة المساعدة هذه\n  --version, -v عرض معلومات الإصدار\n  --status إظهار حالة الخادم وصحته\n\nالتكامل شل:\n  عمليات إكمال --shell [SHELL] طباعة البرنامج النصي لإكمالات shell\n  --shell init [SHELL] طباعة أمر init shell للتقييم\n  --shell --help عرض مساعدة الصدفة\n\nإدارة الخدمة:\n  --service <action> إدارة الخدمة (تتطلب امتيازات):\n    --install تثبيت خدمة النظام وتمكينها وبدء تشغيلها\n    --uninstall إيقاف خدمة النظام وتعطيلها وإزالتها\n    ابدأ ابدأ الخدمة\n    إيقاف إيقاف الخدمة\n    إعادة تشغيل إعادة تشغيل الخدمة\n    إعادة تحميل إعادة تحميل التكوين (SIGHUP)\n    --disable إيقاف وتعطيل التشغيل التلقائي للخدمة\n    --help إظهار أوامر الخدمة والحالة الحالية\n\nالصيانة:أوامر الصيانة --maintenance <action>:\n    النسخ الاحتياطي [ملف] إنشاء أرشيف النسخ الاحتياطي\n    اختبار النسخ الاحتياطي [ملف] التحقق من النسخة الاحتياطية دون استعادتها\n                           قم بتكوين server.backup.encryption_password في secrets.yml للتشفير\n    استعادة <file> استعادة من النسخة الاحتياطية\n                           أدخل كلمة المرور عندما يُطلب منك ذلك إذا كانت مشفرة\n    تحديث الاسم المستعار لـ --update نعم\n    الوضع تبديل وضع الصيانة\n    الإعداد إعادة ضبط التكوين إلى الإعدادات الافتراضية\n    pgp <action> PGP إدارة زوج المفاتيح (إنشاء/تصدير/استيراد)\n    تدوير سري <name> تدوير سر التثبيت أو التشفير\n    قائمة الرموز المميزة|إلغاء <prefix> إدارة الرموز المميزة API\n    تصدير البيانات --owner <prefix> [--output FILE]\n                             تصدير بيانات مالك واحد (قد يكون FILE - من أجل stdout)\n    حذف البيانات --owner <prefix> [--yes]\n                             حذف مالك واحد وموارده\n    تقرير الامتثال طباعة ملخص الامتثال\n    اختبار البريد الإلكتروني [--to ADDRESS] [--dry-run]\n                           إرسال أو معاينة قوالب البريد الإلكتروني\n    قائمة المجدول|إظهار|تشغيل|تمكين|تعطيل|التاريخ\n                           فحص ومراقبة المهام المجدولة\n    --help إظهار أوامر الصيانة\n\nالتحديثات:\n  --update [أمر فرعي] إدارة التحديث:\n    تحقق من وجود تحديثات متاحة\n    نعم تنزيل التحديث وتثبيته (افتراضي)\n    فرع <name> تعيين فرع التحديث (مستقر | بيتا | مطور؛ الأسماء المستعارة: يومي، متجدد، مطور، تطوير)\n\nخدمة تور المخفية:\n  --maintenance to <subcommand> إدارة الخدمة المخفية لـ Tor (تتحدث إلى نظام تشغيل\n                           الخادم عبر نقطة نهاية التحكم في الاسترجاع الخاصة به):\n    الحالة عرض حالة خدمة Tor المخفية\n    التحقق من صحة تكوين Tor\n    أعد تشغيل عملية Tor\n    إعادة إنشاء إعادة إنشاء عنوان .onion\n    بداية الغرور <prefix> ابدأ البحث عن العناوين المميزة\n    تطبيق الغرور قم بتطبيق عنوان الغرور الذي تم العثور عليهimport-keys <path> قم باستيراد ملف مفتاح Tor الموجود\n\nمتغيرات البيئة:\n  DOMAIN تجاوز اسم المضيف العام\n  MODE وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  DATABASE_DRIVER برنامج تشغيل قاعدة البيانات\n  DATABASE_URL سلسلة اتصال قاعدة البيانات\n  اتصال الخادم SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           مصادقة SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           SMTP هوية المرسل والنقل\n  I2P_ENABLED تمكين أو تعطيل موقع eepsite I2P\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           التكوين والبيانات وأدلة السجل\n  DATABASE_DIR، BACKUP_DIR قاعدة البيانات وأدلة النسخ الاحتياطي\n  PORT، LISTEN منفذ الخادم وعنوان الاستماع، يُفحصان عند كل بدء\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           العنوان والوصف الذي يتم تشغيله لأول مرة\n  DEBUG تمكين ميزات تصحيح الأخطاء\n  NO_COLOR، TERM السلوك الطرفي القياسي\n\nأمثلة:\n  {binary} بدء تشغيل الخادم بالإعدادات الافتراضية\n  {binary} --port 8080 ابدأ على المنفذ 8080\n  تطوير {binary} --mode البدء في وضع التطوير\n  {binary} --config /etc/search --data /var/lib/search الدلائل المخصصة\n  {binary} --service --install التثبيت كخدمة نظام\n  {binary} --service إعادة تحميل إعادة تحميل التكوين\n  {binary} --update التحقق من وجود تحديثات\n\nلمزيد من المعلومات: https://github.com/apimgr/search"
+      "full": "{binary} - محرك بحث ميتا يحترم الخصوصية\n\nالاستخدام:\n  {binary} [خيارات] ابدأ تشغيل الخادم بإشارات اختيارية\n  {binary} [command] تنفيذ أمر\n\nأعلام وقت التشغيل:\n  --mode <mode> تعيين وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  --data <dir> تعيين دليل البيانات\n  --config <dir> قم بتعيين دليل التكوين\n  --cache <dir> قم بتعيين دليل ذاكرة التخزين المؤقت\n  --log <dir> تعيين دليل السجل\n  --backup <dir> قم بتعيين دليل النسخ الاحتياطي\n  --pid <file> تعيين مسار الملف PID\n  --address <addr> تعيين عنوان الاستماع\n  --port <port[,https]> تعيين منفذ (منافذ) الاستماع\n  --baseurl <path> تعيين بادئة مسار URL للوكيل العكسي (الافتراضي: /)\n  --color <mode> تعيين وضع إخراج الألوان (auto|on|off)\n  --lang <code> تعيين لغة الإخراج (الافتراضي: تلقائي، من LANG env)\n  --daemon Daemonize (منفصل عن الوحدة الطرفية، Unix فقط)\n  --debug تمكين وضع التصحيح (التسجيل المطول، نقاط نهاية التصحيح)\n\nالمعلومات:\n  --help, -h عرض رسالة المساعدة هذه\n  --version, -v عرض معلومات الإصدار\n  --status إظهار حالة الخادم وصحته\n\nالتكامل شل:\n  عمليات إكمال --shell [SHELL] طباعة البرنامج النصي لإكمالات shell\n  --shell init [SHELL] طباعة أمر init shell للتقييم\n  --shell --help عرض مساعدة الصدفة\n\nإدارة الخدمة:\n  --service <action> إدارة الخدمة (تتطلب امتيازات):\n    --install تثبيت خدمة النظام وتمكينها وبدء تشغيلها\n    --uninstall إيقاف خدمة النظام وتعطيلها وإزالتها\n    ابدأ ابدأ الخدمة\n    إيقاف إيقاف الخدمة\n    إعادة تشغيل إعادة تشغيل الخدمة\n    إعادة تحميل إعادة تحميل التكوين (SIGHUP)\n    --disable إيقاف وتعطيل التشغيل التلقائي للخدمة\n    --help إظهار أوامر الخدمة والحالة الحالية\n\nالصيانة:أوامر الصيانة --maintenance <action>:\n    النسخ الاحتياطي [ملف] إنشاء أرشيف النسخ الاحتياطي\n    اختبار النسخ الاحتياطي [ملف] التحقق من النسخة الاحتياطية دون استعادتها\n                           قم بتكوين server.backup.encryption_password في secrets.yml للتشفير\n    استعادة <file> استعادة من النسخة الاحتياطية\n                           أدخل كلمة المرور عندما يُطلب منك ذلك إذا كانت مشفرة\n    تحديث الاسم المستعار لـ --update نعم\n    الوضع تبديل وضع الصيانة\n    الإعداد إعادة ضبط التكوين إلى الإعدادات الافتراضية\n    pgp <action> PGP إدارة زوج المفاتيح (إنشاء/تصدير/استيراد)\n    تدوير سري <name> تدوير سر التثبيت أو التشفير\n    قائمة الرموز المميزة|إلغاء <prefix> إدارة الرموز المميزة API\n    تصدير البيانات --owner <prefix> [--output FILE]\n                             تصدير بيانات مالك واحد (قد يكون FILE - من أجل stdout)\n    حذف البيانات --owner <prefix> [--yes]\n                             حذف مالك واحد وموارده\n    تقرير الامتثال طباعة ملخص الامتثال\n    اختبار البريد الإلكتروني [--to ADDRESS] [--dry-run]\n                           إرسال أو معاينة قوالب البريد الإلكتروني\n    قائمة المجدول|إظهار|تشغيل|تمكين|تعطيل|التاريخ\n                           فحص ومراقبة المهام المجدولة\n    --help إظهار أوامر الصيانة\n\nالتحديثات:\n  --update [أمر فرعي] إدارة التحديث:\n    تحقق من وجود تحديثات متاحة\n    نعم تنزيل التحديث وتثبيته (افتراضي)\n    فرع <name> تعيين فرع التحديث (مستقر | بيتا | مطور؛ الأسماء المستعارة: يومي، متجدد، مطور، تطوير)\n\nخدمة تور المخفية:\n  --maintenance to <subcommand> إدارة الخدمة المخفية لـ Tor (تتحدث إلى نظام تشغيل\n                           الخادم عبر نقطة نهاية التحكم في الاسترجاع الخاصة به):\n    الحالة عرض حالة خدمة Tor المخفية\n    التحقق من صحة تكوين Tor\n    أعد تشغيل عملية Tor\n    إعادة إنشاء إعادة إنشاء عنوان .onion\n    بداية الغرور <prefix> ابدأ البحث عن العناوين المميزة\n    تطبيق الغرور قم بتطبيق عنوان الغرور الذي تم العثور عليهimport-keys <path> قم باستيراد ملف مفتاح Tor الموجود\n\nمتغيرات البيئة:\n  DOMAIN تجاوز اسم المضيف العام\n  MODE وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  DATABASE_DRIVER برنامج تشغيل قاعدة البيانات\n  DATABASE_URL سلسلة اتصال قاعدة البيانات\n  اتصال الخادم SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           مصادقة SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           SMTP هوية المرسل والنقل\n  I2P_ENABLED تمكين أو تعطيل موقع eepsite I2P\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           التكوين والبيانات وأدلة السجل\n  DATABASE_DIR، BACKUP_DIR قاعدة البيانات وأدلة النسخ الاحتياطي\n  PORT، LISTEN منفذ الخادم وعنوان الاستماع، يُفحصان عند كل بدء\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           العنوان والوصف الذي يتم تشغيله لأول مرة\n  DEBUG تمكين ميزات تصحيح الأخطاء\n  NO_COLOR، TERM السلوك الطرفي القياسي\n\nأمثلة:\n  {binary} بدء تشغيل الخادم بالإعدادات الافتراضية\n  {binary} --port 8080 ابدأ على المنفذ 8080\n  تطوير {binary} --mode البدء في وضع التطوير\n  {binary} --config /etc/scourli --data /var/lib/scourli الدلائل المخصصة\n  {binary} --service --install التثبيت كخدمة نظام\n  {binary} --service إعادة تحميل إعادة تحميل التكوين\n  {binary} --update التحقق من وجود تحديثات\n\nلمزيد من المعلومات: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

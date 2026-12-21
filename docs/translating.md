@@ -1,12 +1,12 @@
 # Translation Guide
 
-Thank you for helping translate Search. The English locale at
+Thank you for helping translate Scourli. The English locale at
 `src/common/i18n/locales/en.json` is the source of truth for message keys and
 meaning. Translators edit their locale file, never `en.json`.
 
 ## Current languages
 
-Search ships 15 embedded locale files. The registry and default-enabled locale
+Scourli ships 15 embedded locale files. The registry and default-enabled locale
 set contain the same languages.
 
 | Code | Language | Native name | Direction |
@@ -93,12 +93,12 @@ server.
 
 | English term | Translation guidance |
 |--------------|----------------------|
-| Search | Product name; keep unchanged |
+| Scourli | Product name; keep unchanged |
 | API | Keep unchanged |
 | Tor, `.onion`, I2P | Keep protocol names and `.onion` unchanged |
 | JSON | Keep unchanged |
 | token | Translate consistently as a credential; bearer tokens authenticate requests, while alert manage and RSS tokens grant scoped access through their URLs. Do not confuse tokens with search results |
-| paste | Translate as a text item submitted to a paste service; report source copy that refers to pastes if it does not fit Search |
+| paste | Translate as a text item submitted to a paste service; report source copy that refers to pastes if it does not fit Scourli's context |
 | rotate | Replace a credential with a new one while preserving its identity |
 | revoke | Disable a credential so it can no longer be used |
 | linked token | A separately revocable token associated with an owner |

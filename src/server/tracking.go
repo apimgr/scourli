@@ -9,8 +9,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/i2p"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/i2p"
 )
 
 // ConsentCookie is the parsed form of the cookie_consent cookie, per AI.md

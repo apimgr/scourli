@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/geoip"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/geoip"
+	"github.com/apimgr/scourli/src/security"
 )
 
 const (

@@ -82,7 +82,7 @@
     "decline": "拒否",
     "dismiss": "閉じる",
     "upload": "Upload",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "その他",
     "details": "詳細",
     "saved": "保存しました",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "サーバー情報を読み込めません。",
       "application": "アプリケーション",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Go バージョン",
       "system": "システム",
       "cpus": "CPU",
@@ -920,7 +920,7 @@
       "tls_none": "なし（安全ではありません）",
       "from_address": "送信元アドレス",
       "from_name": "送信元名",
-      "from_name_placeholder": "Search（既定はアプリ名）",
+      "from_name_placeholder": "Scourli（既定はアプリ名）",
       "from_email": "送信元メール",
       "from_email_placeholder": "noreply@example.com（既定は no-reply@fqdn）",
       "save_email_settings": "メール設定を保存",
@@ -1336,7 +1336,7 @@
     "view_source_code": "ソースコードを見る",
     "version_info_heading": "バージョン情報",
     "attribution_heading": "データの帰属",
-    "original_content_description": "Search のブランド素材はプロジェクト所有者のもので、公開されています。ライセンスまたは著作権は主張されていません。",
+    "original_content_description": "Scourli のブランド素材はプロジェクト所有者のもので、公開されています。ライセンスまたは著作権は主張されていません。",
     "rules_original_content_description": "インターネットのルールの各記録は apimgr が所有するオリジナルコンテンツです。所有者の指示のもと AI の支援を受けて作成され、MIT ライセンスで公開されています。",
     "original_content_heading": "オリジナルコンテンツ",
     "version_label": "バージョン",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "トラブルシューティング",
       "search": "より広い検索語を試すか演算子を外してください。選択したエンジンで結果がない場合があります。エンジンが一時的に利用できない場合は後でもう一度お試しください。",
-      "access": "Tor セクションがない場合、search --maintenance tor status でサービス稼働と onion アドレスの公開を確認します。I2P がない場合は管理者にプロバイダーと公開アドレスの状態を確認してもらいます。",
+      "access": "Tor セクションがない場合、scourli --maintenance tor status でサービス稼働と onion アドレスの公開を確認します。I2P がない場合は管理者にプロバイダーと公開アドレスの状態を確認してもらいます。",
       "alerts": "アラート管理リンクを開けない場合は確認メッセージの完全なリンクを使用してください。トークンが無効か、アラートが削除された可能性があります。フォームエラーに示された項目を修正して再送信してください。"
     },
     "page_title": "Help",
@@ -2082,7 +2082,7 @@
       "ep_openapi": "OpenAPI UI and raw OpenAPI specification",
       "ep_graphql": "GraphQL explorer and API endpoint",
       "ep_opensearch": "OpenSearch descriptor for browser integration",
-      "example_search": "Example: Search API",
+      "example_search": "Example: Scourli API",
       "example_instant": "Example: Instant Answers",
       "example_direct": "Example: Direct Answers",
       "mcp_heading": "MCP サーバー",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "サーバーに再接続しています…",
     "offline": "オフラインです。一部の機能が利用できない場合があります。",
     "install": "アプリをインストール",
-    "install_title": "Searchをホーム画面に追加",
+    "install_title": "Scourliをホーム画面に追加",
     "ios_share": "Safariの共有ボタンをタップします。",
     "ios_add_to_home": "「ホーム画面に追加」を選択します。",
     "ios_add": "右上の「追加」をタップします。",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "MCP 接続ヘルプ",
-    "subtitle": "アシスタントを Search に接続",
+    "subtitle": "アシスタントを Scourli に接続",
     "contents_label": "MCP ヘルプの目次",
     "contents_title": "このページの内容",
     "overview_title": "概要",
@@ -2623,7 +2623,7 @@
     "description_column": "説明",
     "limits_title": "動作と制限",
     "troubleshooting_title": "トラブルシューティング",
-    "project_title": "Search ツール",
+    "project_title": "Scourli ツール",
     "overview_body": "{app_name} はリモート Streamable HTTP を通じて、公開 API 操作をアシスタントに提供します。",
     "endpoint_intro": "MCP リクエストにはこのエンドポイント URL を使用します。",
     "copy_endpoint": "エンドポイント URL をコピー",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "このエンドポイントは POST のみ受け付けます。",
     "error_405_fix": "POST で JSON-RPC リクエストを送信してください。",
     "description": "ツールやクライアントを MCP エンドポイントに接続します。",
-    "project_empty": "Search 専用ツールの案内は設定されていません。"
+    "project_empty": "Scourli 専用ツールの案内は設定されていません。"
   },
   "dpo": {
     "title": "データ保護責任者"
@@ -2718,7 +2718,7 @@
       "direct_answer_result_77a347830379": "ダイレクトアンサーの結果",
       "direct_answers_5b96827ab18b": "ダイレクトアンサー",
       "docs_7af023c43013": "ドキュメント",
-      "download_a_verified_cli_release_binary_387d03d6dbb0": "検証済みの search-cli リリースバイナリをダウンロード",
+      "download_a_verified_cli_release_binary_387d03d6dbb0": "検証済みの scourli-cli リリースバイナリをダウンロード",
       "dpo_contact_c41336243f6e": "DPO の連絡先",
       "effective_server_configuration_with_secrets_reda_b262b66e5aac": "シークレットを伏せた有効なサーバー設定。オペレーターの Bearer トークンが必要です（AI.md PART 11）",
       "end_date_for_custom_range_yyyy_mm_dd_82268a9a9ea8": "カスタム範囲の終了日（YYYY-MM-DD）",
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "プライバシーに配慮したメタ検索エンジン API",
       "prometheus_text_exposition_f6fe0d707baa": "Prometheus テキスト形式",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "ブラウザーが第三者に接続しないよう、サイトのファビコンをプロキシします",
-      "published_search_cli_platform_filename_9c4443d93f70": "公開済み search-cli のプラットフォーム別ファイル名",
+      "published_search_cli_platform_filename_9c4443d93f70": "公開済み scourli-cli のプラットフォーム別ファイル名",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "即時回答の処理対象クエリ",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "保存済みの国リストプリセットを適用せずに読み取ります。オペレーターの Bearer トークンが必要です",
       "read_grafana_metrics_f1d00866b80f": "Grafana メトリクスを読み取る",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "スケジューラータスク",
       "scheduler_unavailable_1a5883e67454": "スケジューラーを利用できません",
       "search_49c266baaaa7": "Search",
-      "search_api_aa054f98c3d9": "Search API",
-      "search_api_server_fad8bea9d238": "Search API サーバー",
+      "scourli_api_e3c86ad9faa7": "Scourli API",
+      "search_api_server_fad8bea9d238": "Scourli API サーバー",
       "search_category_general_images_videos_news_files_2cc399044abe": "検索カテゴリ（一般、画像、動画、ニュース、ファイル）",
       "search_query_9eef05233ecf": "検索クエリ",
       "search_results_e978b00de465": "検索結果",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "Search GraphQL API",
+      "title": "Scourli GraphQL API",
       "heading": "GraphiQL API エクスプローラー",
       "endpoint_label": "JSON API エンドポイント",
       "query_label": "クエリ",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "ページごとの結果",
       "schedule_5a40b6fdb0ca": "スケジュール",
       "score_a60ffbb10dc4": "スコア",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli は、Search API サーバーと対話するためのコマンドライン インターフェイスです。",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli は、Scourli API サーバーと対話するためのコマンドライン インターフェイスです。",
       "search_the_index_b43869b3e850": "インデックスを検索する",
       "server_address_8091b104291c": "サーバーアドレス",
       "shell_integration_commands_047e8b3b096c": "シェル統合コマンド",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "サーバーコマンド",
       "choose_command": "サーバーコマンドを選択してください。",
       "command_description": "設定済みサーバーで {command} コマンドを実行します。",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "匿名アクセスの場合は空欄",
       "setup.connect_button": "接続をテストして保存",
       "setup.connect_accessibility": "サーバーを検証して設定を保存",
-      "setup.window_title": "Search CLI の設定",
+      "setup.window_title": "Scourli CLI の設定",
       "setup.save_option": "設定を保存",
       "setup.default_option": "既定のサーバーに設定",
       "setup.autostart_option": "ログイン時に起動",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Onion アドレス: 不明",
       "applied_vanity": "Vanity アドレスを適用しました: {address}\n",
       "bootstrap": "ブートストラップ: {percent}%\n",
-      "check_progress": "進行状況は `search --maintenance tor status` で確認できます。",
+      "check_progress": "進行状況は `scourli --maintenance tor status` で確認できます。",
       "circuit_established": "回線の確立状態: {state}\n",
       "config_invalid": "Tor の設定が無効です:",
       "config_missing": "Tor 設定ファイルがありません",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                Tor を再起動して状態を表示",
       "help_status": "  status                 Tor 隠しサービスの状態を表示",
       "help_subcommands": "サブコマンド:",
-      "help_usage": "使用方法: search --maintenance tor <subcommand>",
+      "help_usage": "使用方法: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Tor の設定を検証",
       "help_vanity_apply": "  vanity apply [address] 生成した Vanity アドレスを適用",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Vanity アドレスを生成",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Tor 設定ファイルがありません: {path}",
       "unknown_option": "不明なオプション: {option}",
       "unknown_subcommand": "不明な Tor サブコマンド: {command}",
-      "usage_import_keys": "使用方法: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "使用方法: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "使用方法: search --maintenance tor vanity stop",
+      "usage_import_keys": "使用方法: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "使用方法: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "使用方法: scourli --maintenance tor vanity stop",
       "vanity_candidates": "Vanity アドレス候補:",
       "vanity_not_running": "Vanity 生成は実行されていません。",
       "vanity_started": "Vanity アドレスの生成を開始しました。",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "システムサービスアカウントの作成に失敗しました"
     },
     "help": {
-      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/search --data /var/lib/search カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/search"
+      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/scourli --data /var/lib/scourli カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

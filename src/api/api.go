@@ -13,7 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net/http"
@@ -31,33 +31,33 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/apimgr/search/src/alert"
-	"github.com/apimgr/search/src/cache"
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/hubpage"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/output"
-	"github.com/apimgr/search/src/common/prefsync"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/direct"
-	"github.com/apimgr/search/src/geoip"
-	"github.com/apimgr/search/src/health"
-	"github.com/apimgr/search/src/i2p"
-	"github.com/apimgr/search/src/instant"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/mode"
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/notify"
-	"github.com/apimgr/search/src/owner"
-	"github.com/apimgr/search/src/scheduler"
-	"github.com/apimgr/search/src/search"
-	searchbang "github.com/apimgr/search/src/search/bang"
-	"github.com/apimgr/search/src/search/engine"
-	"github.com/apimgr/search/src/service"
-	"github.com/apimgr/search/src/swagger"
-	"github.com/apimgr/search/src/widget"
+	"github.com/apimgr/scourli/src/alert"
+	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/hubpage"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/direct"
+	"github.com/apimgr/scourli/src/geoip"
+	"github.com/apimgr/scourli/src/health"
+	"github.com/apimgr/scourli/src/i2p"
+	"github.com/apimgr/scourli/src/instant"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/mode"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/notify"
+	"github.com/apimgr/scourli/src/owner"
+	"github.com/apimgr/scourli/src/scheduler"
+	"github.com/apimgr/scourli/src/search"
+	searchbang "github.com/apimgr/scourli/src/search/bang"
+	"github.com/apimgr/scourli/src/search/engine"
+	"github.com/apimgr/scourli/src/service"
+	"github.com/apimgr/scourli/src/swagger"
+	"github.com/apimgr/scourli/src/widget"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 )
@@ -1111,7 +1111,7 @@ func (h *Handler) cliBinaryVersions() map[string]CLIBinaryInfo {
 var errCLIBinaryChecksumMismatch = errors.New("CLI binary checksum mismatch")
 
 func cliBinaryFilename(platform string) string {
-	filename := "search-cli-" + platform
+	filename := "scourli-cli-" + platform
 	if strings.HasPrefix(platform, "windows-") {
 		filename += ".exe"
 	}
@@ -2655,7 +2655,7 @@ func (h *Handler) handleServerAbout(w http.ResponseWriter, r *http.Request) {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
 	if appName == "" {
-		appName = "Search"
+		appName = "Scourli"
 	}
 	tagline := strings.TrimSpace(h.config.Branding.Tagline)
 	if tagline == "" {
@@ -2663,9 +2663,9 @@ func (h *Handler) handleServerAbout(w http.ResponseWriter, r *http.Request) {
 	}
 	description := strings.TrimSpace(h.config.Branding.Description)
 	if description == "" {
-		description = "Search aggregates results directly from primary and specialized search engines without tracking users."
+		description = "Scourli aggregates results directly from primary and specialized search engines without tracking users."
 	}
-	builtIn := fmt.Sprintf("# %s\n\n%s\n\n## About\n\n%s\n\n## Features\n\n- Private metasearch across primary and specialized sources.\n- Search categories, bangs, instant answers and direct answers.\n- Server-rendered pages that work without JavaScript.\n- Optional accountless alerts and private RSS feeds.\n\n## Links\n\n- [Project site](https://scour.li)\n- [Source code](https://github.com/apimgr/search)\n- [Documentation](https://search.readthedocs.io)\n", appName, tagline, description)
+	builtIn := fmt.Sprintf("# %s\n\n%s\n\n## About\n\n%s\n\n## Features\n\n- Private metasearch across primary and specialized sources.\n- Search categories, bangs, instant answers and direct answers.\n- Server-rendered pages that work without JavaScript.\n- Optional accountless alerts and private RSS feeds.\n\n## Links\n\n- [Project site](https://scour.li)\n- [Source code](https://github.com/apimgr/scourli)\n", appName, tagline, description)
 	builtIn += "\n## Third-party attribution\n\n[IP Geolocation by DB-IP](https://db-ip.com/)\n"
 	content, format, ok := h.operatorSource("about", r)
 	if !ok {
@@ -2806,7 +2806,7 @@ func (h *Handler) handleServerHelp(w http.ResponseWriter, r *http.Request) {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
 	if appName == "" {
-		appName = "Search"
+		appName = "Scourli"
 	}
 
 	sections := []PageSection{
@@ -2897,7 +2897,7 @@ func (h *Handler) handleServerTerms(w http.ResponseWriter, r *http.Request) {
 		appName = strings.TrimSpace(h.config.Server.Title)
 	}
 	if appName == "" {
-		appName = "Search"
+		appName = "Scourli"
 	}
 	builtIn := fmt.Sprintf("## Acceptance\n\nUsing %s means accepting these terms. Stop using it if you do not agree.\n\n## Acceptable use\n\nDo not use the service unlawfully, abuse other people, bypass rate limits or access controls, or test beyond the security policy at [/server/security/policy](/server/security/policy).\n\n## Liability\n\nThe service is provided as is, without warranty of any kind. To the extent the law allows, the operator is not liable for loss arising from its use.\n\n## Changes\n\nThese terms may change. The current text on this page applies from the moment it is published.\n\n## Governing law\n\nThe laws of the United States apply, without regard to conflict-of-law rules.\n", appName)
 	content, format, ok := h.operatorSource("terms", r)

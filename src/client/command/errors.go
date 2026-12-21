@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/apimgr/search/src/client/api"
-	clientupdate "github.com/apimgr/search/src/client/update"
+	"github.com/apimgr/scourli/src/client/api"
+	clientupdate "github.com/apimgr/scourli/src/client/update"
 )
 
 type localizedSentinel string

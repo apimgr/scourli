@@ -8,7 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/apimgr/search/src/common/theme"
+	"github.com/apimgr/scourli/src/common/theme"
 )
 
 // TUITheme maps semantic TUI roles to ANSI indices, never literal hex colors.

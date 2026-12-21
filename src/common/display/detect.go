@@ -2,7 +2,9 @@ package display
 
 import (
 	"os"
+	"os/exec"
 	"runtime"
+	"strings"
 
 	"golang.org/x/term"
 )
@@ -10,8 +12,15 @@ import (
 // Package-level function variables for testing.
 // These can be replaced in tests to mock system calls.
 var (
-	isTerminalFunc = term.IsTerminal
-	getSizeFunc    = term.GetSize
+	isTerminalFunc        = term.IsTerminal
+	getSizeFunc           = term.GetSize
+	macOSGUIAvailableFunc = func() bool {
+		if os.Getenv("__CFBundleIdentifier") != "" {
+			return true
+		}
+		output, err := exec.Command("launchctl", "managername").Output()
+		return err == nil && strings.Contains(string(output), "Aqua")
+	}
 )
 
 // Package-level state for emoji and color output.
@@ -219,9 +228,9 @@ func (e DisplayEnv) DetectDisplayMode() DisplayMode {
 	return DisplayModeCLI
 }
 
-// detectMacOSDisplay follows the platform rule: macOS is display-capable unless remote.
+// detectMacOSDisplay excludes remote sessions and processes outside the GUI session.
 func (e *DisplayEnv) detectMacOSDisplay() {
-	if e.IsSSH || e.IsMosh {
+	if e.IsSSH || e.IsMosh || !macOSGUIAvailableFunc() {
 		e.HasDisplay = false
 		e.DisplayType = DisplayTypeNone
 		return

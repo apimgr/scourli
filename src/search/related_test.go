@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/cache"
+	"github.com/apimgr/scourli/src/cache"
 )
 
 type relatedTestRoundTripper func(*http.Request) (*http.Response, error)

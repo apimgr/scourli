@@ -73,8 +73,8 @@ docker run --rm --detach --name "$app_container" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
   --publish 127.0.0.1::80 \
-  -v "$runtime_dir/config:/config/search" \
-  -v "$runtime_dir/data:/data/search" \
+  -v "$runtime_dir/config:/config/scourli" \
+  -v "$runtime_dir/data:/data/scourli" \
   -v "$runtime_dir/database:/data/db" \
   "$IMAGE" >/dev/null
 health_port=$(docker port "$app_container" 80/tcp | sed -n 's/.*://p')
@@ -150,6 +150,21 @@ done
 
 if [ "$server_started" != true ]; then
   echo "FAILED: $IMAGE did not finish server startup within ${bootstrap_wait}s" >&2
+  exit 1
+fi
+
+server_pid=$(docker top "$app_container" -eo pid,args | awk '$0 ~ /\/usr\/local\/bin\/scourli/ { print $1; exit }')
+if [ -z "$server_pid" ] || [ ! -r "/proc/$server_pid/limits" ]; then
+  echo "FAILED: could not inspect the server process file-descriptor limits" >&2
+  exit 1
+fi
+read -r nofile_soft nofile_hard < <(awk '$1 == "Max" && $2 == "open" && $3 == "files" { print $4, $5 }' "/proc/$server_pid/limits")
+if [ -z "$nofile_soft" ] || [ "$nofile_soft" != "$nofile_hard" ]; then
+  echo "FAILED: server soft file-descriptor limit $nofile_soft does not use its hard limit $nofile_hard" >&2
+  exit 1
+fi
+if [ "$nofile_soft" != unlimited ] && [ "$nofile_soft" -lt 500000 ]; then
+  echo "FAILED: server file-descriptor limit $nofile_soft is below the 500,000-connection requirement" >&2
   exit 1
 fi
 

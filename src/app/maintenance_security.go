@@ -12,13 +12,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/database"
-	"github.com/apimgr/search/src/email"
-	"github.com/apimgr/search/src/logging"
-	"github.com/apimgr/search/src/security"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/database"
+	"github.com/apimgr/scourli/src/email"
+	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/security"
 )
 
 var securityStatusOrder = map[string]int{"received": 0, "triaged": 1, "confirmed": 2, "patching": 3, "disclosed": 4, "wont_fix": 5}

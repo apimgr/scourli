@@ -3,7 +3,7 @@ package server
 import (
 	"encoding/xml"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net"
@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/common/closeutil"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	"github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/prefsync"
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // OpenSearchDescription represents the OpenSearch XML format

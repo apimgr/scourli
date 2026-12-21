@@ -12,13 +12,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/client/clicfg"
-	clientgui "github.com/apimgr/search/src/client/gui"
-	clientpath "github.com/apimgr/search/src/client/path"
+	"github.com/apimgr/scourli/src/client/clicfg"
+	clientgui "github.com/apimgr/scourli/src/client/gui"
+	clientpath "github.com/apimgr/scourli/src/client/path"
 
-	"github.com/apimgr/search/src/client/api"
-	"github.com/apimgr/search/src/common/display"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/client/api"
+	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // TestMain sets up HOME environment for all tests in this package.
@@ -51,8 +51,8 @@ func TestMain(m *testing.M) {
 // Tests for package variables
 
 func TestProjectName(t *testing.T) {
-	if ProjectName == "" {
-		t.Error("ProjectName should not be empty")
+	if ProjectName != "scourli" {
+		t.Errorf("ProjectName = %q, want %q", ProjectName, "scourli")
 	}
 }
 
@@ -803,7 +803,7 @@ func TestInitClientWithServer(t *testing.T) {
 	// Create test server
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/autodiscover" {
-			json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "search", "version": "1.0.0"}})
+			json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "scourli", "version": "1.0.0"}})
 		} else {
 			w.WriteHeader(http.StatusOK)
 		}
@@ -828,7 +828,7 @@ func TestInitClientWithServer(t *testing.T) {
 
 func TestInitClientWithUserContext(t *testing.T) {
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "search", "version": "1.0.0"}})
+		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "scourli", "version": "1.0.0"}})
 	}))
 	defer testServer.Close()
 
@@ -852,7 +852,7 @@ func TestInitClientWithUserContext(t *testing.T) {
 
 func TestInitClientWithTimeout(t *testing.T) {
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "search", "version": "1.0.0"}})
+		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "scourli", "version": "1.0.0"}})
 	}))
 	defer testServer.Close()
 
@@ -893,7 +893,7 @@ func TestBackgroundAutodiscoverSuccess(t *testing.T) {
 
 func TestBackgroundAutodiscoverWithResponse(t *testing.T) {
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := api.AutodiscoverResponse{Name: "search", Version: "1.0.0", API: api.AutodiscoverAPIInfo{CurrentVersion: "v1"}}
+		resp := api.AutodiscoverResponse{Name: "scourli", Version: "1.0.0", API: api.AutodiscoverAPIInfo{CurrentVersion: "v1"}}
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": resp})
 	}))
 	defer testServer.Close()
@@ -1159,11 +1159,11 @@ func TestInitConfigCreatesDefaultFileWithPrivateMode(t *testing.T) {
 	clicfg.Reset()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	configRoot := filepath.Join(home, ".config", "apimgr", "search")
+	configRoot := filepath.Join(home, ".config", "apimgr", "scourli")
 	if runtime.GOOS == "windows" {
 		appData := t.TempDir()
 		t.Setenv("APPDATA", appData)
-		configRoot = filepath.Join(appData, "apimgr", "search")
+		configRoot = filepath.Join(appData, "apimgr", "scourli")
 	}
 
 	if err := initConfig(); err != nil {
@@ -1201,7 +1201,7 @@ func TestExecuteHelp(t *testing.T) {
 func TestRootHelpMatchesClientSpecShape(t *testing.T) {
 	previousStdout := os.Stdout
 	previousArgs := os.Args
-	os.Args = []string{"search-cli"}
+	os.Args = []string{"scourli-cli"}
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatalf("create stdout capture: %v", err)
@@ -1224,8 +1224,8 @@ func TestRootHelpMatchesClientSpecShape(t *testing.T) {
 	}
 	_ = reader.Close()
 	for _, expected := range []string{
-		"search-cli " + Version + " - CLI for search",
-		"Usage:\n  search-cli [args] [flags]",
+		"scourli-cli " + Version + " - CLI for scourli",
+		"Usage:\n  scourli-cli [args] [flags]",
 		"-h, --help",
 		"-v, --version",
 		"--token-file FILE",

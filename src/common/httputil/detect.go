@@ -10,12 +10,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 	"golang.org/x/net/publicsuffix"
 )
 
 // ProjectName is the name of this project, used for CLI client detection
-const ProjectName = "search"
+const ProjectName = "scourli"
 
 // IsOurCliClient detects our own CLI client
 // Our CLI is INTERACTIVE (TUI/GUI) - receives JSON, renders itself

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // I2PService manages the I2P eepsite. The server binary owns the provider

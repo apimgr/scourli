@@ -9,7 +9,7 @@ import (
 )
 
 // launchdLabel is the launchd job label per AI.md PART 23-24
-const launchdLabel = "io.github.apimgr.search"
+const launchdLabel = "io.github.apimgr.scourli"
 
 // launchdPlistPath is the system LaunchDaemon plist installed by --service --install
 const launchdPlistPath = "/Library/LaunchDaemons/" + launchdLabel + ".plist"

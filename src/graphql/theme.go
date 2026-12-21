@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/apimgr/search/src/common/theme"
+	"github.com/apimgr/scourli/src/common/theme"
 )
 
 func getGraphiQLThemeCSS(mode string) string {

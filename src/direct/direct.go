@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/geoip"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/geoip"
 )
 
 // AnswerType represents the type of direct answer

@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/api"
-	"github.com/apimgr/search/src/config"
-	"github.com/apimgr/search/src/search/engine"
+	"github.com/apimgr/scourli/src/api"
+	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/search/engine"
 	gql "github.com/graphql-go/graphql"
 )
 
@@ -1629,7 +1629,7 @@ func TestGraphiQLHTMLStructure(t *testing.T) {
 		"<!DOCTYPE html>",
 		"<html",
 		"<head>",
-		"<title>Search GraphQL API</title>",
+		"<title>Scourli GraphQL API</title>",
 		`href="/static/css/common.css"`,
 		`href="/static/css/components.css"`,
 		`href="/static/css/graphql-theme.css?v=`,

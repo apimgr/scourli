@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	"github.com/apimgr/search/src/common/retryhttp"
-	"github.com/apimgr/search/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/urlutil"
 )
 
 // CVEEntry represents a single CVE record
@@ -207,7 +207,7 @@ func (m *CVEManager) downloadSource(ctx context.Context, source CVESource, cveDi
 	if err != nil {
 		return 0, fmt.Errorf("create request: %w", err)
 	}
-	req.Header.Set("User-Agent", "search/1.0 (security-update)")
+	req.Header.Set("User-Agent", "scourli/1.0 (security-update)")
 
 	resp, err := m.client.Do(req)
 	if err != nil {

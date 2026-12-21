@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apimgr/search/src/common/version"
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/common/version"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestCheckSelfHealthUsesBoundLoopbackListener(t *testing.T) {

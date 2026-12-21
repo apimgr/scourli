@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestFindAvailableUnixSystemIDFailsClosedOnUnreadableAccountDB(t *testing.T) {
@@ -29,19 +29,19 @@ func TestSystemUserOwnershipMarker(t *testing.T) {
 	dir := t.TempDir()
 	config.SetConfigDirOverride(dir)
 	t.Cleanup(func() { config.SetConfigDirOverride("") })
-	if systemUserOwned("search") {
+	if systemUserOwned("scourli") {
 		t.Fatal("system user is marked owned before creation")
 	}
-	if err := markSystemUserOwned("search"); err != nil {
+	if err := markSystemUserOwned("scourli"); err != nil {
 		t.Fatalf("markSystemUserOwned(): %v", err)
 	}
-	if !systemUserOwned("search") {
+	if !systemUserOwned("scourli") {
 		t.Fatal("created system user ownership marker not recognized")
 	}
 	if systemUserOwned("other") {
 		t.Fatal("ownership marker applies to a different account")
 	}
-	if err := clearSystemUserOwnership("search"); err != nil {
+	if err := clearSystemUserOwnership("scourli"); err != nil {
 		t.Fatalf("clearSystemUserOwnership(): %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".service-account-created")); !os.IsNotExist(err) {
@@ -211,15 +211,15 @@ func TestDetectPrivilegeEscalationMethod(t *testing.T) {
 
 func TestSystemUserStruct(t *testing.T) {
 	su := SystemUser{
-		Name:  "search",
+		Name:  "scourli",
 		UID:   500,
 		GID:   500,
-		Home:  "/var/lib/search",
+		Home:  "/var/lib/scourli",
 		Shell: "/bin/false",
 	}
 
-	if su.Name != "search" {
-		t.Errorf("Name = %q, want %q", su.Name, "search")
+	if su.Name != "scourli" {
+		t.Errorf("Name = %q, want %q", su.Name, "scourli")
 	}
 	if su.UID != 500 {
 		t.Errorf("UID = %d, want %d", su.UID, 500)
@@ -227,8 +227,8 @@ func TestSystemUserStruct(t *testing.T) {
 	if su.GID != 500 {
 		t.Errorf("GID = %d, want %d", su.GID, 500)
 	}
-	if su.Home != "/var/lib/search" {
-		t.Errorf("Home = %q, want %q", su.Home, "/var/lib/search")
+	if su.Home != "/var/lib/scourli" {
+		t.Errorf("Home = %q, want %q", su.Home, "/var/lib/scourli")
 	}
 	if su.Shell != "/bin/false" {
 		t.Errorf("Shell = %q, want %q", su.Shell, "/bin/false")
@@ -303,10 +303,10 @@ func TestGetServiceUser(t *testing.T) {
 		service string
 		want    string
 	}{
-		{"linux", "search", "search"},
-		{"freebsd", "search", "search"},
-		{"darwin", "search", "_search"},
-		{"windows", "search", "NT SERVICE\\search"},
+		{"linux", "scourli", "scourli"},
+		{"freebsd", "scourli", "scourli"},
+		{"darwin", "scourli", "_scourli"},
+		{"windows", "scourli", "NT SERVICE\\scourli"},
 	}
 
 	for _, tt := range tests {
@@ -330,10 +330,10 @@ func TestGetServiceGroup(t *testing.T) {
 		service string
 		want    string
 	}{
-		{"linux", "search", "search"},
-		{"freebsd", "search", "search"},
-		{"darwin", "search", "_search"},
-		{"windows", "search", ""},
+		{"linux", "scourli", "scourli"},
+		{"freebsd", "scourli", "scourli"},
+		{"darwin", "scourli", "_scourli"},
+		{"windows", "scourli", ""},
 	}
 
 	for _, tt := range tests {
@@ -396,7 +396,7 @@ func TestDropPrivilegesWindows(t *testing.T) {
 	}
 
 	// On Windows, DropPrivileges should be a no-op
-	err := DropPrivileges("search")
+	err := DropPrivileges("scourli")
 	if err != nil {
 		t.Errorf("DropPrivileges() on Windows should return nil, got %v", err)
 	}
@@ -412,7 +412,7 @@ func TestDropPrivilegesNotRoot(t *testing.T) {
 	}
 
 	// When not running as root, should return nil
-	err := DropPrivileges("search")
+	err := DropPrivileges("scourli")
 	if err != nil {
 		t.Errorf("DropPrivileges() when not root should return nil, got %v", err)
 	}
@@ -642,9 +642,9 @@ func TestSystemUserStructVariants(t *testing.T) {
 		home  string
 		shell string
 	}{
-		{"search", 500, 500, "/var/lib/search", "/bin/false"},
-		{"_search", 200, 200, "/var/empty", "/usr/bin/false"},
-		{"NT SERVICE\\search", 0, 0, "", ""},
+		{"scourli", 500, 500, "/var/lib/scourli", "/bin/false"},
+		{"_scourli", 200, 200, "/var/empty", "/usr/bin/false"},
+		{"NT SERVICE\\scourli", 0, 0, "", ""},
 	}
 
 	for _, tt := range tests {

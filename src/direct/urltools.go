@@ -12,7 +12,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/apimgr/search/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"mime"
 	"net"
@@ -26,11 +26,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/apimgr/search/src/common/closeutil"
-	localizedformat "github.com/apimgr/search/src/common/format"
-	commonhttputil "github.com/apimgr/search/src/common/httputil"
-	"github.com/apimgr/search/src/common/i18n"
-	"github.com/apimgr/search/src/common/version"
+	"github.com/apimgr/scourli/src/common/closeutil"
+	localizedformat "github.com/apimgr/scourli/src/common/format"
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/version"
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -1335,7 +1335,7 @@ func (h *SafeHandler) checkGoogleSafeBrowsing(ctx context.Context, targetURL str
 	query.Set("key", apiKey)
 	endpoint.RawQuery = query.Encode()
 	body, err := json.Marshal(map[string]interface{}{
-		"client": map[string]string{"clientId": "apimgr-search", "clientVersion": "1.0"},
+		"client": map[string]string{"clientId": "apimgr-scourli", "clientVersion": "1.0"},
 		"threatInfo": map[string]interface{}{
 			"threatTypes":      []string{"MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"},
 			"platformTypes":    []string{"ANY_PLATFORM"},
@@ -1460,7 +1460,7 @@ func (h *SafeHandler) checkPhishTank(ctx context.Context, targetURL string) (boo
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "search/"+version.Version+" (+https://scour.li)")
+	request.Header.Set("User-Agent", "scourli/"+version.Version+" (+https://scour.li)")
 	client := *h.client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)

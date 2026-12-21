@@ -1,6 +1,6 @@
 # Development Guide
 
-This guide covers how to contribute to Search development.
+This guide covers how to contribute to Scourli development.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ This guide covers how to contribute to Search development.
 
 ```bash
 git clone https://github.com/apimgr/scourli.git
-cd search
+cd scourli
 ```
 
 ### Build

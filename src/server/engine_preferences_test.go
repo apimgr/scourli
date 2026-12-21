@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/apimgr/search/src/model"
-	"github.com/apimgr/search/src/search/engine"
+	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/search/engine"
 )
 
 func TestEnginePreferenceMaskEncodesCategorySelectionsWithinCookieLimit(t *testing.T) {

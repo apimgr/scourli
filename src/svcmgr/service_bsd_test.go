@@ -5,7 +5,7 @@ package svcmgr
 import (
 	"testing"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 func TestRcdTemplate(t *testing.T) {
@@ -17,11 +17,11 @@ func TestRcdTemplate(t *testing.T) {
 		"#!/bin/sh",
 		"# PROVIDE:",
 		"# REQUIRE:",
-		"search_enable",
+		"scourli_enable",
 		"/usr/sbin/daemon",
-		"-P ${pidfile} -r -f /usr/local/bin/search",
-		"start_precmd=\"search_prestart\"",
-		"install -d -m 0755 /var/run/apimgr/search /var/log/apimgr/search",
+		"-P ${pidfile} -r -f /usr/local/bin/scourli",
+		"start_precmd=\"scourli_prestart\"",
+		"install -d -m 0755 /var/run/apimgr/scourli /var/log/apimgr/scourli",
 	}
 
 	for _, req := range required {
@@ -41,13 +41,13 @@ func TestServiceManagerStatusRCd(t *testing.T) {
 }
 
 func TestParseBSDServiceEnabled(t *testing.T) {
-	if enabled, found := parseBSDServiceEnabled(`search_enable="YES"`, "search_enable"); !found || !enabled {
+	if enabled, found := parseBSDServiceEnabled(`scourli_enable="YES"`, "scourli_enable"); !found || !enabled {
 		t.Fatalf("parseBSDServiceEnabled(YES) = %v, %v, want true, true", enabled, found)
 	}
-	if enabled, found := parseBSDServiceEnabled(`search_enable="NO"`, "search_enable"); !found || enabled {
+	if enabled, found := parseBSDServiceEnabled(`scourli_enable="NO"`, "scourli_enable"); !found || enabled {
 		t.Fatalf("parseBSDServiceEnabled(NO) = %v, %v, want false, true", enabled, found)
 	}
-	if _, found := parseBSDServiceEnabled(`other_enable="YES"`, "search_enable"); found {
+	if _, found := parseBSDServiceEnabled(`other_enable="YES"`, "scourli_enable"); found {
 		t.Fatal("parseBSDServiceEnabled must not match a different service key")
 	}
 }

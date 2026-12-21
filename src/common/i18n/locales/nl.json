@@ -82,7 +82,7 @@
     "decline": "Weigeren",
     "dismiss": "Sluiten",
     "upload": "Uploaden",
-    "app_name": "Search",
+    "app_name": "Scourli",
     "other": "Overig",
     "details": "Details",
     "saved": "Opgeslagen",
@@ -741,7 +741,7 @@
     "info_page": {
       "unable_to_load": "Kan serverinformatie niet laden.",
       "application": "Applicatie",
-      "application_name": "Search",
+      "application_name": "Scourli",
       "go_version": "Go-versie",
       "system": "Systeem",
       "cpus": "CPU's",
@@ -920,7 +920,7 @@
       "tls_none": "Geen (onveilig)",
       "from_address": "Afzenderadres",
       "from_name": "Afzendernaam",
-      "from_name_placeholder": "Search (standaard: app-naam)",
+      "from_name_placeholder": "Scourli (standaard: app-naam)",
       "from_email": "Afzender-e-mail",
       "from_email_placeholder": "noreply@example.com (standaard: no-reply@fqdn)",
       "save_email_settings": "E-mailinstellingen opslaan",
@@ -1336,7 +1336,7 @@
     "view_source_code": "Broncode bekijken",
     "version_info_heading": "Versie-informatie",
     "attribution_heading": "Gegevensvermelding",
-    "original_content_description": "De merkbestanden van Search zijn eigendom van de projecteigenaar en zijn openbaar. Er wordt geen licentie of auteursrecht geclaimd.",
+    "original_content_description": "De merkbestanden van Scourli zijn eigendom van de projecteigenaar en zijn openbaar. Er wordt geen licentie of auteursrecht geclaimd.",
     "rules_original_content_description": "De records van de internetregels zijn originele inhoud van apimgr, geschreven met AI-hulp in opdracht van de eigenaar en uitgebracht onder de MIT-licentie.",
     "original_content_heading": "Originele inhoud",
     "version_label": "Versie",
@@ -1883,7 +1883,7 @@
     "troubleshooting": {
       "heading": "Problemen oplossen",
       "search": "Probeer een bredere zoekopdracht of verwijder operatoren; een geselecteerde zoekmachine vindt mogelijk geen resultaten. Probeer het later opnieuw als een machine tijdelijk niet beschikbaar is.",
-      "access": "Ontbreekt Tor, controleer dan met search --maintenance tor status of de dienst actief is en een onion-adres heeft gepubliceerd. Ontbreekt I2P, vraag de beheerder de provider en het adres te controleren.",
+      "access": "Ontbreekt Tor, controleer dan met scourli --maintenance tor status of de dienst actief is en een onion-adres heeft gepubliceerd. Ontbreekt I2P, vraag de beheerder de provider en het adres te controleren.",
       "alerts": "Als een link voor meldingsbeheer niet opent, gebruik dan de volledige link uit het bevestigingsbericht; het token kan ongeldig zijn of de melding is verwijderd. Corrigeer het veld uit de formulierfout en verzend opnieuw."
     },
     "page_title": "Help",
@@ -2251,7 +2251,7 @@
     "last_run_label": "Last Run",
     "total_failures_label": "Total Failures",
     "task_retry_notice": "The scheduler will retry this task according to its retry policy.",
-    "automated_notice": "This is an automated notification from the search server."
+    "automated_notice": "This is an automated notification from the Scourli server."
   },
   "instant": {
     "ascii_art_generator_title": "ASCII Art Generator",
@@ -2432,7 +2432,7 @@
     "reconnecting": "Opnieuw verbinding maken met de server…",
     "offline": "Je bent offline. Sommige functies zijn mogelijk niet beschikbaar.",
     "install": "App installeren",
-    "install_title": "Search aan je beginscherm toevoegen",
+    "install_title": "Scourli aan je beginscherm toevoegen",
     "ios_share": "Tik in Safari op de Deel-knop.",
     "ios_add_to_home": "Kies ‘Zet op beginscherm’.",
     "ios_add": "Tik rechtsboven op ‘Voeg toe’.",
@@ -2611,7 +2611,7 @@
   },
   "mcp_help": {
     "title": "MCP-verbindingshulp",
-    "subtitle": "Een assistent verbinden met Search",
+    "subtitle": "Een assistent verbinden met Scourli",
     "contents_label": "Inhoud van MCP-hulp",
     "contents_title": "Op deze pagina",
     "overview_title": "Overzicht",
@@ -2623,7 +2623,7 @@
     "description_column": "Beschrijving",
     "limits_title": "Gedrag en limieten",
     "troubleshooting_title": "Probleemoplossing",
-    "project_title": "Search-tools",
+    "project_title": "Scourli-tools",
     "overview_body": "{app_name} biedt openbare API-bewerkingen aan assistenten via externe Streamable HTTP.",
     "endpoint_intro": "Gebruik deze eindpunt-URL voor MCP-verzoeken.",
     "copy_endpoint": "Eindpunt-URL kopiëren",
@@ -2660,7 +2660,7 @@
     "error_405_cause": "Het eindpunt accepteert alleen POST.",
     "error_405_fix": "Stuur een JSON-RPC-verzoek met POST.",
     "description": "Verbind tools en clients met het MCP-eindpunt.",
-    "project_empty": "Er is geen Search-specifieke tooluitleg ingesteld."
+    "project_empty": "Er is geen Scourli-specifieke tooluitleg ingesteld."
   },
   "dpo": {
     "title": "Functionaris voor gegevensbescherming"
@@ -2835,7 +2835,7 @@
       "privacy_respecting_metasearch_engine_api_f9e120dddb3e": "Privacy-respecterende metazoekmachine API",
       "prometheus_text_exposition_f6fe0d707baa": "Prometheus tekstexpositie",
       "proxy_a_site_favicon_so_the_browser_never_contac_77c1be34cfd2": "Proxy een favicon van een site, zodat de browser nooit contact opneemt met een derde partij",
-      "published_search_cli_platform_filename_9c4443d93f70": "Gepubliceerde search-cli platform bestandsnaam",
+      "published_search_cli_platform_filename_9c4443d93f70": "Gepubliceerde scourli-cli platform bestandsnaam",
       "query_to_process_for_instant_answer_ddc7e6c50f35": "Vraag om te verwerken voor direct antwoord",
       "read_a_saved_country_list_preset_without_applyin_f0c3ff902eba": "Een opgeslagen voorinstelling voor een landenlijst lezen zonder deze toe te passen; Operator-dragertoken vereist",
       "read_grafana_metrics_f1d00866b80f": "Grafana-statistieken lezen",
@@ -2885,8 +2885,8 @@
       "scheduler_tasks_843cdef0ec8b": "Planner taken",
       "scheduler_unavailable_1a5883e67454": "Planner niet beschikbaar",
       "search_49c266baaaa7": "Zoeken",
-      "search_api_aa054f98c3d9": "Zoek-API",
-      "search_api_server_fad8bea9d238": "Search API-server",
+      "scourli_api_e3c86ad9faa7": "Zoek-API",
+      "search_api_server_fad8bea9d238": "Scourli API-server",
       "search_category_general_images_videos_news_files_2cc399044abe": "Zoekcategorie (algemeen, afbeeldingen, video's, nieuws, bestanden)",
       "search_query_9eef05233ecf": "Zoekopdracht",
       "search_results_e978b00de465": "Zoekresultaten",
@@ -2949,7 +2949,7 @@
   },
   "graphql": {
     "ui": {
-      "title": "Search GraphQL API",
+      "title": "Scourli GraphQL API",
       "heading": "GraphiQL API-verkenner",
       "endpoint_label": "JSON API-eindpunt",
       "query_label": "Query",
@@ -3097,7 +3097,7 @@
       "results_per_page_bcd97e0bf686": "resultaten per pagina",
       "schedule_5a40b6fdb0ca": "SCHEMA",
       "score_a60ffbb10dc4": "SCORE",
-      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "search-cli is een opdrachtregelinterface voor interactie met de Search API-server.",
+      "search_cli_is_a_command_line_interface_for_inter_80818a9c117d": "scourli-cli is een opdrachtregelinterface voor interactie met de Scourli API-server.",
       "search_the_index_b43869b3e850": "Zoek in de index",
       "server_address_8091b104291c": "serveradres",
       "shell_integration_commands_047e8b3b096c": "Shell-integratieopdrachten",
@@ -3205,7 +3205,7 @@
       "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
     },
     "surface": {
-      "title": "Search CLI",
+      "title": "Scourli CLI",
       "menu_title": "Serveropdrachten",
       "choose_command": "Kies een serveropdracht.",
       "command_description": "Voert de opdracht {command} uit op de ingestelde server.",
@@ -3282,7 +3282,7 @@
       "setup.token_placeholder": "Laat leeg voor anonieme toegang",
       "setup.connect_button": "Verbinding testen en opslaan",
       "setup.connect_accessibility": "Server valideren en configuratie opslaan",
-      "setup.window_title": "Search CLI instellen",
+      "setup.window_title": "Scourli CLI instellen",
       "setup.save_option": "Configuratie opslaan",
       "setup.default_option": "Instellen als standaardserver",
       "setup.autostart_option": "Starten bij aanmelden",
@@ -3392,7 +3392,7 @@
       "address_unknown": "Onion-adres: onbekend",
       "applied_vanity": "Vanity-adres toegepast: {address}\n",
       "bootstrap": "Bootstrap: {percent}%\n",
-      "check_progress": "Gebruik `search --maintenance tor status` om de voortgang te bekijken.",
+      "check_progress": "Gebruik `scourli --maintenance tor status` om de voortgang te bekijken.",
       "circuit_established": "Circuit opgebouwd: {state}\n",
       "config_invalid": "Tor-configuratie is ongeldig:",
       "config_missing": "Tor-configuratiebestand ontbreekt",
@@ -3407,7 +3407,7 @@
       "help_restart": "  restart                Tor herstarten en status tonen",
       "help_status": "  status                 Tor hidden-service-status tonen",
       "help_subcommands": "Subopdrachten:",
-      "help_usage": "Gebruik: search --maintenance tor <subcommand>",
+      "help_usage": "Gebruik: scourli --maintenance tor <subcommand>",
       "help_validate": "  validate               Tor-configuratie valideren",
       "help_vanity_apply": "  vanity apply [address] Gegenereerd vanity-adres toepassen",
       "help_vanity_start": "  vanity start <prefix> [--workers N]  Vanity-adres genereren",
@@ -3430,9 +3430,9 @@
       "torrc_missing": "Tor-configuratiebestand ontbreekt: {path}",
       "unknown_option": "Onbekende optie: {option}",
       "unknown_subcommand": "Onbekende Tor-subopdracht: {command}",
-      "usage_import_keys": "Gebruik: search --maintenance tor import-keys <absolute-path>",
-      "usage_vanity": "Gebruik: search --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
-      "usage_vanity_stop": "Gebruik: search --maintenance tor vanity stop",
+      "usage_import_keys": "Gebruik: scourli --maintenance tor import-keys <absolute-path>",
+      "usage_vanity": "Gebruik: scourli --maintenance tor vanity {start <prefix> [--workers N]|apply [address]|stop}",
+      "usage_vanity_stop": "Gebruik: scourli --maintenance tor vanity stop",
       "vanity_candidates": "Vanity-adreskandidaten:",
       "vanity_not_running": "Vanity-generatie is niet actief.",
       "vanity_started": "Vanity-adresgeneratie gestart.",
@@ -3868,7 +3868,7 @@
       "failed_create_system_user": "Het systeemserviceaccount maken is mislukt"
     },
     "help": {
-      "full": "{binary} - Privacy-respecterende metazoekmachine\n\nGebruik:\n  {binary} [opties] Start de server met optionele vlaggen\n  {binary} [opdracht] Voer een opdracht uit\n\nRuntime-vlaggen:\n  --mode <mode> Applicatiemodus instellen (productie|ontwikkeling|debuggen)\n  --data <dir> Gegevensmap instellen\n  --config <dir> Configuratiemap instellen\n  --cache <dir> Cachemap instellen\n  --log <dir> Logmap instellen\n  --backup <dir> Back-upmap instellen\n  --pid <file> Bestandspad PID instellen\n  --address <addr> Luisteradres instellen\n  --port <poort[,https]> Luisterpoort(en) instellen\n  --baseurl <path> URL padvoorvoegsel instellen voor reverse proxy (standaard: /)\n  --color <mode> Kleuruitvoermodus instellen (auto|on|off)\n  --lang <code> Taal voor uitvoer instellen (standaard: automatisch, van LANG env)\n  --daemon Daemoniseren (loskoppelen van terminal, alleen Unix)\n  --debug Debug-modus inschakelen (uitgebreide logboekregistratie, foutopsporing van eindpunten)\n\nInformatie:\n  --help, -h Dit helpbericht weergeven\n  --version, -v Versie-informatie weergeven\n  --status Toon serverstatus en -status\n\nShell-integratie:\n  --shell-voltooiingen [SHELL] Shell-voltooiingsscript afdrukken\n  --shell init [SHELL] Print shell init-opdracht voor evaluatie\n  --shell --help Shell-help weergeven\n\nServicebeheer:\n  --service <action> Servicebeheer (vereist rechten):\n    --install Installeer, schakel in en start de systeemservice\n    --uninstall Systeemservice stoppen, uitschakelen en verwijderen\n    start Start de dienst\n    stop Stop de dienst\n    opnieuw opstarten Start de service opnieuw\n    herladen Configuratie herladen (SIGHUP)\n    --disable Autostart van service stoppen en uitschakelen\n    --help Toon serviceopdrachten en huidige status\n\nOnderhoud:--maintenance <action> Onderhoudsopdrachten:\n    backup [bestand] Back-uparchief maken\n    back-uptest [bestand] Controleer een back-up zonder deze te herstellen\n                           Configureer server.backup.encryption_password in secrets.yml voor codering\n    herstellen <file> Herstellen vanaf back-up\n                           Voer het wachtwoord in wanneer daarom wordt gevraagd, indien gecodeerd\n    update Alias voor --update ja\n    modus Onderhoudsmodus schakelen\n    setup Reset de configuratie naar de standaardwaarden\n    pgp <action> PGP sleutelpaarbeheer (genereren/exporteren/importeren)\n    geheim roteren <name> Een installatie- of coderingsgeheim roteren\n    tokenlijst|<prefix> intrekken API-tokens beheren\n    gegevensexport --owner <prefix> [--output FILE]\n                             Gegevens van één eigenaar exporteren (FILE kan zijn - voor stdout)\n    gegevens verwijderen --owner <prefix> [--yes]\n                             Verwijder één eigenaar en de bijbehorende bronnen\n    nalevingsrapport Druk een nalevingssamenvatting af\n    e-mailtest [--to ADDRESS] [--dry-run]\n                           E-mailsjablonen verzenden of bekijken\n    plannerlijst|toon|uitvoeren|inschakelen|uitschakelen|geschiedenis\n                           Geplande taken inspecteren en controleren\n    --help Onderhoudsopdrachten weergeven\n\nUpdates:\n  --update [subopdracht] Updatebeheer:\n    check Controleer op beschikbare updates\n    ja Update downloaden en installeren (standaard)\n    branch <name> Update branch instellen (stabiel|beta|devel; aliassen: dagelijks, rolling, dev, ontwikkeling)\n\nTor verborgen dienst:\n  --maintenance tor <subcommand> Tor verborgen servicebeheer (praat met een draaiende\n                           server via het loopback-controle-eindpunt):\n    status Bekijk de verborgen servicestatus van Tor\n    valideren Valideer Tor-configuratie\n    herstarten Start het Tor-proces opnieuw\n    regenerate Regenereer het .onion-adres\n    vanity start <prefix> Zoeken naar vanity-adres starten\n    vanity toepassen Pas het gevonden vanity-adres toeimport-keys <path> Importeer een bestaand Tor-sleutelbestand\n\nOmgevingsvariabelen:\n  DOMAIN Openbare hostnaam overschrijven\n  MODE Applicatiemodus (productie|ontwikkeling|debuggen)\n  DATABASE_DRIVER Databasestuurprogramma\n  DATABASE_URL Databaseverbindingsreeks\n  SMTP_HOST, SMTP_PORT SMTP serververbinding\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-authenticatie\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identiteit en transport van de afzender\n  I2P_ENABLED De eepsite I2P in- of uitschakelen\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuratie-, gegevens- en logmappen\n  DATABASE_DIR, BACKUP_DIR Database- en back-upmappen\n  PORT, LISTEN Serverpoort en luisteradres, bij elke start gecontroleerd\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titel en beschrijving van de eerste run\n  DEBUG Foutopsporingsfuncties inschakelen\n  NO_COLOR, TERM Standaard terminalgedrag\n\nVoorbeelden:\n  {binary} Start server met standaardinstellingen\n  {binary} --port 8080 Start op poort 8080\n  {binary} --mode ontwikkeling Start in dev-modus\n  {binary} --config /etc/search --data /var/lib/search Aangepaste mappen\n  {binary} --service --install Installeren als systeemservice\n  {binary} --service herladen Herlaadconfiguratie\n  {binary} --update controleren Controleer op updates\n\nVoor meer informatie: https://github.com/apimgr/search"
+      "full": "{binary} - Privacy-respecterende metazoekmachine\n\nGebruik:\n  {binary} [opties] Start de server met optionele vlaggen\n  {binary} [opdracht] Voer een opdracht uit\n\nRuntime-vlaggen:\n  --mode <mode> Applicatiemodus instellen (productie|ontwikkeling|debuggen)\n  --data <dir> Gegevensmap instellen\n  --config <dir> Configuratiemap instellen\n  --cache <dir> Cachemap instellen\n  --log <dir> Logmap instellen\n  --backup <dir> Back-upmap instellen\n  --pid <file> Bestandspad PID instellen\n  --address <addr> Luisteradres instellen\n  --port <poort[,https]> Luisterpoort(en) instellen\n  --baseurl <path> URL padvoorvoegsel instellen voor reverse proxy (standaard: /)\n  --color <mode> Kleuruitvoermodus instellen (auto|on|off)\n  --lang <code> Taal voor uitvoer instellen (standaard: automatisch, van LANG env)\n  --daemon Daemoniseren (loskoppelen van terminal, alleen Unix)\n  --debug Debug-modus inschakelen (uitgebreide logboekregistratie, foutopsporing van eindpunten)\n\nInformatie:\n  --help, -h Dit helpbericht weergeven\n  --version, -v Versie-informatie weergeven\n  --status Toon serverstatus en -status\n\nShell-integratie:\n  --shell-voltooiingen [SHELL] Shell-voltooiingsscript afdrukken\n  --shell init [SHELL] Print shell init-opdracht voor evaluatie\n  --shell --help Shell-help weergeven\n\nServicebeheer:\n  --service <action> Servicebeheer (vereist rechten):\n    --install Installeer, schakel in en start de systeemservice\n    --uninstall Systeemservice stoppen, uitschakelen en verwijderen\n    start Start de dienst\n    stop Stop de dienst\n    opnieuw opstarten Start de service opnieuw\n    herladen Configuratie herladen (SIGHUP)\n    --disable Autostart van service stoppen en uitschakelen\n    --help Toon serviceopdrachten en huidige status\n\nOnderhoud:--maintenance <action> Onderhoudsopdrachten:\n    backup [bestand] Back-uparchief maken\n    back-uptest [bestand] Controleer een back-up zonder deze te herstellen\n                           Configureer server.backup.encryption_password in secrets.yml voor codering\n    herstellen <file> Herstellen vanaf back-up\n                           Voer het wachtwoord in wanneer daarom wordt gevraagd, indien gecodeerd\n    update Alias voor --update ja\n    modus Onderhoudsmodus schakelen\n    setup Reset de configuratie naar de standaardwaarden\n    pgp <action> PGP sleutelpaarbeheer (genereren/exporteren/importeren)\n    geheim roteren <name> Een installatie- of coderingsgeheim roteren\n    tokenlijst|<prefix> intrekken API-tokens beheren\n    gegevensexport --owner <prefix> [--output FILE]\n                             Gegevens van één eigenaar exporteren (FILE kan zijn - voor stdout)\n    gegevens verwijderen --owner <prefix> [--yes]\n                             Verwijder één eigenaar en de bijbehorende bronnen\n    nalevingsrapport Druk een nalevingssamenvatting af\n    e-mailtest [--to ADDRESS] [--dry-run]\n                           E-mailsjablonen verzenden of bekijken\n    plannerlijst|toon|uitvoeren|inschakelen|uitschakelen|geschiedenis\n                           Geplande taken inspecteren en controleren\n    --help Onderhoudsopdrachten weergeven\n\nUpdates:\n  --update [subopdracht] Updatebeheer:\n    check Controleer op beschikbare updates\n    ja Update downloaden en installeren (standaard)\n    branch <name> Update branch instellen (stabiel|beta|devel; aliassen: dagelijks, rolling, dev, ontwikkeling)\n\nTor verborgen dienst:\n  --maintenance tor <subcommand> Tor verborgen servicebeheer (praat met een draaiende\n                           server via het loopback-controle-eindpunt):\n    status Bekijk de verborgen servicestatus van Tor\n    valideren Valideer Tor-configuratie\n    herstarten Start het Tor-proces opnieuw\n    regenerate Regenereer het .onion-adres\n    vanity start <prefix> Zoeken naar vanity-adres starten\n    vanity toepassen Pas het gevonden vanity-adres toeimport-keys <path> Importeer een bestaand Tor-sleutelbestand\n\nOmgevingsvariabelen:\n  DOMAIN Openbare hostnaam overschrijven\n  MODE Applicatiemodus (productie|ontwikkeling|debuggen)\n  DATABASE_DRIVER Databasestuurprogramma\n  DATABASE_URL Databaseverbindingsreeks\n  SMTP_HOST, SMTP_PORT SMTP serververbinding\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP-authenticatie\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP identiteit en transport van de afzender\n  I2P_ENABLED De eepsite I2P in- of uitschakelen\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuratie-, gegevens- en logmappen\n  DATABASE_DIR, BACKUP_DIR Database- en back-upmappen\n  PORT, LISTEN Serverpoort en luisteradres, bij elke start gecontroleerd\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Titel en beschrijving van de eerste run\n  DEBUG Foutopsporingsfuncties inschakelen\n  NO_COLOR, TERM Standaard terminalgedrag\n\nVoorbeelden:\n  {binary} Start server met standaardinstellingen\n  {binary} --port 8080 Start op poort 8080\n  {binary} --mode ontwikkeling Start in dev-modus\n  {binary} --config /etc/scourli --data /var/lib/scourli Aangepaste mappen\n  {binary} --service --install Installeren als systeemservice\n  {binary} --service herladen Herlaadconfiguratie\n  {binary} --update controleren Controleer op updates\n\nVoor meer informatie: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",

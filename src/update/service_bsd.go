@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/apimgr/search/src/config"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // restartService restarts the service on BSD via the rc.d script
