@@ -1,6 +1,5 @@
 # AI Implementation Backlog
 
-- [ ] Owner follow-up: configure an answering Read the Docs or GitHub Pages host for the Scourli documentation; no host is currently configured, so the repository omits live documentation links and uses the AI.md default site URL.
 - [ ] Owner follow-up: migrate any existing deployment directories, service units, and macOS plists from the former `search` internal name to `scourli` on every host; no deployment host inventory or access was available to verify this migration.
 
 ## Remaining project-spec audit
