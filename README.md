@@ -3,7 +3,6 @@
 [![CI](https://github.com/apimgr/scourli/actions/workflows/ci.yml/badge.svg)](https://github.com/apimgr/scourli/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/apimgr/scourli)](https://github.com/apimgr/scourli/releases)
 [![License](https://img.shields.io/github/license/apimgr/scourli)](LICENSE.md)
-[![Docs](https://readthedocs.org/projects/apimgr-search/badge/?version=latest)](https://apimgr-search.readthedocs.io)
 
 ## About
 
@@ -233,8 +232,8 @@ variables.
 | Linux (root) | `/etc/apimgr/scourli/server.yml` |
 | Linux (user) | `~/.config/apimgr/scourli/server.yml` |
 | macOS | `~/Library/Application Support/apimgr/scourli/server.yml` |
-| Windows (administrator) | `%ProgramData%\apimgr\search\config\server.yml` |
-| Windows (user) | `%AppData%\apimgr\search\server.yml` |
+| Windows (administrator) | `%ProgramData%\apimgr\scourli\config\server.yml` |
+| Windows (user) | `%AppData%\apimgr\scourli\server.yml` |
 | BSD | `/usr/local/etc/apimgr/scourli/server.yml` |
 
 ### Basic Configuration
@@ -271,7 +270,7 @@ LOG_DIR="/var/log/apimgr/scourli"
 DATABASE_DIR="/var/lib/apimgr/scourli/db"
 BACKUP_DIR="/var/backups/apimgr/scourli"
 CACHE_DIR="/var/cache/apimgr/scourli"
-PID_FILE="/var/run/apimgr/scourli/search.pid"
+PID_FILE="/var/run/apimgr/scourli/scourli.pid"
 ```
 
 The values above are read at every startup; matching CLI flags take precedence.
