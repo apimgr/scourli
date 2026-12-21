@@ -55,11 +55,34 @@ func TestCalculateGUILayoutScalesMinimumsAndSidebarForDPI(t *testing.T) {
 	}
 }
 
+func TestCalculateGUILayoutKeepsPhysicalWidthTierAcrossDPI(t *testing.T) {
+	for _, test := range []struct {
+		width int
+		mode  string
+	}{
+		{1279, "mobile"},
+		{1280, "compact"},
+		{1919, "compact"},
+		{1920, "standard"},
+		{2559, "standard"},
+		{2560, "wide"},
+		{3839, "wide"},
+		{3840, "dashboard"},
+	} {
+		for _, dpi := range []float64{96, 144, 192, 288} {
+			layout := calculateGUILayout(test.width, 2160, dpi)
+			if layout.mode != test.mode {
+				t.Errorf("calculateGUILayout(width=%d, dpi=%g) mode = %q, want %q", test.width, dpi, layout.mode, test.mode)
+			}
+		}
+	}
+}
+
 func TestValidateSetupConnectionChecksProvidedToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/autodiscover":
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"name": "search"}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"name": "scourli"}})
 		case searchapi.APIPrefix + "/server/healthz":
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"version": "1.2.3"}})
 		case searchapi.APIPrefix + "/server/auth/check":

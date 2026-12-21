@@ -62,10 +62,10 @@ func Load(arguments []string) (*ServerConfig, error) {
 	}
 	display.InitOutput(options.Color)
 	environmentColor := ""
-	if os.Getenv("SEARCH_OUTPUT_COLOR") != "" {
-		environmentColor = NormalizeOutputColorOrAuto("SEARCH_OUTPUT_COLOR", os.Getenv("SEARCH_OUTPUT_COLOR"))
+	if os.Getenv("SCOURLI_OUTPUT_COLOR") != "" {
+		environmentColor = NormalizeOutputColorOrAuto("SCOURLI_OUTPUT_COLOR", os.Getenv("SCOURLI_OUTPUT_COLOR"))
 	}
-	display.ApplyOutputConfig(environmentColor, "", OutputEmojiOverrideFromEnv(os.Getenv("SEARCH_OUTPUT_EMOJI"), nil))
+	display.ApplyOutputConfig(environmentColor, "", OutputEmojiOverrideFromEnv(os.Getenv("SCOURLI_OUTPUT_EMOJI"), nil))
 
 	serverConfig := DefaultServerConfig()
 	serverConfig.Version = Version
@@ -99,7 +99,7 @@ func cliErrorLanguage(arguments []string) string {
 			return supportedCLILanguage(arguments[index+1])
 		}
 	}
-	for _, name := range []string{"SEARCH_LANG", "LC_ALL", "LANG"} {
+	for _, name := range []string{"LC_ALL", "LANG"} {
 		if value := os.Getenv(name); value != "" {
 			return supportedCLILanguage(value)
 		}
@@ -242,9 +242,6 @@ func applyProcessOptions(options ProcessOptions) error {
 		SetBaseURLOverride(options.BaseURL)
 	}
 	if options.Lang != "" {
-		if err := os.Setenv("SEARCH_LANG", options.Lang); err != nil {
-			return err
-		}
 		if err := os.Setenv("LANG", options.Lang); err != nil {
 			return err
 		}

@@ -27,7 +27,6 @@ func TestServerCLILanguagePrecedence(t *testing.T) {
 	t.Cleanup(func() { flagLang = oldFlagLang })
 	configDir := t.TempDir()
 	t.Setenv("CONFIG_DIR", configDir)
-	t.Setenv("SEARCH_LANG", "fr_FR.UTF-8")
 	t.Setenv("LC_ALL", "de_DE.UTF-8")
 	t.Setenv("LANG", "es_ES.UTF-8")
 	flagLang = "ar"
@@ -35,8 +34,8 @@ func TestServerCLILanguagePrecedence(t *testing.T) {
 		t.Fatalf("explicit language = %q, want ar", got)
 	}
 	flagLang = ""
-	if got := serverCLILanguage(); got != "fr" {
-		t.Fatalf("environment language = %q, want fr", got)
+	if got := serverCLILanguage(); got != "de" {
+		t.Fatalf("environment language = %q, want LC_ALL value de", got)
 	}
 	if err := os.WriteFile(filepath.Join(configDir, "server.yml"), []byte("i18n:\n  default_language: it\n"), 0o600); err != nil {
 		t.Fatal(err)

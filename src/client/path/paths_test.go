@@ -1414,3 +1414,42 @@ func TestEnsureDirsChmodFailure(t *testing.T) {
 		t.Errorf("EnsureDirs() error = %v, want it to contain 'chmod dir'", err)
 	}
 }
+
+func TestWindowsDirsFailWhenProfileVariablesAreMissing(t *testing.T) {
+	originalOSGetter := osGetter
+	osGetter = func() string { return "windows" }
+	t.Cleanup(func() { osGetter = originalOSGetter })
+	originalAppData, hadAppData := os.LookupEnv("APPDATA")
+	originalLocalAppData, hadLocalAppData := os.LookupEnv("LOCALAPPDATA")
+	if err := os.Unsetenv("APPDATA"); err != nil {
+		t.Fatalf("unset APPDATA: %v", err)
+	}
+	if err := os.Unsetenv("LOCALAPPDATA"); err != nil {
+		t.Fatalf("unset LOCALAPPDATA: %v", err)
+	}
+	t.Cleanup(func() {
+		if hadAppData {
+			_ = os.Setenv("APPDATA", originalAppData)
+		}
+		if hadLocalAppData {
+			_ = os.Setenv("LOCALAPPDATA", originalLocalAppData)
+		}
+	})
+	for _, test := range []struct {
+		name string
+		fn   func() (string, error)
+		want string
+	}{
+		{"config", ConfigDir, "APPDATA"},
+		{"data", DataDir, "LOCALAPPDATA"},
+		{"cache", CacheDir, "LOCALAPPDATA"},
+		{"log", LogDir, "LOCALAPPDATA"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path, err := test.fn()
+			if err == nil || path != "" || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("directory = %q, error = %v; want an error naming %s", path, err, test.want)
+			}
+		})
+	}
+}

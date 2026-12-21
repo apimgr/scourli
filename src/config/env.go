@@ -226,7 +226,7 @@ func OutputEmojiOverrideFromEnv(raw string, configured *bool) *bool {
 	}
 	value, err := ParseBool(raw, defaultValue)
 	if err != nil {
-		slog.Warn("invalid boolean; using configured output setting", "setting", "output.emoji", "env", "SEARCH_OUTPUT_EMOJI")
+		slog.Warn("invalid boolean; using configured output setting", "setting", "output.emoji", "env", "SCOURLI_OUTPUT_EMOJI")
 		return configured
 	}
 	return &value

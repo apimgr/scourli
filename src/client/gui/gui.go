@@ -336,7 +336,7 @@ func createGUIWindow(title string, width, height int) (*gogpu.App, guiLayout) {
 	if initialScale <= 0 {
 		initialScale = 1
 	}
-	initialLayout := calculateGUILayout(width, height, initialScale*96)
+	initialLayout := calculateGUILayout(int(float64(width)*initialScale), int(float64(height)*initialScale), initialScale*96)
 	if width < initialLayout.minWidth {
 		width = initialLayout.minWidth
 	}
@@ -367,7 +367,7 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 			if scale <= 0 {
 				scale = 1
 			}
-			layout := calculateGUILayout(int(float64(w)/scale), int(float64(h)/scale), scale*96)
+			layout := calculateGUILayout(w, h, scale*96)
 			if layout != lastLayout {
 				workspaceDirection.Set(layout.workspaceDirection())
 				contentDirection.Set(layout.contentDirection())

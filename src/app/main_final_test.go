@@ -120,11 +120,11 @@ func TestRunShellWith4thArg(t *testing.T) {
 func TestMainVersionDispatch(t *testing.T) {
 	withExitFunc(t)
 	restore := saveEnvKeys(
-		"MODE", "DEBUG", "SEARCH_DEBUG",
+		"MODE", "DEBUG", "SCOURLI_DEBUG",
 		"DATA_DIR", "CONFIG_DIR", "CACHE_DIR",
 		"LOG_DIR", "BACKUP_DIR", "PID_FILE",
-		"LISTEN", "PORT", "SEARCH_BASE_URL",
-		"SEARCH_LANG", "LANG",
+		"LISTEN", "PORT", "SCOURLI_BASE_URL",
+		"LANG",
 	)
 	t.Cleanup(restore)
 

@@ -29,7 +29,7 @@ import (
 
 // TestMain owns the lifetime of the dedicated child-process test server.
 func TestMain(m *testing.M) {
-	if os.Getenv("SEARCH_E2E_SERVER_CHILD") == "1" {
+	if os.Getenv("SCOURLI_E2E_SERVER_CHILD") == "1" {
 		code := m.Run()
 		shutdownTestSite()
 		os.Exit(code)

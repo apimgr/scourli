@@ -154,7 +154,28 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 	if err != nil {
 		return "", classifiedFileError("locate installed client binary", err)
 	}
-	if err := replaceBinary(currentPath, tempPath); err != nil {
+	installedInfo, err := os.Stat(currentPath)
+	if err != nil {
+		return "", classifiedFileError("stat installed client binary", err)
+	}
+	if err := os.Chmod(tempPath, installedInfo.Mode().Perm()); err != nil {
+		return "", classifiedFileError("set staged update permissions", err)
+	}
+	replacementPath := filepath.Join(filepath.Dir(currentPath), "."+filepath.Base(currentPath)+".new")
+	if _, err := os.Lstat(replacementPath); err == nil {
+		return "", fmt.Errorf("%w: replacement staging file already exists", ErrIO)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", classifiedFileError("check replacement staging file", err)
+	}
+	if err := copyStagedBinary(tempPath, replacementPath); err != nil {
+		return "", err
+	}
+	defer func() {
+		if err := os.Remove(replacementPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			resultErr = errors.Join(resultErr, classifiedFileError("remove replacement staging file", err))
+		}
+	}()
+	if err := replaceBinary(currentPath, replacementPath); err != nil {
 		if os.IsPermission(err) {
 			return "", fmt.Errorf("%w: you do not have permission to update %s; ask your admin or move the binary to a writable path", ErrPermission, currentPath)
 		}
@@ -243,14 +264,14 @@ func copyStagedBinary(stagedPath, destination string) (resultErr error) {
 		}
 		return errors.Join(failures...)
 	}
+	if err := os.Chmod(targetPath, info.Mode().Perm()); err != nil {
+		return errors.Join(classifiedFileError("set atomic replacement permissions", err), target.Close())
+	}
 	if err := target.Sync(); err != nil {
 		return errors.Join(classifiedFileError("sync atomic replacement file", err), target.Close())
 	}
 	if err := target.Close(); err != nil {
 		return classifiedFileError("close atomic replacement file", err)
-	}
-	if err := os.Chmod(targetPath, info.Mode().Perm()); err != nil {
-		return classifiedFileError("set atomic replacement permissions", err)
 	}
 	if err := os.Rename(targetPath, destination); err != nil {
 		return classifiedFileError("install atomic replacement file", err)

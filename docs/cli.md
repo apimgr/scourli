@@ -78,7 +78,7 @@ Run these server commands on the host yourself — not by AI.
 
 ```bash
 # Start server with defaults
-search
+scourli
 
 # Start with custom port
 scourli --port 64080
@@ -151,7 +151,7 @@ scourli --maintenance backup --include-ssl --include-data
 # Verify the newest backup without restoring it
 scourli --maintenance backup test
 # Also verifies any present daily/hourly incrementals against their bases.
-# Encrypted archives read SEARCH_BACKUP_PASSWORD or prompt in the terminal.
+# Encrypted archives read SCOURLI_BACKUP_PASSWORD or prompt in the terminal.
 
 # Verify a specific backup
 scourli --maintenance backup test /path/to/backup.tar.gz.enc
@@ -159,7 +159,8 @@ scourli --maintenance backup test /path/to/backup.tar.gz.enc
 # Restore from backup
 scourli --maintenance restore /path/to/backup.tar.gz
 # Without a filename, restores the newest full backup after typed confirmation.
-# Encrypted restore reads SEARCH_BACKUP_PASSWORD or prompts in the terminal.
+# Encrypted restore reads SCOURLI_BACKUP_PASSWORD or prompts in the terminal,
+# then reads SCOURLI_BACKUP_PASSWORD_NEW or prompts twice for future backups.
 
 # Initialize first-run configuration or get privileged recovery guidance
 scourli --maintenance setup
@@ -427,7 +428,7 @@ output:
   format: table
   color: auto
   pager: auto
-logging:
+log:
   level: warn
   file: ""
   rotate: weekly,50MB
@@ -446,7 +447,7 @@ update:
 Set `auth.token` in `cli.yml` for protected commands. Public searches do not
 require a token. The client also accepts `--server`, `--token`, `--token-file`,
 `--output`, `--page`, and `--limit` flags. Token lookup uses `--token`,
-`SEARCH_TOKEN`, `TOKEN`, then `auth.token`; `--token-file` is an explicit
+`SCOURLI_TOKEN`, `TOKEN`, then `auth.token`; `--token-file` is an explicit
 one-run source. A supplied `--token` is saved only after the server confirms it
 with `/api/v1/server/auth/check`, and it replaces a configured token only after
 that token returns `401`. Timeouts, network failures, and other indeterminate
@@ -467,7 +468,7 @@ uses inline prompts instead; without an interactive terminal, configure
 `server.primary` in `cli.yml` or pass `--server`. Server candidates are checked
 with `GET /api/autodiscover`; a candidate is accepted only when its discovery
 document identifies Scourli. Resolution checks `--server`,
-`SEARCH_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary`, and
+`SCOURLI_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary`, and
 the embedded official site, in that order. An invalid explicit address is an
 error; invalid configured or default addresses are skipped.
 
@@ -652,14 +653,14 @@ scourli-cli "!ddg privacy"
 
 | Variable | Description |
 |----------|-------------|
-| `SEARCH_SERVER_PRIMARY` | Default server URL when `--server` is omitted |
-| `DOMAIN` | Server hostname or full URL when `SEARCH_SERVER_PRIMARY` is unset |
+| `SCOURLI_SERVER_PRIMARY` | Default server URL when `--server` is omitted |
+| `DOMAIN` | Server hostname or full URL when `SCOURLI_SERVER_PRIMARY` is unset |
 | `PORT` | Port appended to a host in `DOMAIN`; ignored for full URLs |
-| `SEARCH_TOKEN` | API token; takes precedence over `TOKEN`; never saved |
-| `TOKEN` | API token when `SEARCH_TOKEN` is unset; never saved |
-| `SEARCH_SERVER_TIMEOUT` | Request timeout in seconds |
-| `SEARCH_OUTPUT_FORMAT` | Default output format (e.g. `table`, `json`) |
-| `SEARCH_OUTPUT_COLOR` | Color output mode (`auto`, `on`, `off`, or another truthy/falsey value) |
-| `SEARCH_OUTPUT_EMOJI` | Emoji output override (`true` or `false`) |
-| `SEARCH_DEBUG` | Enable debug output unless `--debug` explicitly overrides it |
+| `SCOURLI_TOKEN` | API token; takes precedence over `TOKEN`; never saved |
+| `TOKEN` | API token when `SCOURLI_TOKEN` is unset; never saved |
+| `SCOURLI_SERVER_TIMEOUT` | Request timeout in seconds |
+| `SCOURLI_OUTPUT_FORMAT` | Default output format (e.g. `table`, `json`) |
+| `SCOURLI_OUTPUT_COLOR` | Color output mode (`auto`, `on`, `off`, or another truthy/falsey value) |
+| `SCOURLI_OUTPUT_EMOJI` | Emoji output override (`true` or `false`) |
+| `SCOURLI_DEBUG` | Enable debug output unless `--debug` explicitly overrides it |
 | `NO_COLOR` | Disable ANSI colors and emojis when set to any non-empty value |

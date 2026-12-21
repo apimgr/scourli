@@ -15,7 +15,7 @@ func serverCLILanguage() string {
 	if cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath()); err == nil && cfg.Server.I18n.DefaultLanguage != "" {
 		return supportedCLILanguage(cfg.Server.I18n.DefaultLanguage)
 	}
-	for _, name := range []string{"SEARCH_LANG", "LC_ALL", "LANG"} {
+	for _, name := range []string{"LC_ALL", "LANG"} {
 		if value := os.Getenv(name); value != "" {
 			return supportedCLILanguage(value)
 		}

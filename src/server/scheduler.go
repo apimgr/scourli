@@ -1310,7 +1310,7 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 			s.sendBackupCompletedNotification(fullPath)
 		}
 	} else {
-		incrementalFilename := fmt.Sprintf("search-hourly%s", ext)
+		incrementalFilename := fmt.Sprintf("%s-hourly%s", config.ProjectName, ext)
 		var incrementalPath string
 		var incrementalVerify *backup.VerificationResult
 		var err error

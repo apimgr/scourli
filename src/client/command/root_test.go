@@ -67,8 +67,8 @@ func TestPaginationDefaultPrecedence(t *testing.T) {
 		clicfg.Reset()
 		clicfg.SetCLIConfigValue("defaults.page", 4)
 		clicfg.SetCLIConfigValue("defaults.limit", 12)
-		t.Setenv("SEARCH_PAGE", "6")
-		t.Setenv("SEARCH_LIMIT", "30")
+		t.Setenv("SCOURLI_PAGE", "6")
+		t.Setenv("SCOURLI_LIMIT", "30")
 		page, limit = 2, 7
 		if err := applyPaginationDefaults([]string{"--page", "2", "--limit=7"}); err != nil {
 			t.Fatal(err)
@@ -82,8 +82,8 @@ func TestPaginationDefaultPrecedence(t *testing.T) {
 		clicfg.Reset()
 		clicfg.SetCLIConfigValue("defaults.page", 4)
 		clicfg.SetCLIConfigValue("defaults.limit", 12)
-		t.Setenv("SEARCH_PAGE", "6")
-		t.Setenv("SEARCH_LIMIT", "30")
+		t.Setenv("SCOURLI_PAGE", "6")
+		t.Setenv("SCOURLI_LIMIT", "30")
 		page, limit = 0, 0
 		if err := applyPaginationDefaults(nil); err != nil {
 			t.Fatal(err)
@@ -97,8 +97,8 @@ func TestPaginationDefaultPrecedence(t *testing.T) {
 		clicfg.Reset()
 		clicfg.SetCLIConfigValue("defaults.page", 3)
 		clicfg.SetCLIConfigValue("defaults.limit", 17)
-		t.Setenv("SEARCH_PAGE", "")
-		t.Setenv("SEARCH_LIMIT", "")
+		t.Setenv("SCOURLI_PAGE", "")
+		t.Setenv("SCOURLI_LIMIT", "")
 		page, limit = 0, 0
 		if err := applyPaginationDefaults(nil); err != nil {
 			t.Fatal(err)
@@ -110,8 +110,8 @@ func TestPaginationDefaultPrecedence(t *testing.T) {
 
 	t.Run("hardcoded default", func(t *testing.T) {
 		clicfg.Reset()
-		t.Setenv("SEARCH_PAGE", "")
-		t.Setenv("SEARCH_LIMIT", "")
+		t.Setenv("SCOURLI_PAGE", "")
+		t.Setenv("SCOURLI_LIMIT", "")
 		page, limit = 0, 0
 		if err := applyPaginationDefaults(nil); err != nil {
 			t.Fatal(err)
@@ -150,7 +150,7 @@ func TestVersionStringStartsWithCanonicalBuildMetadata(t *testing.T) {
 	server, OfficialSite = "", ""
 	langFlag = "en"
 	clicfg.Reset()
-	t.Setenv("SEARCH_SERVER_PRIMARY", "")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "")
 	t.Setenv("DOMAIN", "")
 	t.Setenv("PORT", "")
 
@@ -367,7 +367,7 @@ func TestResolveServerAddressEmpty(t *testing.T) {
 	clicfg.Reset()
 	server = ""
 	// Clear env and compiled default so the empty-case test remains meaningful
-	t.Setenv("SEARCH_SERVER_PRIMARY", "")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "")
 	t.Setenv("DOMAIN", "")
 	t.Setenv("PORT", "")
 	savedSite := OfficialSite
@@ -606,8 +606,8 @@ func TestGetTokenFromEnv(t *testing.T) {
 	clicfg.Reset()
 	token = ""
 	tokenFile = ""
-	os.Setenv("SEARCH_TOKEN", "env-token")
-	defer os.Unsetenv("SEARCH_TOKEN")
+	os.Setenv("SCOURLI_TOKEN", "env-token")
+	defer os.Unsetenv("SCOURLI_TOKEN")
 
 	// Set HOME to temp directory per AI.md PART 13 (test data goes to temp dirs)
 	tempDir := t.TempDir()
@@ -628,7 +628,7 @@ func TestGetTokenFromConfig(t *testing.T) {
 	clicfg.Reset()
 	token = ""
 	tokenFile = ""
-	os.Unsetenv("SEARCH_TOKEN")
+	os.Unsetenv("SCOURLI_TOKEN")
 	clicfg.SetCLIConfigValue("auth.token", "config-token")
 
 	// Set HOME to temp directory per AI.md PART 13 (test data goes to temp dirs)
@@ -650,7 +650,7 @@ func TestGetTokenIgnoresUndeclaredLegacySources(t *testing.T) {
 	clicfg.Reset()
 	token = ""
 	tokenFile = ""
-	os.Unsetenv("SEARCH_TOKEN")
+	os.Unsetenv("SCOURLI_TOKEN")
 	os.Unsetenv("TOKEN")
 	clicfg.SetCLIConfigValue("auth.token_file", filepath.Join(t.TempDir(), "legacy-token"))
 	clicfg.SetCLIConfigValue("server.token", "operator-token-is-not-a-client-token")
@@ -672,9 +672,9 @@ func TestGetTokenIgnoresUndeclaredLegacySources(t *testing.T) {
 func TestGetTokenPriority(t *testing.T) {
 	clicfg.Reset()
 	token = "flag-token"
-	os.Setenv("SEARCH_TOKEN", "env-token")
+	os.Setenv("SCOURLI_TOKEN", "env-token")
 	clicfg.SetCLIConfigValue("auth.token", "config-token")
-	defer os.Unsetenv("SEARCH_TOKEN")
+	defer os.Unsetenv("SCOURLI_TOKEN")
 
 	// Set HOME to temp directory per AI.md PART 13 (test data goes to temp dirs)
 	tempDir := t.TempDir()
@@ -708,7 +708,7 @@ func TestGetBinaryName(t *testing.T) {
 
 func TestGetOutputFormatFromFlag(t *testing.T) {
 	clicfg.Reset()
-	t.Setenv("SEARCH_OUTPUT_FORMAT", "plain")
+	t.Setenv("SCOURLI_OUTPUT_FORMAT", "plain")
 	clicfg.SetCLIConfigValue("output.format", "plain")
 	output = "json"
 
@@ -723,7 +723,7 @@ func TestGetOutputFormatFromFlag(t *testing.T) {
 
 func TestGetOutputFormatFromConfig(t *testing.T) {
 	clicfg.Reset()
-	t.Setenv("SEARCH_OUTPUT_FORMAT", "")
+	t.Setenv("SCOURLI_OUTPUT_FORMAT", "")
 	output = ""
 	clicfg.SetCLIConfigValue("output.format", "plain")
 
@@ -736,7 +736,7 @@ func TestGetOutputFormatFromConfig(t *testing.T) {
 
 func TestGetOutputFormatFromEnvironment(t *testing.T) {
 	clicfg.Reset()
-	t.Setenv("SEARCH_OUTPUT_FORMAT", "json")
+	t.Setenv("SCOURLI_OUTPUT_FORMAT", "json")
 	clicfg.SetCLIConfigValue("output.format", "plain")
 	output = ""
 
@@ -747,7 +747,7 @@ func TestGetOutputFormatFromEnvironment(t *testing.T) {
 
 func TestGetOutputFormatDefault(t *testing.T) {
 	clicfg.Reset()
-	t.Setenv("SEARCH_OUTPUT_FORMAT", "")
+	t.Setenv("SCOURLI_OUTPUT_FORMAT", "")
 	output = ""
 
 	result := getOutputFormat()
@@ -785,7 +785,7 @@ func TestInitClientNoServer(t *testing.T) {
 	server = ""
 	apiClient = nil
 	// Clear env and compiled default so that no server is found
-	t.Setenv("SEARCH_SERVER_PRIMARY", "")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "")
 	t.Setenv("DOMAIN", "")
 	t.Setenv("PORT", "")
 	savedSite := OfficialSite

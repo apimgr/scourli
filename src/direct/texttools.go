@@ -1418,7 +1418,7 @@ func protectPHPHeredocs(source string) (string, func(string) string) {
 	escaped := false
 	lineComment := false
 	blockComment := false
-	placeholderPrefix := "__SEARCH_PHP_LITERAL_"
+	placeholderPrefix := "__SCOURLI_PHP_LITERAL_"
 	for strings.Contains(source, placeholderPrefix) {
 		placeholderPrefix += "_"
 	}

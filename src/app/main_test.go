@@ -197,14 +197,65 @@ func TestMaintenanceBackupTestTargetsIncludeRollingIncrementals(t *testing.T) {
 }
 
 func TestBackupPasswordFromEnvironment(t *testing.T) {
-	t.Setenv("SEARCH_BACKUP_PASSWORD", "provided-without-logging")
+	t.Setenv("SCOURLI_BACKUP_PASSWORD", "provided-without-logging")
 	if got := backupPasswordFromEnvironment(); got != "provided-without-logging" {
 		t.Fatalf("backupPasswordFromEnvironment() = %q, want environment value", got)
 	}
 }
 
+func TestResolveScheduledBackupPassword(t *testing.T) {
+	password, err := resolveScheduledBackupPassword("environment-password", true, nil, nil)
+	if err != nil || password != "environment-password" {
+		t.Fatalf("environment password = (%q, %v)", password, err)
+	}
+
+	promptCalls := 0
+	password, err = resolveScheduledBackupPassword("", false, func() string {
+		promptCalls++
+		return "new-password"
+	}, func() string {
+		promptCalls++
+		return "new-password"
+	})
+	if err != nil || password != "new-password" || promptCalls != 2 {
+		t.Fatalf("prompted password = (%q, %v), prompt calls %d", password, err, promptCalls)
+	}
+
+	if _, err := resolveScheduledBackupPassword("", true, nil, nil); err == nil {
+		t.Fatal("empty environment password was accepted")
+	}
+	if _, err := resolveScheduledBackupPassword("", false, func() string { return "first" }, func() string { return "second" }); err == nil {
+		t.Fatal("mismatched prompted passwords were accepted")
+	}
+}
+
+func TestPrepareRestoredBackupPasswordEncryptsStagedSecret(t *testing.T) {
+	configDir := t.TempDir()
+	configPath := filepath.Join(configDir, "server.yml")
+	if err := config.DefaultServerConfig().SaveServerConfigToFile(configPath); err != nil {
+		t.Fatalf("create staged config: %v", err)
+	}
+	if err := prepareRestoredBackupPassword(configDir, "new-scheduled-password"); err != nil {
+		t.Fatalf("prepareRestoredBackupPassword(): %v", err)
+	}
+	secrets, err := os.ReadFile(filepath.Join(configDir, "secrets.yml"))
+	if err != nil {
+		t.Fatalf("read staged secrets: %v", err)
+	}
+	if strings.Contains(string(secrets), "new-scheduled-password") || !strings.Contains(string(secrets), "enc:v1:") {
+		t.Fatalf("scheduled-backup password was not encrypted: %s", secrets)
+	}
+	restored, err := config.LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("reload staged config: %v", err)
+	}
+	if restored.Server.Backup.EncryptionPassword != "new-scheduled-password" {
+		t.Fatalf("loaded scheduled-backup password = %q", restored.Server.Backup.EncryptionPassword)
+	}
+}
+
 func TestMaintenanceBackupTestUsesOnePasswordForEncryptedSet(t *testing.T) {
-	paths := []string{"full.tar.gz.enc", "scourli-daily.tar.gz.enc", "search-hourly.tar.gz"}
+	paths := []string{"full.tar.gz.enc", config.ProjectName + "-daily.tar.gz.enc", config.ProjectName + "-hourly.tar.gz"}
 	promptCalls := 0
 	password, err := maintenanceBackupTestPassword(paths, "", func() string {
 		promptCalls++
@@ -711,13 +762,10 @@ func TestApplyCliOverrides(t *testing.T) {
 		config.SetBaseURLOverride("")
 	})
 	t.Run("language flag sets locale", func(t *testing.T) {
-		defer saveEnvKeys("SEARCH_LANG", "LANG")()
+		defer saveEnvKeys("LANG")()
 		resetFlagVars()
 		flagLang = "es"
 		applyCliOverrides()
-		if got := os.Getenv("SEARCH_LANG"); got != "es" {
-			t.Errorf("SEARCH_LANG = %q, want es", got)
-		}
 		if got := os.Getenv("LANG"); got != "es" {
 			t.Errorf("LANG = %q, want es", got)
 		}

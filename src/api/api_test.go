@@ -3999,7 +3999,7 @@ func TestHandleServerTermsUsesLocalizedBrandingSource(t *testing.T) {
 	if err := json.NewDecoder(w.Body).Decode(&payload); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if payload.Data.Format != "text" || payload.Data.Content != "Conditions pour search" {
+	if payload.Data.Format != "text" || payload.Data.Content != "Conditions pour scourli" {
 		t.Errorf("localized terms = (%q, %q)", payload.Data.Format, payload.Data.Content)
 	}
 }

@@ -574,7 +574,10 @@ func TestBackupCurrentBinary(t *testing.T) {
 		t.Fatalf("backupCurrentBinary() error = %v", err)
 	}
 
-	backupPath := filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion))
+	backupPath := m.backupBinaryPath(m.currentVersion)
+	if got, want := filepath.Base(backupPath), config.ProjectName+"-"+m.currentVersion+".backup"; got != want {
+		t.Fatalf("backup binary name = %q, want %q", got, want)
+	}
 	content, err := os.ReadFile(backupPath)
 	if err != nil {
 		t.Fatalf("ReadFile(backup) error = %v", err)

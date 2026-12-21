@@ -245,7 +245,7 @@ func projectTempRoot() (string, error) {
 func withoutTokenEnvironment(environment []string) []string {
 	filtered := make([]string, 0, len(environment))
 	for _, entry := range environment {
-		if strings.HasPrefix(entry, "SEARCH_TOKEN=") {
+		if strings.HasPrefix(entry, "SCOURLI_TOKEN=") {
 			continue
 		}
 		filtered = append(filtered, entry)

@@ -1032,26 +1032,26 @@ func (m *Manager) ApplyStagedUpdate() (bool, error) {
 		return failUpdate(fmt.Errorf("replace binary from staged update: %w", err))
 	}
 	cleanup()
-	if err := os.Setenv("_SEARCH_UPDATE_PREVIOUS_VERSION", m.currentVersion); err != nil {
-		rollbackErr := m.replaceBinary(filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion)))
+	if err := os.Setenv("_SCOURLI_UPDATE_PREVIOUS_VERSION", m.currentVersion); err != nil {
+		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
 		return failUpdate(errors.Join(fmt.Errorf("record previous version for update restart: %w", err), rollbackErr))
 	}
-	if err := os.Setenv("_SEARCH_UPDATE_NEW_VERSION", version); err != nil {
-		_ = os.Unsetenv("_SEARCH_UPDATE_PREVIOUS_VERSION")
-		rollbackErr := m.replaceBinary(filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion)))
+	if err := os.Setenv("_SCOURLI_UPDATE_NEW_VERSION", version); err != nil {
+		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
+		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
 		return failUpdate(errors.Join(fmt.Errorf("record new version for update restart: %w", err), rollbackErr))
 	}
 	if err := os.Setenv(updateAttemptEnvironmentName(), version); err != nil {
-		_ = os.Unsetenv("_SEARCH_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SEARCH_UPDATE_NEW_VERSION")
-		rollbackErr := m.replaceBinary(filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion)))
+		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
+		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
 		return failUpdate(errors.Join(fmt.Errorf("record update attempt version: %w", err), rollbackErr))
 	}
 	if err := RestartSelf(); err != nil {
-		_ = os.Unsetenv("_SEARCH_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SEARCH_UPDATE_NEW_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
 		_ = os.Unsetenv(updateAttemptEnvironmentName())
-		backupPath := filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion))
+		backupPath := m.backupBinaryPath(m.currentVersion)
 		rollbackErr := m.replaceBinary(backupPath)
 		return failUpdate(errors.Join(fmt.Errorf("restart after staged update: %w", err), rollbackErr))
 	}
@@ -1146,7 +1146,7 @@ func (m *Manager) backupCurrentBinary() error {
 		return err
 	}
 
-	backupPath := filepath.Join(m.backupDir, fmt.Sprintf("search-%s.backup", m.currentVersion))
+	backupPath := m.backupBinaryPath(m.currentVersion)
 
 	src, err := os.Open(m.binaryPath)
 	if err != nil {
@@ -1173,6 +1173,10 @@ func (m *Manager) backupCurrentBinary() error {
 	}
 
 	return nil
+}
+
+func (m *Manager) backupBinaryPath(version string) string {
+	return filepath.Join(m.backupDir, fmt.Sprintf("%s-%s.backup", config.ProjectName, version))
 }
 
 // replaceBinary swaps the new binary in for the currently installed one using

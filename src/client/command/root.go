@@ -478,10 +478,10 @@ func initClient() error {
 		return localizedFailure{message: surface.Text("client.api.token_file_failed"), cause: err}
 	}
 
-	// Timeout resolution (highest to lowest): --timeout flag → SEARCH_SERVER_TIMEOUT env → server.timeout config → default.
+	// Timeout resolution (highest to lowest): --timeout flag → SCOURLI_SERVER_TIMEOUT env → server.timeout config → default.
 	// Per AI.md PART 32: env var mapping {PROJECT_NAME}_SERVER_TIMEOUT.
 	timeoutVal := clicfg.GetInt("server.timeout")
-	if envTimeout := os.Getenv("SEARCH_SERVER_TIMEOUT"); envTimeout != "" {
+	if envTimeout := os.Getenv("SCOURLI_SERVER_TIMEOUT"); envTimeout != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(envTimeout)); err == nil && n > 0 {
 			timeoutVal = n
 		}
@@ -731,8 +731,8 @@ func serverAddressCandidates() []serverAddressCandidate {
 		_, primaryErr := api.NormalizeServerURL(primary)
 		return []serverAddressCandidate{{address: server, source: "--server", explicit: true, save: primary == "" || primaryErr != nil}}
 	}
-	if envServer := strings.TrimSpace(os.Getenv("SEARCH_SERVER_PRIMARY")); envServer != "" {
-		return []serverAddressCandidate{{address: envServer, source: "SEARCH_SERVER_PRIMARY", explicit: true}}
+	if envServer := strings.TrimSpace(os.Getenv("SCOURLI_SERVER_PRIMARY")); envServer != "" {
+		return []serverAddressCandidate{{address: envServer, source: "SCOURLI_SERVER_PRIMARY", explicit: true}}
 	}
 	if domain := strings.TrimSpace(os.Getenv("DOMAIN")); domain != "" {
 		address, err := domainServerAddress(domain, os.Getenv("PORT"))
@@ -996,8 +996,8 @@ func getToken() (string, error) {
 		return strings.TrimSpace(string(data)), nil
 	}
 
-	// 3. Environment variable: SEARCH_TOKEN
-	if envToken := os.Getenv("SEARCH_TOKEN"); envToken != "" {
+	// 3. Environment variable: SCOURLI_TOKEN
+	if envToken := os.Getenv("SCOURLI_TOKEN"); envToken != "" {
 		return envToken, nil
 	}
 	if envToken := os.Getenv("TOKEN"); envToken != "" {
@@ -1309,10 +1309,10 @@ func initConfig() error {
 	clicfg.SetDefault("tui.unicode", true)
 
 	// Logging defaults - Per AI.md PART 32 lines 42749-42755.
-	clicfg.SetDefault("logging.level", "warn")
-	clicfg.SetDefault("logging.file", "")
-	clicfg.SetDefault("logging.rotate", "weekly,50MB")
-	clicfg.SetDefault("logging.keep", "none")
+	clicfg.SetDefault("log.level", "warn")
+	clicfg.SetDefault("log.file", "")
+	clicfg.SetDefault("log.rotate", "weekly,50MB")
+	clicfg.SetDefault("log.keep", "none")
 
 	// Cache defaults - Per AI.md PART 32 lines 42756-42760.
 	clicfg.SetDefault("cache.enabled", true)
@@ -1366,7 +1366,7 @@ func initConfig() error {
 	// the AI.md PART 8 priority chain: --color, config, NO_COLOR, then TTY.
 	applyColorMode()
 
-	// Per AI.md PART 32: apply --debug/SEARCH_DEBUG priority chain.
+	// Per AI.md PART 32: apply --debug/SCOURLI_DEBUG priority chain.
 	// Debug mode enables verbose request/response tracing and TUI resize logging.
 	applyDebugMode()
 	return nil
@@ -1377,13 +1377,13 @@ func getBinaryName() string {
 }
 
 // getOutputFormat resolves the output format (highest to lowest priority):
-// --output flag → SEARCH_OUTPUT_FORMAT env → output.format config.
+// --output flag → SCOURLI_OUTPUT_FORMAT env → output.format config.
 // Per AI.md PART 32: env var mapping {PROJECT_NAME}_OUTPUT_FORMAT.
 func getOutputFormat() string {
 	if output != "" {
 		return output
 	}
-	if envFormat := os.Getenv("SEARCH_OUTPUT_FORMAT"); envFormat != "" {
+	if envFormat := os.Getenv("SCOURLI_OUTPUT_FORMAT"); envFormat != "" {
 		return strings.TrimSpace(envFormat)
 	}
 	if configured := strings.TrimSpace(clicfg.GetString("output.format")); configured != "" {
@@ -1404,15 +1404,15 @@ func supportedOutputFormat(format string) bool {
 // applyColorMode applies the output policy to the shared display package.
 func applyColorMode() {
 	configColor := clicfg.GetString("output.color")
-	environmentColor := os.Getenv("SEARCH_OUTPUT_COLOR")
+	environmentColor := os.Getenv("SCOURLI_OUTPUT_COLOR")
 	display.InitOutput(config.NormalizeOutputColorOrAuto("--color", colorMode))
 	if environmentColor != "" {
-		environmentColor = config.NormalizeOutputColorOrAuto("SEARCH_OUTPUT_COLOR", environmentColor)
+		environmentColor = config.NormalizeOutputColorOrAuto("SCOURLI_OUTPUT_COLOR", environmentColor)
 	}
 	if configColor != "" {
 		configColor = config.NormalizeOutputColorOrAuto("output.color", configColor)
 	}
-	display.ApplyOutputConfig(environmentColor, configColor, config.OutputEmojiOverrideFromEnv(os.Getenv("SEARCH_OUTPUT_EMOJI"), outputEmojiOverride()))
+	display.ApplyOutputConfig(environmentColor, configColor, config.OutputEmojiOverrideFromEnv(os.Getenv("SCOURLI_OUTPUT_EMOJI"), outputEmojiOverride()))
 }
 
 func outputEmojiOverride() *bool {
@@ -1427,15 +1427,15 @@ func outputEmojiOverride() *bool {
 	return &emoji
 }
 
-// applyDebugMode applies the --debug/SEARCH_DEBUG priority chain per AI.md PART 32.
-// Priority: --debug flag → SEARCH_DEBUG env var → config debug key → default false.
-// Sets SEARCH_DEBUG env so downstream packages (api client, TUI) pick it up.
+// applyDebugMode applies the --debug/SCOURLI_DEBUG priority chain per AI.md PART 32.
+// Priority: --debug flag → SCOURLI_DEBUG env var → config debug key → default false.
+// Sets SCOURLI_DEBUG env so downstream packages (api client, TUI) pick it up.
 func applyDebugMode() bool {
 	resolved := debugMode
 
-	// 2. SEARCH_DEBUG env var (only when --debug flag not explicitly set).
+	// 2. SCOURLI_DEBUG env var (only when --debug flag not explicitly set).
 	if !resolved {
-		if envDebug := os.Getenv("SEARCH_DEBUG"); envDebug != "" {
+		if envDebug := os.Getenv("SCOURLI_DEBUG"); envDebug != "" {
 			parsed, err := config.ParseBool(envDebug, false)
 			if err == nil {
 				resolved = parsed
@@ -1449,12 +1449,12 @@ func applyDebugMode() bool {
 	}
 
 	if resolved {
-		if err := os.Setenv("SEARCH_DEBUG", "1"); err != nil {
-			slog.Warn("failed to enable SEARCH_DEBUG", "error", err)
+		if err := os.Setenv("SCOURLI_DEBUG", "1"); err != nil {
+			slog.Warn("failed to enable SCOURLI_DEBUG", "error", err)
 		}
 	} else {
-		if err := os.Setenv("SEARCH_DEBUG", "0"); err != nil {
-			slog.Warn("failed to disable SEARCH_DEBUG", "error", err)
+		if err := os.Setenv("SCOURLI_DEBUG", "0"); err != nil {
+			slog.Warn("failed to disable SCOURLI_DEBUG", "error", err)
 		}
 	}
 

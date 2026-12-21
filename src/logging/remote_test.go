@@ -255,7 +255,7 @@ func TestRemoteSyslogTLSRejectsEscapingPathsAndLooseClientKeys(t *testing.T) {
 		Enabled:    true,
 		Address:    "localhost:6514",
 		Transport:  "tls",
-		AppName:    "search",
+		AppName:    "scourli",
 		Facility:   "user",
 		VerifyPeer: true,
 		CAFile:     "../server.yml",
@@ -293,7 +293,7 @@ func TestRemoteSyslogTCPUsesOctetCounting(t *testing.T) {
 		Enabled:   true,
 		Address:   listener.Addr().String(),
 		Transport: "tcp",
-		AppName:   "search",
+		AppName:   "scourli",
 		Facility:  "user",
 	}})
 	if err != nil {
@@ -321,7 +321,7 @@ func TestRemoteSyslogUDPUsesOneRFC5424DatagramAndDefaultPort(t *testing.T) {
 		Enabled:   true,
 		Address:   listener.LocalAddr().String(),
 		Transport: "udp",
-		AppName:   "search",
+		AppName:   "scourli",
 		Facility:  "user",
 	}})
 	if err != nil {
@@ -343,7 +343,7 @@ func TestRemoteSyslogUDPUsesOneRFC5424DatagramAndDefaultPort(t *testing.T) {
 		Enabled:   true,
 		Address:   "127.0.0.1",
 		Transport: "udp",
-		AppName:   "search",
+		AppName:   "scourli",
 		Facility:  "user",
 	}})
 	if err != nil {
@@ -364,7 +364,7 @@ func TestRemoteSyslogUnixSockets(t *testing.T) {
 		}
 		defer listener.Close()
 		dispatcher, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
-			Enabled: true, Address: address, Transport: "udp", AppName: "search", Facility: "user",
+			Enabled: true, Address: address, Transport: "udp", AppName: "scourli", Facility: "user",
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -401,7 +401,7 @@ func TestRemoteSyslogUnixSockets(t *testing.T) {
 			received <- string(line)
 		}()
 		dispatcher, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
-			Enabled: true, Address: address, Transport: "tcp", AppName: "search", Facility: "user",
+			Enabled: true, Address: address, Transport: "tcp", AppName: "scourli", Facility: "user",
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -421,7 +421,7 @@ func TestRemoteSyslogUnixSockets(t *testing.T) {
 	t.Run("TLS rejects socket", func(t *testing.T) {
 		_, err := NewRemoteDispatcher(RemoteOptions{Syslog: SyslogRemoteOptions{
 			Enabled: true, Address: filepath.Join(t.TempDir(), "syslog.sock"),
-			Transport: "tls", AppName: "search", Facility: "user",
+			Transport: "tls", AppName: "scourli", Facility: "user",
 		}})
 		if err == nil || !strings.Contains(err.Error(), "does not support Unix socket paths") {
 			t.Fatalf("TLS Unix socket error = %v", err)

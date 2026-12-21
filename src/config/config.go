@@ -3743,6 +3743,17 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 	if err := yaml.Unmarshal(encoded, cfg); err != nil {
 		return nil, fmt.Errorf("decode merged configuration: %w", err)
 	}
+	backupPasswordNeedsEncryption := cfg.Server.Backup.EncryptionPassword != "" && !strings.HasPrefix(cfg.Server.Backup.EncryptionPassword, "enc:v1:")
+	if strings.HasPrefix(cfg.Server.Backup.EncryptionPassword, "enc:v1:") {
+		if cfg.Server.Security.EncryptionKey == "" {
+			return nil, errors.New("encrypted backup password requires server.security.encryption_key")
+		}
+		plaintext, err := security.DecryptAESGCM(cfg.Server.Security.EncryptionKey, strings.TrimPrefix(cfg.Server.Backup.EncryptionPassword, "enc:v1:"))
+		if err != nil {
+			return nil, fmt.Errorf("decrypt backup password: %w", err)
+		}
+		cfg.Server.Backup.EncryptionPassword = string(plaintext)
+	}
 	SetConfigDirectoryValues(
 		configuredDirectoryValue(winners, "data.dir", cfg.Data.Dir),
 		configuredDirectoryValue(winners, "cache.dir", cfg.Server.Cache.Dir),
@@ -3812,7 +3823,7 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 	if err := cfg.encryptDNSCredentials(); err != nil {
 		return nil, err
 	}
-	cfg.needsSave = cfg.needsSave || legacyMaintenanceMode || len(warnings) > 0 || len(legacySecretPaths) > 0
+	cfg.needsSave = cfg.needsSave || backupPasswordNeedsEncryption || legacyMaintenanceMode || len(warnings) > 0 || len(legacySecretPaths) > 0
 	for i := range warnings {
 		warning := &warnings[i]
 		warning.Field = canonicalConfigPath(warning.Field)
@@ -3863,6 +3874,17 @@ func configNodeFromServer(cfg *ServerConfig) (*yaml.Node, error) {
 	var node yaml.Node
 	if err := node.Encode(cfg); err != nil {
 		return nil, err
+	}
+	if password := cfg.Server.Backup.EncryptionPassword; password != "" && !strings.HasPrefix(password, "enc:v1:") {
+		key := cfg.Server.Security.EncryptionKey
+		if key == "" {
+			return nil, errors.New("backup encryption password requires server.security.encryption_key")
+		}
+		encrypted, err := security.EncryptAESGCM(key, []byte(password))
+		if err != nil {
+			return nil, fmt.Errorf("encrypt backup password: %w", err)
+		}
+		replaceConfigPath(&node, "server.backup.encryption_password", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "enc:v1:" + encrypted})
 	}
 	defaults := DefaultServerConfig()
 	if cfg.Server.Title != defaults.Server.Title && cfg.Branding.Title == defaults.Branding.Title {

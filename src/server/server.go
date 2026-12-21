@@ -478,10 +478,10 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	cfg.OnReload(func(c *config.ServerConfig) {
 		resetOperatorContentPreviewLog()
 		environmentColor := ""
-		if os.Getenv("SEARCH_OUTPUT_COLOR") != "" {
-			environmentColor = config.NormalizeOutputColorOrAuto("SEARCH_OUTPUT_COLOR", os.Getenv("SEARCH_OUTPUT_COLOR"))
+		if os.Getenv("SCOURLI_OUTPUT_COLOR") != "" {
+			environmentColor = config.NormalizeOutputColorOrAuto("SCOURLI_OUTPUT_COLOR", os.Getenv("SCOURLI_OUTPUT_COLOR"))
 		}
-		display.ApplyOutputConfig(environmentColor, c.Output.Color, config.OutputEmojiOverrideFromEnv(os.Getenv("SEARCH_OUTPUT_EMOJI"), c.Output.EmojiOverride()))
+		display.ApplyOutputConfig(environmentColor, c.Output.Color, config.OutputEmojiOverrideFromEnv(os.Getenv("SCOURLI_OUTPUT_EMOJI"), c.Output.EmojiOverride()))
 		httputil.SetTrustedProxySettings(c.Server.TrustedProxies.Additional, c.Server.TrustedProxies.ClientIPHeader, c.Server.Address)
 		httputil.ConfigureStartupURLResolver(c)
 

@@ -760,8 +760,8 @@ file on first run. CLI flags override environment values where both exist.
 | `TZ` | Time zone used for server formatting | `America/New_York` |
 | `NO_COLOR` | Disable ANSI color and emoji output when set to a non-empty value | unset |
 | `TERM` | `dumb` disables ANSI color and terminal-control sequences and forces CLI mode | terminal-defined |
-| `SEARCH_OUTPUT_COLOR` | Server and CLI output preference (`auto`, `on`, `off`, or another truthy/falsey value) | automatic |
-| `SEARCH_OUTPUT_EMOJI` | Server and CLI emoji preference | unset (automatic) |
+| `SCOURLI_OUTPUT_COLOR` | Server and CLI output preference (`auto`, `on`, `off`, or another truthy/falsey value) | automatic |
+| `SCOURLI_OUTPUT_EMOJI` | Server and CLI emoji preference | unset (automatic) |
 
 Any non-empty `NO_COLOR` disables both color and emojis and cannot be
 overridden. `TERM=dumb` disables configured color and emojis; only
@@ -981,22 +981,25 @@ debug mode by default; an explicit `DEBUG=false` disables debug endpoints.
 
 | Variable | Read by | Description |
 |----------|---------|-------------|
-| `SEARCH_BACKUP_PASSWORD` | `--maintenance restore`, `--maintenance backup test` | Password for a non-interactive archive operation; otherwise the CLI prompts |
-| `SEARCH_BACKUP_PASSWORD_NEW` | `--maintenance restore` | New scheduled-backup password required when restoring an encrypted archive |
+| `SCOURLI_BACKUP_PASSWORD` | `--maintenance restore`, `--maintenance backup test` | Password for a non-interactive archive operation; otherwise the CLI prompts |
+| `SCOURLI_BACKUP_PASSWORD_NEW` | `--maintenance restore` | New scheduled-backup password for an encrypted restore; otherwise the CLI prompts twice |
 
 ### Backup password
 
 `backup.encryption.password` is stored in `secrets.yml` and supplies
 the key for CLI and scheduled backup creation. Backup creation never prompts.
-Restoring or testing an encrypted archive reads `SEARCH_BACKUP_PASSWORD` when
+Restoring or testing an encrypted archive reads `SCOURLI_BACKUP_PASSWORD` when
 set, otherwise it prompts in the terminal. The configured backup password is
-not used for restore or test.
+not used for restore or test. Restoring an encrypted archive also requires a
+new scheduled-backup password, read from `SCOURLI_BACKUP_PASSWORD_NEW` or
+entered twice. The restore refuses an empty value and saves the new password
+with the restored configuration before activating it.
 
 ```yaml
 # secrets.yml
 backup:
   encryption:
-    password: "{strong_password}"
+    password: "enc:v1:{encrypted_value}"
 ```
 
 Backup retention values are validated without preventing startup. Invalid or
@@ -1014,13 +1017,13 @@ Client-side (`scourli-cli` talking to a remote server):
 
 | Variable | Description |
 |----------|-------------|
-| `SEARCH_SERVER_PRIMARY` | Remote server base URL |
-| `SEARCH_TOKEN` | Client API token (never saved); takes precedence over `TOKEN` |
-| `TOKEN` | Client API token when `SEARCH_TOKEN` is unset (never saved) |
-| `SEARCH_SERVER_TIMEOUT` | Request timeout in seconds |
-| `SEARCH_OUTPUT_FORMAT` | Default output format (e.g. `table`, `json`) |
-| `SEARCH_OUTPUT_COLOR` | Color output mode (`auto`, `on`, `off`, or another truthy/falsey value) |
-| `SEARCH_OUTPUT_EMOJI` | Emoji output override (`true` or `false`) |
+| `SCOURLI_SERVER_PRIMARY` | Remote server base URL |
+| `SCOURLI_TOKEN` | Client API token (never saved); takes precedence over `TOKEN` |
+| `TOKEN` | Client API token when `SCOURLI_TOKEN` is unset (never saved) |
+| `SCOURLI_SERVER_TIMEOUT` | Request timeout in seconds |
+| `SCOURLI_OUTPUT_FORMAT` | Default output format (e.g. `table`, `json`) |
+| `SCOURLI_OUTPUT_COLOR` | Color output mode (`auto`, `on`, `off`, or another truthy/falsey value) |
+| `SCOURLI_OUTPUT_EMOJI` | Emoji output override (`true` or `false`) |
 
 ## Upgrading
 

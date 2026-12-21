@@ -202,7 +202,47 @@ func maintenanceBackupTestTargets(mgr *backup.Manager, backupDir, filename strin
 }
 
 func backupPasswordFromEnvironment() string {
-	return os.Getenv("SEARCH_BACKUP_PASSWORD")
+	return os.Getenv(strings.ToUpper(config.ProjectName) + "_BACKUP_PASSWORD")
+}
+
+func newScheduledBackupPasswordFromEnvironment() (string, bool) {
+	return os.LookupEnv(strings.ToUpper(config.ProjectName) + "_BACKUP_PASSWORD_NEW")
+}
+
+func resolveScheduledBackupPassword(environmentPassword string, environmentSet bool, prompt, confirm func() string) (string, error) {
+	if environmentSet {
+		if environmentPassword == "" {
+			return "", errors.New(serverCLIText("server_cli.maintenance.restore_password_required"))
+		}
+		return environmentPassword, nil
+	}
+	if prompt == nil || confirm == nil {
+		return "", errors.New(serverCLIText("server_cli.maintenance.restore_password_required"))
+	}
+	password := prompt()
+	if password == "" {
+		return "", errors.New(serverCLIText("server_cli.maintenance.restore_password_required"))
+	}
+	if password != confirm() {
+		return "", errors.New(serverCLIText("server_cli.maintenance.restore_new_password_mismatch"))
+	}
+	return password, nil
+}
+
+func prepareRestoredBackupPassword(configDir, password string) error {
+	if password == "" {
+		return errors.New(serverCLIText("server_cli.maintenance.restore_password_required"))
+	}
+	configPath := filepath.Join(configDir, "server.yml")
+	cfg, err := config.LoadServerConfigFromFile(configPath)
+	if err != nil {
+		return fmt.Errorf("load restored configuration: %w", err)
+	}
+	cfg.Server.Backup.EncryptionPassword = password
+	if err := cfg.SaveServerConfigToFile(configPath); err != nil {
+		return fmt.Errorf("save restored scheduled-backup password: %w", err)
+	}
+	return nil
 }
 
 func latestBackup(mgr *backup.Manager) (string, error) {

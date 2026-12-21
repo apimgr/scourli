@@ -37,10 +37,10 @@ func TestLogConfigStruct(t *testing.T) {
 
 func TestGetLogConfig(t *testing.T) {
 	clicfg.Reset()
-	clicfg.SetCLIConfigValue("logging.level", "error")
-	clicfg.SetCLIConfigValue("logging.file", "/tmp/test.log")
-	clicfg.SetCLIConfigValue("logging.rotate", "daily,20MB")
-	clicfg.SetCLIConfigValue("logging.keep", "2")
+	clicfg.SetCLIConfigValue("log.level", "error")
+	clicfg.SetCLIConfigValue("log.file", "/tmp/test.log")
+	clicfg.SetCLIConfigValue("log.rotate", "daily,20MB")
+	clicfg.SetCLIConfigValue("log.keep", "2")
 
 	cfg := GetLogConfig()
 
@@ -95,10 +95,10 @@ func TestInitLogging(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "debug")
-	clicfg.SetCLIConfigValue("logging.rotate", "weekly,50MB")
-	clicfg.SetCLIConfigValue("logging.keep", "none")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "debug")
+	clicfg.SetCLIConfigValue("log.rotate", "weekly,50MB")
+	clicfg.SetCLIConfigValue("log.keep", "none")
 
 	err := InitLogging()
 	if err != nil {
@@ -118,8 +118,8 @@ func TestInitLoggingWritesReadableText(t *testing.T) {
 	clicfg.Reset()
 
 	logFile := filepath.Join(t.TempDir(), "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "info")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "info")
 
 	if err := InitLogging(); err != nil {
 		t.Fatalf("InitLogging() error = %v", err)
@@ -143,7 +143,7 @@ func TestInitLoggingDefaultLevel(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
+	clicfg.SetCLIConfigValue("log.file", logFile)
 	// No level set - should default to warn
 
 	err := InitLogging()
@@ -164,8 +164,8 @@ func TestInitLoggingLevels(t *testing.T) {
 
 			tempDir := t.TempDir()
 			logFile := filepath.Join(tempDir, "test.log")
-			clicfg.SetCLIConfigValue("logging.file", logFile)
-			clicfg.SetCLIConfigValue("logging.level", level)
+			clicfg.SetCLIConfigValue("log.file", logFile)
+			clicfg.SetCLIConfigValue("log.level", level)
 
 			err := InitLogging()
 			if err != nil {
@@ -183,8 +183,8 @@ func TestInitLoggingUnknownLevel(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "unknown")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "unknown")
 
 	err := InitLogging()
 	if err != nil {
@@ -206,7 +206,7 @@ func TestInitLoggingWithTilde(t *testing.T) {
 		t.Fatalf("create log directory: %v", err)
 	}
 	logPath := "~/" + tempSubDir + "/test.log"
-	clicfg.SetCLIConfigValue("logging.file", logPath)
+	clicfg.SetCLIConfigValue("log.file", logPath)
 
 	err := InitLogging()
 	if err != nil {
@@ -223,7 +223,7 @@ func TestInitLoggingDefaultRotation(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
+	clicfg.SetCLIConfigValue("log.file", logFile)
 	// No rotation policy set - should use the specified defaults.
 
 	err := InitLogging()
@@ -323,7 +323,7 @@ func TestLoggerReturnsInstance(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
+	clicfg.SetCLIConfigValue("log.file", logFile)
 
 	_ = InitLogging()
 	l := Logger()
@@ -357,8 +357,8 @@ func TestLogDebug(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "debug")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "debug")
 
 	_ = InitLogging()
 
@@ -374,8 +374,8 @@ func TestLogInfo(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "info")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "info")
 
 	_ = InitLogging()
 
@@ -391,8 +391,8 @@ func TestLogWarn(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "warn")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "warn")
 
 	_ = InitLogging()
 
@@ -408,8 +408,8 @@ func TestLogError(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "error")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "error")
 
 	_ = InitLogging()
 
@@ -440,8 +440,8 @@ func TestLogFunctionsWithMultipleArgs(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "debug")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "debug")
 
 	_ = InitLogging()
 
@@ -596,8 +596,8 @@ func TestConcurrentLogging(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "debug")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "debug")
 
 	_ = InitLogging()
 
@@ -632,8 +632,8 @@ func TestInitLoggingOnce(t *testing.T) {
 
 	tempDir := t.TempDir()
 	logFile := filepath.Join(tempDir, "test.log")
-	clicfg.SetCLIConfigValue("logging.file", logFile)
-	clicfg.SetCLIConfigValue("logging.level", "debug")
+	clicfg.SetCLIConfigValue("log.file", logFile)
+	clicfg.SetCLIConfigValue("log.level", "debug")
 
 	// Call multiple times
 	err1 := InitLogging()

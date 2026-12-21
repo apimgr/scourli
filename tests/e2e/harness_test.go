@@ -909,7 +909,7 @@ func ensureE2EServer(t *testing.T) {
 		}
 		portFile := filepath.Join(artifactDir, "server.port")
 		e2eServerCmd = exec.Command(os.Args[0], "-test.run=^TestE2EServerProcess$")
-		e2eServerCmd.Env = append(os.Environ(), "SEARCH_E2E_SERVER_CHILD=1", "SEARCH_E2E_SERVER_PORT_FILE="+portFile)
+		e2eServerCmd.Env = append(os.Environ(), "SCOURLI_E2E_SERVER_CHILD=1", "SCOURLI_E2E_SERVER_PORT_FILE="+portFile)
 		e2eServerCmd.Stdout = logFile
 		e2eServerCmd.Stderr = logFile
 		if err := e2eServerCmd.Start(); err != nil {
@@ -1248,7 +1248,7 @@ func newTrackedSite(t *testing.T) *httptest.Server {
 // shutdownTestSite stops the exact child process captured by TestMain and
 // cleans the child-owned fixtures before exiting.
 func shutdownTestSite() {
-	if os.Getenv("SEARCH_E2E_SERVER_CHILD") == "1" {
+	if os.Getenv("SCOURLI_E2E_SERVER_CHILD") == "1" {
 		if e2eAppServer != nil {
 			_ = e2eAppServer.Shutdown(context.Background())
 			e2eAppServer = nil

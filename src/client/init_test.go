@@ -242,7 +242,7 @@ func TestInitCLIWithConfigStore(t *testing.T) {
 	defer os.Unsetenv("HOME")
 
 	// Set some config values
-	clicfg.SetCLIConfigValue("logging.level", "debug")
+	clicfg.SetCLIConfigValue("log.level", "debug")
 	clicfg.SetCLIConfigValue("cache.enabled", true)
 	clicfg.SetCLIConfigValue("cache.ttl", 600)
 

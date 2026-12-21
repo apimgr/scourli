@@ -38,18 +38,18 @@ func TestDomainServerAddress(t *testing.T) {
 
 func TestServerAddressCandidatePriority(t *testing.T) {
 	resetServerResolutionState(t)
-	t.Setenv("SEARCH_SERVER_PRIMARY", "https://environment.example")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "https://environment.example")
 	t.Setenv("DOMAIN", "domain.example")
 	t.Setenv("PORT", "8080")
 	clicfg.SetCLIConfigValue("server.primary", "https://config.example")
 	OfficialSite = "https://official.example"
 
 	candidates := serverAddressCandidates()
-	if len(candidates) != 1 || candidates[0].source != "SEARCH_SERVER_PRIMARY" || candidates[0].address != "https://environment.example" {
+	if len(candidates) != 1 || candidates[0].source != "SCOURLI_SERVER_PRIMARY" || candidates[0].address != "https://environment.example" {
 		t.Fatalf("serverAddressCandidates() = %#v, want only highest-priority environment candidate", candidates)
 	}
 
-	t.Setenv("SEARCH_SERVER_PRIMARY", "")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "")
 	candidates = serverAddressCandidates()
 	if len(candidates) != 1 || candidates[0].source != "DOMAIN" || candidates[0].address != "https://domain.example:8080" {
 		t.Fatalf("serverAddressCandidates() = %#v, want DOMAIN candidate", candidates)
@@ -175,7 +175,7 @@ func TestGetTokenEnvironmentPriorityDoesNotPersist(t *testing.T) {
 	token, tokenFile = "", ""
 	t.Cleanup(func() { token, tokenFile = oldToken, oldTokenFile })
 	clicfg.SetCLIConfigValue("auth.token", "")
-	t.Setenv("SEARCH_TOKEN", "")
+	t.Setenv("SCOURLI_TOKEN", "")
 	t.Setenv("TOKEN", "container-token")
 
 	got, err := getToken()
@@ -189,10 +189,10 @@ func TestGetTokenEnvironmentPriorityDoesNotPersist(t *testing.T) {
 		t.Fatalf("getToken() persisted TOKEN as auth.token = %q", saved)
 	}
 
-	t.Setenv("SEARCH_TOKEN", "search-token")
+	t.Setenv("SCOURLI_TOKEN", "search-token")
 	got, err = getToken()
 	if err != nil || got != "search-token" {
-		t.Fatalf("getToken() with SEARCH_TOKEN = %q, %v; want SEARCH_TOKEN", got, err)
+		t.Fatalf("getToken() with SCOURLI_TOKEN = %q, %v; want SCOURLI_TOKEN", got, err)
 	}
 }
 
@@ -201,7 +201,7 @@ func resetServerResolutionState(t *testing.T) {
 	oldServer, oldSite := server, OfficialSite
 	server, OfficialSite = "", ""
 	clicfg.Reset()
-	t.Setenv("SEARCH_SERVER_PRIMARY", "")
+	t.Setenv("SCOURLI_SERVER_PRIMARY", "")
 	t.Setenv("DOMAIN", "")
 	t.Setenv("PORT", "")
 	t.Cleanup(func() {

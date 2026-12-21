@@ -15,8 +15,8 @@ import (
 )
 
 func TestParentDeathSignalStopsManagedChild(t *testing.T) {
-	if os.Getenv("SEARCH_I2P_PDEATH_HELPER") == "1" {
-		pidPath := os.Getenv("SEARCH_I2P_PDEATH_PID_FILE")
+	if os.Getenv("SCOURLI_I2P_PDEATH_HELPER") == "1" {
+		pidPath := os.Getenv("SCOURLI_I2P_PDEATH_PID_FILE")
 		child := exec.Command("sleep", "60")
 		setParentDeathSignal(child)
 		if err := child.Start(); err != nil {
@@ -31,7 +31,7 @@ func TestParentDeathSignalStopsManagedChild(t *testing.T) {
 
 	pidPath := filepath.Join(t.TempDir(), "child.pid")
 	helper := exec.Command(os.Args[0], "-test.run=^TestParentDeathSignalStopsManagedChild$")
-	helper.Env = append(os.Environ(), "SEARCH_I2P_PDEATH_HELPER=1", "SEARCH_I2P_PDEATH_PID_FILE="+pidPath)
+	helper.Env = append(os.Environ(), "SCOURLI_I2P_PDEATH_HELPER=1", "SCOURLI_I2P_PDEATH_PID_FILE="+pidPath)
 	if output, err := helper.CombinedOutput(); err != nil {
 		t.Fatalf("helper process failed: %v: %s", err, strings.TrimSpace(string(output)))
 	}

@@ -2132,10 +2132,25 @@ func TestManagerRestore(t *testing.T) {
 
 	// Modify the files
 	os.WriteFile(filepath.Join(configDir, "server.yml"), []byte("modified content"), 0644)
+	prepared := false
+	m.SetRestorePreparation(func(stagedConfigDir string) error {
+		prepared = true
+		stagedPath := filepath.Join(stagedConfigDir, "server.yml")
+		if _, err := os.Stat(stagedPath); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(stagedConfigDir, "restore-prepared"), []byte("ready"), 0o600)
+	})
 
 	// Restore from backup
 	if err := m.Restore(backupPath); err != nil {
 		t.Fatalf("Restore() error = %v", err)
+	}
+	if !prepared {
+		t.Fatal("restore preparation callback was not called")
+	}
+	if _, err := os.Stat(filepath.Join(configDir, "restore-prepared")); err != nil {
+		t.Fatalf("restore preparation did not update the activated config: %v", err)
 	}
 
 	// Verify config was restored

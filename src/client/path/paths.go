@@ -12,7 +12,7 @@ import (
 
 const (
 	projectOrg  = "apimgr"
-projectName = "scourli"
+	projectName = "scourli"
 )
 
 // osGetter returns the current OS. Abstracted for testing.
@@ -26,7 +26,11 @@ var chmodFunc = os.Chmod
 // Windows: %APPDATA%\apimgr\scourli\
 func ConfigDir() (string, error) {
 	if osGetter() == "windows" {
-		return filepath.Join(os.Getenv("APPDATA"), projectOrg, projectName), nil
+		base, err := windowsUserDir("APPDATA")
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, projectOrg, projectName), nil
 	}
 	home, err := getHomeDir()
 	if err != nil {
@@ -55,7 +59,11 @@ func getHomeDir() (string, error) {
 // Windows: %LOCALAPPDATA%\apimgr\scourli\data\
 func DataDir() (string, error) {
 	if osGetter() == "windows" {
-		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "data"), nil
+		base, err := windowsUserDir("LOCALAPPDATA")
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, projectOrg, projectName, "data"), nil
 	}
 	home, err := getHomeDir()
 	if err != nil {
@@ -69,7 +77,11 @@ func DataDir() (string, error) {
 // Windows: %LOCALAPPDATA%\apimgr\scourli\cache\
 func CacheDir() (string, error) {
 	if osGetter() == "windows" {
-		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "cache"), nil
+		base, err := windowsUserDir("LOCALAPPDATA")
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, projectOrg, projectName, "cache"), nil
 	}
 	home, err := getHomeDir()
 	if err != nil {
@@ -83,13 +95,25 @@ func CacheDir() (string, error) {
 // Windows: %LOCALAPPDATA%\apimgr\scourli\log\
 func LogDir() (string, error) {
 	if osGetter() == "windows" {
-		return filepath.Join(os.Getenv("LOCALAPPDATA"), projectOrg, projectName, "log"), nil
+		base, err := windowsUserDir("LOCALAPPDATA")
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, projectOrg, projectName, "log"), nil
 	}
 	home, err := getHomeDir()
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(home, ".local", "log", projectOrg, projectName), nil
+}
+
+func windowsUserDir(variable string) (string, error) {
+	base := strings.TrimSpace(os.Getenv(variable))
+	if base == "" {
+		return "", fmt.Errorf("%s is not set; refusing to create CLI state in the working directory", variable)
+	}
+	return base, nil
 }
 
 // ConfigFile returns the CLI config file path.

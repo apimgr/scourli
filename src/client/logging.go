@@ -41,10 +41,10 @@ type LogConfig struct {
 // GetLogConfig returns logging configuration from the config store
 func GetLogConfig() LogConfig {
 	return LogConfig{
-		Level:  clicfg.GetString("logging.level"),
-		File:   clicfg.GetString("logging.file"),
-		Rotate: clicfg.GetString("logging.rotate"),
-		Keep:   clicfg.GetString("logging.keep"),
+		Level:  clicfg.GetString("log.level"),
+		File:   clicfg.GetString("log.file"),
+		Rotate: clicfg.GetString("log.rotate"),
+		Keep:   clicfg.GetString("log.keep"),
 	}
 }
 

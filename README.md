@@ -168,8 +168,8 @@ sudo mv scourli-cli-linux-amd64 /usr/local/bin/scourli-cli
 scourli-cli --server https://YOUR_SERVER --token YOUR_API_TOKEN search golang
 
 # Or via environment variables
-export SEARCH_SERVER_PRIMARY="https://YOUR_SERVER"
-export SEARCH_TOKEN="your-api-token"
+export SCOURLI_SERVER_PRIMARY="https://YOUR_SERVER"
+export SCOURLI_TOKEN="your-api-token"
 # Or use the same host and port as the server container
 export DOMAIN="YOUR_SERVER"
 export PORT="80"
@@ -177,9 +177,9 @@ export TOKEN="your-api-token"
 ```
 
 The CLI checks server candidates in this order: `--server`,
-`SEARCH_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary` in
+`SCOURLI_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, `server.primary` in
 `cli.yml`, then the embedded official-site URL. It accepts a candidate only
-when `GET /api/autodiscover` identifies the Scourli project. `SEARCH_TOKEN`
+when `GET /api/autodiscover` identifies the Scourli project. `SCOURLI_TOKEN`
 takes precedence over `TOKEN`; neither environment value is saved. An explicit
 `--token` is saved only after the server confirms it at
 `/api/v1/server/auth/check`; an existing token is replaced only after it gets

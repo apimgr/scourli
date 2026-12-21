@@ -17,7 +17,7 @@ import (
 	"github.com/apimgr/scourli/src/config"
 )
 
-const torOwnerHelperEnv = "SEARCH_TOR_OWNER_HELPER_DIR"
+const torOwnerHelperEnv = "SCOURLI_TOR_OWNER_HELPER_DIR"
 
 func TestTorOwnerProcessHelper(t *testing.T) {
 	root := os.Getenv(torOwnerHelperEnv)
@@ -34,9 +34,9 @@ func TestTorOwnerProcessHelper(t *testing.T) {
 }
 
 func runTorOwnerProcessHelper(root string) error {
-	binary := os.Getenv("SEARCH_TOR_BINARY")
+	binary := os.Getenv("SCOURLI_TOR_BINARY")
 	if binary == "" {
-		return fmt.Errorf("SEARCH_TOR_BINARY is required")
+		return fmt.Errorf("SCOURLI_TOR_BINARY is required")
 	}
 	cfg := config.DefaultServerConfig()
 	cfg.Server.Tor.Binary = binary
@@ -80,7 +80,7 @@ func TestTorProcessExitsWhenOwnerReceivesSIGKILL(t *testing.T) {
 	root := newProjectScopedTorTemp(t)
 	output := &lockedBuffer{}
 	helper := exec.Command(os.Args[0], "-test.run=^TestTorOwnerProcessHelper$")
-	helper.Env = append(os.Environ(), torOwnerHelperEnv+"="+root, "SEARCH_TOR_BINARY="+torBinary)
+	helper.Env = append(os.Environ(), torOwnerHelperEnv+"="+root, "SCOURLI_TOR_BINARY="+torBinary)
 	helper.Stdout = output
 	helper.Stderr = output
 	if err := helper.Start(); err != nil {

@@ -163,6 +163,7 @@ type Manager struct {
 		SnapshotTo(context.Context, string) error
 	}
 	beforeRestore          func() error
+	restorePrepare         func(string) error
 	remoteKeyMaterialCheck func(context.Context, []byte, string) ([]string, error)
 	// Backup encryption password (never stored on disk)
 	password           string
@@ -461,6 +462,12 @@ func (m *Manager) SetServerDatabaseSnapshotter(db interface {
 // pre-restore backup is captured and before database directories are swapped.
 func (m *Manager) SetBeforeRestore(hook func() error) {
 	m.beforeRestore = hook
+}
+
+// SetRestorePreparation installs a callback that updates staged configuration
+// after archive extraction and before any restored directory is activated.
+func (m *Manager) SetRestorePreparation(prepare func(string) error) {
+	m.restorePrepare = prepare
 }
 
 func (m *Manager) databaseIsWithinData() (string, bool) {
@@ -1844,6 +1851,12 @@ func (m *Manager) restoreFromLayers(archives [][]byte, deleted []string) error {
 			hasAppSecrets = false
 			sqliteDatabasePath = ""
 			slog.Warn("restore.key_material_kept", "mismatch", strings.Join(mismatches, ","))
+		}
+	}
+	if m.restorePrepare != nil {
+		if err := m.restorePrepare(staging["config"]); err != nil {
+			removeAll(staging)
+			return fmt.Errorf("prepare restored configuration: %w", err)
 		}
 	}
 

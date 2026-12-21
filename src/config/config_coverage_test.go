@@ -89,10 +89,20 @@ func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testin
 	if strings.Contains(string(mainConfig), generatedToken) || strings.Contains(string(mainConfig), "smtp-password") || strings.Contains(string(mainConfig), "operator-captcha-secret") || strings.Contains(string(mainConfig), "backup-key-material") {
 		t.Fatalf("server.yml must not contain credentials: %s", mainConfig)
 	}
-	for _, expected := range []string{generatedToken, "smtp-password", "operator-captcha-secret", "backup-key-material"} {
+	for _, expected := range []string{generatedToken, "smtp-password", "operator-captcha-secret"} {
 		if !strings.Contains(string(secretConfig), expected) {
 			t.Fatalf("secrets.yml missing preserved value %q: %s", expected, secretConfig)
 		}
+	}
+	if strings.Contains(string(secretConfig), "backup-key-material") || !strings.Contains(string(secretConfig), "enc:v1:") {
+		t.Fatalf("backup password is not encrypted in secrets.yml: %s", secretConfig)
+	}
+	reloaded, err := LoadServerConfigFromFile(path)
+	if err != nil {
+		t.Fatalf("reload encrypted backup password: %v", err)
+	}
+	if reloaded.Server.Backup.EncryptionPassword != "backup-key-material" {
+		t.Fatalf("reloaded backup password = %q", reloaded.Server.Backup.EncryptionPassword)
 	}
 	if mode := fileMode(t, secretPath); mode != 0o600 {
 		t.Fatalf("secrets.yml mode = %04o, want 0600", mode)

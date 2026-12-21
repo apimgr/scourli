@@ -399,7 +399,7 @@ server's production default.
 For local builds, `site.txt` takes precedence as the explicit source for the
 embedded official site URL; otherwise set `OFFICIAL_SITE` in the environment.
 If neither is provided, there is no embedded server default. The CLI checks
-`--server`, `SEARCH_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, and
+`--server`, `SCOURLI_SERVER_PRIMARY`, `DOMAIN` with optional `PORT`, and
 `server.primary`; an interactive CLI opens its setup wizard when none resolves,
 while non-interactive use needs one of those server sources.
 `make docker` loads a host-platform image into the local image store and never

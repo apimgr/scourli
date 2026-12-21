@@ -13,10 +13,10 @@ import (
 )
 
 func TestRemoteDatabaseIntegration(t *testing.T) {
-	driver := strings.TrimSpace(os.Getenv("SEARCH_DB_INTEGRATION_DRIVER"))
-	dsn := strings.TrimSpace(os.Getenv("SEARCH_DB_INTEGRATION_DSN"))
+	driver := strings.TrimSpace(os.Getenv("SCOURLI_DB_INTEGRATION_DRIVER"))
+	dsn := strings.TrimSpace(os.Getenv("SCOURLI_DB_INTEGRATION_DSN"))
 	if driver == "" || dsn == "" {
-		t.Skip("set SEARCH_DB_INTEGRATION_DRIVER and SEARCH_DB_INTEGRATION_DSN to run the remote database integration test")
+		t.Skip("set SCOURLI_DB_INTEGRATION_DRIVER and SCOURLI_DB_INTEGRATION_DSN to run the remote database integration test")
 	}
 
 	dataDir := t.TempDir()

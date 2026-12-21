@@ -18,7 +18,7 @@ import (
 )
 
 func TestE2EServerProcess(t *testing.T) {
-	if os.Getenv("SEARCH_E2E_SERVER_CHILD") != "1" {
+	if os.Getenv("SCOURLI_E2E_SERVER_CHILD") != "1" {
 		t.Skip("dedicated E2E server child only")
 	}
 
@@ -27,9 +27,9 @@ func TestE2EServerProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	portFile := os.Getenv("SEARCH_E2E_SERVER_PORT_FILE")
+	portFile := os.Getenv("SCOURLI_E2E_SERVER_PORT_FILE")
 	if portFile == "" {
-		t.Fatal("SEARCH_E2E_SERVER_PORT_FILE is not set")
+		t.Fatal("SCOURLI_E2E_SERVER_PORT_FILE is not set")
 	}
 	if err := os.WriteFile(portFile, []byte(strconv.Itoa(port)+"\n"), 0600); err != nil {
 		t.Fatalf("write E2E server port: %v", err)
@@ -58,7 +58,7 @@ func TestE2EServerProcess(t *testing.T) {
 }
 
 func TestE2EServerUsesOneCapturedPIDAndReservedPort(t *testing.T) {
-	if os.Getenv("SEARCH_E2E_SERVER_CHILD") == "1" {
+	if os.Getenv("SCOURLI_E2E_SERVER_CHILD") == "1" {
 		t.Skip("parent E2E test process only")
 	}
 	site := newTestSite(t)
@@ -84,5 +84,5 @@ func listenE2EServerPort() (net.Listener, int, error) {
 			return listener, port, nil
 		}
 	}
-	return nil, 0, fmt.Errorf("no available E2E server port in 64000-64999 (port file %s)", filepath.Clean(os.Getenv("SEARCH_E2E_SERVER_PORT_FILE")))
+	return nil, 0, fmt.Errorf("no available E2E server port in 64000-64999 (port file %s)", filepath.Clean(os.Getenv("SCOURLI_E2E_SERVER_PORT_FILE")))
 }

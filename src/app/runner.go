@@ -457,9 +457,6 @@ func applyCliOverrides() {
 	}
 	// Per AI.md PART 8: --lang sets language for CLI output
 	if flagLang != "" {
-		if err := os.Setenv("SEARCH_LANG", flagLang); err != nil {
-			slog.Warn("failed to set SEARCH_LANG", "error", err)
-		}
 		if err := os.Setenv("LANG", flagLang); err != nil {
 			slog.Warn("failed to set LANG", "error", err)
 		}
@@ -863,12 +860,12 @@ func runServerServiceBody() {
 		applied, err := update.NewManager().ApplyStagedUpdate()
 		if err != nil {
 			slog.Error("staged update could not be applied; continuing with current binary", "err", err)
-			if setErr := os.Setenv("_SEARCH_UPDATE_FAILED", err.Error()); setErr != nil {
+			if setErr := os.Setenv("_SCOURLI_UPDATE_FAILED", err.Error()); setErr != nil {
 				slog.Error("failed to record staged update error for notification", "err", setErr)
 			}
 			var failedUpdate *update.StagedUpdateFailure
 			if errors.As(err, &failedUpdate) && failedUpdate.Version != "" {
-				if setErr := os.Setenv("_SEARCH_UPDATE_FAILED_VERSION", failedUpdate.Version); setErr != nil {
+				if setErr := os.Setenv("_SCOURLI_UPDATE_FAILED_VERSION", failedUpdate.Version); setErr != nil {
 					slog.Error("failed to record staged update version for notification", "err", setErr)
 				}
 			}
@@ -1010,10 +1007,10 @@ func runServerServiceBody() {
 	applyLoadedConfigMode(cfg)
 	loadedServerConfig = cfg
 	environmentColor := ""
-	if os.Getenv("SEARCH_OUTPUT_COLOR") != "" {
-		environmentColor = config.NormalizeOutputColorOrAuto("SEARCH_OUTPUT_COLOR", os.Getenv("SEARCH_OUTPUT_COLOR"))
+	if os.Getenv("SCOURLI_OUTPUT_COLOR") != "" {
+		environmentColor = config.NormalizeOutputColorOrAuto("SCOURLI_OUTPUT_COLOR", os.Getenv("SCOURLI_OUTPUT_COLOR"))
 	}
-	display.ApplyOutputConfig(environmentColor, cfg.Output.Color, config.OutputEmojiOverrideFromEnv(os.Getenv("SEARCH_OUTPUT_EMOJI"), cfg.Output.EmojiOverride()))
+	display.ApplyOutputConfig(environmentColor, cfg.Output.Color, config.OutputEmojiOverrideFromEnv(os.Getenv("SCOURLI_OUTPUT_EMOJI"), cfg.Output.EmojiOverride()))
 
 	// Show the operator token once, at first creation, so it can be saved.
 	setupToken := setupTokenForBanner(cfg.Server.Token, cfg.ServerTokenRegenerated())
@@ -1106,17 +1103,17 @@ func runServerServiceBody() {
 
 	hostname, _ := os.Hostname()
 	srv.NotifyStartup(hostname)
-	previousVersion := os.Getenv("_SEARCH_UPDATE_PREVIOUS_VERSION")
-	newVersion := os.Getenv("_SEARCH_UPDATE_NEW_VERSION")
+	previousVersion := os.Getenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
+	newVersion := os.Getenv("_SCOURLI_UPDATE_NEW_VERSION")
 	if previousVersion != "" && newVersion != "" {
-		_ = os.Unsetenv("_SEARCH_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SEARCH_UPDATE_NEW_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
 		srv.NotifyUpdateInstalled(previousVersion, newVersion)
 	}
-	if updateFailure := os.Getenv("_SEARCH_UPDATE_FAILED"); updateFailure != "" {
-		_ = os.Unsetenv("_SEARCH_UPDATE_FAILED")
-		failedVersion := os.Getenv("_SEARCH_UPDATE_FAILED_VERSION")
-		_ = os.Unsetenv("_SEARCH_UPDATE_FAILED_VERSION")
+	if updateFailure := os.Getenv("_SCOURLI_UPDATE_FAILED"); updateFailure != "" {
+		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED")
+		failedVersion := os.Getenv("_SCOURLI_UPDATE_FAILED_VERSION")
+		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED_VERSION")
 		srv.NotifyUpdateFailed(failedVersion, updateFailure)
 	}
 	if cfg.Scheduler.BlocklistUpdate.Enabled {
@@ -2227,6 +2224,7 @@ func runMaintenance(action string) {
 		// the configured backup password is never used to restore.
 		isEncryptedFile := backup.IsEncrypted(filename)
 		var password string
+		var scheduledBackupPassword string
 		if isEncryptedFile {
 			password = backupPasswordFromEnvironment()
 			if password == "" {
@@ -2239,6 +2237,20 @@ func runMaintenance(action string) {
 				return
 			}
 			bm.SetPassword(password)
+			environmentPassword, environmentSet := newScheduledBackupPasswordFromEnvironment()
+			scheduledBackupPassword, err = resolveScheduledBackupPassword(environmentPassword, environmentSet,
+				func() string {
+					return readBackupPassword(serverCLIText("server_cli.maintenance.restore_new_password_prompt"))
+				},
+				func() string {
+					return readBackupPassword(serverCLIText("server_cli.maintenance.restore_new_password_confirm"))
+				},
+			)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+err.Error())
+				exitFunc(1)
+				return
+			}
 		}
 
 		// Per AI.md PART 21: every check in the restore verification checklist
@@ -2316,6 +2328,11 @@ func runMaintenance(action string) {
 		if restoreDB.ServerDB().Driver() != "sqlite" {
 			bm.SetRemoteKeyMaterialCheck(func(ctx context.Context, archivedSecrets []byte, stagedConfigDir string) ([]string, error) {
 				return remoteRestoreKeyMaterialMismatches(ctx, restoreDB.ServerDB(), preRestoreSecrets, archivedSecrets, stagedConfigDir)
+			})
+		}
+		if isEncryptedFile {
+			bm.SetRestorePreparation(func(configDir string) error {
+				return prepareRestoredBackupPassword(configDir, scheduledBackupPassword)
 			})
 		}
 		bm.SetAppSecretsRestorer(func(ctx context.Context, data []byte, sqliteDatabasePath string) error {

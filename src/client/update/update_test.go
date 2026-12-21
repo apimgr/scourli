@@ -76,6 +76,35 @@ func TestWriteBoundedAcceptsStreamAtLimit(t *testing.T) {
 	}
 }
 
+func TestCopyStagedBinaryCreatesFlushedSameDirectoryReplacement(t *testing.T) {
+	dir := t.TempDir()
+	stagedPath := filepath.Join(dir, "download.tmp")
+	replacementPath := filepath.Join(dir, ".scourli-cli.new")
+	if err := os.WriteFile(stagedPath, []byte("verified binary"), 0750); err != nil {
+		t.Fatalf("write staged binary: %v", err)
+	}
+	if err := copyStagedBinary(stagedPath, replacementPath); err != nil {
+		t.Fatalf("copyStagedBinary() error = %v", err)
+	}
+	data, err := os.ReadFile(replacementPath)
+	if err != nil {
+		t.Fatalf("read replacement binary: %v", err)
+	}
+	if string(data) != "verified binary" {
+		t.Fatalf("replacement content = %q, want verified binary", data)
+	}
+	info, err := os.Stat(replacementPath)
+	if err != nil {
+		t.Fatalf("stat replacement binary: %v", err)
+	}
+	if info.Mode().Perm() != 0750 {
+		t.Fatalf("replacement permissions = %04o, want 0750", info.Mode().Perm())
+	}
+	if filepath.Dir(replacementPath) != dir || filepath.Base(replacementPath) != ".scourli-cli.new" {
+		t.Fatalf("replacement path = %q, want .scourli-cli.new in install directory", replacementPath)
+	}
+}
+
 func TestCreateUpdateTempDirUsesProjectScopedRunPath(t *testing.T) {
 	cacheDir := t.TempDir()
 	config.SetCacheDirOverride(cacheDir)

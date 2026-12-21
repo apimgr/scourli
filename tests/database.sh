@@ -127,8 +127,8 @@ __run_integration_test() {
     -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false -e GOPROXY=off \
     -e GOMODCACHE=/usr/local/share/go/pkg/mod -e GOCACHE=/usr/local/share/go/cache \
     -e TMPDIR=/database-tests \
-    -e "SEARCH_DB_INTEGRATION_DRIVER=$driver" \
-    -e "SEARCH_DB_INTEGRATION_DSN=$dsn" \
+    -e "SCOURLI_DB_INTEGRATION_DRIVER=$driver" \
+    -e "SCOURLI_DB_INTEGRATION_DSN=$dsn" \
     casjaysdev/go:latest \
     go test -tags integration -count=1 -v -run '^TestRemoteDatabaseIntegration$' ./src/database
 }
