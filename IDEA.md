@@ -83,7 +83,7 @@ Full provider list under `### Data Sources`. Trust assumptions and failure modes
 | Instant-answer providers (Open-Meteo, Nominatim, Frankfurter, Free Dictionary API, ip-location-db, etc.) | Read-only widget data; conversion requests send currency codes, not amounts | Validate bounded responses; skip the widget on failure and never block main search |
 | RIPEstat Data API for `asn:` answers | Current public registration and RIS routing observations; data may be delayed or incomplete | A failed core AS overview fails that direct answer, while unavailable optional prefixes, neighbors, history, or registry details are omitted; observed path positions do not prove commercial relationships. Operators using RIPEstat commercially must contact RIPE NCC. |
 | Outbound responses from any engine | Untrusted | Provider content cannot execute markup or scripts; user queries are not sent as scraped HTML; tracking parameters are stripped |
-| SMTP for alert delivery | Trusted to deliver | Retry with backoff; pause channel on repeated failures (per AI.md PART 17) |
+| SMTP for alert delivery | Trusted to deliver | A failed send is reported and is not queued or retried (per AI.md PART 17) |
 | Webhook destinations (per-alert) | Untrusted (user-supplied URL) | Signed payload (HMAC); HTTPS-only SSRF defenses pin the validated public address, reject credentials/fragments and private addresses, and revalidate same-origin redirects; retry with backoff |
 | Tor SOCKS5 proxy (optional, AI.md PART 31) | Privacy-preserving outbound | Loopback-only listener with non-loopback clients rejected; incoming visitors never choose outbound destinations |
 | Google reCAPTCHA or hCaptcha (optional contact configuration) | Contact and security-report bot prevention | Loaded only for the configured provider on clearnet pages; its browser widget may receive the visitor's IP address and browser data. Tor and I2P pages use the built-in challenge |
@@ -347,7 +347,7 @@ Google Alerts-style monitoring for saved queries without requiring user accounts
 - **RSS**: Private, tokenized feed containing only newly matched results for that alert
 - **Webhook**: Signed JSON payload with alert metadata and new results
 - **Deduplication**: Track seen result URLs/hashes so the same result is not re-sent repeatedly
-- **Failure Handling**: Temporary delivery failures retry with backoff; repeated failures pause the affected channel and notify the user when possible
+- **Failure Handling**: Email is a single attempt; a failed send is reported and is not queued or retried. Webhook delivery retries with backoff; repeated failures pause the affected channel and notify the user when possible.
 
 **Use Cases:**
 - Track new results for a brand, person, topic, or domain
