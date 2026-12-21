@@ -32,11 +32,11 @@ Security bugs can expose user search queries, admin credentials, or server infra
 - Status update within 7 days
 - Fix and coordinated disclosure within 90 days for valid reports
 
-**Important:** Scourli does not log user queries or IPs by design (privacy is the product). If you discover a path that leaks query data, that is a critical vulnerability.
+**Important:** Scourli does not log user search queries by default. Access, security, audit, rate-limit, and abuse records retain the full normalized client IP for investigation and abuse prevention. If you discover a path that logs query content outside the documented opt-in format, report it as a vulnerability.
 
 ## Security Design Notes
 
-- No server-side query or IP logging for end users
+- Search queries are omitted from default access logs; full normalized client IPs are retained in access, security, audit, rate-limit, and abuse records
 - Admin credentials stored with Argon2id (never bcrypt)
 - API tokens stored as SHA-256 hashes
 - Image proxy strips Referer headers to prevent third-party tracking

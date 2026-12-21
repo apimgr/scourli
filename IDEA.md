@@ -43,7 +43,7 @@ Reddit search uses its OAuth API and requires a registered Reddit application, i
 - No proxying through other metasearch engines — we hit primary sources directly.
 - Not included as sources: Ecosia (Bing-powered), SearXNG (metasearch).
 - No user accounts on the public surface; preferences can be transferred using portable sync data, while search history and browser-only tools stay on the visitor's device.
-- No server-side query or IP logging for end users.
+- Search queries are omitted from default access logs; full normalized client IPs are retained in access, security, audit, rate-limit, and abuse records as specified by AI.md PART 11.
 - No paid tiers, license keys, or feature gating (per AI.md PART 1 — all features free).
 - Core search remains usable without JavaScript on mobile and desktop.
 
@@ -132,7 +132,7 @@ The disclosure shown on `/server/privacy` includes every currently available sea
 
 | Goal | Vector | Defense / explicit non-goal |
 |------|--------|-----------------------------|
-| De-anonymize a query to a specific user | Query logs, IP logs | No server-side user/IP/session mapping. The public recent-search feeds may retain only filtered query text and time in bounded memory; entries are never persisted and sensitive-looking queries are dropped (per AI.md). Image proxy strips Referer. |
+| De-anonymize a query to a specific user | Query logs, IP logs | No server-side user/IP/session mapping. Default access records omit search query content, while full normalized client IPs are retained for security and abuse prevention; the public recent-search feeds may retain only filtered query text and time in bounded memory, never persisted, with sensitive-looking queries dropped (per AI.md). Image proxy strips Referer. |
 | Scrape the public service as free metasearch | High-volume bots | Rate limiting (per AI.md PART 1). Engine rotation. Optional CAPTCHA on abuse signals. |
 | Spam alert subscriptions / abuse for email amplification | Mass alert creation, bogus addresses | Rate limit alert creation. Per-email cap. |
 | Phish via alert manage links | Signed-token forgery, link confusion | Alert manage tokens are cryptographically signed and unguessable; emails sent from the configured sender address. |

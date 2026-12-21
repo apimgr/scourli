@@ -99,7 +99,7 @@ Access at http://localhost:64580
 - [ ] Code follows project style guidelines
 - [ ] Tests pass successfully
 - [ ] Documentation updated (if applicable)
-- [ ] CHANGELOG.md updated
+- [ ] Release notes reflect user-visible changes when preparing a release
 - [ ] No merge conflicts
 - [ ] Commits are clean and well-organized
 
@@ -121,15 +121,15 @@ src/
 ├── config/           # Configuration management
 ├── model/            # Data models
 ├── search/           # Search logic
-│   └── engines/      # Search engine implementations
+│   └── engine/       # Search engine implementations
 └── server/           # HTTP server and handlers
 ```
 
 ### Naming Conventions
 
 - **Packages**: lowercase, single word (e.g., `search`, `config`)
-- **Files**: lowercase with underscores (e.g., `engine_registry.go`)
-- **Types**: PascalCase (e.g., `SearchEngine`, `QueryParams`)
+- **Files**: lowercase with underscores (e.g., `registry.go`)
+- **Types**: PascalCase (e.g., `search.Engine`, `model.Query`)
 - **Functions/Methods**: PascalCase for exported, camelCase for private
 - **Constants**: PascalCase or SCREAMING_SNAKE_CASE for environment variables
 
@@ -142,33 +142,10 @@ src/
 
 ### Adding Search Engines
 
-To add a new search engine:
-
-1. Create new file in `src/search/engines/`
-2. Implement the `SearchEngine` interface
-3. Register in `src/search/engines/registry.go`
-4. Add configuration options
-5. Add tests
-6. Update documentation
-
-Example:
-```go
-type NewEngine struct {
-    BaseURL string
-}
-
-func (e *NewEngine) Search(ctx context.Context, query models.QueryParams) ([]models.Result, error) {
-    // Implementation
-}
-
-func (e *NewEngine) GetInfo() models.EngineInfo {
-    return models.EngineInfo{
-        Name:     "newengine",
-        Category: models.CategoryWeb,
-        // ...
-    }
-}
-```
+Follow the [development guide](../docs/development.md#adding-a-new-search-engine). Search
+engine implementations live in `src/search/engine/` and implement the
+`search.Engine` interface. Keep tests beside the implementation and use local
+fixtures so they do not depend on live providers.
 
 ## Testing
 
@@ -220,8 +197,8 @@ Aim for reasonable test coverage, especially for:
 
 Update relevant documentation when making changes:
 - **README.md**: User-facing features and usage
-- **SPEC.md**: Technical specifications and architecture
-- **CHANGELOG.md**: All notable changes
+- **IDEA.md**: Product behavior, data flows, and project-specific contracts
+- **AI.md**: Read-only implementation rules; report spec gaps instead of editing it
 
 ## Issue Reporting
 
