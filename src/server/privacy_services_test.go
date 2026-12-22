@@ -21,7 +21,7 @@ func TestCollectPrivacyThirdPartyServicesIncludesAvailableProviders(t *testing.T
 		"google", "bing", "duckduckgo", "brave search", "yahoo", "yandex", "baidu",
 		"wikipedia", "youtube", "peertube.tv", "stack exchange", "github",
 		"algolia (hacker news search)", "arxiv", "pubmed", "openstreetmap nominatim",
-		"open-meteo", "frankfurter", "free dictionary api", "ip-location-db", "ripestat data api", "nvd",
+		"open-meteo", "frankfurter", "free dictionary api", "lingva translate", "ip-location-db", "ripestat data api", "nvd",
 	} {
 		if _, exists := byName[name]; !exists {
 			t.Errorf("privacy disclosures omit enabled service %q", name)

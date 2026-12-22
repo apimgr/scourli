@@ -56,6 +56,11 @@ func PrintBanner(info *BannerInfo) {
 	}
 }
 
+// WriteBanner writes the complete banner to a caller-provided destination.
+func WriteBanner(destination io.Writer, info *BannerInfo) error {
+	return writeBanner(destination, info)
+}
+
 func writeBanner(destination io.Writer, info *BannerInfo) error {
 	width := getTerminalWidth()
 	tty := term.IsTerminal(int(os.Stdout.Fd()))

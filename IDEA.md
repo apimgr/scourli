@@ -80,7 +80,7 @@ Full provider list under `### Data Sources`. Trust assumptions and failure modes
 |------------------|-------------|--------------|
 | Primary search engines (Google, Bing, DuckDuckGo, Brave, Yandex, Baidu) | Web/image/video/news/maps results | Engine health monitor marks providers unavailable after consecutive failures; failover to remaining providers; results cached briefly to mask transient outages |
 | Specialized engines (Wikipedia, YouTube, PeerTube, Reddit, StackOverflow, GitHub, HN, arXiv, PubMed, OpenStreetMap) | Domain-specific search/answers | Same as above |
-| Instant-answer providers (Open-Meteo, Nominatim, Frankfurter, Free Dictionary API, ip-location-db, etc.) | Read-only widget data; conversion requests send currency codes, not amounts | Validate bounded responses; skip the widget on failure and never block main search |
+| Instant-answer providers (Open-Meteo, Nominatim, Frankfurter, Free Dictionary API, Lingva, ip-location-db, etc.) | Read-only widget data; conversion requests send currency codes, not amounts; Lingva receives translation text and language codes | Validate bounded responses; skip the widget on failure and never block main search |
 | RIPEstat Data API for `asn:` answers | Current public registration and RIS routing observations; data may be delayed or incomplete | A failed core AS overview fails that direct answer, while unavailable optional prefixes, neighbors, history, or registry details are omitted; observed path positions do not prove commercial relationships. Operators using RIPEstat commercially must contact RIPE NCC. |
 | Outbound responses from any engine | Untrusted | Provider content cannot execute markup or scripts; user queries are not sent as scraped HTML; tracking parameters are stripped |
 | SMTP for alert delivery | Trusted to deliver | A failed send is reported and is not queued or retried (per AI.md PART 17) |
@@ -112,6 +112,7 @@ Server-side search and data providers receive only the query or lookup inputs ne
 | Open-Meteo | Weather lookup and geocoding | Requested city, ZIP code, or explicitly submitted coordinates; no visitor IP is sent | [Open-Meteo terms and privacy](https://open-meteo.com/en/terms) | The weather widget is omitted |
 | Frankfurter | Currency-rate lookup | Currency codes only; conversion amounts remain local | [Frankfurter license and provider terms](https://frankfurter.dev/license/) | The conversion answer is omitted |
 | Free Dictionary API | Word definitions | Requested word | [Free Dictionary API privacy policy](https://github.com/meetDeveloper/freeDictionaryAPI#privacy) | The definition answer is omitted |
+| Lingva Translate | On-demand translation answers | Text submitted for translation and source/target language codes; the server's egress IP is visible to Lingva, with no visitor IP, cookies, or account identifier forwarded | [Lingva Translate Terms of Service and Privacy](https://lingva.ml/terms) | The translation answer is omitted; main search continues |
 | ip-location-db | Server-side GeoIP database updates | Public database download request; no visitor lookup data is sent | [Project repository](https://github.com/sapics/ip-location-db) | The last valid database remains in use; GeoIP health degrades if unavailable |
 | RIPEstat Data API | Public ASN registration and routing answers | Requested ASN or prefix | [RIPEstat service terms](https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/) | Optional answer sections are omitted; failure of the core lookup returns a direct-answer error |
 | NVD | Vulnerability database updates | Server-side database update requests; no visitor query data is sent | [NIST Privacy Policy](https://www.nist.gov/privacy-policy) | The last valid data remains in use and the data health check degrades |
@@ -2395,6 +2396,7 @@ Primary engines with their own indexes - no proxies or metasearch:
 | Weather | Open-Meteo | 15 minutes |
 | Currency | Frankfurter | 30 minutes |
 | Dictionary | Free Dictionary API | On demand |
+| Translation | Lingva Translate | On demand |
 | IP Geolocation | sapics/ip-location-db | Weekly |
 | US ZIP Code Lookup | Open-Meteo geocoding | On demand |
 | Timezone | Built-in | Static |

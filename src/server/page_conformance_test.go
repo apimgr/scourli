@@ -2335,23 +2335,24 @@ func TestWeatherGeolocationIsOneShotAndNotRetained(t *testing.T) {
 }
 
 func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
-	app, err := EmbeddedFS.ReadFile("static/js/components/homepage-widget-panels.js")
+	app, err := EmbeddedFS.ReadFile("static/js/components/homepage-widget-notes.js")
 	if err != nil {
-		t.Fatalf("read embedded homepage widget script: %v", err)
+		t.Fatalf("read embedded homepage notes script: %v", err)
 	}
 	for _, marker := range []string{
-		"indexedDB.open('search-offline-data', 1)",
+		"openWidgetNotes('scourli-offline-data')",
+		"openWidgetNotes('search-offline-data', false)",
 		"createObjectStore('widgets')",
-		"transaction.objectStore('widgets').get('notes')",
-		"write.objectStore('widgets').put(textarea.value, 'notes')",
+		"objectStore('widgets').get('notes')",
+		"put(value, 'notes')",
 		"textarea.addEventListener('input'",
 	} {
 		if !strings.Contains(string(app), marker) {
-			t.Errorf("homepage widget script is missing IndexedDB notes-storage contract %q", marker)
+			t.Errorf("homepage widget notes script is missing IndexedDB storage contract %q", marker)
 		}
 	}
 	if strings.Contains(string(app), "localStorage.setItem('notes'") {
-		t.Fatal("homepage widget script persists note content in localStorage")
+		t.Fatal("homepage widget notes script persists note content in localStorage")
 	}
 }
 

@@ -1084,23 +1084,6 @@ func runServerServiceBody() {
 		slog.Warn("public hostname is unresolved; set DOMAIN to configure the startup URL")
 	}
 	bannerInfo.SetupToken = setupToken
-	// Emit startup diagnostics before the banner, which is the final startup output.
-	for _, port := range []int{cfg.Server.Port, cfg.Server.HTTPSPort} {
-		if port <= 0 {
-			continue
-		}
-		slog.Info("Listening on " + net.JoinHostPort(strings.Trim(cfg.Server.Address, "[]"), strconv.Itoa(port)))
-	}
-	slog.Info("Mode: " + cfg.Server.Mode)
-	if address := srv.TorAddress(); address != "" {
-		slog.Info("Tor: " + address)
-	}
-	if address := srv.I2PAddress(); address != "" {
-		slog.Info("I2P: " + address)
-	}
-	if cfg.IsFirstRun() {
-		slog.Info("First-run configuration created", "path", config.GetConfigPath())
-	}
 
 	hostname, _ := os.Hostname()
 	srv.NotifyStartup(hostname)
@@ -1123,7 +1106,16 @@ func runServerServiceBody() {
 	if cfg.Scheduler.CVEUpdate.Enabled {
 		srv.StartCVEUpdateIfMissing()
 	}
-	server.PrintBanner(bannerInfo)
+	listeningAddresses := make([]string, 0, 2)
+	for _, port := range []int{cfg.Server.Port, cfg.Server.HTTPSPort} {
+		if port > 0 {
+			listeningAddresses = append(listeningAddresses, net.JoinHostPort(strings.Trim(cfg.Server.Address, "[]"), strconv.Itoa(port)))
+		}
+	}
+	emitStartupConsoleOutput(
+		func() { server.PrintBanner(bannerInfo) },
+		cfg.IsFirstRun(), config.GetConfigPath(), listeningAddresses, cfg.Server.Mode, srv.TorAddress(), srv.I2PAddress(),
+	)
 
 	// Step 21: Wait for an OS signal or the caller's cancellation context.
 	// Per AI.md PART 7: os.Exit() belongs only in main().
@@ -1149,6 +1141,23 @@ func runServerServiceBody() {
 	}
 	if !cancelled {
 		exitFunc(sigsvc.ShutdownExitCode())
+	}
+}
+
+func emitStartupConsoleOutput(writeBanner func(), firstRun bool, configPath string, listeningAddresses []string, mode, torAddress, i2pAddress string) {
+	writeBanner()
+	if firstRun {
+		slog.Info("First-run configuration created", "path", configPath)
+	}
+	for _, address := range listeningAddresses {
+		slog.Info("Listening on " + address)
+	}
+	slog.Info("Mode: " + mode)
+	if torAddress != "" {
+		slog.Info("Tor: " + torAddress)
+	}
+	if i2pAddress != "" {
+		slog.Info("I2P: " + i2pAddress)
 	}
 }
 

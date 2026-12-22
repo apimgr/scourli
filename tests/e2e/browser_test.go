@@ -1860,6 +1860,18 @@ func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
 		}),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
+		chromedp.Evaluate(`new Promise((resolve, reject) => {
+			const request = indexedDB.open('search-offline-data', 1);
+			request.onupgradeneeded = () => request.result.createObjectStore('widgets');
+			request.onerror = () => reject(request.error);
+			request.onsuccess = () => {
+				const database = request.result;
+				const transaction = database.transaction('widgets', 'readwrite');
+				transaction.objectStore('widgets').put('legacy offline note', 'notes');
+				transaction.oncomplete = () => { database.close(); resolve(true); };
+				transaction.onerror = () => reject(transaction.error);
+			};
+		})`, nil),
 		chromedp.Evaluate(`(() => {
 			localStorage.setItem('search_widget_notes', JSON.stringify({notes: 'legacy offline note'}));
 			localStorage.setItem('failNotesIndexedDB', '1');
@@ -1875,7 +1887,7 @@ func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
 		t.Fatalf("legacy notes after failed migration = %q, want note preserved", notesValue)
 	}
 	if err := chromedp.Run(ctx,
-		chromedp.Evaluate(`localStorage.removeItem('failNotesIndexedDB')`, nil),
+		chromedp.Evaluate(`localStorage.removeItem('failNotesIndexedDB'); localStorage.removeItem('search_widget_notes')`, nil),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === 'legacy offline note'`, &migrationLoadedNote, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
@@ -1888,13 +1900,18 @@ func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
 	}
 	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(`new Promise((resolve, reject) => {
-			const request = indexedDB.open('search-offline-data', 1);
+			const request = indexedDB.open('scourli-offline-data', 1);
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => {
 				const database = request.result;
 				const transaction = database.transaction('widgets', 'readwrite');
 				transaction.objectStore('widgets').delete('notes');
-				transaction.oncomplete = () => { database.close(); resolve(true); };
+				transaction.oncomplete = () => {
+					database.close();
+					const deletion = indexedDB.deleteDatabase('search-offline-data');
+					deletion.onsuccess = () => resolve(true);
+					deletion.onerror = () => reject(deletion.error);
+				};
 				transaction.onerror = () => reject(transaction.error);
 			};
 		})`, nil),

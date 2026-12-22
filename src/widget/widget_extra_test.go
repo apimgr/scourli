@@ -872,144 +872,44 @@ func TestNewsFetchFeedWithMockedHTTP(t *testing.T) {
 
 // ---- Translate additional HTTP paths ----
 
-func TestTranslateFetcherFetchFromLibreTranslate(t *testing.T) {
-	tests := []struct {
-		name        string
-		handler     func(w http.ResponseWriter, r *http.Request)
-		text        string
-		sourceLang  string
-		targetLang  string
-		wantErrData bool
+func TestTranslateFetcherFetchUsesOnlyDeclaredLingvaProvider(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		statusCode int
+		wantError  bool
 	}{
-		{
-			name: "successful translation",
-			handler: func(w http.ResponseWriter, r *http.Request) {
+		{name: "translation succeeds", statusCode: http.StatusOK},
+		{name: "provider failure does not call an undeclared fallback", statusCode: http.StatusServiceUnavailable, wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"translatedText": "Hola",
-					"detectedLanguage": map[string]interface{}{
-						"language":   "en",
-						"confidence": 0.99,
-					},
-				})
-			},
-			text:       "Hello",
-			sourceLang: "en",
-			targetLang: "es",
-		},
-		{
-			name: "non-200 status returns error data",
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(http.StatusTooManyRequests)
-			},
-			text:        "Hello",
-			sourceLang:  "en",
-			targetLang:  "es",
-			wantErrData: true,
-		},
-	}
+				if test.statusCode != http.StatusOK {
+					w.WriteHeader(test.statusCode)
+					return
+				}
+				_, _ = w.Write([]byte(`{"translation":"Hola","info":{"detectedSource":"en"}}`))
+			}))
+			defer server.Close()
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(tt.handler))
-			defer srv.Close()
-
-			f := NewTranslateFetcher()
-			f.httpClient = &http.Client{
-				Transport: &redirectTransport{base: srv.URL},
-			}
-
-			data, err := f.fetchFromLibreTranslate(context.Background(), tt.text, tt.sourceLang, tt.targetLang)
+			fetcher := NewTranslateFetcher()
+			fetcher.httpClient = &http.Client{Transport: &redirectTransport{base: server.URL}}
+			data, err := fetcher.Fetch(context.Background(), map[string]string{"text": "Hello", "from": "en", "to": "es"})
 			if err != nil {
-				t.Fatalf("fetchFromLibreTranslate() error: %v", err)
+				t.Fatalf("Fetch() error: %v", err)
 			}
-			if tt.wantErrData {
-				if data.Error == "" {
-					t.Error("expected error data, got none")
-				}
-			} else {
-				if data.Error != "" {
-					t.Errorf("unexpected error: %s", data.Error)
-				}
+			if requests != 1 {
+				t.Fatalf("provider requests = %d, want exactly one Lingva request", requests)
 			}
-		})
-	}
-}
-
-func TestTranslateFetcherFetchFromMyMemory(t *testing.T) {
-	tests := []struct {
-		name        string
-		handler     func(w http.ResponseWriter, r *http.Request)
-		sourceLang  string
-		wantErrData bool
-	}{
-		{
-			name: "successful mymemory response",
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"responseStatus": 200,
-					"responseData": map[string]interface{}{
-						"translatedText": "Hola",
-						"match":          0.85,
-					},
-					"detectedLanguage": "en",
-				})
-			},
-			sourceLang: "en",
-		},
-		{
-			name:       "auto sourceLang defaults to en",
-			sourceLang: "auto",
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"responseStatus": 200,
-					"responseData": map[string]interface{}{
-						"translatedText": "Hola",
-						"match":          0.9,
-					},
-				})
-			},
-		},
-		{
-			name:        "non-200 responseStatus",
-			sourceLang:  "en",
-			wantErrData: true,
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"responseStatus": 500,
-					"responseData": map[string]interface{}{
-						"translatedText": "",
-						"match":          0.0,
-					},
-				})
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(tt.handler))
-			defer srv.Close()
-
-			f := NewTranslateFetcher()
-			f.httpClient = &http.Client{
-				Transport: &redirectTransport{base: srv.URL},
+			if gotError := data.Error != ""; gotError != test.wantError {
+				t.Fatalf("WidgetData.Error = %q, want error %t", data.Error, test.wantError)
 			}
-
-			data, err := f.fetchFromMyMemory(context.Background(), "Hello", tt.sourceLang, "es")
-			if err != nil {
-				t.Fatalf("fetchFromMyMemory() error: %v", err)
-			}
-			if tt.wantErrData {
-				if data.Error == "" {
-					t.Error("expected error data, got none")
-				}
-			} else {
-				if data.Error != "" {
-					t.Errorf("unexpected error: %s", data.Error)
+			if !test.wantError {
+				translated, ok := data.Data.(*TranslateData)
+				if !ok || translated.Provider != "lingva" {
+					t.Fatalf("translation data = %#v, want Lingva result", data.Data)
 				}
 			}
 		})

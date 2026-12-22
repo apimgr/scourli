@@ -123,8 +123,9 @@ build: clean
 # RELEASE - Production binaries, source archive and checksums (local only)
 # =============================================================================
 release:
+	@mkdir -p $(GO_CACHE) $(GO_BUILD)
 	@if [ "$(RELDIR)" != "$(PROJECT_TMP_DIR)/go/release" ]; then printf 'Refusing to clean unexpected release directory: %s\n' "$(RELDIR)" >&2; exit 1; fi
-	@mkdir -p $(RELDIR) $(GO_CACHE) $(GO_BUILD)
+	@mkdir -p $(RELDIR)
 	@if [ -d "$(RELDIR)" ]; then find "$(RELDIR)" -mindepth 1 -maxdepth 1 -exec rm -r -- {} +; fi
 	@$(GO_DOCKER_RUN) -e BUILD_LDFLAGS="$(LDFLAGS)" casjaysdev/go:latest sh -c ' \
 		set -e; bash scripts/check-generated.sh; \

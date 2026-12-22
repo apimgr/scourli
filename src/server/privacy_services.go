@@ -31,6 +31,7 @@ var fixedPrivacyDisclosures = []config.PrivacyThirdPartyService{
 	{Name: "Open-Meteo", Purpose: "Weather lookup and geocoding", DataSent: "Requested city, ZIP code, or explicitly submitted coordinates; no visitor IP is sent", PolicyURL: "https://open-meteo.com/en/terms"},
 	{Name: "Frankfurter", Purpose: "Currency-rate lookup", DataSent: "Currency codes only; conversion amounts remain local", PolicyURL: "https://frankfurter.dev/license/"},
 	{Name: "Free Dictionary API", Purpose: "Word definitions", DataSent: "Requested word", PolicyURL: "https://github.com/meetDeveloper/freeDictionaryAPI#privacy"},
+	{Name: "Lingva Translate", Purpose: "On-demand translation answers", DataSent: "Text submitted for translation and source/target language codes; the server's egress IP is visible to Lingva, with no visitor IP, cookies, or account identifier forwarded", PolicyURL: "https://lingva.ml/terms"},
 	{Name: "ip-location-db", Purpose: "Server-side GeoIP database updates", DataSent: "Public database download request; no visitor lookup data is sent", PolicyURL: "https://github.com/sapics/ip-location-db"},
 	{Name: "RIPEstat Data API", Purpose: "Public ASN registration and routing answers", DataSent: "Requested ASN or prefix", PolicyURL: "https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/"},
 	{Name: "NVD", Purpose: "Vulnerability database updates", DataSent: "Server-side database update requests; no visitor query data is sent", PolicyURL: "https://www.nist.gov/privacy-policy"},
