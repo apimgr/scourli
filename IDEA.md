@@ -247,7 +247,7 @@ This inventory records the search, alert, and project-specific preferences pages
 
 | Feature | File | Page or component | User action | Why HTML and CSS cannot do it |
 |---|---|---|---|---|
-| Live word statistics | `static/js/pages/direct.js` | Direct answer page | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
+| Live word statistics | `static/js/pages/direct.js` | Direct answer page and in-search instant answer | Edit the text in a word-analysis answer to refresh the displayed counts and top-word list. | HTML and CSS cannot recalculate statistics from an edited text value. |
 | Search suggestions | `static/js/components/search-form-and-suggestions.js` | Search form and suggestions | Type a query to request and select autocomplete suggestions. | Suggestions depend on an asynchronous request to the search suggestion endpoint. |
 | Search history | `static/js/components/search-history.js` | Search history | Enable history, search, and revisit or clear recent queries on the homepage. | History is private browser-local state and requires reading and writing local storage. |
 | Custom bangs | `static/js/components/search-form-and-suggestions.js` | Search form and suggestions | Create, update, delete, and use a browser-local `!shortcut` search. | Custom bang definitions are private browser-local state and must expand into a destination URL before the server receives the search. |
@@ -258,7 +258,7 @@ This inventory records the search, alert, and project-specific preferences pages
 | Health page refresh | `app.js` | Health status page | Refresh the health page every 30 seconds with a countdown; visitors can pause or resume, and reduced-motion visitors start paused. | Automatic refresh timing and an interactive pause control require JavaScript. |
 | Image preview | `static/js/components/image-results-and-preview.js` | Image results and preview | Select an image result to open a populated preview dialog with dimensions, source, and download links. | The selected result's data must populate the dialog without leaving the result page. |
 | Video previews | `static/js/components/video-results-and-preview.js` | Video results and preview | Preview supported clips on desktop hover and mobile tap, scrub by touch, and open the full video on a double tap. | Playback is user-triggered, time-limited, and coordinated with pointer and touch gestures. |
-| Stopwatch and timers | `static/js/pages/direct.js` | Direct answer page | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
+| Stopwatch and timers | `static/js/pages/direct.js` | Direct answer page and in-search instant answer | Start, pause, stop, reset, and record laps; notify when a countdown completes. | Elapsed time and completion events must update while the page remains open. |
 | Chmod permission grid | `static/js/pages/direct.js` | Direct answer page | Toggle permission bits and immediately recalculate octal, symbolic, command, and warning output. | HTML and CSS cannot derive the combined output from multiple checkbox states. |
 | Manual page search | `static/js/pages/direct.js` | Direct answer page | Filter manual sections as the visitor types and open matching sections. | The search applies to the rendered manual content held in the current document. |
 
