@@ -83,7 +83,8 @@ data-URL images before the template marks the content safe.
 - **Third-party disclosure** — Scourli does not send the raw client IP in its
   server-side analytics data. A browser-connected third party may receive the
   visitor's network address; enabled services and data sent are listed on the
-  privacy page.
+  privacy page. This includes the default RSS feeds and the remote providers
+  used by the crypto, stock, sports, and nutrition widgets.
 - **Debug logging** — request-body and SQL logging can expose sensitive data and should only be enabled in a controlled environment
 - **Consent-based analytics** — analytics runs only when configured and after
   the visitor opts in; Scourli does not fingerprint visitors

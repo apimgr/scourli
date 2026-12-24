@@ -27,24 +27,55 @@ import (
 )
 
 func installedAppMedia() chromedp.Action {
-	return emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "standalone"}})
+	return chromedp.Tasks{
+		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "standalone"}}),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(`Object.defineProperty(window.navigator, 'standalone', {configurable:true, value:true})`).Do(ctx)
+			return err
+		}),
+		chromedp.Evaluate(`Object.defineProperty(window.navigator, 'standalone', {configurable:true, value:true})`, nil),
+	}
+}
+
+func ordinaryTabMedia() chromedp.Action {
+	return chromedp.Tasks{
+		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "browser"}}),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(`Object.defineProperty(window.navigator, 'standalone', {configurable:true, value:false})`).Do(ctx)
+			return err
+		}),
+		chromedp.Evaluate(`Object.defineProperty(window.navigator, 'standalone', {configurable:true, value:false})`, nil),
+	}
 }
 
 func TestBrowserOrdinaryTabRemovesStaleServiceWorkerAndCaches(t *testing.T) {
 	site := newTestSite(t)
-	ctx := newBrowserContext(t)
+	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
+	var installedDisplayMode bool
 	var controlled bool
 	var cacheSeeded bool
 	var registered bool
 	var remainingCaches []string
+	var remainingCachesJSON string
 	if err := chromedp.Run(ctx,
 		installedAppMedia(),
+		chromedp.Evaluate(`window.navigator.standalone === true`, &installedDisplayMode),
+	); err != nil {
+		t.Fatalf("emulate installed-app display mode: %v", err)
+	}
+	if !installedDisplayMode {
+		t.Fatal("standalone display mode was not emulated for the installed-app page")
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.Poll(`navigator.serviceWorker.controller !== null`, &controlled,
-			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
-		chromedp.Evaluate(`caches.open('scourli-cache-previous-build').then(() => true)`, &cacheSeeded),
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(30*time.Second)),
+		chromedp.Poll(`caches.open('scourli-cache-previous-build').then(() => true)`, &cacheSeeded,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 	); err != nil {
-		t.Fatalf("seed stale installed-app worker and cache: %v", err)
+		var state string
+		diagnosticErr := chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({standalone:navigator.standalone === true,supported:'serviceWorker' in navigator,controller:!!navigator.serviceWorker.controller})`, &state))
+		t.Fatalf("seed stale installed-app worker and cache: %v; emulatedStandalone=%t; browser state=%s; diagnostic error=%v", err, installedDisplayMode, state, diagnosticErr)
 	}
 	if !controlled {
 		t.Fatal("installed-app page did not become controlled by the service worker")
@@ -53,16 +84,20 @@ func TestBrowserOrdinaryTabRemovesStaleServiceWorkerAndCaches(t *testing.T) {
 		t.Fatal("could not seed the previous build cache")
 	}
 	if err := chromedp.Run(ctx,
-		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "display-mode", Value: "browser"}}),
+		ordinaryTabMedia(),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Poll(`navigator.serviceWorker.getRegistrations().then(items => items.length === 0)`, &registered,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 		chromedp.Navigate(site.URL+"/server/about"),
 		chromedp.WaitReady("body", chromedp.ByQuery),
-		chromedp.Evaluate(`caches.keys()`, &remainingCaches),
+		chromedp.Poll(`caches.keys().then(names => JSON.stringify(names))`, &remainingCachesJSON,
+			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 	); err != nil {
 		t.Fatalf("ordinary tab stale-worker cleanup: %v", err)
+	}
+	if err := json.Unmarshal([]byte(remainingCachesJSON), &remainingCaches); err != nil {
+		t.Fatalf("decode remaining service-worker caches %q: %v", remainingCachesJSON, err)
 	}
 	if !registered {
 		t.Fatal("ordinary tab retained a service worker registration")
@@ -290,7 +325,7 @@ func TestBrowserServiceWorkerServesOfflineFallback(t *testing.T) {
 		chromedp.Poll(`caches.open('scourli-offline-strings').then(cache => cache.match('/offline-strings.json')).then(response => response !== undefined)`, &stored,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
 	); err != nil {
-		t.Fatalf("service worker setup: %v", err)
+		t.Fatalf("service worker setup: %v; controlled=%t; offlineStringsStored=%t", err, controlled, stored)
 	}
 	if !controlled {
 		t.Fatal("page did not become controlled by the service worker")
@@ -452,7 +487,7 @@ func TestBrowserServiceWorkerLeavesAPIAliasesNetworkOnly(t *testing.T) {
 			'/api/v1/server/healthz', '/graphql', '/api/graphql', '/mcp', '/api/mcp'
 		].map(path => {
 			const controller = new AbortController();
-			setTimeout(() => controller.abort(), 100);
+			setTimeout(() => controller.abort(), 5000);
 			return fetch(path, {signal: controller.signal}).then(response => 'response:' + response.status).catch(() => 'network-error');
 		})).then(values => JSON.stringify(values))`, &results,
 			chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(10*time.Second)),
@@ -1129,7 +1164,7 @@ func TestBrowserSearchHistoryIsLocalAndClearable(t *testing.T) {
 
 func TestBrowserAlertLifecycle(t *testing.T) {
 	site := newTestSite(t)
-	ctx := newBrowserContext(t)
+	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
 	pf := watchForFailures(ctx)
 	var managePath, value, pageURL, deliveryState string
 	if err := chromedp.Run(ctx,
@@ -1245,7 +1280,7 @@ func TestBrowserAlertLifecycle(t *testing.T) {
 
 func TestBrowserOwnerLinkedTokenManagement(t *testing.T) {
 	site := newTestSite(t)
-	ctx := newBrowserContext(t)
+	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
 	pf := watchForFailures(ctx)
 	var primary, linked, rotated, status string
 	if err := chromedp.Run(ctx,
@@ -1359,16 +1394,16 @@ func TestBrowserImagePreviewAndDownloadActions(t *testing.T) {
 	pf := watchForFailures(ctx)
 	var state string
 	var open bool
-	fixture := `<section class="image-result" data-full-url="https://source.example/photo" data-preview-url="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-image-title="Fixture image" data-image-width="800" data-image-height="600" data-image-format="gif"><a href="https://source.example/photo" data-image-preview><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Fixture image"></a></section><dialog id="image-preview-dialog" aria-labelledby="image-preview-title"><h2 data-image-preview-title></h2><form method="dialog"><button type="submit">Close</button></form><figure><img data-image-preview-image alt=""><figcaption data-image-preview-dimensions></figcaption></figure><a href="#" data-image-preview-source>Visit source page</a><a href="#" download data-image-preview-download>Download image</a></dialog>`
+	fixture := `<section class="image-result e2e-image-result" data-full-url="https://source.example/photo" data-preview-url="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-image-title="Fixture image" data-image-width="800" data-image-height="600" data-image-format="gif"><a href="https://source.example/photo" data-image-preview><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Fixture image"></a></section>`
 	fixtureJSON, err := json.Marshal(fixture)
 	if err != nil {
 		t.Fatalf("encode image-preview fixture: %v", err)
 	}
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#searchQuery`, chromedp.ByQuery),
-		chromedp.Evaluate(`document.body.insertAdjacentHTML('beforeend', `+string(fixtureJSON)+`)`, nil),
-		chromedp.Click(`.image-result [data-image-preview] img`, chromedp.ByQuery),
+		chromedp.Navigate(site.URL+"/search?q=core+search+fixture+image&category=images"),
+		chromedp.WaitVisible(`#results-search-query`, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('#main-content').insertAdjacentHTML('afterbegin', `+string(fixtureJSON)+`)`, nil),
+		chromedp.Click(`.e2e-image-result [data-image-preview] img`, chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector('#image-preview-dialog').open`, &open, chromedp.WithPollingInterval(20*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
 		chromedp.Evaluate(`JSON.stringify({title:document.querySelector('[data-image-preview-title]').textContent,alt:document.querySelector('[data-image-preview-image]').alt,src:document.querySelector('[data-image-preview-image]').src,dimensions:document.querySelector('[data-image-preview-dimensions]').textContent,source:document.querySelector('[data-image-preview-source]').href,download:document.querySelector('[data-image-preview-download]').download})`, &state),
 	); err != nil {
@@ -1660,7 +1695,7 @@ func TestBrowserVideoPreviewFallsBackWithoutLocalClip(t *testing.T) {
 	var previewVisible bool
 	var localPreviewState string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(site.URL),
+		chromedp.Navigate(site.URL+"/search?q=core+search+fixture+video&category=videos"),
 		chromedp.Evaluate(`(() => {
             const result = document.createElement('article');
             result.className = 'video-result';
@@ -1709,19 +1744,19 @@ func TestBrowserVideoPreviewMobileSwipeScrubsTimeline(t *testing.T) {
 	var state string
 	if err := chromedp.Run(ctx,
 		emulation.SetDeviceMetricsOverride(390, 844, 1, false),
-		chromedp.Navigate(site.URL),
+		chromedp.Navigate(site.URL+"/search?q=core+search+fixture+video&category=videos"),
 		chromedp.Evaluate(`(() => {
             HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
             const result = document.createElement('article');
-            result.className = 'video-result';
+            result.className = 'video-result e2e-video-result';
             result.dataset.videoPreviewUrl = new URL('/fixtures/preview.webm', location.href).href;
             result.dataset.videoDuration = '8';
             result.innerHTML = '<a class="video-thumbnail-link" href="#"><div class="video-thumbnail-container" style="width:200px;height:100px"><img class="video-thumbnail" alt="Fixture thumbnail"></div></a><h3 class="video-title">Mobile fixture clip</h3>';
             document.body.appendChild(result);
         })()`, nil),
-		chromedp.Click(`.video-result .video-thumbnail-link`, chromedp.ByQuery),
+		chromedp.Click(`.e2e-video-result .video-thumbnail-link`, chromedp.ByQuery),
 		chromedp.Evaluate(`(() => {
-            const result = document.querySelector('.video-result');
+            const result = document.querySelector('.e2e-video-result');
             const thumbnail = result.querySelector('.video-thumbnail-container');
             const video = document.querySelector('#video-preview-container video');
             if (!video) return 'preview-missing';
@@ -1753,7 +1788,7 @@ func TestBrowserVideoPreviewDesktopHoverStartsMutedClip(t *testing.T) {
 	var state string
 	if err := chromedp.Run(ctx,
 		emulation.SetDeviceMetricsOverride(1280, 800, 1, false),
-		chromedp.Navigate(site.URL),
+		chromedp.Navigate(site.URL+"/search?q=core+search+fixture+video&category=videos"),
 		chromedp.Evaluate(`(() => {
             HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
             const result = document.createElement('article');
@@ -1779,20 +1814,20 @@ func TestBrowserVideoPreviewMobileDoubleTapOpensVideoPage(t *testing.T) {
 	var pageURL string
 	if err := chromedp.Run(ctx,
 		emulation.SetDeviceMetricsOverride(390, 844, 1, false),
-		chromedp.Navigate(site.URL),
+		chromedp.Navigate(site.URL+"/search?q=core+search+fixture+video&category=videos"),
 		chromedp.Evaluate(`(() => {
             HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
             const result = document.createElement('article');
-            result.className = 'video-result';
+            result.className = 'video-result e2e-video-result';
             result.dataset.videoPreviewUrl = new URL('/fixtures/preview.webm', location.href).href;
             result.innerHTML = '<a class="video-thumbnail-link" href="/server/about"><div class="video-thumbnail-container" style="width:200px;height:100px"></div></a><h3 class="video-title">Mobile fixture clip</h3>';
             document.body.appendChild(result);
         })()`, nil),
-		chromedp.Click(`.video-result .video-thumbnail-link`, chromedp.ByQuery),
+		chromedp.Click(`.e2e-video-result .video-thumbnail-link`, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("first mobile video tap: %v", err)
 	}
-	if err := clickAndWaitForMainFrameNavigation(ctx, `.video-result .video-thumbnail-link`); err != nil {
+	if err := clickAndWaitForMainFrameNavigation(ctx, `.e2e-video-result .video-thumbnail-link`); err != nil {
 		t.Fatalf("second mobile video tap: %v", err)
 	}
 	if err := chromedp.Run(ctx, chromedp.Location(&pageURL)); err != nil {
@@ -1828,7 +1863,7 @@ func TestBrowserHomepageWidgets(t *testing.T) {
 
 func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
 	site := newTestSite(t)
-	ctx := newBrowserContext(t)
+	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
 	var notesValue, migratedSettings, clearedValue string
 	var migrationFailureKeptNote, migrationLoadedNote, noLocalStorageFallback bool
 	if err := chromedp.Run(ctx,

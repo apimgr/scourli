@@ -117,7 +117,7 @@ jobs:
             org.opencontainers.image.revision=${{ env.COMMIT_ID }}
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/tree/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
             org.opencontainers.image.licenses=MIT
             com.github.containers.toolbox=false
@@ -152,7 +152,7 @@ jobs:
             org.opencontainers.image.revision=${{ env.COMMIT_ID }}
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/tree/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
             org.opencontainers.image.licenses=MIT
             com.github.containers.toolbox=false
@@ -250,7 +250,7 @@ jobs:
             org.opencontainers.image.revision=${{ env.COMMIT_ID }}
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/tree/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
             org.opencontainers.image.licenses=MIT
             com.github.containers.toolbox=false
@@ -285,7 +285,7 @@ jobs:
             org.opencontainers.image.revision=${{ env.COMMIT_ID }}
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/tree/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
             org.opencontainers.image.licenses=MIT
             com.github.containers.toolbox=false

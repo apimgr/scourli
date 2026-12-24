@@ -261,6 +261,9 @@
 {{define "scoped_scripts"}}
 <script src="{{asset "/static/js/components/search-form-and-suggestions.js"}}" defer></script>
 <script src="{{asset "/static/js/components/search-history.js"}}" defer></script>
+{{if .InstantAnswer}}
+<script src="{{asset "/static/js/pages/direct.js"}}" defer></script>
+{{end}}
 {{if eq .Category "images"}}
 <script src="{{asset "/static/js/components/image-results-and-preview.js"}}" defer></script>
 {{end}}

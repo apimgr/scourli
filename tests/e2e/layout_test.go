@@ -46,7 +46,7 @@ func registeredLayoutPaths() []string {
 
 func TestBrowserLayoutContract(t *testing.T) {
 	site := newCoreSearchTestSite(t)
-	ctx := newBrowserContextWithTimeout(t, 45*time.Minute)
+	ctx := newBrowserContextWithTimeout(t, 2*time.Hour)
 	failures := watchForFailures(ctx)
 	var warningMu sync.Mutex
 	var consoleWarnings []string

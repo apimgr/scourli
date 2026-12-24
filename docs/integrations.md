@@ -20,7 +20,7 @@ curl -q -LSsf https://YOUR_SERVER/api/autodiscover
 | `name` | Project name |
 | `version` | Running server version |
 | `api.current_version` | Current API version prefix (`v1`) |
-| `urls` | Public origins: the request origin first, followed by configured `DOMAIN` entries and learned reverse-proxy hosts, deduplicated |
+| `urls` | Clearnet origins: the request origin first, followed by configured `DOMAIN` entries and learned reverse-proxy hosts, deduplicated. It is empty when no origin resolves and on Tor requests. Overlay hosts never appear here; an I2P request may still list configured or learned clearnet origins. |
 | `onion`, `i2p` | Hidden-service addresses, only when explicitly exposed |
 | `cli_versions` | Verified CLI binaries by platform, each with `version` and `sha256` |
 | `cli_min_version` | Minimum supported `scourli-cli` version; empty means no minimum |

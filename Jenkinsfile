@@ -23,6 +23,7 @@ pipeline {
         GIT_FQDN = 'github.com'
         GIT_CREDENTIALS_ID = 'github-token'
         REGISTRY = "ghcr.io/${PROJECT_ORG}/${INTERNAL_NAME}"
+        DOCS_URL = "https://github.com/${PROJECT_ORG}/${INTERNAL_NAME}/tree/main/docs"
 
         // ----- GITEA / FORGEJO (self-hosted) -----
         // GIT_FQDN = 'git.example.com'  // Your Gitea/Forgejo domain
@@ -958,7 +959,7 @@ pipeline {
                             --label "org.opencontainers.image.revision=${COMMIT_ID}" \
                             --label "org.opencontainers.image.url=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
                             --label "org.opencontainers.image.source=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
-                            --label "org.opencontainers.image.documentation=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
+                            --label "org.opencontainers.image.documentation=${DOCS_URL}" \
                             --label "org.opencontainers.image.vcs-type=Git" \
                             --label "com.github.containers.toolbox=false" \
                             --annotation "manifest:maintainer=casjay <casjay@yahoo.com>" \
@@ -974,7 +975,7 @@ pipeline {
                             --annotation "manifest:org.opencontainers.image.revision=${COMMIT_ID}" \
                             --annotation "manifest:org.opencontainers.image.url=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
                             --annotation "manifest:org.opencontainers.image.source=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
-                            --annotation "manifest:org.opencontainers.image.documentation=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
+                            --annotation "manifest:org.opencontainers.image.documentation=${DOCS_URL}" \
                             --annotation "manifest:org.opencontainers.image.vcs-type=Git" \
                             --annotation "manifest:com.github.containers.toolbox=false" \
                             ${tags} \
@@ -1033,7 +1034,7 @@ pipeline {
                             --label "org.opencontainers.image.revision=${COMMIT_ID}" \
                             --label "org.opencontainers.image.url=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
                             --label "org.opencontainers.image.source=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
-                            --label "org.opencontainers.image.documentation=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
+                            --label "org.opencontainers.image.documentation=${DOCS_URL}" \
                             --label "org.opencontainers.image.vcs-type=Git" \
                             --label "com.github.containers.toolbox=false" \
                             --annotation "manifest:maintainer=casjay <casjay@yahoo.com>" \
@@ -1049,7 +1050,7 @@ pipeline {
                             --annotation "manifest:org.opencontainers.image.revision=${COMMIT_ID}" \
                             --annotation "manifest:org.opencontainers.image.url=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
                             --annotation "manifest:org.opencontainers.image.source=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
-                            --annotation "manifest:org.opencontainers.image.documentation=https://${GIT_FQDN}/${PROJECT_ORG}/${INTERNAL_NAME}" \
+                            --annotation "manifest:org.opencontainers.image.documentation=${DOCS_URL}" \
                             --annotation "manifest:org.opencontainers.image.vcs-type=Git" \
                             --annotation "manifest:com.github.containers.toolbox=false" \
                             -t ${REGISTRY}:devel \

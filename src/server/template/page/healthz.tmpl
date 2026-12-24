@@ -213,7 +213,7 @@
     <p><a href="">{{t "health.refresh"}}</a></p>
     <p>{{t "health.last_check"}}: <time datetime="{{.Health.Timestamp.Format "2006-01-02T15:04:05Z07:00"}}">{{.TimestampDisplay}}</time></p>
     <div id="health-auto-refresh"></div>
-    <template id="health-auto-refresh-template"><p class="auto-refresh">{{t "health.auto_refresh_in"}} <span id="countdown">30</span>s <button type="button" data-health-refresh-toggle data-pause-label="{{t "health.pause"}}" data-resume-label="{{t "health.resume"}}" aria-pressed="false">{{t "health.pause"}}</button></p></template>
+    <template id="health-auto-refresh-template"><p class="auto-refresh">{{t "health.auto_refresh_in"}} <span id="countdown">30</span>s <button type="button" class="btn btn-secondary" data-health-refresh-toggle data-pause-label="{{t "health.pause"}}" data-resume-label="{{t "health.resume"}}" aria-pressed="false">{{t "health.pause"}}</button></p></template>
   </footer>
 </div>
 {{end}}

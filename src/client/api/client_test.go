@@ -218,8 +218,8 @@ func TestHealthResponseJSON(t *testing.T) {
 // Tests for AutodiscoverResponse struct
 
 func TestAutodiscoverResponseStruct(t *testing.T) {
-	response := AutodiscoverResponse{Name: "search", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}, URLs: []string{"https://api.example.com"}}
-	if response.Name != "search" || response.Version != "1.0.0" {
+	response := AutodiscoverResponse{Name: "scourli", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}, URLs: []string{"https://api.example.com"}}
+	if response.Name != "scourli" || response.Version != "1.0.0" {
 		t.Errorf("identity = %q/%q", response.Name, response.Version)
 	}
 	if response.API.CurrentVersion != "v1" || len(response.URLs) != 1 {
@@ -366,7 +366,7 @@ func TestAutodiscover(t *testing.T) {
 			t.Errorf("Expected path /api/autodiscover, got %s", r.URL.Path)
 		}
 
-		response := AutodiscoverResponse{Name: "search", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}}
+		response := AutodiscoverResponse{Name: "scourli", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}}
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": response})
 	}))
 	defer server.Close()
@@ -377,7 +377,7 @@ func TestAutodiscover(t *testing.T) {
 		t.Fatalf("Autodiscover() error = %v", err)
 	}
 
-	if result.Name != "search" {
+	if result.Name != "scourli" {
 		t.Errorf("result.Name = %q", result.Name)
 	}
 }
@@ -878,7 +878,7 @@ func TestSearchPagination(t *testing.T) {
 
 // Test AutodiscoverResponse JSON serialization
 func TestAutodiscoverResponseJSON(t *testing.T) {
-	response := AutodiscoverResponse{Name: "search", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}, URLs: []string{"https://api.example.com"}, CLIVersions: map[string]CLIBinaryInfo{}}
+	response := AutodiscoverResponse{Name: "scourli", Version: "1.0.0", API: AutodiscoverAPIInfo{CurrentVersion: "v1"}, URLs: []string{"https://api.example.com"}, CLIVersions: map[string]CLIBinaryInfo{}}
 
 	data, err := json.Marshal(response)
 	if err != nil {

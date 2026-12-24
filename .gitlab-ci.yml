@@ -882,7 +882,7 @@ docker:build:
         --label "org.opencontainers.image.revision=${CI_COMMIT_SHA:0:7}" \
         --label "org.opencontainers.image.url=${CI_PROJECT_URL}" \
         --label "org.opencontainers.image.source=${CI_PROJECT_URL}" \
-        --label "org.opencontainers.image.documentation=${CI_PROJECT_URL}" \
+        --label "org.opencontainers.image.documentation=${DOCS_URL:-${CI_PROJECT_URL}/-/tree/main/docs}" \
         --label "org.opencontainers.image.vcs-type=Git" \
         --label "com.github.containers.toolbox=false" \
         --annotation "manifest:maintainer=casjay <casjay@yahoo.com>" \
@@ -898,7 +898,7 @@ docker:build:
         --annotation "manifest:org.opencontainers.image.revision=${CI_COMMIT_SHA:0:7}" \
         --annotation "manifest:org.opencontainers.image.url=${CI_PROJECT_URL}" \
         --annotation "manifest:org.opencontainers.image.source=${CI_PROJECT_URL}" \
-        --annotation "manifest:org.opencontainers.image.documentation=${CI_PROJECT_URL}" \
+        --annotation "manifest:org.opencontainers.image.documentation=${DOCS_URL:-${CI_PROJECT_URL}/-/tree/main/docs}" \
         --annotation "manifest:org.opencontainers.image.vcs-type=Git" \
         --annotation "manifest:com.github.containers.toolbox=false" \
         $TAGS \
@@ -960,7 +960,7 @@ docker:devel:
         --label "org.opencontainers.image.revision=${CI_COMMIT_SHA:0:7}" \
         --label "org.opencontainers.image.url=${CI_PROJECT_URL}" \
         --label "org.opencontainers.image.source=${CI_PROJECT_URL}" \
-        --label "org.opencontainers.image.documentation=${CI_PROJECT_URL}" \
+        --label "org.opencontainers.image.documentation=${DOCS_URL:-${CI_PROJECT_URL}/-/tree/main/docs}" \
         --label "org.opencontainers.image.vcs-type=Git" \
         --label "com.github.containers.toolbox=false" \
         --annotation "manifest:maintainer=casjay <casjay@yahoo.com>" \
@@ -976,7 +976,7 @@ docker:devel:
         --annotation "manifest:org.opencontainers.image.revision=${CI_COMMIT_SHA:0:7}" \
         --annotation "manifest:org.opencontainers.image.url=${CI_PROJECT_URL}" \
         --annotation "manifest:org.opencontainers.image.source=${CI_PROJECT_URL}" \
-        --annotation "manifest:org.opencontainers.image.documentation=${CI_PROJECT_URL}" \
+        --annotation "manifest:org.opencontainers.image.documentation=${DOCS_URL:-${CI_PROJECT_URL}/-/tree/main/docs}" \
         --annotation "manifest:org.opencontainers.image.vcs-type=Git" \
         --annotation "manifest:com.github.containers.toolbox=false" \
         -t $CI_REGISTRY_IMAGE:devel \

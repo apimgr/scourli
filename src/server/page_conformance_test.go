@@ -1971,7 +1971,7 @@ func assertHealthPageStructure(t *testing.T, html string) {
 	if got := strings.Count(html, `class="info-list`); got != 3 {
 		t.Errorf("health page has %d info-list blocks, want 3 for version, runtime and stats", got)
 	}
-	for _, marker := range []string{`class="info-list stats-grid"`, `<a href="">Refresh</a>`, `Last checked: <time datetime=`, `<template id="health-auto-refresh-template"><p class="auto-refresh">Auto-refreshing in <span id="countdown">30</span>s`, `data-health-refresh-toggle data-pause-label="Pause" data-resume-label="Resume" aria-pressed="false">Pause</button></p></template>`} {
+	for _, marker := range []string{`class="info-list stats-grid"`, `<a href="">Refresh</a>`, `Last checked: <time datetime=`, `<template id="health-auto-refresh-template"><p class="auto-refresh">Auto-refreshing in <span id="countdown">30</span>s`, `class="btn btn-secondary" data-health-refresh-toggle data-pause-label="Pause" data-resume-label="Resume" aria-pressed="false">Pause</button></p></template>`} {
 		if !strings.Contains(html, marker) {
 			t.Errorf("health page is missing refresh/statistics contract %q", marker)
 		}

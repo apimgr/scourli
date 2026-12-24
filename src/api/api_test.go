@@ -1136,6 +1136,9 @@ func TestAPIErrorResponse(t *testing.T) {
 
 func TestAutodiscoverEndpoint(t *testing.T) {
 	handler := newTestHandler()
+	handler.SetPublicOriginsProvider(func() []string {
+		return []string{"https://api.example.com", "http://example.com", "javascript:invalid"}
+	})
 	handler.config.UpdateServerSettings(func(server *config.ServerSettings) {
 		server.Tor.Expose = true
 		server.I2P.Expose = true
@@ -1178,8 +1181,9 @@ func TestAutodiscoverEndpoint(t *testing.T) {
 	if _, legacy := data["server"]; legacy {
 		t.Error("Legacy server object must not be included")
 	}
-	if urls, ok := data["urls"].([]interface{}); !ok || len(urls) != 1 {
-		t.Errorf("Expected one resolved public URL, got %#v", data["urls"])
+	urls, ok := data["urls"].([]interface{})
+	if !ok || len(urls) != 2 || urls[0] != "http://example.com" || urls[1] != "https://api.example.com" {
+		t.Errorf("resolved public URLs = %#v, want request origin followed by configured and learned origins without duplicates", data["urls"])
 	}
 	for _, key := range []string{"onion", "i2p", "server", "config", "settings"} {
 		if _, exists := data[key]; exists {
@@ -1188,6 +1192,43 @@ func TestAutodiscoverEndpoint(t *testing.T) {
 	}
 	if len(data) != 6 {
 		t.Errorf("Expected six autodiscover fields including CLI metadata, got %#v", data)
+	}
+}
+
+func TestAutodiscoverOverlayRequestExcludesOverlayOrigin(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		host string
+		tor  string
+		i2p  string
+		want []string
+	}{
+		{name: "tor", host: "service.onion", tor: "service.onion", want: []string{}},
+		{name: "i2p", host: "service.b32.i2p", i2p: "service.b32.i2p", want: []string{"https://public.example.com"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			handler := newTestHandler()
+			handler.SetPublicOriginsProvider(func() []string {
+				return []string{"https://public.example.com"}
+			})
+			request := httptest.NewRequest(http.MethodGet, "/api/autodiscover", nil)
+			request.Host = test.host
+			request = httputil.WithOverlayURLContext(request, test.tor, test.i2p, true)
+			writer := httptest.NewRecorder()
+			handler.handleAutodiscover(writer, request)
+			if writer.Code != http.StatusOK {
+				t.Fatalf("autodiscover status = %d, want %d", writer.Code, http.StatusOK)
+			}
+			var response struct {
+				Data AutodiscoverResponse `json:"data"`
+			}
+			if err := json.NewDecoder(writer.Body).Decode(&response); err != nil {
+				t.Fatalf("decode autodiscover response: %v", err)
+			}
+			if !reflect.DeepEqual(response.Data.URLs, test.want) {
+				t.Errorf("overlay autodiscover URLs = %v, want %v", response.Data.URLs, test.want)
+			}
+		})
 	}
 }
 

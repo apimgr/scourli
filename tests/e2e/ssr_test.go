@@ -413,7 +413,9 @@ func TestSSRSearchAPIReturnsAggregatedFixtureResults(t *testing.T) {
 		}
 	}
 
-	resp, body = s.get("/api/autodiscover")
+	resp, body = s.get("/api/autodiscover", func(request *http.Request) {
+		request.Host = "example.com"
+	})
 	requireStatus(t, resp, http.StatusOK)
 	var discovery struct {
 		OK   bool `json:"ok"`
@@ -431,7 +433,7 @@ func TestSSRSearchAPIReturnsAggregatedFixtureResults(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &discovery); err != nil {
 		t.Fatalf("decode API autodiscovery: %v (%s)", err, body)
 	}
-	if !discovery.OK || discovery.Data.Name != "search" || discovery.Data.Version == "" || discovery.Data.API.CurrentVersion != "v1" || len(discovery.Data.URLs) == 0 {
+	if !discovery.OK || discovery.Data.Name != "scourli" || discovery.Data.Version == "" || discovery.Data.API.CurrentVersion != "v1" || len(discovery.Data.URLs) == 0 || discovery.Data.URLs[0] != "http://example.com" {
 		t.Errorf("API autodiscovery = %#v, want project name, running version, API version v1, and public origins", discovery)
 	}
 }

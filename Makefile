@@ -57,6 +57,7 @@ PLATFORMS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,win
 # Docker - Set REGISTRY based on your platform (ghcr.io, registry.gitlab.com, git.example.com)
 REGISTRY ?= ghcr.io/$(PROJECT_ORG)/$(PROJECT_NAME)
 PLATFORM_REPO_URL ?= $(shell git remote get-url origin 2>/dev/null | sed -E 's#^git@([^:]+):#https://\1/#; s#^ssh://git@([^/]+)/#https://\1/#; s#^(https?://)[^/@]+@#\1#; s#\.git$$##')
+DOCS_URL ?= $(PLATFORM_REPO_URL)/tree/main/docs
 
 # Resource limits for build containers
 # 8g keeps the full test gate within its observed peak; govulncheck has a 4GiB heap limit below.
@@ -176,7 +177,7 @@ docker:
 		--label "org.opencontainers.image.revision=$(COMMIT_ID)" \
 		--label "org.opencontainers.image.url=$(PLATFORM_REPO_URL)" \
 		--label "org.opencontainers.image.source=$(PLATFORM_REPO_URL)" \
-		--label "org.opencontainers.image.documentation=$(PLATFORM_REPO_URL)" \
+		--label "org.opencontainers.image.documentation=$(DOCS_URL)" \
 		--label "org.opencontainers.image.vcs-type=Git" \
 		--label "com.github.containers.toolbox=false" \
 		--annotation "manifest:maintainer=casjay <casjay@yahoo.com>" \
@@ -192,7 +193,7 @@ docker:
 		--annotation "manifest:org.opencontainers.image.revision=$(COMMIT_ID)" \
 		--annotation "manifest:org.opencontainers.image.url=$(PLATFORM_REPO_URL)" \
 		--annotation "manifest:org.opencontainers.image.source=$(PLATFORM_REPO_URL)" \
-		--annotation "manifest:org.opencontainers.image.documentation=$(PLATFORM_REPO_URL)" \
+		--annotation "manifest:org.opencontainers.image.documentation=$(DOCS_URL)" \
 		--annotation "manifest:org.opencontainers.image.vcs-type=Git" \
 		--annotation "manifest:com.github.containers.toolbox=false" \
 		-t $(REGISTRY):$(VERSION) \

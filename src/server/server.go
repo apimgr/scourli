@@ -515,6 +515,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	// Create API handler
 	apiHandler := api.NewHandler(cfg, registry, aggregator)
 	apiHandler.SetMCPOriginAllowlist(mw.mcpOriginAllowed)
+	apiHandler.SetPublicOriginsProvider(mw.domainAndLearnedOrigins)
 
 	// Create Tor service - auto-enabled if tor binary found per AI.md PART 32
 	// "Auto-enabled if tor binary is installed - no enable flag needed"

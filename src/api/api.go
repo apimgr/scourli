@@ -203,6 +203,7 @@ type Handler struct {
 	strictMu              sync.Mutex
 	strictAttempts        map[string][]time.Time
 	mcpOriginAllowed      func(*http.Request, *url.URL) bool
+	publicOriginsProvider func() []string
 	apiRoutes             http.Handler
 	routeRegistry         *swagger.RouteRegistry
 	thumbnailRewriter     func(string) string
@@ -259,6 +260,11 @@ func (h *Handler) currentAlertManager() *alert.Manager {
 // policy with the MCP DNS-rebinding guard.
 func (h *Handler) SetMCPOriginAllowlist(check func(*http.Request, *url.URL) bool) {
 	h.mcpOriginAllowed = check
+}
+
+// SetPublicOriginsProvider supplies configured and trusted-proxy-learned origins.
+func (h *Handler) SetPublicOriginsProvider(provider func() []string) {
+	h.publicOriginsProvider = provider
 }
 
 // SetScheduler supplies the scheduler health dependency and internal status.
@@ -1055,11 +1061,41 @@ func (h *Handler) handleAutodiscover(w http.ResponseWriter, r *http.Request) {
 	}
 
 	serverConfig := h.config.GetServerSettingsSnapshot()
+	urls := make([]string, 0)
+	overlay, overlayRequest := httputil.OverlayURLFromRequest(r)
+	if !overlayRequest {
+		if origin, ok := httputil.BuildAbsoluteURL(r, ""); ok {
+			parsed, err := url.Parse(origin)
+			if err == nil {
+				urls = append(urls, parsed.Scheme+"://"+parsed.Host)
+			}
+		}
+	}
+	if !overlayRequest || overlay.Kind == "i2p" {
+		seenOrigins := make(map[string]struct{}, len(urls))
+		for _, origin := range urls {
+			seenOrigins[origin] = struct{}{}
+		}
+		if h.publicOriginsProvider != nil {
+			for _, origin := range h.publicOriginsProvider() {
+				parsed, err := url.Parse(origin)
+				if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+					continue
+				}
+				canonical := parsed.Scheme + "://" + parsed.Host
+				if _, exists := seenOrigins[canonical]; exists {
+					continue
+				}
+				seenOrigins[canonical] = struct{}{}
+				urls = append(urls, canonical)
+			}
+		}
+	}
 	resp := AutodiscoverResponse{
 		Name:          config.ProjectName,
 		Version:       config.Version,
 		API:           AutodiscoverAPIInfo{CurrentVersion: APIVersion},
-		URLs:          []string{httputil.BuildURL(r, "")},
+		URLs:          urls,
 		CLIVersions:   h.cliBinaryVersions(),
 		CLIMinVersion: serverConfig.Update.CLIMinVersion,
 	}

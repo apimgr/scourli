@@ -19,7 +19,7 @@ Started: 2026-12-07
 - [x] Config reload: Tor setting changes were marked as requiring a full server restart and did not restart Tor in-process — preserved runtime status, removed the false restart requirement, and added serialized in-process restarts on Tor config changes.
 
 ## Pass 4: Documentation
-- [x] Deployment examples: Docker run examples used `scourli-app` although AI.md requires the long-lived deployment container name to be the project name — aligned README, installation, documentation index, and security examples plus the upgrade stop/remove commands to `search`.
+- [x] Deployment examples: Docker run examples used `scourli-app` although AI.md requires the long-lived deployment container name to be the project name — aligned README, installation, documentation index, and security examples plus the upgrade stop/remove commands to `scourli`.
 - [x] CI runner safety documentation: provider setup docs did not state that stateful CI work must use ephemeral runners — documented the ephemeral-runner requirement for GitHub/GitLab/Gitea/Forgejo/Jenkins deployments and prohibited developer machines/persistent workers.
 - [x] IDEA data-source inventory: Yahoo was implemented and mentioned in prose but omitted from the primary-engine table — added its supported categories to the table.
 - [x] PART 27 Jenkins operations: development docs omitted the required SCM Skip plugin and still lacked the trusted credential-scoping/provider-selection guidance — documented plugin setup and the `GIT_CREDENTIALS_ID` configuration with fork isolation.
