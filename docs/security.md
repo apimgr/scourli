@@ -204,9 +204,24 @@ disclosure and health monitoring:
 | `/server/healthz` | Public health check |
 | `/api/v1/server/healthz` | Public health check (JSON) |
 
-The health response includes the NVD vulnerability dataset when its feature is
-enabled. It reports `degraded` when the last successful update is more than
-72 hours old; the scheduler attempts an update daily.
+The scheduled NVD updater uses the JSON 2.0 data feeds, not the rate-limited
+NVD API; no API key is required. It checks the `modified` feed daily and checks
+year feeds when the last successful refresh is more than seven days old. Each
+gzip feed is staged beside its final path, checked against its metadata sizes
+and the SHA-256 of its uncompressed JSON, then moved into
+`{data_dir}/security/cve/feeds/`. A failed refresh leaves the last valid
+`nvd.json` in use. The health response includes this dataset when enabled. A
+transient update failure or data older than 72 hours reports `degraded`; the
+enabled Trivy database uses the `trivy_db` health check. A
+permanent `404`/`410`, source configuration `401`/`403`/`405`, or a first load
+with no valid data reports `error`. The scheduler attempts an update daily.
+When `data.trivy.enabled` is true, that task also pulls the OCI database layer
+from `data.trivy.source`, stages `trivy.db` and `metadata.json` beside the
+destination, and swaps the validated directory into place. It skips the pull
+while `NextUpdate` is in the future. The `trivy_db` health check is omitted
+when Trivy is disabled; enabled checks report source configuration or permanent
+not-found failures as `error`, transient failures or data older than 72 hours
+as `degraded`, and a current database as `ok`.
 
 The contact form includes a honeypot and requires a single-use CAPTCHA on every
 submission. The default `simple` challenge is served locally and works without

@@ -417,6 +417,8 @@ server:
   primary: https://YOUR_SERVER
   api_version: v1
   timeout: 30s
+  retry: 3
+  retry_delay: 1s
 auth:
   token: ""
   token_file: ""

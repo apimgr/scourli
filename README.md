@@ -550,7 +550,7 @@ Development instructions are for contributors only.
 ```bash
 # Clone
 git clone https://github.com/apimgr/scourli.git
-cd search
+cd scourli
 
 # Debug builds for the host and all 8 release platforms
 make build

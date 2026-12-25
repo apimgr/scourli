@@ -68,7 +68,7 @@ Full schemas are documented under `### Data Models` below. Sensitivity classific
 | Alert deduplication state (URL hashes) | Low | Service storage | Lifetime of alert |
 | Engine health metrics (response times, error rates) | None | Service metrics | Per metrics retention |
 | Cached search results | None (no user attribution) | Service cache | Briefly, to reduce engine load |
-| NVD vulnerability data | Public | Service-managed data | Refreshed daily; health reports degraded after 48 hours without a successful update |
+| NVD vulnerability data | Public | Service-managed data | Refreshed daily; health reports degraded after 72 hours without a successful update |
 | Operator bearer token | High | Protected operator credential storage; never logged | Until operator rotates |
 | Per-resource owner tokens | High | Stored only in protected, non-plaintext form | Until owner revokes |
 
@@ -122,7 +122,7 @@ Server-side search and data providers receive only the query or lookup inputs ne
 | Open Food Facts | Nutrition lookup for packaged foods | Submitted food search term when USDA has no result or fails; the provider can see the server's egress IP, but receives no visitor IP, cookies, or account identifier | [Open Food Facts Privacy Policy](https://world.openfoodfacts.org/privacy) | The nutrition widget reports unavailable data; search continues |
 | ip-location-db | Server-side GeoIP database updates | Public database download request; no visitor lookup data is sent | [Project repository](https://github.com/sapics/ip-location-db) | The last valid database remains in use; GeoIP health degrades if unavailable |
 | RIPEstat Data API | Public ASN registration and routing answers | Requested ASN or prefix | [RIPEstat service terms](https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/) | Optional answer sections are omitted; failure of the core lookup returns a direct-answer error |
-| NVD | Vulnerability database updates | Server-side database update requests; no visitor query data is sent | [NIST Privacy Policy](https://www.nist.gov/privacy-policy) | The last valid data remains in use and the data health check degrades |
+| NVD | Vulnerability database updates | Server-side database update requests; no visitor query data is sent | [NIST Privacy Policy](https://www.nist.gov/privacy-policy) | The last valid data remains in use; transient failures or data older than 72 hours report `degraded`, while permanent or configuration failures report `error` |
 | Google reCAPTCHA | Contact and security-report bot prevention when `server.pages.contact.captcha` is `recaptcha` | The visitor's browser connects to Google and sends the challenge response; Google can receive the visitor's IP address and browser data | [Google Privacy Policy](https://policies.google.com/privacy) | The submission fails closed and can be retried; Tor and I2P use the built-in challenge |
 | hCaptcha | Contact and security-report bot prevention when `server.pages.contact.captcha` is `hcaptcha` | The visitor's browser connects to hCaptcha and sends the challenge response; hCaptcha can receive the visitor's IP address and browser data | [hCaptcha Privacy Policy](https://www.hcaptcha.com/privacy) | The submission fails closed and can be retried; Tor and I2P use the built-in challenge |
 

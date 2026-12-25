@@ -667,7 +667,11 @@ Contact notifications support `telegram`, `discord`, `slack`, `mattermost`,
 in `server.yml`; keep signing secrets in
 `secrets.yml`. The server never returns these secrets from an API. Requests are
 signed with HMAC-SHA256 and retried after 1 minute, 5 minutes, 15 minutes,
-1 hour, 6 hours, and 24 hours.
+1 hour, 6 hours, and 24 hours after timeouts, connection errors, HTTP 408,
+429, or any 5xx response. A longer `Retry-After` value delays the next
+attempt; other 3xx and 4xx responses are logged as permanent failures.
+Retries reuse the same `X-Webhook-ID`, and each attempt gets a fresh
+`X-Webhook-Timestamp`.
 
 ### Cache Settings
 
@@ -1103,7 +1107,10 @@ explanations above and follows the specification rather than legacy aliases.
 Scheduler settings are in the root `scheduler:` section. It contains `timezone`,
 `catch_up_window`, and one direct entry per task (there is no `tasks:` wrapper).
 Each task accepts `enabled`, `schedule`, `retry_on_fail`, `retry_delay`, and
-`timeout`; task timeouts default to `1h`. Only tasks marked skippable in
+`timeout`; the default deadline is the smaller of one hour and half the run
+interval, with a ten-second minimum. The four third-party update schedules are
+randomized independently between 03:00 and 05:59 on first run and saved in
+`server.yml`; GeoIP remains weekly. Only tasks marked skippable in
 [AI.md PART 18](https://github.com/apimgr/scourli/blob/main/AI.md) can be disabled.
 Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 
@@ -1120,8 +1127,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `server.token` | string | `(generated)` | No | Operator token (secret): generated at first run when empty, kept in `secrets.yml` |
 | `config.dir` | string | `{config_dir}` | Yes | Configuration directory (`--config`, then `CONFIG_DIR`, then the platform default; the file locates itself through these, so the app never writes this key to the file, and a value an operator writes here is accepted but informational and never used to find the file) |
 | `data.dir` | string | `{data_dir}` | Yes | Data directory (`--data`, then `DATA_DIR`, then this key) |
-| `data.cve.source` | string | `"https://services.nvd.nist.gov/rest...` | No | NVD (NIST National Vulnerability Database) |
-| `data.cve.api_key` | string | `""` | No | Optional NVD API key (secret) |
+| `data.cve.source` | string | `"https://nvd.nist.gov/feeds/json/cve/2.0"` | No | Base URL of the NVD JSON 2.0 data feeds; the server verifies feed metadata and checksums and does not use an NVD API key |
 | `data.trivy.enabled` | boolean | `false` | No | Aqua Trivy vulnerability database (optional, for container scanning) |
 | `data.trivy.source` | string | `"ghcr.io/aquasecurity/trivy-db:2"` | No | Trivy database source (OCI layer, schema version 2) |
 | `cache.dir` | string | `{cache_dir}` | Yes | Cache directory (`--cache`, then `CACHE_DIR`, then this key) |
@@ -1367,15 +1373,15 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `contact.general.webhooks_slack` | string | `""` | No | Slack webhook URL for general contact messages |
 | `contact.general.webhooks_generic` | string | `""` | No | Generic webhook URL for general contact messages |
 | `scheduler.geoip_update.enabled` | boolean | `true` | No | Run the geoip update task |
-| `scheduler.geoip_update.schedule` | string | `"0 3 * * 0"` | No | Cron expression or `@every {duration}` |
+| `scheduler.geoip_update.schedule` | string | random minute on Sunday from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.geoip_update.retry_on_fail` | boolean | `true` | No | Retry the geoip update task after a failure |
 | `scheduler.geoip_update.retry_delay` | duration | `1h` | No | Wait before the retry |
 | `scheduler.blocklist_update.enabled` | boolean | `true` | No | Run the blocklist update task |
-| `scheduler.blocklist_update.schedule` | string | `"0 4 * * *"` | No | Cron expression or `@every {duration}` |
+| `scheduler.blocklist_update.schedule` | string | random minute from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.blocklist_update.retry_on_fail` | boolean | `true` | No | Retry the blocklist update task after a failure |
 | `scheduler.blocklist_update.retry_delay` | duration | `1h` | No | Wait before the retry |
 | `scheduler.cve_update.enabled` | boolean | `true` | No | Run the cve update task |
-| `scheduler.cve_update.schedule` | string | `"0 5 * * *"` | No | Cron expression or `@every {duration}` |
+| `scheduler.cve_update.schedule` | string | random minute from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.cve_update.retry_on_fail` | boolean | `true` | No | Retry the cve update task after a failure |
 | `scheduler.cve_update.retry_delay` | duration | `5m` | No | Wait before the retry |
 | `scheduler.log_rotation.enabled` | boolean | `true` | No | Run the log rotation task |
@@ -1392,7 +1398,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `scheduler.tor_health.schedule` | string | `"@every 10m"` | No | Cron expression or `@every {duration}` |
 | `scheduler.timezone` | string | `America/New_York` | No | Timezone of scheduled tasks |
 | `scheduler.catch_up_window` | duration | `1h` | No | Catch-up window |
-| `scheduler.update_check.schedule` | string | `"0 6 * * *"` | No | Cron expression or `@every {duration}` |
+| `scheduler.update_check.schedule` | string | random minute from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.update_check.enabled` | boolean | `true` | No | Run the update check task |
 | `scheduler.public_ip_refresh.schedule` | string | `"@every 12h"` | No | Cron expression or `@every {duration}` |
 | `scheduler.public_ip_refresh.enabled` | boolean | `true` | No | Run the public ip refresh task |
