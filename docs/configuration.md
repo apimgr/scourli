@@ -348,7 +348,9 @@ server:
 
 Without a saved port, a host install selects an available port in `64000-64999`
 and stores it; an application container defaults to port `80`. Set one port for
-HTTP, or `HTTP,HTTPS` for dual listeners. Ports below `1024` require elevated
+HTTP, or `HTTP,HTTPS` / `HTTP:HTTPS` for dual listeners. Use `0:HTTPS` or any
+falsey word in the first half for HTTPS-only mode; that mode binds no HTTP
+listener and starts no HTTP redirect. Ports below `1024` require elevated
 privileges; an interactive run may offer to relaunch with elevation, while a
 port of `1024` or higher runs without it.
 
@@ -426,7 +428,9 @@ the dual-port `server.port` form. Selecting port `443` or a dual-port value
 does not turn `ssl.enabled` or Let's Encrypt on. If an HTTPS listener has no
 usable certificate and Let's Encrypt is disabled, startup fails with the
 checked paths; it never falls back to HTTP or creates a self-signed
-certificate.
+certificate. HTTPS-only mode opens no HTTP listener or redirect. If HTTP-01 is
+configured without an HTTP listener, Scourli uses TLS-ALPN-01 and logs one
+warning; DNS-01 remains unchanged.
 
 When both `ssl.cert` and `ssl.key` name a readable, valid pair, Scourli uses
 that user-managed pair instead of automatic discovery. Otherwise it checks
@@ -757,7 +761,7 @@ file on first run. CLI flags override environment values where both exist.
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `DOMAIN` | FQDN override | detected |
-| `PORT` | Listen port; `--port` takes precedence, then this value, then the saved configuration | configured port (random `64000-64999` on first run) |
+| `PORT` | Listen port, `HTTP,HTTPS` / `HTTP:HTTPS`, or `0:HTTPS` for HTTPS-only; `--port` takes precedence, then this value, then the saved configuration | configured port (random `64000-64999` on first run) |
 | `LISTEN` | Listen address; `--address` takes precedence, then this value, then the saved configuration | `[::]` |
 | `MODE` | `production`, `development`, or explicit `debug` mode | `production` |
 | `DEBUG` | Debug flag; `--debug` takes precedence | `false` |
@@ -1070,7 +1074,7 @@ Options:
   --log DIR              Log directory
   --backup DIR           Backup directory
   --address ADDR         Listen address
-  --port PORT            Listen port
+  --port PORT            Listen port, HTTP/HTTPS pair, or HTTPS-only pair
   --baseurl URL          Public base URL override
   --lang CODE            Default language
   --color MODE           Color output (auto|on|off; respects NO_COLOR)
@@ -1121,7 +1125,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 
 | Key | Type | Default | Restart | Meaning |
 |---|---|---|:---:|---|
-| `server.port` | integer | `{random}` | Yes | Listen port; empty picks a free port in the 64xxx range at first run, then keeps it |
+| `server.port` | integer or string | `{random}` | Yes | One HTTP port, an `HTTP,HTTPS` / `HTTP:HTTPS` pair, or `0:HTTPS` / `none:HTTPS` for HTTPS-only; empty picks a free port in the 64xxx range at first run, then keeps it |
 | `server.address` | string | `"[::]"` | Yes | Listen address; quote it, a bare `[::]` is a YAML list (default dual-stack) |
 | `server.mode` | string | `production` | No | `production`, `development` or `debug` (explicit opt-in) |
 | `server.fqdn` | string | `{hostname}` | No | Host name detected at first run, informational: `DOMAIN` fixes the public host |
