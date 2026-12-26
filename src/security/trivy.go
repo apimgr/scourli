@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 )
 
@@ -27,6 +29,7 @@ const (
 	trivyDBMaxBytes       int64 = 2 << 30
 	trivyMetadataMaxBytes int64 = 1 << 20
 	trivyArchiveMaxBytes  int64 = trivyDBMaxBytes + 16<<20
+	trivyMaxAge                 = 72 * time.Hour
 )
 
 var fetchTrivyImage = remote.Image
@@ -61,6 +64,16 @@ func (m *CVEManager) TrivyHealthStatus() string {
 	if !m.HasTrivyDB() {
 		return "error"
 	}
+	m.mu.RLock()
+	if m.permanentGone["trivy_db"] || m.configurationFailure["trivy_db"] {
+		m.mu.RUnlock()
+		return "error"
+	}
+	if m.updateFailure["trivy_db"] {
+		m.mu.RUnlock()
+		return "degraded"
+	}
+	m.mu.RUnlock()
 	updated, err := os.ReadFile(filepath.Join(dir, ".last_updated"))
 	if err != nil {
 		return "error"
@@ -68,6 +81,9 @@ func (m *CVEManager) TrivyHealthStatus() string {
 	updatedAt, err := time.Parse(time.RFC3339, strings.TrimSpace(string(updated)))
 	if err != nil || updatedAt.Location() != time.UTC || updatedAt.Nanosecond() != 0 || updatedAt.Format(time.RFC3339) != strings.TrimSpace(string(updated)) {
 		return "error"
+	}
+	if time.Since(updatedAt) > trivyMaxAge {
+		return "degraded"
 	}
 	metadata, err := os.ReadFile(filepath.Join(dir, "metadata.json"))
 	if err != nil || len(metadata) == 0 || int64(len(metadata)) > trivyMetadataMaxBytes {
@@ -105,7 +121,27 @@ func trivyNextUpdate(metadata []byte) (time.Time, error) {
 
 // UpdateTrivyDB fetches the OCI database layer, extracts only its two expected
 // files into a bounded staging directory, then atomically swaps the directory.
-func (m *CVEManager) UpdateTrivyDB(ctx context.Context, source string) error {
+func (m *CVEManager) UpdateTrivyDB(ctx context.Context, source string) (returnErr error) {
+	defer func() {
+		if returnErr == nil {
+			m.mu.Lock()
+			delete(m.permanentGone, "trivy_db")
+			delete(m.configurationFailure, "trivy_db")
+			delete(m.updateFailure, "trivy_db")
+			m.mu.Unlock()
+			return
+		}
+		m.mu.Lock()
+		switch trivyFailureState(returnErr) {
+		case "error":
+			m.permanentGone["trivy_db"] = true
+		case "configuration":
+			m.configurationFailure["trivy_db"] = true
+		default:
+			m.updateFailure["trivy_db"] = true
+		}
+		m.mu.Unlock()
+	}()
 	if m.TrivyHealthStatus() == "ok" {
 		return nil
 	}
@@ -157,7 +193,7 @@ func (m *CVEManager) UpdateTrivyDB(ctx context.Context, source string) error {
 	if err := os.MkdirAll(securityDir, 0750); err != nil {
 		return fmt.Errorf("create security data directory: %w", err)
 	}
-	stage, err := os.MkdirTemp(securityDir, ".trivy-update-*")
+	stage, err := os.MkdirTemp(securityDir, ".trivy-*.new")
 	if err != nil {
 		return fmt.Errorf("create Trivy staging directory: %w", err)
 	}
@@ -169,10 +205,20 @@ func (m *CVEManager) UpdateTrivyDB(ctx context.Context, source string) error {
 	if err := extractTrivyDatabase(reader, stage); err != nil {
 		return fmt.Errorf("extract Trivy database: %w", err)
 	}
-	if err := writeSecurityDataTimestamp(stage, time.Now().UTC()); err != nil {
-		return err
+	return replaceTrivyDirectory(stage, filepath.Join(securityDir, "trivy"), time.Now().UTC())
+}
+
+func trivyFailureState(err error) string {
+	var responseErr *transport.Error
+	if errors.As(err, &responseErr) {
+		switch responseErr.StatusCode {
+		case http.StatusNotFound, http.StatusGone:
+			return "error"
+		case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
+			return "configuration"
+		}
 	}
-	return replaceTrivyDirectory(stage, filepath.Join(securityDir, "trivy"))
+	return "degraded"
 }
 
 func extractTrivyDatabase(reader io.Reader, destination string) error {
@@ -257,9 +303,9 @@ func extractTrivyDatabase(reader io.Reader, destination string) error {
 	return nil
 }
 
-func replaceTrivyDirectory(stage, target string) error {
+func replaceTrivyDirectory(stage, target string, updated time.Time) error {
 	parent := filepath.Dir(target)
-	backup, err := os.MkdirTemp(parent, ".trivy-old-*")
+	backup, err := os.MkdirTemp(parent, ".trivy-old-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -277,13 +323,20 @@ func replaceTrivyDirectory(stage, target string) error {
 	}
 	if err := os.Rename(stage, target); err != nil {
 		if hadTarget {
-			_ = os.Rename(backup, target)
+			return errors.Join(err, os.Rename(backup, target))
 		}
 		return err
 	}
+	if err := writeSecurityDataTimestamp(target, updated); err != nil {
+		rollbackErr := os.Rename(target, stage)
+		if hadTarget {
+			rollbackErr = errors.Join(rollbackErr, os.Rename(backup, target))
+		}
+		return errors.Join(err, rollbackErr)
+	}
 	if hadTarget {
 		if err := os.RemoveAll(backup); err != nil {
-			return fmt.Errorf("remove prior Trivy database: %w", err)
+			slog.Warn("failed to remove previous Trivy database staging directory", "error", err)
 		}
 	}
 	return nil

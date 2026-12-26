@@ -732,20 +732,20 @@ func EnsureDirectories() error {
 	// Create standard directories with appropriate permissions
 	for _, dir := range standardDirs {
 		if err := ensureDir(dir, dirPerm); err != nil {
-			return err
+			return fmt.Errorf("create runtime directory %s: %w", dir, err)
 		}
 	}
 
 	// Create sensitive directories with restricted permissions
 	for _, dir := range sensitiveDirs {
 		if err := ensureDir(dir, sensitivePerm); err != nil {
-			return err
+			return fmt.Errorf("create sensitive runtime directory %s: %w", dir, err)
 		}
 	}
 
 	if pidFile != "" {
 		if err := ensureDir(filepath.Dir(pidFile), dirPerm); err != nil {
-			return err
+			return fmt.Errorf("create PID directory for %s: %w", pidFile, err)
 		}
 	}
 

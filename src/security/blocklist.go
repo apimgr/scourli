@@ -5,8 +5,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"github.com/apimgr/scourli/src/common/requestid"
 	"io"
 	"log/slog"
 	"net"
@@ -19,7 +19,9 @@ import (
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"github.com/apimgr/scourli/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/urlutil"
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -41,6 +43,7 @@ type BlocklistManager struct {
 	securityDir    string
 	sources        []BlocklistSource
 	client         *http.Client
+	permanentGone  map[string]bool
 }
 
 // BlocklistSource defines a blocklist download source.
@@ -77,6 +80,7 @@ func NewBlocklistManager(dataDir string, sources []BlocklistSource) *BlocklistMa
 		blockedIPs:     make(map[string]bool),
 		blockedNets:    make([]*net.IPNet, 0),
 		blockedDomains: make(map[string]bool),
+		permanentGone:  make(map[string]bool),
 		dataDir:        dataDir,
 		securityDir:    filepath.Join(dataDir, "security"),
 		sources:        sources,
@@ -186,7 +190,7 @@ func (m *BlocklistManager) IsBlockedDomain(host string) bool {
 }
 
 // Update downloads and parses all enabled blocklist sources.
-// Per AI.md PART 18: blocklist_update task runs daily at 04:00.
+// Per AI.md PART 18: blocklist_update uses its persisted randomized daily schedule.
 func (m *BlocklistManager) RefreshBlocklists(ctx context.Context) error {
 	slog.Info("starting blocklist update")
 
@@ -213,10 +217,21 @@ func (m *BlocklistManager) RefreshBlocklists(ctx context.Context) error {
 
 		ips, nets, domains, err := m.downloadAndParse(ctx, source, blocklistDir)
 		if err != nil {
-			slog.Warn("blocklist source failed", "source", source.Name, "error", err)
+			var gone *sourceGoneError
+			if errors.As(err, &gone) {
+				m.mu.Lock()
+				m.permanentGone[source.Name] = true
+				m.mu.Unlock()
+				sourcehealth.WarnGone(source.Name, gone.status, gone.url)
+			} else {
+				slog.Warn("blocklist source failed", "source", source.Name, "error", err)
+			}
 			updateErrors = append(updateErrors, fmt.Sprintf("%s: %v", source.Name, err))
 			continue
 		}
+		m.mu.Lock()
+		delete(m.permanentGone, source.Name)
+		m.mu.Unlock()
 
 		// Merge results
 		for ip := range ips {
@@ -311,6 +326,9 @@ func (m *BlocklistManager) downloadAndParse(ctx context.Context, source Blocklis
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+			return nil, nil, nil, &sourceGoneError{status: resp.StatusCode, url: source.URL}
+		}
 		return nil, nil, nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	if resp.ContentLength > blocklistMaxDownloadBytes {
@@ -733,7 +751,14 @@ func (m *BlocklistManager) HealthStates() map[string]string {
 		if !source.Enabled {
 			continue
 		}
-		status := "error"
+		status := "degraded"
+		m.mu.RLock()
+		permanentGone := m.permanentGone[source.Name]
+		m.mu.RUnlock()
+		if permanentGone {
+			result[source.Name] = "degraded"
+			continue
+		}
 		path := filepath.Join(directory, source.Name+".txt")
 		info, err := os.Stat(path)
 		if err == nil && info.Mode().IsRegular() && info.Size() > 0 && info.Size() <= blocklistMaxDownloadBytes {

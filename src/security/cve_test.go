@@ -61,6 +61,9 @@ func TestCVEManager_DefaultCVESources(t *testing.T) {
 		if !strings.HasPrefix(s.URL, "https://") {
 			t.Errorf("source %s URL should use HTTPS: %s", s.Name, s.URL)
 		}
+		if s.Name == "nvd" && s.URL != "https://nvd.nist.gov/feeds/json/cve/2.0" {
+			t.Errorf("default NVD feed base URL = %q, want data-feed base URL", s.URL)
+		}
 	}
 }
 

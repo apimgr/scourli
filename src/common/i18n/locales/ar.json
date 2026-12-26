@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ ذاكرة التخزين المؤقت",
+      "cve_nvd": "🛡️ بيانات CVE (NVD)",
+      "trivy_db": "🛡️ قاعدة بيانات Trivy",
+      "database": "🗄️ قاعدة البيانات",
+      "geoip_country": "🌍 بلد GeoIP",
       "unknown": "فحص: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ قائمة الحظر: {id}",
+      "data": "📄 البيانات: {id}",
+      "engine": "🔎 المحرك: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 التبعية: {id}"
     },
     "stat": {
       "unknown": "إحصائية: {key}"

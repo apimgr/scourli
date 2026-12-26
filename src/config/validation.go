@@ -31,15 +31,17 @@ var devOnlyTLDs = map[string]bool{
 // - IP addresses are ALWAYS rejected
 // - Uses golang.org/x/net/publicsuffix for proper TLD validation
 func IsValidHost(host string, devMode bool, projectName string) bool {
-	lower := strings.ToLower(strings.TrimSpace(host))
+	// IsValidHost accepts only a bare host name. Callers that accept presentation
+	// input must normalize it before validation and reuse that normalized value.
+	if strings.ContainsAny(host, " \t\r\n:/\\?#@") {
+		return false
+	}
+	lower := strings.ToLower(host)
 
 	// Reject empty
 	if lower == "" {
 		return false
 	}
-
-	// Remove port if present
-	lower = stripPort(lower)
 
 	// Reject IP addresses always
 	if net.ParseIP(lower) != nil {
@@ -49,6 +51,9 @@ func IsValidHost(host string, devMode bool, projectName string) bool {
 	// Handle localhost
 	if lower == "localhost" {
 		return devMode
+	}
+	if devMode && projectName != "" && lower == strings.ToLower(projectName) {
+		return true
 	}
 
 	// Must contain at least one dot (except localhost handled above)
@@ -100,37 +105,14 @@ func IsValidHost(host string, devMode bool, projectName string) bool {
 func IsValidSSLHost(host string) bool {
 	lower := strings.ToLower(host)
 
-	// .onion addresses cannot use Let's Encrypt (not publicly resolvable)
-	// Tor provides end-to-end encryption, so SSL is optional for .onion
-	if strings.HasSuffix(lower, ".onion") {
+	// Overlay addresses never receive certificates; overlay protocols provide
+	// their own encryption.
+	if strings.HasSuffix(lower, ".onion") || strings.HasSuffix(lower, ".i2p") || strings.HasSuffix(lower, ".exit") {
 		return false
 	}
 
 	// SSL always requires production-valid host (devMode=false)
 	return IsValidHost(host, false, "")
-}
-
-// stripPort removes the port from a host:port string
-func stripPort(host string) string {
-	// Handle IPv6 addresses with ports [::1]:8080
-	if strings.HasPrefix(host, "[") {
-		if idx := strings.LastIndex(host, "]"); idx != -1 {
-			if idx+1 < len(host) && host[idx+1] == ':' {
-				return host[1:idx]
-			}
-			return host[1:idx]
-		}
-	}
-
-	// Handle regular host:port
-	if idx := strings.LastIndex(host, ":"); idx != -1 {
-		// Make sure it's not an IPv6 address without brackets
-		if strings.Count(host, ":") == 1 {
-			return host[:idx]
-		}
-	}
-
-	return host
 }
 
 // IsValidEmail validates an email address format

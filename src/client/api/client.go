@@ -152,12 +152,17 @@ func (c *Client) SetResponseCache(cache ResponseCache) {
 
 // NewClient creates a new API client
 func NewClient(baseURL, token string, timeout int) *Client {
+	return NewClientWithRetry(baseURL, token, timeout, 3, time.Second)
+}
+
+// NewClientWithRetry creates an API client using the configured retry policy.
+func NewClientWithRetry(baseURL, token string, timeout, retries int, retryDelay time.Duration) *Client {
 	return &Client{
 		BaseURL: baseURL,
 		Token:   token,
-		HTTPClient: commonhttputil.RetryingClient(&http.Client{
+		HTTPClient: commonhttputil.RetryingClientWithPolicy(&http.Client{
 			Timeout: time.Duration(timeout) * time.Second,
-		}),
+		}, retries, retryDelay, 0),
 	}
 }
 

@@ -568,7 +568,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		}
 	}
 
-	// GeoIP Update - Weekly Sunday at 03:00, skippable
+	// GeoIP Update - Weekly Sunday, skippable; server configuration supplies its persisted random minute.
 	if handlers.GeoIPUpdate != nil {
 		if err := s.Register(&Task{
 			ID:          TaskGeoIPUpdate,
@@ -584,7 +584,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		}
 	}
 
-	// Blocklist Update - Daily at 04:00, skippable
+	// Blocklist Update - Daily, skippable; server configuration supplies its persisted random minute.
 	if handlers.BlocklistUpdate != nil {
 		if err := s.Register(&Task{
 			ID:          TaskBlocklistUpdate,
@@ -602,7 +602,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		}
 	}
 
-	// CVE Update - Daily at 05:00, skippable
+	// CVE Update - Daily, skippable; server configuration supplies its persisted random minute.
 	if handlers.CVEUpdate != nil {
 		if err := s.Register(&Task{
 			ID:          TaskCVEUpdate,
@@ -640,7 +640,7 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		}
 	}
 
-	// Update Check - Daily at 06:00, skippable
+	// Update Check - Daily, skippable; server configuration supplies its persisted random minute.
 	// Per AI.md PART 18/22: notify-only check for a newer release; honors
 	// update.defer_days and stays notify-only unless update.auto_install is set.
 	if handlers.UpdateCheck != nil {

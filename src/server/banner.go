@@ -143,11 +143,11 @@ func serverBanner(info *BannerInfo) banner.Banner {
 	if info.SMTPAddress != "" {
 		lines = append(lines, banner.Line{Icon: "📧", Plain: t("cli.banner_smtp_label") + ": " + info.SMTPAddress})
 	}
-	for _, value := range urls {
-		lines = append(lines, banner.Line{Icon: "🌐", Plain: value})
-	}
 	if info.SetupToken != "" {
 		lines = append(lines, banner.Line{Icon: "🔑", Plain: t("cli.banner_admin_token_label") + ": " + info.SetupToken + " (" + t("cli.banner_shown_once") + ")", NoWrap: true})
+	}
+	for _, value := range urls {
+		lines = append(lines, banner.Line{Icon: "🌐", Plain: value})
 	}
 	lines = append(lines, banner.Line{Icon: "✅", Plain: t("cli.banner_started_label") + " " + bannerStartupDatetime(info)})
 	micro := appName + ": " + info.Version

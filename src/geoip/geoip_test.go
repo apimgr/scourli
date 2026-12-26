@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +28,17 @@ func (geoIPRejectTransport) RoundTrip(request *http.Request) (*http.Response, er
 type geoIPDownloadTransport struct {
 	data      []byte
 	downloads int
+}
+
+type geoIPStatusTransport int
+
+func (status geoIPStatusTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: int(status),
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader("source unavailable")),
+		Request:    request,
+	}, nil
 }
 
 type geoIPSelectiveTransport struct {
@@ -1161,6 +1173,74 @@ func TestUpdateDatabasesInvalidMMDBKeepsLiveDatabaseDegraded(t *testing.T) {
 		t.Fatalf("database health after invalid MMDB = %q, want degraded", got)
 	}
 	lookup.Close()
+}
+
+func TestUpdateDatabasesGoneSourceKeepsLastGoodDatabaseAndReportsError(t *testing.T) {
+	dir := t.TempDir()
+	livePath := writeTempMMDB(t, dir, countryFile)
+	if err := writeLastUpdated(filepath.Join(dir, "country.last_updated"), time.Now().UTC()); err != nil {
+		t.Fatalf("write freshness marker: %v", err)
+	}
+	original, err := os.ReadFile(livePath)
+	if err != nil {
+		t.Fatalf("read live database: %v", err)
+	}
+
+	lookup := NewLookup(&GeoIPConfig{Dir: dir, Country: true})
+	if err := lookup.LoadDatabases(); err != nil {
+		t.Fatalf("load existing database: %v", err)
+	}
+	lookup.httpClient = &http.Client{Transport: geoIPStatusTransport(http.StatusGone)}
+	if err := lookup.UpdateDatabases(); err == nil {
+		t.Fatal("UpdateDatabases succeeded after HTTP 410")
+	}
+	if got := lookup.DatabaseHealth()["country"]; got != "error" {
+		t.Fatalf("database health after permanent source failure = %q, want error", got)
+	}
+	retained, err := os.ReadFile(livePath)
+	if err != nil {
+		t.Fatalf("read retained database: %v", err)
+	}
+	if string(retained) != string(original) {
+		t.Fatal("permanent source failure replaced the last good database")
+	}
+	lookup.Close()
+}
+
+func TestUpdateDatabasesConfigurationFailureKeepsLastGoodDatabaseAndReportsError(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			dir := t.TempDir()
+			livePath := writeTempMMDB(t, dir, countryFile)
+			if err := writeLastUpdated(filepath.Join(dir, "country.last_updated"), time.Now().UTC()); err != nil {
+				t.Fatalf("write freshness marker: %v", err)
+			}
+			original, err := os.ReadFile(livePath)
+			if err != nil {
+				t.Fatalf("read live database: %v", err)
+			}
+
+			lookup := NewLookup(&GeoIPConfig{Dir: dir, Country: true})
+			if err := lookup.LoadDatabases(); err != nil {
+				t.Fatalf("load existing database: %v", err)
+			}
+			lookup.httpClient = &http.Client{Transport: geoIPStatusTransport(status)}
+			if err := lookup.UpdateDatabases(); err == nil {
+				t.Fatalf("UpdateDatabases succeeded after HTTP %d", status)
+			}
+			if got := lookup.DatabaseHealth()["country"]; got != "error" {
+				t.Fatalf("database health after HTTP %d = %q, want error", status, got)
+			}
+			retained, err := os.ReadFile(livePath)
+			if err != nil {
+				t.Fatalf("read retained database: %v", err)
+			}
+			if string(retained) != string(original) {
+				t.Fatal("configuration failure replaced the last good database")
+			}
+			lookup.Close()
+		})
+	}
 }
 
 func TestLoadDatabasesInstallsValidatedFileAndRetriesOnUpdate(t *testing.T) {

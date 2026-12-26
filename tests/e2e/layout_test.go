@@ -41,7 +41,15 @@ func registeredLayoutPaths() []string {
 		"/server/docs/swagger",
 		"/server/docs/graphql",
 		"/__layout_not_found__",
+		"/debug/error500",
 	}
+}
+
+func layoutHeaders(path string) network.Headers {
+	if path == "/debug/error500" {
+		return network.Headers{"Authorization": "Bearer " + e2eOperatorToken}
+	}
+	return network.Headers{}
 }
 
 func TestBrowserLayoutContract(t *testing.T) {
@@ -79,6 +87,7 @@ func TestBrowserLayoutContract(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d%s", viewport[0], viewport[1], path), func(t *testing.T) {
 				if err := chromedp.Run(ctx,
 					emulation.SetDeviceMetricsOverride(int64(viewport[0]), int64(viewport[1]), 1, false),
+					network.SetExtraHTTPHeaders(layoutHeaders(path)),
 					chromedp.Navigate(site.URL+path),
 					chromedp.Evaluate(`document.activeElement.blur()`, nil),
 				); err != nil {
@@ -169,6 +178,7 @@ func TestBrowserLayoutContract(t *testing.T) {
 								emulation.SetDeviceMetricsOverride(int64(viewport[0]), int64(viewport[1]), 1, false),
 								network.SetCookie("theme", theme).WithURL(site.URL),
 								network.SetCookie("lang", language).WithURL(site.URL),
+								network.SetExtraHTTPHeaders(layoutHeaders(path)),
 							); err != nil {
 								t.Fatalf("set viewport and theme: %v", err)
 							}

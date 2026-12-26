@@ -478,7 +478,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 		},
 
 		// Blocklist Update - download IP/domain blocklists
-		// Per AI.md PART 18: blocklist_update runs daily at 04:00
+		// Per AI.md PART 18: blocklist_update uses its persisted randomized schedule.
 		BlocklistUpdate: func(ctx context.Context) error {
 			defer s.refreshHealthRegistry()
 			if s.blocklistManager == nil {

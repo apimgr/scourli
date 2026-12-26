@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ Кэш",
+      "cve_nvd": "🛡️ Данные CVE (NVD)",
+      "trivy_db": "🛡️ База данных Trivy",
+      "database": "🗄️ База данных",
+      "geoip_country": "🌍 Страна GeoIP",
       "unknown": "Проверка: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ Список блокировки: {id}",
+      "data": "📄 Данные: {id}",
+      "engine": "🔎 Модуль: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 Зависимость: {id}"
     },
     "stat": {
       "unknown": "Показатель: {key}"

@@ -915,7 +915,7 @@ func TestFrontendHealthTextGoldenSectionOrder(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.respondHealthText(w, response)
 	body := w.Body.String()
-	assertTextOrder(t, body, "Status:", "Version:", "Checked:", "Features", "GeoIP:", "Cache fallback:", "Component Status", "Check: geoip_country", "Server Statistics", "Stat: engines_total")
+	assertTextOrder(t, body, "Status:", "Version:", "Checked:", "Features", "GeoIP:", "Cache fallback:", "Component Status", "🌍 GeoIP country", "Server Statistics", "Stat: engines_total")
 }
 
 func TestFrontendHealthTextUsesTranslatedGenericLabels(t *testing.T) {
@@ -927,15 +927,45 @@ func TestFrontendHealthTextUsesTranslatedGenericLabels(t *testing.T) {
 	response := &HealthResponse{
 		Project: ProjectInfo{Name: "Scourli"}, Status: "healthy",
 		Features: FeaturesInfo{Tor: TorInfo{Status: "disabled"}, I2P: I2PInfo{Status: "disabled"}},
-		Checks:   ChecksInfo{Database: "ok", Cache: "ok", Disk: "ok", Scheduler: "ok", Extra: []health.Check{{Key: "blocklist_custom_feed", Status: "degraded"}}},
+		Checks:   ChecksInfo{Database: "ok", Cache: "ok", Disk: "ok", Scheduler: "ok", Extra: []health.Check{{Key: "blocklist_custom_feed", Status: "degraded"}, {Key: "cve_nvd", Status: "ok"}}},
 		Stats:    StatsInfo{Extra: []health.Stat{{Key: "engines_healthy", Value: 1}}},
 	}
 	w := httptest.NewRecorder()
 	s.respondHealthText(w, response, "en")
 	body := w.Body.String()
-	for _, expected := range []string{"Check: blocklist_custom_feed: degraded", "Stat: engines_healthy: 1"} {
+	for _, expected := range []string{"🛡️ Blocklist: custom_feed: degraded", "🛡️ CVE data (NVD): ok", "Stat: engines_healthy: 1"} {
 		if !strings.Contains(body, expected) {
 			t.Errorf("health text omitted generic translated label %q: %s", expected, body)
+		}
+	}
+}
+
+func TestHealthCheckLabelsExistForEveryLanguage(t *testing.T) {
+	manager, err := i18n.DefaultManager()
+	if err != nil {
+		t.Fatalf("i18n.DefaultManager(): %v", err)
+	}
+	for _, lang := range manager.SupportedLanguageCodes() {
+		for _, check := range []struct {
+			key  string
+			want string
+		}{
+			{key: "database", want: "🗄️"},
+			{key: "cache", want: "⚡"},
+			{key: "geoip_country", want: "🌍"},
+			{key: "geoip_asn", want: "🌍"},
+			{key: "cve_nvd", want: "🛡️"},
+			{key: "blocklist_custom_feed", want: "🛡️"},
+			{key: "trivy_db", want: "🛡️"},
+			{key: "engine_example", want: "🔎"},
+			{key: "dependency_example", want: "🔗"},
+		} {
+			label := translatedHealthCheckLabel(check.key, func(key string, args ...interface{}) string {
+				return manager.Tf(lang, key, args...)
+			})
+			if !strings.HasPrefix(label, check.want) || strings.Contains(label, "health.check.") || strings.Contains(label, "Check:") {
+				t.Errorf("health label %q for %s = %q; want localized label beginning with %q", check.key, lang, label, check.want)
+			}
 		}
 	}
 }
@@ -1071,7 +1101,7 @@ func TestDynamicHealthDegradationDoesNotMarkUnhealthy(t *testing.T) {
 	}
 }
 
-func TestNVDHealthUses48HourFreshnessWindow(t *testing.T) {
+func TestNVDHealthUses72HourFreshnessWindow(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
 		name  string
@@ -1081,8 +1111,8 @@ func TestNVDHealthUses48HourFreshnessWindow(t *testing.T) {
 	}{
 		{"empty", 0, 0, "error"},
 		{"current", 5, 24 * time.Hour, "ok"},
-		{"at bound", 5, 48 * time.Hour, "ok"},
-		{"stale", 5, 48*time.Hour + time.Second, "degraded"},
+		{"at bound", 5, 72 * time.Hour, "ok"},
+		{"stale", 5, 72*time.Hour + time.Second, "degraded"},
 		{"unknown sync", 5, 0, "degraded"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -1109,6 +1139,20 @@ func TestHealthRegistryRebuildsDynamicBlocklistSources(t *testing.T) {
 	checks := s.currentHealthRegistry().Checks()
 	if !hasHealthCheck(checks, "blocklist_new_feed") || hasHealthCheck(checks, "blocklist_old_feed") {
 		t.Fatalf("blocklist registry did not follow updated sources: %#v", checks)
+	}
+}
+
+func TestTrivyHealthCheckOnlyExistsWhenEnabled(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	manager := security.NewCVEManager(t.TempDir(), []security.CVESource{})
+	registry := newHealthRegistry(&Server{config: cfg, cveManager: manager})
+	if hasHealthCheck(registry.Checks(), "trivy_db") {
+		t.Fatal("disabled Trivy database registered a health check")
+	}
+	cfg.Data.Trivy.Enabled = true
+	registry = newHealthRegistry(&Server{config: cfg, cveManager: manager})
+	if !hasHealthCheck(registry.Checks(), "trivy_db") {
+		t.Fatal("enabled Trivy database omitted its health check")
 	}
 }
 

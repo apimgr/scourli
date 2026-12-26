@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ 缓存",
+      "cve_nvd": "🛡️ CVE 数据 (NVD)",
+      "trivy_db": "🛡️ Trivy 数据库",
+      "database": "🗄️ 数据库",
+      "geoip_country": "🌍 GeoIP 国家",
       "unknown": "检查：{key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ 屏蔽列表：{id}",
+      "data": "📄 数据：{id}",
+      "engine": "🔎 引擎：{id}",
+      "geoip": "🌍 GeoIP：{id}",
+      "dependency": "🔗 依赖项：{id}"
     },
     "stat": {
       "unknown": "统计：{key}"

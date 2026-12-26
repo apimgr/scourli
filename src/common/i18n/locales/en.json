@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ Cache",
+      "cve_nvd": "🛡️ CVE data (NVD)",
+      "trivy_db": "🛡️ Trivy database",
+      "database": "🗄️ Database",
+      "geoip_country": "🌍 GeoIP country",
       "unknown": "Check: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ Blocklist: {id}",
+      "data": "📄 Data: {id}",
+      "engine": "🔎 Engine: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 Dependency: {id}"
     },
     "stat": {
       "unknown": "Stat: {key}"
@@ -1094,7 +1106,7 @@
     "primary_label": "Primary",
     "statistics_heading": "Server Statistics",
     "total_requests": "Total Requests",
-    "requests_24h": "Requests (24h)",
+    "requests_24h": "Requests (24 hours)",
     "active_connections": "Active Connections",
     "last_updated": "Last updated:",
     "auto_refresh_in": "Auto-refreshing in",

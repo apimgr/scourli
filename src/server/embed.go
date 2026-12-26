@@ -252,6 +252,11 @@ func (tr *TemplateRenderer) newFuncMap(i18nFuncs template.FuncMap) template.Func
 			return formatLocalizedCount(value, resolvedLanguage)
 		},
 		"healthLabel": func(kind, key string) string {
+			if kind == "check" && i18nFuncs != nil {
+				if tFunc, ok := i18nFuncs["t"].(func(string, ...interface{}) string); ok {
+					return translatedHealthCheckLabel(key, tFunc)
+				}
+			}
 			translationKey := "health." + kind + "." + key
 			if i18nFuncs != nil {
 				if tFunc, ok := i18nFuncs["t"].(func(string, ...interface{}) string); ok {

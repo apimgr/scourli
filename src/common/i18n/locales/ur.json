@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ کیش",
+      "cve_nvd": "🛡️ CVE ڈیٹا (NVD)",
+      "trivy_db": "🛡️ Trivy ڈیٹابیس",
+      "database": "🗄️ ڈیٹابیس",
+      "geoip_country": "🌍 GeoIP ملک",
       "unknown": "جانچ: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ بلاک لسٹ: {id}",
+      "data": "📄 ڈیٹا: {id}",
+      "engine": "🔎 انجن: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 انحصار: {id}"
     },
     "stat": {
       "unknown": "اعداد و شمار: {key}"

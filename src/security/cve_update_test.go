@@ -166,6 +166,34 @@ func TestCVEManager_Update_SourceFails(t *testing.T) {
 	}
 }
 
+func TestCVEManager_TransientRefreshFailureDegradesAndKeepsLastGoodCopy(t *testing.T) {
+	status := http.StatusOK
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"CVE-2026-34567","description":"cached record"}]`))
+	}))
+	defer server.Close()
+
+	manager := NewCVEManager(t.TempDir(), []CVESource{{Name: "custom_source", URL: server.URL + "/cve.json"}})
+	manager.client = &http.Client{}
+	if err := manager.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("initial UpdateCVEData() error = %v", err)
+	}
+	status = http.StatusInternalServerError
+	if err := manager.UpdateCVEData(context.Background()); err == nil {
+		t.Fatal("UpdateCVEData() succeeded after HTTP 500")
+	}
+	if manager.Count() != 1 {
+		t.Fatalf("CVE count after transient failure = %d, want retained record", manager.Count())
+	}
+	if got := manager.SourceHealthState("custom_source"); got != "degraded" {
+		t.Fatalf("source health after transient failure = %q, want degraded", got)
+	}
+}
+
 // TestCVEManager_Update_HTTP404 verifies that a 404 response from a CVE source
 // is reported to the scheduler.
 func TestCVEManager_Update_HTTP404(t *testing.T) {
@@ -182,6 +210,37 @@ func TestCVEManager_Update_HTTP404(t *testing.T) {
 
 	if err := mgr.UpdateCVEData(context.Background()); err == nil {
 		t.Error("Update() error = nil, want HTTP failure")
+	}
+	if !mgr.SourceGone("missing_source") {
+		t.Fatal("HTTP 404 source was not reported as permanently gone")
+	}
+}
+
+func TestCVEManager_PermanentSourceFailureKeepsLastGoodRecords(t *testing.T) {
+	status := http.StatusOK
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"CVE-2026-12345","description":"cached record"}]`))
+	}))
+	defer server.Close()
+
+	mgr := NewCVEManager(t.TempDir(), []CVESource{{Name: "custom_source", URL: server.URL + "/cve.json"}})
+	mgr.client = &http.Client{}
+	if err := mgr.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("initial UpdateCVEData() error = %v", err)
+	}
+	status = http.StatusGone
+	if err := mgr.UpdateCVEData(context.Background()); err == nil {
+		t.Fatal("UpdateCVEData() succeeded after HTTP 410")
+	}
+	if mgr.Count() != 1 {
+		t.Fatalf("CVE count after permanent failure = %d, want retained record", mgr.Count())
+	}
+	if !mgr.SourceGone("custom_source") {
+		t.Fatal("HTTP 410 source was not reported as permanently gone")
 	}
 }
 

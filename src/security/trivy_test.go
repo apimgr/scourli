@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/fake"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 )
 
@@ -97,6 +99,12 @@ func TestUpdateTrivyDBExtractsOCIArtifactLayer(t *testing.T) {
 	if got := manager.TrivyHealthStatus(); got != "ok" {
 		t.Fatalf("fresh extracted Trivy health = %q, want ok", got)
 	}
+	for _, pattern := range []string{".trivy-*.new", ".trivy-old-*.tmp"} {
+		staged, err := filepath.Glob(filepath.Join(manager.securityDir, pattern))
+		if err != nil || len(staged) != 0 {
+			t.Fatalf("Trivy update retained staging paths matching %q: %v, %v", pattern, staged, err)
+		}
+	}
 	if err := manager.UpdateTrivyDB(context.Background(), "ghcr.io/aquasecurity/trivy-db:2"); err != nil {
 		t.Fatalf("fresh Trivy update skip: %v", err)
 	}
@@ -162,6 +170,11 @@ func TestCVEManagerHasTrivyDBRequiresValidDatabaseFile(t *testing.T) {
 
 func TestTrivyHealthStatusUsesNextUpdate(t *testing.T) {
 	manager := NewCVEManager(t.TempDir(), []CVESource{})
+	manager.updateFailure["trivy_db"] = true
+	if got := manager.TrivyHealthStatus(); got != "error" {
+		t.Fatalf("transient failure without a valid copy = %q, want error", got)
+	}
+	delete(manager.updateFailure, "trivy_db")
 	dir := filepath.Join(manager.securityDir, "trivy")
 	if err := os.MkdirAll(dir, 0750); err != nil {
 		t.Fatal(err)
@@ -184,9 +197,21 @@ func TestTrivyHealthStatusUsesNextUpdate(t *testing.T) {
 	if got := manager.TrivyHealthStatus(); got != "ok" {
 		t.Fatalf("fresh Trivy health = %q, want ok", got)
 	}
+	manager.updateFailure["trivy_db"] = true
+	if got := manager.TrivyHealthStatus(); got != "degraded" {
+		t.Fatalf("transient failure with a valid copy = %q, want degraded", got)
+	}
+	delete(manager.updateFailure, "trivy_db")
 	writeMetadata(time.Now().UTC().Add(-time.Second))
 	if got := manager.TrivyHealthStatus(); got != "degraded" {
 		t.Fatalf("stale Trivy health = %q, want degraded", got)
+	}
+	writeMetadata(time.Now().UTC().Add(24 * time.Hour))
+	if err := os.WriteFile(filepath.Join(dir, ".last_updated"), []byte(time.Now().UTC().Add(-73*time.Hour).Format(time.RFC3339)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.TrivyHealthStatus(); got != "degraded" {
+		t.Fatalf("Trivy database older than 72 hours = %q, want degraded", got)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".last_updated"), []byte("not-a-timestamp"), 0600); err != nil {
 		t.Fatal(err)
@@ -199,6 +224,25 @@ func TestTrivyHealthStatusUsesNextUpdate(t *testing.T) {
 	}
 	if got := manager.TrivyHealthStatus(); got != "error" {
 		t.Fatalf("invalid metadata health = %q, want error", got)
+	}
+}
+
+func TestTrivyFailureStateUsesSourceClassification(t *testing.T) {
+	tests := []struct {
+		status int
+		want   string
+	}{
+		{status: http.StatusNotFound, want: "error"},
+		{status: http.StatusGone, want: "error"},
+		{status: http.StatusUnauthorized, want: "configuration"},
+		{status: http.StatusForbidden, want: "configuration"},
+		{status: http.StatusMethodNotAllowed, want: "configuration"},
+		{status: http.StatusServiceUnavailable, want: "degraded"},
+	}
+	for _, test := range tests {
+		if got := trivyFailureState(&transport.Error{StatusCode: test.status}); got != test.want {
+			t.Errorf("trivyFailureState(%d) = %q, want %q", test.status, got, test.want)
+		}
 	}
 }
 

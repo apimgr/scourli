@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ キャッシュ",
+      "cve_nvd": "🛡️ CVE データ (NVD)",
+      "trivy_db": "🛡️ Trivy データベース",
+      "database": "🗄️ データベース",
+      "geoip_country": "🌍 GeoIP の国",
       "unknown": "チェック: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ ブロックリスト: {id}",
+      "data": "📄 データ: {id}",
+      "engine": "🔎 エンジン: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 依存関係: {id}"
     },
     "stat": {
       "unknown": "統計: {key}"

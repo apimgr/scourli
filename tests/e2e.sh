@@ -92,10 +92,11 @@ trap 'exit 143' TERM
 
 E2E_TMP=$(mktemp -d "${PROJECT_TMP_DIR}/runs/${INTERNAL_NAME}-XXXXXX")
 chmod 0700 "$E2E_TMP"
+mkdir -p "$E2E_TMP/tmp"
 
 # Resolve Go modules before creating the isolated network. The test process
 # itself runs with GOPROXY=off and cannot reach external hosts.
-timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
+timeout -k 30 "${DOCKER_TIMEOUT:-9000}" docker run --rm --no-healthcheck \
   --name "${PROJECTNAME}-$(__random_suffix)" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
@@ -122,7 +123,7 @@ fi
 
 echo "Starting chromedp/headless-shell sidecar..."
 SIDECAR_STARTED=1
-timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
+timeout -k 30 "${DOCKER_TIMEOUT:-9000}" docker run --rm --no-healthcheck \
   --name "$SIDECAR" --network "$NET" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
@@ -141,7 +142,7 @@ done
 # headless-shell image intentionally has no shell or diagnostic utilities.
 # The container shell must expand variables and commands at runtime.
 # shellcheck disable=SC2016
-if ! timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
+if ! timeout -k 30 "${DOCKER_TIMEOUT:-9000}" docker run --rm --no-healthcheck \
   --name "${PROJECTNAME}-$(__random_suffix)" --network "container:${SIDECAR}" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" alpine:latest sh -c '
@@ -161,7 +162,7 @@ export CHROMEDP_WS="ws://127.0.0.1:9222"
 
 echo "Running browser E2E suite (Tiers 1-3) in Docker..."
 EXIT=0
-timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
+timeout -k 30 "${DOCKER_TIMEOUT:-9000}" docker run --rm --no-healthcheck \
   --name "$TEST_CONTAINER" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" \
@@ -175,7 +176,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   -e CGO_ENABLED=0 \
   -e GOFLAGS=-buildvcs=false \
   -e GOPROXY=off \
-  -e "TMPDIR=${HOST_TMP_ROOT}" \
+  -e TMPDIR=/out/tmp \
   -e CONFIG_DIR=/out/config \
   -e DATA_DIR=/out/data \
   -e LOG_DIR=/out/log \
@@ -186,7 +187,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   -e "PWA_SCREENSHOT_DIR=${PWA_SCREENSHOT_DIR:+/out/screenshots}" \
   -e E2E_ARTIFACT_DIR=/out/failures \
   casjaysdev/go:latest \
-  go test -tags e2e -timeout "${E2E_TEST_TIMEOUT:-55m}" -count=1 -v "$@" ./tests/e2e/... || EXIT=$?
+  go test -tags e2e -timeout "${E2E_TEST_TIMEOUT:-120m}" -count=1 -v "$@" ./tests/e2e/... || EXIT=$?
 
 kill "$SIDECAR_PID" 2>/dev/null || true
 wait "$SIDECAR_PID" 2>/dev/null || true

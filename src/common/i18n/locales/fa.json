@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ حافظه پنهان",
+      "cve_nvd": "🛡️ داده‌های CVE (NVD)",
+      "trivy_db": "🛡️ پایگاه داده Trivy",
+      "database": "🗄️ پایگاه داده",
+      "geoip_country": "🌍 کشور GeoIP",
       "unknown": "بررسی: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ فهرست مسدودسازی: {id}",
+      "data": "📄 داده‌ها: {id}",
+      "engine": "🔎 موتور: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 وابستگی: {id}"
     },
     "stat": {
       "unknown": "آمار: {key}"

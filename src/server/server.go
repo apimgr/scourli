@@ -1053,17 +1053,17 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	warmSecurityMetadataCache(context.Background(), cacheBackend, blocklistMgr, geoLookup)
 	aggregator.SetBlockedDomainLookup(blocklistMgr.IsBlockedDomain)
 
-	// Create CVE manager per AI.md PART 18.
+	// Create CVE manager per AI.md PART 19.
 	dataConfig := cfg.Data
 	cveSource := strings.TrimSpace(dataConfig.CVE.Source)
 	if cveSource == "" {
-		cveSource = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+		cveSource = "https://nvd.nist.gov/feeds/json/cve/2.0"
 	}
 	cveMgr := security.NewCVEManagerWithSecurityDir(config.GetDataDir(), dataConfig.SecurityDir, []security.CVESource{{Name: "nvd", URL: cveSource}})
 	cfg.OnReload(func(c *config.ServerConfig) {
 		source := strings.TrimSpace(c.Data.CVE.Source)
 		if source == "" {
-			source = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+			source = "https://nvd.nist.gov/feeds/json/cve/2.0"
 		}
 		cveMgr.SetSources([]security.CVESource{{Name: "nvd", URL: source}})
 		if err := cveMgr.SetSecurityDir(c.Data.SecurityDir); err != nil {

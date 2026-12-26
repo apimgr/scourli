@@ -285,7 +285,7 @@ func serverVersionLine(serverAddr string) string {
 	if tokenErr != nil {
 		return localizedCLIText("unavailable")
 	}
-	c := api.NewClient(serverAddr, tokenValue, versionProbeTimeout)
+	c := newAPIClient(serverAddr, tokenValue, versionProbeTimeout)
 	remote, err := c.GetVersion()
 	if err != nil || remote == "" {
 		return localizedCLIText("unavailable")
@@ -495,7 +495,7 @@ func initClient() error {
 
 	api.ProjectName = ProjectName
 	api.Version = Version
-	apiClient = api.NewClient(serverAddr, tokenVal, timeoutVal)
+	apiClient = newAPIClient(serverAddr, tokenVal, timeoutVal)
 	if responseCacheProvider != nil {
 		if responseCache := responseCacheProvider(); responseCache != nil {
 			apiClient.SetResponseCache(responseCache)
@@ -530,6 +530,11 @@ func initClient() error {
 	}
 
 	return nil
+}
+
+func newAPIClient(serverAddr, tokenValue string, timeoutSeconds int) *api.Client {
+	retries, retryDelay := clicfg.RetryPolicy()
+	return api.NewClientWithRetry(serverAddr, tokenValue, timeoutSeconds, retries, retryDelay)
 }
 
 func runClientUpdate(action string) error {
@@ -761,7 +766,7 @@ func resolveVerifiedServerAddress() (string, bool, []string, error) {
 			address, err = api.NormalizeServerURL(address)
 		}
 		if err == nil {
-			probe := api.NewClient(address, "", 10)
+			probe := newAPIClient(address, "", 10)
 			_, err = probe.VerifyProjectServer()
 		}
 		if err != nil {
@@ -776,7 +781,7 @@ func resolveVerifiedServerAddress() (string, bool, []string, error) {
 		if candidate.source == "--server" && !shouldSave {
 			configuredAddress, normalizeErr := api.NormalizeServerURL(clicfg.GetString("server.primary"))
 			if normalizeErr == nil {
-				probe := api.NewClient(configuredAddress, "", 10)
+				probe := newAPIClient(configuredAddress, "", 10)
 				_, verifyErr := probe.VerifyProjectServer()
 				shouldSave = verifyErr != nil
 			}
@@ -1018,7 +1023,7 @@ func getToken() (string, error) {
 func persistSuppliedToken(serverAddr string, timeout int) error {
 	configuredToken := strings.TrimSpace(clicfg.GetString("auth.token"))
 	if configuredToken != "" && validClientTokenSyntax(configuredToken) {
-		_, configuredErr := api.NewClient(serverAddr, configuredToken, timeout).CheckAuth()
+		_, configuredErr := newAPIClient(serverAddr, configuredToken, timeout).CheckAuth()
 		if configuredErr == nil {
 			return nil
 		}
@@ -1026,7 +1031,7 @@ func persistSuppliedToken(serverAddr string, timeout int) error {
 			return nil
 		}
 	}
-	if _, err := api.NewClient(serverAddr, token, timeout).CheckAuth(); err != nil {
+	if _, err := newAPIClient(serverAddr, token, timeout).CheckAuth(); err != nil {
 		return nil
 	}
 	return saveTokenToConfig(token)
@@ -1287,7 +1292,7 @@ func initConfig() error {
 	clicfg.SetDefault("server.api_version", "v1")
 	clicfg.SetDefault("server.timeout", 30)
 	clicfg.SetDefault("server.retry", 3)
-	clicfg.SetDefault("server.retry_delay", 1)
+	clicfg.SetDefault("server.retry_delay", "1s")
 
 	// Authentication defaults.
 	clicfg.SetDefault("auth.token", "")

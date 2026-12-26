@@ -58,6 +58,31 @@ func TestLoadRejectsUnlistedI2PFlag(t *testing.T) {
 	}
 }
 
+func TestLoadNormalizesBooleanColorFlag(t *testing.T) {
+	tests := []struct {
+		value string
+		want  string
+	}{
+		{value: "off", want: "off"},
+		{value: "false", want: "off"},
+		{value: "0", want: "off"},
+		{value: "on", want: "on"},
+		{value: "true", want: "on"},
+		{value: "auto", want: "auto"},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			configuration, err := Load([]string{"--color", test.value})
+			if err != nil {
+				t.Fatalf("Load(--color %s): %v", test.value, err)
+			}
+			if configuration.Process.Color != test.want {
+				t.Fatalf("normalized color = %q, want %q", configuration.Process.Color, test.want)
+			}
+		})
+	}
+}
+
 func TestLoadIgnoresUnsafeEnvironmentDirectoryOverrides(t *testing.T) {
 	for _, name := range []string{"CONFIG_DIR", "DATA_DIR", "LOG_DIR", "DATABASE_DIR", "BACKUP_DIR", "CACHE_DIR", "PID_FILE"} {
 		t.Run(name, func(t *testing.T) {

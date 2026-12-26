@@ -6,14 +6,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/retryhttp"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
@@ -152,7 +155,8 @@ func TestWebhookDeliverySignsExactBodyAndSetsHeaders(t *testing.T) {
 		if got, want := r.Header.Get("X-Webhook-Signature"), "sha256="+hex.EncodeToString(mac.Sum(nil)); got != want {
 			t.Errorf("signature %q does not match expected body HMAC", got)
 		}
-		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || r.Header.Get("X-Webhook-Timestamp") != "1767323045" || r.Header.Get("User-Agent") != version.ServerUserAgent() {
+		timestamp, err := strconv.ParseInt(r.Header.Get("X-Webhook-Timestamp"), 10, 64)
+		if r.Header.Get("X-Webhook-ID") != "event-id" || r.Header.Get("X-Webhook-Event") != "contact.received" || err != nil || time.Since(time.Unix(timestamp, 0)) > time.Minute || time.Until(time.Unix(timestamp, 0)) > time.Second || r.Header.Get("User-Agent") != version.ServerUserAgent() {
 			t.Errorf("missing webhook metadata headers: %#v", r.Header)
 		}
 		w.WriteHeader(http.StatusAccepted)
@@ -167,6 +171,56 @@ func TestWebhookDeliverySignsExactBodyAndSetsHeaders(t *testing.T) {
 	}
 	if !received {
 		t.Fatal("webhook endpoint was not called")
+	}
+}
+
+func TestWebhookRetryClassificationAndRetryAfter(t *testing.T) {
+	for _, test := range []struct {
+		status int
+		want   bool
+	}{
+		{status: http.StatusRequestTimeout, want: true},
+		{status: http.StatusTooManyRequests, want: true},
+		{status: http.StatusBadGateway, want: true},
+		{status: http.StatusInternalServerError, want: true},
+		{status: http.StatusMovedPermanently, want: false},
+		{status: http.StatusBadRequest, want: false},
+	} {
+		err := &retryhttp.HTTPStatusError{Status: test.status}
+		if got := retryableWebhookError(err); got != test.want {
+			t.Errorf("retryableWebhookError(%d) = %t, want %t", test.status, got, test.want)
+		}
+	}
+
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	if got := parseWebhookRetryAfter("90", now); got != 90*time.Second {
+		t.Errorf("numeric Retry-After = %s, want 90s", got)
+	}
+	if got := parseWebhookRetryAfter(now.Add(2*time.Minute).Format(http.TimeFormat), now); got != 2*time.Minute {
+		t.Errorf("date Retry-After = %s, want 2m", got)
+	}
+	if got := parseWebhookRetryAfter("invalid", now); got != 0 {
+		t.Errorf("invalid Retry-After = %s, want 0", got)
+	}
+}
+
+func TestWebhookDeliveryReturnsTypedRetryAfter(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	manager := NewManager(nil, server.Client(), nil)
+	err := manager.deliver(context.Background(), delivery{
+		url:       server.URL,
+		transport: "generic",
+		secret:    "test-secret",
+		event:     Event{Role: "general", Name: "test.event", Subject: "test"},
+		id:        "stable-event-id",
+	})
+	var statusError *retryhttp.HTTPStatusError
+	if !errors.As(err, &statusError) || statusError.Status != http.StatusServiceUnavailable || statusError.RetryAfter != 2*time.Minute {
+		t.Fatalf("deliver() error = %#v, want 503 with 2m Retry-After", err)
 	}
 }
 

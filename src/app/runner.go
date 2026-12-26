@@ -1114,7 +1114,8 @@ func runServerServiceBody() {
 	}
 	emitStartupConsoleOutput(
 		func() { server.PrintBanner(bannerInfo) },
-		cfg.IsFirstRun(), config.GetConfigPath(), listeningAddresses, cfg.Server.Mode, srv.TorAddress(), srv.I2PAddress(),
+		srv.LogStartupConsoleInfo,
+		listeningAddresses, cfg.Server.Mode, srv.TorAddress(), srv.I2PAddress(),
 	)
 
 	// Step 21: Wait for an OS signal or the caller's cancellation context.
@@ -1144,20 +1145,17 @@ func runServerServiceBody() {
 	}
 }
 
-func emitStartupConsoleOutput(writeBanner func(), firstRun bool, configPath string, listeningAddresses []string, mode, torAddress, i2pAddress string) {
+func emitStartupConsoleOutput(writeBanner func(), logStartupInfo func(string), listeningAddresses []string, mode, torAddress, i2pAddress string) {
 	writeBanner()
-	if firstRun {
-		slog.Info("First-run configuration created", "path", configPath)
-	}
 	for _, address := range listeningAddresses {
-		slog.Info("Listening on " + address)
+		logStartupInfo("Listening on " + address)
 	}
-	slog.Info("Mode: " + mode)
+	logStartupInfo("Mode: " + mode)
 	if torAddress != "" {
-		slog.Info("Tor: " + torAddress)
+		logStartupInfo("Tor: " + torAddress)
 	}
 	if i2pAddress != "" {
-		slog.Info("I2P: " + i2pAddress)
+		logStartupInfo("I2P: " + i2pAddress)
 	}
 }
 

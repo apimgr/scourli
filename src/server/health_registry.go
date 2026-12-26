@@ -185,22 +185,38 @@ func newHealthRegistry(server *Server) *health.Registry {
 		}
 	}
 	if server.cveManager != nil {
-		registerCheck("data_nvd", false, func() string {
+		registerCheck("cve_nvd", false, func() string {
 			if server.cveManager == nil {
 				return "error"
 			}
+			state := server.cveManager.SourceHealthState("nvd")
+			if state == "error" {
+				return "error"
+			}
+			if state == "degraded" && server.cveManager.Count() > 0 {
+				return "degraded"
+			}
 			return nvdHealthStatus(server.cveManager.Count(), server.cveManager.LastSync(), time.Now())
 		})
+		for _, sourceName := range server.cveManager.HealthSourceNames() {
+			if sourceName == "nvd" {
+				continue
+			}
+			name := sourceName
+			key := "data_cve_" + strings.Trim(healthKeySeparators.ReplaceAllString(strings.ToLower(name), "_"), "_")
+			registerCheck(key, false, func() string {
+				return server.cveManager.SourceHealthState(name)
+			})
+		}
 	}
-	registerCheck("data_trivy", false, func() string {
-		if server.config == nil || !server.config.Data.Trivy.Enabled {
-			return "disabled"
-		}
-		if server.cveManager == nil {
-			return "error"
-		}
-		return server.cveManager.TrivyHealthStatus()
-	})
+	if server.config != nil && server.config.Data.Trivy.Enabled {
+		registerCheck("trivy_db", false, func() string {
+			if server.cveManager == nil {
+				return "error"
+			}
+			return server.cveManager.TrivyHealthStatus()
+		})
+	}
 	registerCheck("data_ssl_dns_providers", false, func() string {
 		if server.config == nil || !server.config.Server.SSL.Enabled || !server.config.Server.SSL.LetsEncrypt.Enabled {
 			return "disabled"
@@ -272,7 +288,7 @@ func nvdHealthStatus(count int, lastSync, now time.Time) string {
 	if count <= 0 {
 		return "error"
 	}
-	if lastSync.IsZero() || now.Sub(lastSync) > 48*time.Hour {
+	if lastSync.IsZero() || now.Sub(lastSync) > 72*time.Hour {
 		return "degraded"
 	}
 	return "ok"

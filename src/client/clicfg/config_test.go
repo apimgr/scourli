@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	clientpath "github.com/apimgr/scourli/src/client/path"
 )
@@ -153,6 +154,28 @@ func TestGetIntUnset(t *testing.T) {
 	reset(t)
 	if got := GetInt("missing"); got != 0 {
 		t.Errorf("GetInt(missing) = %d, want 0", got)
+	}
+}
+
+func TestRetryPolicyUsesConfiguredValuesAndDefaults(t *testing.T) {
+	reset(t)
+	if retries, delay := RetryPolicy(); retries != 3 || delay != time.Second {
+		t.Fatalf("RetryPolicy() without config = (%d, %s), want (3, 1s)", retries, delay)
+	}
+	SetDefault("server.retry", 3)
+	SetDefault("server.retry_delay", "1s")
+	if retries, delay := RetryPolicy(); retries != 3 || delay != time.Second {
+		t.Fatalf("RetryPolicy() defaults = (%d, %s), want (3, 1s)", retries, delay)
+	}
+	SetCLIConfigValue("server.retry", 5)
+	SetCLIConfigValue("server.retry_delay", "250ms")
+	if retries, delay := RetryPolicy(); retries != 5 || delay != 250*time.Millisecond {
+		t.Fatalf("RetryPolicy() configured = (%d, %s), want (5, 250ms)", retries, delay)
+	}
+	SetCLIConfigValue("server.retry", 0)
+	SetCLIConfigValue("server.retry_delay", "invalid")
+	if retries, delay := RetryPolicy(); retries != 0 || delay != time.Second {
+		t.Fatalf("RetryPolicy() zero/invalid = (%d, %s), want (0, 1s)", retries, delay)
 	}
 }
 

@@ -3,7 +3,6 @@ package geoip
 import (
 	"errors"
 	"fmt"
-	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"io"
 	"log/slog"
 	"net"
@@ -14,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
 )
 
@@ -45,15 +46,34 @@ type Lookup struct {
 	countryDB *mmdbReader
 	asnDB     *mmdbReader
 	// City data is split by IP version upstream, so one reader per version
-	cityDB4    *mmdbReader
-	cityDB6    *mmdbReader
-	loaded     bool
-	dbDir      string
-	countries  map[string]*Country
-	lastUpdate time.Time
-	config     *GeoIPConfig
-	httpClient *http.Client
-	degraded   map[string]bool
+	cityDB4              *mmdbReader
+	cityDB6              *mmdbReader
+	loaded               bool
+	dbDir                string
+	countries            map[string]*Country
+	lastUpdate           time.Time
+	config               *GeoIPConfig
+	httpClient           *http.Client
+	degraded             map[string]bool
+	permanentGone        map[string]bool
+	configurationFailure map[string]bool
+}
+
+type geoIPSourceGoneError struct {
+	status int
+	url    string
+}
+
+func (e *geoIPSourceGoneError) Error() string {
+	return fmt.Sprintf("download failed: status %d", e.status)
+}
+
+type geoIPSourceConfigurationError struct {
+	status int
+}
+
+func (e *geoIPSourceConfigurationError) Error() string {
+	return fmt.Sprintf("download failed: HTTP %d indicates invalid source credentials or method configuration", e.status)
 }
 
 // Country represents country information
@@ -120,11 +140,13 @@ func NewLookup(cfg *GeoIPConfig) *Lookup {
 	}
 
 	l := &Lookup{
-		countries:  make(map[string]*Country),
-		dbDir:      cfg.Dir,
-		config:     cfg,
-		httpClient: commonhttputil.RetryingClient(&http.Client{Timeout: 5 * time.Minute}),
-		degraded:   make(map[string]bool),
+		countries:            make(map[string]*Country),
+		dbDir:                cfg.Dir,
+		config:               cfg,
+		httpClient:           commonhttputil.RetryingClient(&http.Client{Timeout: 5 * time.Minute}),
+		degraded:             make(map[string]bool),
+		permanentGone:        make(map[string]bool),
+		configurationFailure: make(map[string]bool),
 	}
 
 	// Initialize country names
@@ -177,6 +199,17 @@ func (l *Lookup) LoadDatabases() error {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			if downloadErr := l.downloadDatabase(db.url, path); downloadErr != nil {
 				l.degraded[db.name] = true
+				var gone *geoIPSourceGoneError
+				if errors.As(downloadErr, &gone) {
+					name := strings.ReplaceAll(db.name, " ", "_")
+					l.permanentGone[name] = true
+					sourcehealth.WarnGone("geoip_"+name, gone.status, gone.url)
+				} else {
+					var configurationFailure *geoIPSourceConfigurationError
+					if errors.As(downloadErr, &configurationFailure) {
+						l.configurationFailure[strings.ReplaceAll(db.name, " ", "_")] = true
+					}
+				}
 				loadErrors = append(loadErrors, fmt.Sprintf("%s: %v", db.name, downloadErr))
 				continue
 			} else {
@@ -200,6 +233,8 @@ func (l *Lookup) LoadDatabases() error {
 			continue
 		}
 		*db.target = reader
+		delete(l.permanentGone, strings.ReplaceAll(db.name, " ", "_"))
+		delete(l.configurationFailure, strings.ReplaceAll(db.name, " ", "_"))
 		if !l.degraded[db.name] {
 			delete(l.degraded, db.name)
 		}
@@ -245,6 +280,12 @@ func (l *Lookup) downloadDatabase(url, destPath string, sourceFile ...string) er
 	}
 	if resp.StatusCode != http.StatusOK {
 		closeErr := resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+			return errors.Join(&geoIPSourceGoneError{status: resp.StatusCode, url: url}, closeErr)
+		}
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusMethodNotAllowed {
+			return errors.Join(&geoIPSourceConfigurationError{status: resp.StatusCode}, closeErr)
+		}
 		return errors.Join(fmt.Errorf("download failed: status %d", resp.StatusCode), closeErr)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(destPath), ".geoip-download-*")
@@ -386,6 +427,16 @@ func (l *Lookup) UpdateDatabases() error {
 		}
 		if err := l.downloadDatabase(db.url, stagePath, db.file); err != nil {
 			l.degraded[db.name] = true
+			var gone *geoIPSourceGoneError
+			if errors.As(err, &gone) {
+				l.permanentGone[db.name] = true
+				sourcehealth.WarnGone("geoip_"+db.name, gone.status, gone.url)
+			} else {
+				var configurationFailure *geoIPSourceConfigurationError
+				if errors.As(err, &configurationFailure) {
+					l.configurationFailure[db.name] = true
+				}
+			}
 			if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 				slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
 			}
@@ -405,6 +456,8 @@ func (l *Lookup) UpdateDatabases() error {
 			(*db.target).Close()
 		}
 		*db.target = reader
+		delete(l.permanentGone, db.name)
+		delete(l.configurationFailure, db.name)
 		if err := writeLastUpdated(filepath.Join(l.dbDir, db.marker), time.Now().UTC()); err != nil {
 			l.degraded[db.name] = true
 			updateErrors = append(updateErrors, fmt.Sprintf("%s freshness marker: %v", db.name, err))
@@ -685,6 +738,10 @@ func (l *Lookup) DatabaseHealth() map[string]string {
 			continue
 		}
 		status := "degraded"
+		if l.permanentGone[database.name] || l.configurationFailure[database.name] {
+			result[database.name] = "error"
+			continue
+		}
 		if database.reader != nil {
 			markerErr := fmt.Errorf("GeoIP directory is not configured")
 			var markerTime time.Time

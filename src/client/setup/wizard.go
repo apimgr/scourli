@@ -169,7 +169,7 @@ func runWizard(in io.Reader, out io.Writer) error {
 		return err
 	}
 	for {
-		probe := api.NewClient(serverAddr, tokenVal, 10)
+		probe := newSetupAPIClient(serverAddr, tokenVal, 10)
 		if discovery, err := probe.VerifyProjectServer(); err == nil {
 			if tokenVal != "" {
 				kind, authErr := probe.CheckAuth()
@@ -236,6 +236,11 @@ func runWizard(in io.Reader, out io.Writer) error {
 	}
 	_, err = fmt.Fprintln(out, "\n"+surface.Text("client.setup.config_not_saved"))
 	return err
+}
+
+func newSetupAPIClient(serverAddr, token string, timeout int) *api.Client {
+	retries, delay := clicfg.RetryPolicy()
+	return api.NewClientWithRetry(serverAddr, token, timeout, retries, delay)
 }
 
 func promptSecret(in io.Reader, out io.Writer) (string, error) {

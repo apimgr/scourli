@@ -247,7 +247,7 @@ func applyProcessOptions(options ProcessOptions) error {
 		}
 	}
 	if options.Color != "" {
-		if !strings.EqualFold(options.Color, "auto") && !strings.EqualFold(options.Color, "yes") && !strings.EqualFold(options.Color, "no") {
+		if !strings.EqualFold(options.Color, "auto") && !strings.EqualFold(options.Color, "on") && !strings.EqualFold(options.Color, "off") {
 			return fmt.Errorf("invalid color mode %q", options.Color)
 		}
 	}

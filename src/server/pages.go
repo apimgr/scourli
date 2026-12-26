@@ -1372,7 +1372,7 @@ func (s *Server) sendSecurityResearcherAck(r *http.Request, researcherEmail, res
 		appName = strings.TrimSpace(s.config.Server.Title)
 	}
 	if appName == "" {
-			appName = "Scourli"
+		appName = "Scourli"
 	}
 	vars := map[string]string{
 		"app_name":    appName,
@@ -2135,11 +2135,9 @@ func (s *Server) respondHealthTextRequest(w http.ResponseWriter, request *http.R
 		fmt.Fprintf(&b, "  %s:        %s\n", translate("health.components.i2p"), health.Checks.I2P)
 	}
 	for _, check := range health.Checks.Extra {
-		labelKey := "health.check." + check.Key
-		label := translate(labelKey)
-		if label == labelKey {
-			label = s.getI18nManager().Tf(lang, "health.check.unknown", "key", check.Key)
-		}
+		label := translatedHealthCheckLabel(check.Key, func(key string, args ...interface{}) string {
+			return s.getI18nManager().Tf(lang, key, args...)
+		})
 		fmt.Fprintf(&b, "  %s: %s\n", label, check.Status)
 	}
 	fmt.Fprintf(&b, "\n%s\n  %s:      %s\n  %s: %s\n  %s:  %s\n", translate("health.statistics_heading"), translate("health.total_requests"),
@@ -2155,6 +2153,20 @@ func (s *Server) respondHealthTextRequest(w http.ResponseWriter, request *http.R
 	}
 
 	writeResponseText(w, b.String())
+}
+
+func translatedHealthCheckLabel(key string, translate func(string, ...interface{}) string) string {
+	labelKey := "health.check." + key
+	if label := translate(labelKey); label != labelKey {
+		return label
+	}
+	if kind, id, ok := strings.Cut(key, "_"); ok {
+		kindKey := "health.check_kind." + kind
+		if label := translate(kindKey, "id", id); label != kindKey {
+			return label
+		}
+	}
+	return translate("health.check.unknown", "key", key)
 }
 
 func humanizeHealthStatus(status string) string {

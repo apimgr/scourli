@@ -1138,6 +1138,12 @@ func TestInitConfigDefaults(t *testing.T) {
 	if clicfg.GetInt("server.timeout") != 30 {
 		t.Errorf("default server.timeout = %d, want 30", clicfg.GetInt("server.timeout"))
 	}
+	if clicfg.GetInt("server.retry") != 3 {
+		t.Errorf("default server.retry = %d, want 3", clicfg.GetInt("server.retry"))
+	}
+	if clicfg.GetString("server.retry_delay") != "1s" {
+		t.Errorf("default server.retry_delay = %q, want 1s", clicfg.GetString("server.retry_delay"))
+	}
 	if clicfg.GetString("output.format") != "table" {
 		t.Errorf("default output.format = %q, want 'table'", clicfg.GetString("output.format"))
 	}

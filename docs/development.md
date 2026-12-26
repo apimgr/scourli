@@ -292,16 +292,15 @@ build reload waits for active requests and is deferred while a form contains
 edits. A 10-second boot watchdog clears service-worker registrations and caches
 once per tab; if the next boot still stalls, it displays the localized
 offline-recovery panel.
-The E2E runner accepts `E2E_TEST_TIMEOUT` (default `30m`), `DOCKER_TIMEOUT`
-(default `3600` seconds), `DOCKER_MEM` (default `4g`), `DOCKER_CPUS` (default
+The E2E runner accepts `E2E_TEST_TIMEOUT` (default `120m`), `DOCKER_TIMEOUT`
+(default `9000` seconds), `DOCKER_MEM` (default `4g`), `DOCKER_CPUS` (default
 `2`), and `DOCKER_CPU_SHARES` (default `256`) to tune test duration and
 container resources.
 The browser suite uses an internal-only Docker network; if Docker has exhausted
 its bridge address pools, it falls back to Docker's built-in `none` network,
 which keeps Chromium and the test process isolated from public hosts. Its Go
-test container bind-mounts the project-scoped host temporary directory at the
-same absolute path and sets `TMPDIR` to its base, so project temp paths resolve
-to the same host directories. Test output stays outside the repository. Shared
+test container uses `/out/tmp` for compiler scratch inside the mounted,
+project-scoped run directory. Test output stays outside the repository. Shared
 Go module and build caches default to
 `$PROJECT_TMP_DIR/go/mod/` and `$PROJECT_TMP_DIR/go/build/`; set `GO_CACHE` or
 `GO_BUILD` to override either cache location. Each invocation's disposable

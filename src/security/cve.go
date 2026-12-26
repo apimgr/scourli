@@ -19,6 +19,7 @@ import (
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/common/retryhttp"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/urlutil"
 	"github.com/apimgr/scourli/src/common/version"
 )
@@ -45,14 +46,17 @@ type CVESource struct {
 type CVEManager struct {
 	mu sync.RWMutex
 	// updateMu serializes updates and reloads without blocking snapshot readers.
-	updateMu      sync.Mutex
-	securityDirMu sync.RWMutex
-	dataDir       string
-	securityDir   string
-	sources       []CVESource
-	entries       map[string]CVEEntry
-	client        *http.Client
-	lastSync      time.Time
+	updateMu             sync.Mutex
+	securityDirMu        sync.RWMutex
+	dataDir              string
+	securityDir          string
+	sources              []CVESource
+	entries              map[string]CVEEntry
+	client               *http.Client
+	lastSync             time.Time
+	permanentGone        map[string]bool
+	configurationFailure map[string]bool
+	updateFailure        map[string]bool
 }
 
 // NewCVEManager creates a new CVE manager
@@ -61,11 +65,14 @@ func NewCVEManager(dataDir string, sources []CVESource) *CVEManager {
 		sources = DefaultCVESources()
 	}
 	return &CVEManager{
-		dataDir:     dataDir,
-		securityDir: filepath.Join(dataDir, "security"),
-		sources:     sources,
-		entries:     make(map[string]CVEEntry),
-		client:      retryhttp.RetryingClient(urlutil.NewPublicHTTPSClient(5 * time.Minute)),
+		dataDir:              dataDir,
+		securityDir:          filepath.Join(dataDir, "security"),
+		sources:              sources,
+		entries:              make(map[string]CVEEntry),
+		permanentGone:        make(map[string]bool),
+		configurationFailure: make(map[string]bool),
+		updateFailure:        make(map[string]bool),
+		client:               retryhttp.RetryingClientWithPolicy(urlutil.NewPublicHTTPSClient(5*time.Minute), 3, time.Second, 5*time.Minute),
 	}
 }
 
@@ -119,7 +126,7 @@ func (m *CVEManager) SetSecurityDir(securityDir string) error {
 func DefaultCVESources() []CVESource {
 	return []CVESource{{
 		Name: "nvd",
-		URL:  "https://services.nvd.nist.gov/rest/json/cves/2.0",
+		URL:  "https://nvd.nist.gov/feeds/json/cve/2.0",
 	}}
 }
 
@@ -130,12 +137,15 @@ func (m *CVEManager) UpdateCVEData(ctx context.Context) error {
 
 	m.mu.RLock()
 	working := &CVEManager{
-		dataDir:     m.dataDir,
-		securityDir: m.securityDir,
-		sources:     append([]CVESource(nil), m.sources...),
-		entries:     make(map[string]CVEEntry, len(m.entries)),
-		client:      m.client,
-		lastSync:    m.lastSync,
+		dataDir:              m.dataDir,
+		securityDir:          m.securityDir,
+		sources:              append([]CVESource(nil), m.sources...),
+		entries:              make(map[string]CVEEntry, len(m.entries)),
+		client:               m.client,
+		lastSync:             m.lastSync,
+		permanentGone:        m.permanentGone,
+		configurationFailure: m.configurationFailure,
+		updateFailure:        m.updateFailure,
 	}
 	for id, entry := range m.entries {
 		working.entries[id] = entry
@@ -168,7 +178,24 @@ func (m *CVEManager) UpdateCVEData(ctx context.Context) error {
 			count, err = working.downloadSource(ctx, source, cveDir)
 		}
 		if err != nil {
-			slog.Warn("CVE source download failed", "source", source.Name, "err", err)
+			m.mu.Lock()
+			m.updateFailure[source.Name] = true
+			m.mu.Unlock()
+			var gone *sourceGoneError
+			if errors.As(err, &gone) {
+				m.mu.Lock()
+				m.permanentGone[source.Name] = true
+				m.mu.Unlock()
+				sourcehealth.WarnGone(source.Name, gone.status, gone.url)
+			} else {
+				var configurationFailure *sourceConfigurationError
+				if errors.As(err, &configurationFailure) {
+					m.mu.Lock()
+					m.configurationFailure[source.Name] = true
+					m.mu.Unlock()
+				}
+				slog.Warn("CVE source download failed", "source", source.Name, "err", err)
+			}
 			failedSources++
 			if ctx.Err() != nil {
 				canceled = ctx.Err()
@@ -176,6 +203,11 @@ func (m *CVEManager) UpdateCVEData(ctx context.Context) error {
 			}
 			continue
 		}
+		m.mu.Lock()
+		delete(m.permanentGone, source.Name)
+		delete(m.configurationFailure, source.Name)
+		delete(m.updateFailure, source.Name)
+		m.mu.Unlock()
 		totalNew += count
 		slog.Info("CVE source updated", "source", source.Name, "entries", count)
 	}
@@ -216,6 +248,12 @@ func (m *CVEManager) downloadSource(ctx context.Context, source CVESource, cveDi
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+			return 0, &sourceGoneError{status: resp.StatusCode, url: source.URL}
+		}
+		if sourceConfigurationStatus(resp.StatusCode) {
+			return 0, &sourceConfigurationError{status: resp.StatusCode, url: source.URL}
+		}
 		return 0, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
@@ -261,39 +299,7 @@ func (m *CVEManager) parseSource(sourceName string, data []byte) (int, error) {
 
 	switch sourceName {
 	case "nvd":
-		var response nvdResponse
-		if err := json.Unmarshal(data, &response); err != nil {
-			return 0, fmt.Errorf("parse NVD feed: invalid JSON")
-		}
-		if response.Vulnerabilities == nil && response.TotalResults != 0 {
-			return 0, fmt.Errorf("parse NVD feed: missing vulnerabilities")
-		}
-		pageValid := 0
-		skipped := 0
-		firstSkippedID := ""
-		for _, item := range response.Vulnerabilities {
-			entry, ok, invalidTimestamp := normalizeNVDEntry(item.CVE)
-			if invalidTimestamp {
-				skipped++
-				if firstSkippedID == "" {
-					firstSkippedID = strings.ToUpper(strings.TrimSpace(item.CVE.ID))
-				}
-			}
-			if !ok {
-				continue
-			}
-			pageValid++
-			if _, exists := m.entries[entry.ID]; !exists {
-				count++
-			}
-			m.entries[entry.ID] = entry
-		}
-		if len(response.Vulnerabilities) > 0 && pageValid == 0 {
-			return 0, fmt.Errorf("parse NVD feed: no valid records")
-		}
-		if skipped > 0 {
-			slog.Warn("skipped NVD records with invalid timestamps", "count", skipped, "first_cve_id", firstSkippedID)
-		}
+		return 0, fmt.Errorf("NVD data must be applied through verified JSON feeds")
 	case "cisa_known_exploited":
 		var response CISAResponse
 		if err := json.Unmarshal(data, &response); err != nil {
@@ -486,6 +492,52 @@ func (m *CVEManager) LastSync() time.Time {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.lastSync
+}
+
+// SourceGone reports whether a source returned a permanent HTTP 404 or 410.
+func (m *CVEManager) SourceGone(name string) bool {
+	if m == nil {
+		return false
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.permanentGone[name]
+}
+
+// HealthSourceNames returns configured CVE source identifiers.
+func (m *CVEManager) HealthSourceNames() []string {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	names := make([]string, 0, len(m.sources))
+	for _, source := range m.sources {
+		names = append(names, source.Name)
+	}
+	return names
+}
+
+// SourceHealthState reports only the public-safe health state for a source.
+func (m *CVEManager) SourceHealthState(name string) string {
+	if m == nil {
+		return "error"
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.permanentGone[name] {
+		return "error"
+	}
+	if m.configurationFailure[name] {
+		return "error"
+	}
+	if m.updateFailure[name] {
+		return "degraded"
+	}
+	if m.lastSync.IsZero() {
+		return "degraded"
+	}
+	return "ok"
 }
 
 // ParseCVEList parses a simple text file with one CVE ID per line

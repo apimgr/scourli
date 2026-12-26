@@ -251,7 +251,8 @@ func Configure() error {
 		}
 		address = strings.TrimRight(address, "/")
 		tokenValue := strings.TrimSpace(token.Get())
-		client := api.NewClient(address, tokenValue, 10)
+		retries, retryDelay := clicfg.RetryPolicy()
+		client := api.NewClientWithRetry(address, tokenValue, 10, retries, retryDelay)
 		version, tokenKind, err := validateSetupConnection(client, tokenValue)
 		if err != nil {
 			reportError(api.ErrorMessage(err))

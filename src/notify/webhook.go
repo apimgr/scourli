@@ -12,10 +12,12 @@ import (
 	"errors"
 	"fmt"
 	"github.com/apimgr/scourli/src/common/requestid"
+	"github.com/apimgr/scourli/src/common/retryhttp"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -260,18 +262,28 @@ func (m *Manager) run(ctx context.Context) {
 			return
 		case job := <-m.queue:
 			if err := m.deliver(ctx, job); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				if !retryableWebhookError(err) {
+					m.logFailure("error", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery permanently failed")
+					continue
+				}
 				if job.attempt >= len(webhookRetryDelays) {
 					m.logFailure("error", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery permanently failed")
 					continue
 				}
-				m.retry(ctx, job)
+				m.retry(ctx, job, retryAfterFromError(err))
 			}
 		}
 	}
 }
 
-func (m *Manager) retry(ctx context.Context, job delivery) {
+func (m *Manager) retry(ctx context.Context, job delivery, retryAfter time.Duration) {
 	delay := webhookRetryDelays[job.attempt]
+	if retryAfter > delay {
+		delay = retryAfter
+	}
 	job.attempt++
 	m.logFailure("warn", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery will retry", "attempt", job.attempt, "delay", delay)
 	timer := time.NewTimer(delay)
@@ -286,6 +298,35 @@ func (m *Manager) retry(ctx context.Context, job delivery) {
 			}
 		}
 	}()
+}
+
+func retryableWebhookError(err error) bool {
+	var statusError *retryhttp.HTTPStatusError
+	if errors.As(err, &statusError) {
+		return statusError.Status == http.StatusRequestTimeout || statusError.Status == http.StatusTooManyRequests || statusError.Status >= 500 && statusError.Status <= 599
+	}
+	return true
+}
+
+func retryAfterFromError(err error) time.Duration {
+	var statusError *retryhttp.HTTPStatusError
+	if errors.As(err, &statusError) {
+		return statusError.RetryAfter
+	}
+	return 0
+}
+
+func parseWebhookRetryAfter(value string, now time.Time) time.Duration {
+	if seconds, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil {
+		if seconds > 0 && seconds <= int64((time.Duration(1<<63-1))/time.Second) {
+			return time.Duration(seconds) * time.Second
+		}
+		return 0
+	}
+	if retryAt, err := http.ParseTime(value); err == nil && retryAt.After(now) {
+		return retryAt.Sub(now)
+	}
+	return 0
 }
 
 func (m *Manager) logFailure(level, role, transport, sourceIP, message string, details ...any) {
@@ -342,7 +383,7 @@ func (m *Manager) deliver(ctx context.Context, job delivery) error {
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("X-Webhook-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
-	req.Header.Set("X-Webhook-Timestamp", fmt.Sprint(job.event.Timestamp.Unix()))
+	req.Header.Set("X-Webhook-Timestamp", fmt.Sprint(time.Now().UTC().Unix()))
 	req.Header.Set("X-Webhook-ID", job.id)
 	req.Header.Set("X-Webhook-Event", job.event.Name)
 	req.Header.Set("User-Agent", version.ServerUserAgent())
@@ -357,7 +398,7 @@ func (m *Manager) deliver(ctx context.Context, job delivery) error {
 	}()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxWebhookResponseBytes))
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
+		return &retryhttp.HTTPStatusError{Status: resp.StatusCode, RetryAfter: parseWebhookRetryAfter(resp.Header.Get("Retry-After"), time.Now())}
 	}
 	return nil
 }

@@ -116,8 +116,8 @@ func TestServerBannerUsesOneOrderedGroup(t *testing.T) {
 		"listening on: 198.51.100.8:8080",
 		"http://exampleonion.onion",
 		"http://example.b32.i2p",
-		"http://search.example.test:8080",
 		"token: adm_generated (shown once)",
+		"http://search.example.test:8080",
 		"started on December 04, 2026 at 18:19:15 EST",
 	}
 	if len(lines) != len(want) {
@@ -128,7 +128,7 @@ func TestServerBannerUsesOneOrderedGroup(t *testing.T) {
 			t.Errorf("server banner line %d = %q, want %q", index+1, lines[index].Plain, expected)
 		}
 	}
-	if !lines[7].NoWrap {
+	if !lines[6].NoWrap {
 		t.Fatal("generated admin-token line must not wrap")
 	}
 }

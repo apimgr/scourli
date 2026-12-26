@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ Pamięć podręczna",
+      "cve_nvd": "🛡️ Dane CVE (NVD)",
+      "trivy_db": "🛡️ Baza danych Trivy",
+      "database": "🗄️ Baza danych",
+      "geoip_country": "🌍 Kraj GeoIP",
       "unknown": "Kontrola: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ Lista blokowania: {id}",
+      "data": "📄 Dane: {id}",
+      "engine": "🔎 Silnik: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 Zależność: {id}"
     },
     "stat": {
       "unknown": "Statystyka: {key}"

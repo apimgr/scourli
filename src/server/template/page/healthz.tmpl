@@ -172,19 +172,19 @@
       <table class="data-table">
         <thead><tr><th scope="col">{{t "health.component_status_heading"}}</th><th scope="col">{{t "health.status"}}</th></tr></thead>
         <tbody>
-          <tr><td>{{t "health.components.database"}}</td><td><span class="badge status {{if eq .Health.Checks.Database "ok"}}status-ok{{else if eq .Health.Checks.Database "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Database "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.Database "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td>
+          <tr><td>{{t "health.components.database"}}</td><td><span class="status {{if eq .Health.Checks.Database "ok"}}status-ok{{else if eq .Health.Checks.Database "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Database "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.Database "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td>
           </tr>
-          <tr><td>{{t "health.components.cache"}}</td><td><span class="badge status {{if eq .Health.Checks.Cache "ok"}}status-ok{{else if eq .Health.Checks.Cache "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Cache "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.Cache "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
-          <tr><td>{{t "health.components.disk_space"}}</td><td><span class="badge status {{if eq .Health.Checks.Disk "ok"}}status-ok{{else if eq .Health.Checks.Disk "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Disk "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.Disk "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
-          <tr><td>{{t "health.components.scheduler"}}</td><td><span class="badge status {{if eq .Health.Checks.Scheduler "ok"}}status-ok{{else if eq .Health.Checks.Scheduler "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Scheduler "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.Scheduler "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
+          <tr><td>{{t "health.components.cache"}}</td><td><span class="status {{if eq .Health.Checks.Cache "ok"}}status-ok{{else if eq .Health.Checks.Cache "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Cache "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.Cache "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
+          <tr><td>{{t "health.components.disk_space"}}</td><td><span class="status {{if eq .Health.Checks.Disk "ok"}}status-ok{{else if eq .Health.Checks.Disk "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Disk "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.Disk "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
+          <tr><td>{{t "health.components.scheduler"}}</td><td><span class="status {{if eq .Health.Checks.Scheduler "ok"}}status-ok{{else if eq .Health.Checks.Scheduler "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Scheduler "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.Scheduler "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
           {{if .Health.Checks.Tor}}
-          <tr><td>{{t "health.components.tor"}}</td><td><span class="badge status {{if eq .Health.Checks.Tor "ok"}}status-ok{{else if eq .Health.Checks.Tor "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Tor "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.Tor "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
+          <tr><td>{{t "health.components.tor"}}</td><td><span class="status {{if eq .Health.Checks.Tor "ok"}}status-ok{{else if eq .Health.Checks.Tor "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.Tor "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.Tor "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
           {{end}}
           {{if .Health.Checks.I2P}}
-          <tr><td>{{t "health.components.i2p"}}</td><td><span class="badge status {{if eq .Health.Checks.I2P "ok"}}status-ok{{else if eq .Health.Checks.I2P "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.I2P "ok"}}{{t "health.component_operational"}}{{else if eq .Health.Checks.I2P "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
+          <tr><td>{{t "health.components.i2p"}}</td><td><span class="status {{if eq .Health.Checks.I2P "ok"}}status-ok{{else if eq .Health.Checks.I2P "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Health.Checks.I2P "ok"}}✅ {{t "common.ok"}}{{else if eq .Health.Checks.I2P "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
           {{end}}
           {{range .Health.Checks.Extra}}
-          <tr><td>{{healthLabel "check" .Key}}</td><td><span class="badge status {{if eq .Status "ok"}}status-ok{{else if eq .Status "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Status "ok"}}{{t "health.component_operational"}}{{else if eq .Status "degraded"}}{{t "health.degraded"}}{{else}}{{t "health.component_error"}}{{end}}</span></td></tr>
+          <tr><td>{{healthLabel "check" .Key}}</td><td><span class="status {{if eq .Status "ok"}}status-ok{{else if eq .Status "degraded"}}status-warning{{else}}status-error{{end}}">{{if eq .Status "ok"}}✅ {{t "common.ok"}}{{else if eq .Status "degraded"}}⚠️ {{t "health.degraded"}}{{else}}❌ {{t "common.error"}}{{end}}</span></td></tr>
           {{end}}
         </tbody>
       </table>
@@ -195,14 +195,14 @@
   <section class="section-card" aria-labelledby="health-stats-heading">
     <h2 class="section-card-title" id="health-stats-heading">📈 {{t "health.section.stats"}}</h2>
     <dl class="info-list stats-grid">
-      <dt>{{t "health.total_requests"}}</dt>
+      <dt>📥 {{t "health.total_requests"}}</dt>
       <dd>{{healthCount .Health.Stats.RequestsTotal}}</dd>
-      <dt>{{t "health.requests_24h"}}</dt>
+      <dt>📅 {{t "health.requests_24h"}}</dt>
       <dd>{{healthCount .Health.Stats.Requests24h}}</dd>
-      <dt>{{t "health.active_connections"}}</dt>
+      <dt>🔌 {{t "health.active_connections"}}</dt>
       <dd>{{healthCount .Health.Stats.ActiveConns}}</dd>
       {{range .Health.Stats.Extra}}
-      <dt>{{healthLabel "stat" .Key}}</dt>
+      <dt>📊 {{healthLabel "stat" .Key}}</dt>
       <dd>{{healthCount .Value}}</dd>
       {{end}}
     </dl>

@@ -1965,6 +1965,9 @@ func findHTMLTag(root *xhtml.Node, tag string) *xhtml.Node {
 
 func assertHealthPageStructure(t *testing.T, html string) {
 	t.Helper()
+	if strings.Contains(html, "health.check.unknown") {
+		t.Error("health page rendered the generic unknown-check label")
+	}
 	if !strings.Contains(html, "<title>"+config.ProjectName+" - Health Status</title>") {
 		t.Error("health page is missing its page-specific document title")
 	}
@@ -1984,6 +1987,79 @@ func assertHealthPageStructure(t *testing.T, html string) {
 	}
 	if !strings.Contains(html, `class="table-wrapper"`) || !strings.Contains(html, `class="data-table"`) {
 		t.Error("health checks must use the shared wrapped data table")
+	}
+	document, err := xhtml.Parse(strings.NewReader(html))
+	if err != nil {
+		t.Fatalf("parse health page: %v", err)
+	}
+	var nodeText func(*xhtml.Node) string
+	nodeText = func(node *xhtml.Node) string {
+		if node.Type == xhtml.TextNode {
+			return node.Data
+		}
+		var text strings.Builder
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			text.WriteString(nodeText(child))
+		}
+		return text.String()
+	}
+	table := findHTMLClassNode(document, "data-table")
+	if table == nil {
+		t.Fatal("health page is missing its component status table")
+	}
+	tbody := findHTMLTag(table, "tbody")
+	if tbody == nil {
+		t.Fatal("health component table is missing its body")
+	}
+	for row := tbody.FirstChild; row != nil; row = row.NextSibling {
+		if row.Type != xhtml.ElementNode || row.Data != "tr" {
+			continue
+		}
+		var cells []*xhtml.Node
+		for cell := row.FirstChild; cell != nil; cell = cell.NextSibling {
+			if cell.Type == xhtml.ElementNode && cell.Data == "td" {
+				cells = append(cells, cell)
+			}
+		}
+		if len(cells) != 2 {
+			t.Errorf("health component row has %d cells, want 2", len(cells))
+			continue
+		}
+		status := findHTMLClassNode(cells[1], "status")
+		if status == nil {
+			t.Errorf("health component %q has no status span", strings.TrimSpace(nodeText(cells[0])))
+			continue
+		}
+		className := htmlNodeAttributeValue(status, "class")
+		wantIcon := map[string]string{"status status-ok": "✅", "status status-warning": "⚠️", "status status-error": "❌"}[className]
+		if wantIcon == "" || !strings.HasPrefix(strings.TrimSpace(nodeText(status)), wantIcon) {
+			t.Errorf("health component %q status class/text = %q / %q; want one status class and its icon", strings.TrimSpace(nodeText(cells[0])), className, strings.TrimSpace(nodeText(status)))
+		}
+	}
+	stats := findHTMLClassNode(document, "stats-grid")
+	if stats == nil {
+		t.Fatal("health page is missing the statistics grid")
+	}
+	statCount := 0
+	var checkStatLabels func(*xhtml.Node)
+	checkStatLabels = func(node *xhtml.Node) {
+		if node.Type == xhtml.ElementNode && node.Data == "dt" {
+			statCount++
+			label := strings.TrimSpace(nodeText(node))
+			if !strings.HasPrefix(label, "📥") && !strings.HasPrefix(label, "📅") && !strings.HasPrefix(label, "🔌") && !strings.HasPrefix(label, "📊") {
+				t.Errorf("health statistic label has no required emoji: %q", label)
+			}
+			if strings.HasSuffix(label, ":") {
+				t.Errorf("health statistic label ends with a colon: %q", label)
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			checkStatLabels(child)
+		}
+	}
+	checkStatLabels(stats)
+	if statCount < 3 {
+		t.Errorf("health statistics grid has %d labels, want at least 3", statCount)
 	}
 	if got := strings.Count(html, `class="section-card-title"`); got < 5 || got > 7 {
 		t.Errorf("health page has %d section-card title hooks, want 5 base sections and at most 2 conditional sections", got)

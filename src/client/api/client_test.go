@@ -57,6 +57,29 @@ func TestNewClientZeroTimeout(t *testing.T) {
 	}
 }
 
+func TestNewClientWithRetryUsesConfiguredPolicy(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		requests++
+		if requests == 1 {
+			writer.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		writer.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client := NewClientWithRetry(server.URL, "", 5, 1, time.Millisecond)
+	response, err := client.HTTPClient.Get(server.URL)
+	if err != nil {
+		t.Fatalf("HTTP GET: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK || requests != 2 {
+		t.Fatalf("status=%d requests=%d; want 200 after two attempts", response.StatusCode, requests)
+	}
+}
+
 // Tests for Client struct fields
 
 func TestClientStruct(t *testing.T) {

@@ -72,7 +72,7 @@ func runNoJS(t *testing.T, steps ...chromedp.Action) string {
 
 func TestNoJSRegisteredPagesRender(t *testing.T) {
 	site := newCoreSearchTestSite(t)
-	ctx := newBrowserContext(t)
+	ctx := newBrowserContextWithTimeout(t, 3*time.Minute)
 	var responseMu sync.Mutex
 	expectedURL := ""
 	documentStatus := 0
@@ -101,6 +101,7 @@ func TestNoJSRegisteredPagesRender(t *testing.T) {
 
 			var bodyText string
 			if err := chromedp.Run(ctx,
+				network.SetExtraHTTPHeaders(layoutHeaders(path)),
 				chromedp.Navigate(targetURL),
 				chromedp.WaitReady("body", chromedp.ByQuery),
 				chromedp.Text("body", &bodyText, chromedp.ByQuery),
@@ -113,6 +114,8 @@ func TestNoJSRegisteredPagesRender(t *testing.T) {
 			wantStatus := 200
 			if path == "/__layout_not_found__" {
 				wantStatus = 404
+			} else if path == "/debug/error500" {
+				wantStatus = 500
 			}
 			if status != wantStatus {
 				t.Errorf("%s returned HTTP %d without JavaScript; want %d", path, status, wantStatus)

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/url"
 	"os"
@@ -276,8 +277,7 @@ type WebUIConfig struct {
 }
 
 type CVEDataConfig struct {
-	Source      string `yaml:"source"`
-	FilterByCPE bool   `yaml:"filter_by_cpe"`
+	Source string `yaml:"source"`
 }
 
 type TrivyDataConfig struct {
@@ -1847,7 +1847,7 @@ type SchedulerConfig struct {
 	BlocklistUpdate TaskConfig `yaml:"blocklist_update"`
 	// CVE database update (skippable)
 	CVEUpdate TaskConfig `yaml:"cve_update"`
-	// Update check (skippable) - notify-only newer-version check at 06:00
+	// Update check (skippable) - notify-only newer-version check
 	UpdateCheck     TaskConfig `yaml:"update_check"`
 	DiskCheck       TaskConfig `yaml:"disk_check"`
 	DatabaseCheck   TaskConfig `yaml:"database_check"`
@@ -2660,6 +2660,63 @@ type EngineConfig struct {
 }
 
 // DefaultServerConfig returns a default configuration
+func defaultSchedulerTaskTimeout(schedule string) string {
+	gap := 24 * time.Hour
+	if strings.HasPrefix(schedule, "@every ") {
+		if interval, err := time.ParseDuration(strings.TrimPrefix(schedule, "@every ")); err == nil && interval > 0 {
+			gap = interval
+		}
+	} else if schedule == "@hourly" {
+		gap = time.Hour
+	}
+	deadline := gap / 2
+	if deadline > time.Hour {
+		deadline = time.Hour
+	}
+	if deadline < 10*time.Second {
+		deadline = 10 * time.Second
+	}
+	return deadline.String()
+}
+
+func randomSchedulerMinute() (int, error) {
+	minute, err := rand.Int(rand.Reader, big.NewInt(180))
+	if err != nil {
+		return 0, fmt.Errorf("generate scheduler start minute: %w", err)
+	}
+	return int(minute.Int64()) + 3*60, nil
+}
+
+func (c *ServerConfig) initializeRandomizedSchedulerDefaults() error {
+	entries := []struct {
+		name    string
+		config  *TaskConfig
+		legacy  string
+		weekday string
+	}{
+		{"geoip_update", &c.Scheduler.GeoIPUpdate, "0 3 * * 0", "0"},
+		{"blocklist_update", &c.Scheduler.BlocklistUpdate, "0 4 * * *", ""},
+		{"cve_update", &c.Scheduler.CVEUpdate, "0 5 * * *", ""},
+		{"update_check", &c.Scheduler.UpdateCheck, "0 6 * * *", ""},
+	}
+	for _, entry := range entries {
+		if entry.config.Schedule != "" && entry.config.Schedule != entry.legacy {
+			continue
+		}
+		minute, err := randomSchedulerMinute()
+		if err != nil {
+			return err
+		}
+		schedule := fmt.Sprintf("%d %d * * *", minute%60, minute/60)
+		if entry.weekday != "" {
+			schedule = fmt.Sprintf("%d %d * * %s", minute%60, minute/60, entry.weekday)
+		}
+		entry.config.Schedule = schedule
+		c.needsSave = true
+	}
+	return nil
+}
+
 func DefaultServerConfig() *ServerConfig {
 	cfg := &ServerConfig{
 		Branding: BrandingConfig{
@@ -2710,7 +2767,7 @@ func DefaultServerConfig() *ServerConfig {
 		Data: DataConfig{
 			Dir:         GetDataDir(),
 			SecurityDir: filepath.Join(GetDataDir(), "security"),
-			CVE:         CVEDataConfig{Source: "https://services.nvd.nist.gov/rest/json/cves/2.0", FilterByCPE: false},
+			CVE:         CVEDataConfig{Source: "https://nvd.nist.gov/feeds/json/cve/2.0"},
 			Trivy:       TrivyDataConfig{Enabled: false, Source: "ghcr.io/aquasecurity/trivy-db:2"},
 		},
 		Database: DatabaseDriverConfig{
@@ -3218,26 +3275,26 @@ Precise location coordinates are sent only when you explicitly request current-l
 			CatchUpWindow:   "1h",
 			SSLRenewal:      TaskConfig{Schedule: "0 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
 			BackupDaily:     TaskConfig{Schedule: "0 2 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			BackupHourly:    TaskConfig{Schedule: "@hourly", Enabled: false, RetryOnFail: true, Timeout: "1h"},
-			DiskCheck:       TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			DatabaseCheck:   TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			GeoIPUpdate:     TaskConfig{Schedule: "0 3 * * 0", Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: "1h"},
-			BlocklistUpdate: TaskConfig{Schedule: "0 4 * * *", Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: "1h"},
-			CVEUpdate:       TaskConfig{Schedule: "0 5 * * *", Enabled: true, RetryOnFail: true, RetryDelay: "5m", Timeout: "1h"},
-			UpdateCheck:     TaskConfig{Schedule: "0 6 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			TokenCleanup:    TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			BackupHourly:    TaskConfig{Schedule: "@hourly", Enabled: false, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@hourly")},
+			DiskCheck:       TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
+			DatabaseCheck:   TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
+			GeoIPUpdate:     TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 3 * * 0")},
+			BlocklistUpdate: TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 4 * * *")},
+			CVEUpdate:       TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "5m", Timeout: defaultSchedulerTaskTimeout("0 5 * * *")},
+			UpdateCheck:     TaskConfig{Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("0 6 * * *")},
+			TokenCleanup:    TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
 			LogRotation:     TaskConfig{Schedule: "0 0 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			HealthcheckSelf: TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			TorHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			I2PHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			AlertsImmediate: TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			HealthcheckSelf: TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
+			TorHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
+			I2PHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
+			AlertsImmediate: TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
 			AlertsDaily:     TaskConfig{Schedule: "0 8 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
 			AlertsWeekly:    TaskConfig{Schedule: "0 8 * * 1", Enabled: true, RetryOnFail: true, Timeout: "1h"},
 			SecurityCleanup: TaskConfig{Schedule: "30 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			PublicIPRefresh: TaskConfig{Schedule: "@every 12h", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			KeyserverRetry:  TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			IPBlockCleanup:  TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			HealthProbe:     TaskConfig{Schedule: "@every 30s", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			PublicIPRefresh: TaskConfig{Schedule: "@every 12h", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 12h")},
+			KeyserverRetry:  TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
+			IPBlockCleanup:  TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
+			HealthProbe:     TaskConfig{Schedule: "@every 30s", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 30s")},
 		},
 		Search: SearchConfig{
 			SafeSearch:        1,
@@ -5398,7 +5455,7 @@ func configPathValue(document *yaml.Node, dottedPath string) *yaml.Node {
 
 func configSecretPath(path string) bool {
 	switch path {
-	case "server.token", "server.security.encryption_key", "server.security.encryption_key_version", "server.notifications.email.smtp.password", "server.cache.password", "server.pages.contact.captcha_secret_key", "server.ssl.letsencrypt.dns_credentials", "data.cve.api_key", "server.backup.encryption_password", "server.metrics.auth.tokens", "search.safe.google_safe_browsing_api_key", "search.safe.phishtank_api_key":
+	case "server.token", "server.security.encryption_key", "server.security.encryption_key_version", "server.notifications.email.smtp.password", "server.cache.password", "server.pages.contact.captcha_secret_key", "server.ssl.letsencrypt.dns_credentials", "server.backup.encryption_password", "server.metrics.auth.tokens", "search.safe.google_safe_browsing_api_key", "search.safe.phishtank_api_key":
 		return true
 	case "security.encryption_key", "security.encryption_key_version", "notify.email.smtp_password", "cache.password", "db.password", "db.token", "page.contact.captcha_secret_key", "ssl.letsencrypt.dns_credentials", "backup.encryption.password", "metrics.prometheus.token", "metrics.grafana.token", "metrics.loki.token.pull", "metrics.loki.token.push", "metrics.loki.username", "metrics.loki.password":
 		return true
@@ -6556,6 +6613,9 @@ func InitializeServerConfig() (*ServerConfig, error) {
 		// Per AI.md PART 14: Admin credentials NOT auto-generated
 		// User creates admin via setup wizard with setup token
 		cfg.firstRun = true
+	}
+	if err := cfg.initializeRandomizedSchedulerDefaults(); err != nil {
+		return nil, err
 	}
 	warnings := cfg.ValidateAndApplyDefaults()
 	LogValidationWarnings(warnings)

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -155,6 +156,19 @@ func GetInt(key string) int {
 		return 0
 	}
 	return toInt(v)
+}
+
+// RetryPolicy returns the CLI HTTP retry count and base delay from cli.yml.
+func RetryPolicy() (int, time.Duration) {
+	retries, err := strconv.Atoi(strings.TrimSpace(GetString("server.retry")))
+	if err != nil || retries < 0 {
+		retries = 3
+	}
+	delay, err := time.ParseDuration(strings.TrimSpace(GetString("server.retry_delay")))
+	if err != nil || delay < 0 {
+		delay = time.Second
+	}
+	return retries, delay
 }
 
 // SetConfigFile sets an explicit config file path, mirroring

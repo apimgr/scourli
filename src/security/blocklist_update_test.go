@@ -313,6 +313,46 @@ func TestBlocklistManager_Update_NotFound(t *testing.T) {
 	if !strings.Contains(err.Error(), "blocklist update incomplete") {
 		t.Errorf("unexpected error message: %v", err)
 	}
+	if got := m.HealthStates()["missing"]; got != "degraded" {
+		t.Fatalf("HealthStates()[missing] = %q, want degraded for fail-open blocklist", got)
+	}
+}
+
+func TestBlocklistManager_PermanentSourceFailureKeepsLastGoodCopy(t *testing.T) {
+	status := http.StatusOK
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		_, _ = w.Write([]byte("8.8.4.4\n"))
+	}))
+	defer server.Close()
+
+	dataDir := t.TempDir()
+	manager := newTestBlocklistManager(t, dataDir, []BlocklistSource{{
+		Name: "permanent", URL: server.URL + "/feed", Type: "ip", Enabled: true,
+	}})
+	if err := manager.RefreshBlocklists(context.Background()); err != nil {
+		t.Fatalf("initial RefreshBlocklists() error = %v", err)
+	}
+	status = http.StatusGone
+	if err := manager.RefreshBlocklists(context.Background()); err == nil {
+		t.Fatal("RefreshBlocklists() succeeded after HTTP 410")
+	}
+	if !manager.IsBlocked("8.8.4.4") {
+		t.Fatal("last good blocklist entry was lost after HTTP 410")
+	}
+	if got := manager.HealthStates()["permanent"]; got != "degraded" {
+		t.Fatalf("HealthStates()[permanent] = %q, want degraded", got)
+	}
+	data, err := os.ReadFile(filepath.Join(dataDir, "security", "blocklists", "permanent.txt"))
+	if err != nil {
+		t.Fatalf("read retained blocklist: %v", err)
+	}
+	if string(data) != "8.8.4.4\n" {
+		t.Fatalf("retained blocklist = %q, want prior good contents", data)
+	}
 }
 
 // TestBlocklistManager_Update_WritesFileToDisk verifies that a successful update

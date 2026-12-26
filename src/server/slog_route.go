@@ -22,6 +22,15 @@ func installServerSlogRoute(manager *logging.Manager) func() {
 	return func() { slog.SetDefault(previous) }
 }
 
+// LogStartupConsoleInfo records startup completion lines in the server log and
+// on the console after the banner has been written.
+func (s *Server) LogStartupConsoleInfo(message string) {
+	if s == nil || s.logManager == nil || s.logManager.Server() == nil {
+		return
+	}
+	s.logManager.Server().Info(message)
+}
+
 func (h serverSlogHandler) Enabled(context.Context, slog.Level) bool {
 	return true
 }

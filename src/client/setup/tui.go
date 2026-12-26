@@ -8,7 +8,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/apimgr/scourli/src/client/api"
 	"github.com/apimgr/scourli/src/client/clicfg"
 	"github.com/apimgr/scourli/src/client/surface"
 )
@@ -212,7 +211,7 @@ func (m *setupModel) testConnection() (string, bool) {
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return surface.Text("client.setup.invalid_url_retry"), false
 	}
-	client := api.NewClient(address, strings.TrimSpace(m.inputs[setupToken].Value()), 10)
+	client := newSetupAPIClient(address, strings.TrimSpace(m.inputs[setupToken].Value()), 10)
 	discovery, err := client.VerifyProjectServer()
 	if err != nil {
 		return surface.Textf("client.setup.connection_failed", "error", err), false

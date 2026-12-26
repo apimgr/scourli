@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestIsValidHost(t *testing.T) {
 	tests := []struct {
@@ -26,7 +29,9 @@ func TestIsValidHost(t *testing.T) {
 
 		// Development mode allows localhost
 		{"localhost dev mode", "localhost", true, "search", true},
-		{"localhost with port dev mode", "localhost:8080", true, "search", true},
+		{"localhost with port dev mode", "localhost:8080", true, "search", false},
+		{"exact project name in development", "search", true, "search", true},
+		{"exact project name in production", "search", false, "search", false},
 
 		// Invalid hosts - empty and whitespace
 		{"empty string", "", false, "search", false},
@@ -45,8 +50,12 @@ func TestIsValidHost(t *testing.T) {
 		// Valid onion addresses
 		{"onion address", "abcdefghijklmnop.onion", false, "search", true},
 
-		// Port stripping
-		{"FQDN with port", "example.com:443", false, "search", true},
+		// Non-host presentation is rejected; callers normalize before validation.
+		{"FQDN with port", "example.com:443", false, "search", false},
+		{"URL scheme", "https://example.com", false, "search", false},
+		{"path", "example.com/path", false, "search", false},
+		{"query", "example.com?q=x", false, "search", false},
+		{"userinfo", "user@example.com", false, "search", false},
 	}
 
 	for _, tt := range tests {
@@ -83,6 +92,84 @@ func TestIsValidPort(t *testing.T) {
 				t.Errorf("IsValidPort(%d) = %v, want %v", tt.port, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDefaultSchedulerTaskTimeout(t *testing.T) {
+	tests := []struct {
+		schedule string
+		want     string
+	}{
+		{"@every 10m", "5m0s"},
+		{"@every 30s", "15s"},
+		{"@every 15m", "7m30s"},
+		{"@every 1m", "30s"},
+		{"@every 10s", "10s"},
+		{"@every 12h", "1h0m0s"},
+		{"0 2 * * *", "1h0m0s"},
+	}
+	for _, test := range tests {
+		if got := defaultSchedulerTaskTimeout(test.schedule); got != test.want {
+			t.Errorf("defaultSchedulerTaskTimeout(%q) = %q, want %q", test.schedule, got, test.want)
+		}
+	}
+}
+
+func TestInitializeRandomizedSchedulerDefaults(t *testing.T) {
+	cfg := DefaultServerConfig()
+	if err := cfg.initializeRandomizedSchedulerDefaults(); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name     string
+		schedule string
+		weekly   bool
+	}{
+		{"geoip_update", cfg.Scheduler.GeoIPUpdate.Schedule, true},
+		{"blocklist_update", cfg.Scheduler.BlocklistUpdate.Schedule, false},
+		{"cve_update", cfg.Scheduler.CVEUpdate.Schedule, false},
+		{"update_check", cfg.Scheduler.UpdateCheck.Schedule, false},
+	} {
+		var minute, hour int
+		var day string
+		if test.weekly {
+			if _, err := fmt.Sscanf(test.schedule, "%d %d * * %s", &minute, &hour, &day); err != nil || day != "0" {
+				t.Errorf("%s schedule %q is not weekly on Sunday", test.name, test.schedule)
+				continue
+			}
+		} else if _, err := fmt.Sscanf(test.schedule, "%d %d * * *", &minute, &hour); err != nil {
+			t.Errorf("%s schedule %q is not daily cron", test.name, test.schedule)
+			continue
+		}
+		if hour < 3 || hour > 5 || minute < 0 || minute > 59 {
+			t.Errorf("%s schedule %q is outside 03:00–05:59", test.name, test.schedule)
+		}
+	}
+	if !cfg.needsSave {
+		t.Error("randomized scheduler defaults were not marked for persistence")
+	}
+}
+
+func TestInitializeRandomizedSchedulerDefaultsPreservesCustomSchedules(t *testing.T) {
+	cfg := DefaultServerConfig()
+	cfg.Scheduler.GeoIPUpdate.Schedule = "0 3 * * 0"
+	cfg.Scheduler.BlocklistUpdate.Schedule = "15 2 * * *"
+	cfg.Scheduler.CVEUpdate.Schedule = "0 5 * * *"
+	cfg.Scheduler.UpdateCheck.Schedule = ""
+	if err := cfg.initializeRandomizedSchedulerDefaults(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Scheduler.GeoIPUpdate.Schedule == "0 3 * * 0" {
+		t.Error("legacy GeoIP default schedule was not randomized")
+	}
+	if got := cfg.Scheduler.BlocklistUpdate.Schedule; got != "15 2 * * *" {
+		t.Errorf("operator schedule = %q, want unchanged", got)
+	}
+	if cfg.Scheduler.CVEUpdate.Schedule == "0 5 * * *" {
+		t.Error("legacy CVE default schedule was not randomized")
+	}
+	if cfg.Scheduler.UpdateCheck.Schedule == "" || cfg.Scheduler.UpdateCheck.Schedule == "0 6 * * *" {
+		t.Errorf("missing update check schedule = %q, want randomized", cfg.Scheduler.UpdateCheck.Schedule)
 	}
 }
 
@@ -128,6 +215,8 @@ func TestIsValidSSLHost(t *testing.T) {
 		// Invalid SSL hosts
 		// .onion cannot use Let's Encrypt
 		{"onion address", "abcdefghijklmnop.onion", false},
+		{"i2p address", "service.i2p", false},
+		{"exit address", "service.exit", false},
 		// dev TLD
 		{"localhost", "localhost", false},
 		// reserved TLD
@@ -137,6 +226,8 @@ func TestIsValidSSLHost(t *testing.T) {
 		// IPs always rejected
 		{"IP address", "192.168.1.1", false},
 		{"empty", "", false},
+		{"port", "example.com:443", false},
+		{"whitespace", " example.com", false},
 	}
 
 	for _, tt := range tests {
@@ -144,30 +235,6 @@ func TestIsValidSSLHost(t *testing.T) {
 			got := IsValidSSLHost(tt.host)
 			if got != tt.want {
 				t.Errorf("IsValidSSLHost(%q) = %v, want %v", tt.host, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestStripPort(t *testing.T) {
-	tests := []struct {
-		name string
-		host string
-		want string
-	}{
-		{"no port", "example.com", "example.com"},
-		{"with port", "example.com:8080", "example.com"},
-		{"IPv6 with port", "[::1]:8080", "::1"},
-		{"IPv6 without port", "[::1]", "::1"},
-		{"IPv6 no brackets", "::1", "::1"},
-		{"empty", "", ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := stripPort(tt.host)
-			if got != tt.want {
-				t.Errorf("stripPort(%q) = %q, want %q", tt.host, got, tt.want)
 			}
 		})
 	}
@@ -206,9 +273,9 @@ func TestIsValidHostEdgeCases(t *testing.T) {
 		{"uppercase host", "EXAMPLE.COM", false, "", true},
 		{"mixed case host", "ExAmPlE.CoM", false, "", true},
 
-		// Whitespace handling
-		{"leading whitespace", "  example.com", false, "", true},
-		{"trailing whitespace", "example.com  ", false, "", true},
+		// Bare host validation rejects whitespace; callers normalize separately.
+		{"leading whitespace", "  example.com", false, "", false},
+		{"trailing whitespace", "example.com  ", false, "", false},
 
 		// No dot (except localhost)
 		{"single word no dot", "myhost", false, "", false},

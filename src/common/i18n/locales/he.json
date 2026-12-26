@@ -1046,7 +1046,19 @@
   },
   "health": {
     "check": {
+      "cache": "⚡ מטמון",
+      "cve_nvd": "🛡️ נתוני CVE (NVD)",
+      "trivy_db": "🛡️ מסד הנתונים של Trivy",
+      "database": "🗄️ מסד נתונים",
+      "geoip_country": "🌍 מדינת GeoIP",
       "unknown": "בדיקה: {key}"
+    },
+    "check_kind": {
+      "blocklist": "🛡️ רשימת חסימה: {id}",
+      "data": "📄 נתונים: {id}",
+      "engine": "🔎 מנוע: {id}",
+      "geoip": "🌍 GeoIP: {id}",
+      "dependency": "🔗 תלות: {id}"
     },
     "stat": {
       "unknown": "נתון: {key}"

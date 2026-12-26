@@ -243,7 +243,7 @@ func NewManagerForHTTPSListenerWithKeysAndHost(cfg *config.SSLConfig, dataDir, s
 }
 
 func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive bool) *Manager {
-	fqdn := strings.TrimSpace(host)
+	fqdn := host
 	if fqdn == "" {
 		fqdn = GetFQDN(config.ProjectName, mode.IsAppModeDev())
 	}
@@ -385,6 +385,10 @@ func (m *Manager) certificateDomains() []string {
 		domain = normalized
 		if IsOverlayAddress(domain) {
 			slog.Info("Skipping overlay address for certificate issuance", "domain", domain)
+			continue
+		}
+		if !config.IsValidSSLHost(domain) {
+			slog.Warn("Skipping invalid host for certificate issuance", "domain", domain)
 			continue
 		}
 		out = append(out, domain)

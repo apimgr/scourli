@@ -1,97 +1,195 @@
 package security
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestCVEManagerNVDFullSyncPersistsAndReloads(t *testing.T) {
-	payload := `{"resultsPerPage":2,"startIndex":0,"totalResults":2,"vulnerabilities":[
-		{"cve":{"id":"CVE-2024-0001","published":"2024-01-01T00:00:00.000","lastModified":"2024-01-02T00:00:00.000","descriptions":[{"lang":"fr","value":"français"},{"lang":"en","value":"English description"}],"metrics":{"cvssMetricV31":[{"cvssData":{"baseScore":8.8,"baseSeverity":"HIGH"}}]},"configurations":[{"nodes":[{"cpeMatch":[{"criteria":"cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*","versionEndExcluding":"2.4.0"}]}]}],"references":[{"url":"https://vendor.example/advisory"}]}},
-		{"cve":{"id":"CVE-2024-0002","published":"2024-01-03T00:00:00.000","lastModified":"2024-01-03T00:00:00.000","descriptions":[{"lang":"en","value":"second record"}]}}
-	]}`
+func nvdTestFeed(id, description string) []byte {
+	return []byte(fmt.Sprintf(`{"vulnerabilities":[{"cve":{"id":%q,"published":"2024-01-01T00:00:00.000","lastModified":"2024-01-02T00:00:00.000","descriptions":[{"lang":"en","value":%q}]}}]}`, id, description))
+}
+
+func nvdTestGzip(data []byte) []byte {
+	var output bytes.Buffer
+	w := gzip.NewWriter(&output)
+	_, _ = w.Write(data)
+	_ = w.Close()
+	return output.Bytes()
+}
+
+func nvdTestMeta(data []byte) string {
+	digest := sha256.Sum256(data)
+	compressed := nvdTestGzip(data)
+	return fmt.Sprintf("lastModifiedDate: 2024-01-02T00:00:00Z\nsize: %d\nzipSize: %d\ngzSize: %d\nsha256: %x\n", len(data), len(compressed), len(compressed), digest)
+}
+
+func TestCVEManagerNVDFeedsFullSyncAndReload(t *testing.T) {
+	modified := nvdTestFeed("CVE-2024-0002", "modified record")
+	requests := 0
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("resultsPerPage") != strconv.Itoa(nvdPageSize) {
-			t.Errorf("resultsPerPage = %q, want %d", r.URL.Query().Get("resultsPerPage"), nvdPageSize)
+		requests++
+		name := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/nvdcve-2.0-"), ".meta")
+		name = strings.TrimSuffix(name, ".json.gz")
+		if strings.HasSuffix(r.URL.Path, ".meta") {
+			feed := modified
+			if name != "modified" {
+				feed = nvdTestFeed("CVE-2024-0001", "year record")
+			}
+			_, _ = fmt.Fprint(w, nvdTestMeta(feed))
+			return
 		}
-		if r.URL.Query().Has("lastModStartDate") {
-			t.Error("initial full sync unexpectedly filtered by last-modified date")
+		if !strings.HasSuffix(r.URL.Path, ".json.gz") {
+			t.Errorf("unexpected NVD path %q", r.URL.Path)
+			http.NotFound(w, r)
+			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(payload))
+		if name == "modified" {
+			_, _ = w.Write(nvdTestGzip(modified))
+			return
+		}
+		_, _ = w.Write(nvdTestGzip(nvdTestFeed("CVE-2024-0001", "year record")))
 	}))
 	defer server.Close()
 
-	manager := NewCVEManager(t.TempDir(), []CVESource{{Name: "nvd", URL: server.URL}})
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	securityDir := filepath.Join(root, "security")
+	manager := NewCVEManagerWithSecurityDir(dataDir, securityDir, []CVESource{{Name: "nvd", URL: server.URL}})
 	manager.client = server.Client()
 	if err := manager.UpdateCVEData(context.Background()); err != nil {
-		t.Fatalf("initial NVD sync: %v", err)
+		t.Fatalf("initial NVD feed sync: %v", err)
 	}
 	if manager.Count() != 2 {
-		t.Fatalf("loaded %d NVD records, want 2", manager.Count())
+		t.Fatalf("NVD record count = %d, want 2", manager.Count())
 	}
-	entry, ok := manager.Lookup("CVE-2024-0001")
-	if !ok || entry.Description != "English description" || entry.CVSS != 8.8 || entry.Severity != "HIGH" {
-		t.Fatalf("normalized NVD record = %#v, found %v", entry, ok)
+	if entry, ok := manager.Lookup("CVE-2024-0002"); !ok || entry.Description != "modified record" {
+		t.Fatalf("modified feed record = %#v, found %v", entry, ok)
 	}
-	if len(entry.Affected) != 1 || entry.Affected[0] != "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:* (end excluding 2.4.0)" {
-		t.Errorf("affected CPE/range = %#v", entry.Affected)
+	cachePath := filepath.Join(manager.cveCacheDir(), "nvd.json")
+	data, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatalf("read NVD cache: %v", err)
 	}
-	if len(entry.References) != 1 || entry.References[0] != "https://vendor.example/advisory" {
-		t.Errorf("references = %#v", entry.References)
+	if len(data) == 0 || data[0] != '[' || !bytes.Contains(data, []byte(`"id":"CVE-`)) || bytes.Contains(data, []byte(`"last_updated"`)) {
+		t.Fatalf("NVD cache is not an array of feed cve records: %s", data)
 	}
-	cachePath := filepath.Join(manager.dataDir, "security", "cve", "nvd.json")
-	if _, err := os.Stat(cachePath); err != nil {
-		t.Fatalf("NVD cache missing: %v", err)
-	}
-	reloaded := NewCVEManager(manager.dataDir, []CVESource{{Name: "nvd", URL: server.URL}})
+	reloaded := NewCVEManagerWithSecurityDir(manager.dataDir, manager.securityDataDir(), []CVESource{{Name: "nvd", URL: server.URL}})
 	if err := reloaded.LoadFromDisk(); err != nil {
-		t.Fatalf("load NVD cache: %v", err)
+		t.Fatalf("reload NVD cache: %v", err)
 	}
 	if reloaded.Count() != 2 || reloaded.LastSync().IsZero() {
-		t.Fatalf("reloaded count/time = %d/%v", reloaded.Count(), reloaded.LastSync())
+		t.Fatalf("reloaded NVD state = count %d, last sync %v", reloaded.Count(), reloaded.LastSync())
+	}
+	feedDir := filepath.Join(securityDir, "cve", "feeds")
+	staged, err := filepath.Glob(filepath.Join(feedDir, ".nvd-feed-*.tmp"))
+	if err != nil || len(staged) != 0 {
+		t.Fatalf("NVD feed directory retained staged files: entries=%v err=%v", staged, err)
+	}
+	firstRequests := requests
+	if err := manager.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("unchanged NVD feed sync: %v", err)
+	}
+	if requests-firstRequests != 1 {
+		t.Fatalf("unchanged sync made %d requests, want one modified metadata check and no feed download", requests-firstRequests)
 	}
 }
 
-func TestCVEManagerNVDIncrementalSyncKeepsUnchangedRecords(t *testing.T) {
-	responses := []string{
-		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","published":"2024-02-01T00:00:00.000","lastModified":"2024-02-01T00:00:00.000","descriptions":[{"lang":"en","value":"before"}]}}]}`,
-		`{"resultsPerPage":1,"startIndex":0,"totalResults":1,"vulnerabilities":[{"cve":{"id":"CVE-2024-1111","published":"2024-02-01T00:00:00.000Z","lastModified":"2024-02-02T00:00:00.000+00:00","descriptions":[{"lang":"en","value":"after"}]}}]}`,
-	}
-	calls := 0
+func TestCVEManagerNVDChecksumFailurePreservesGoodCacheAndResumes(t *testing.T) {
+	status := http.StatusOK
+	badChecksum := false
+	feed := nvdTestFeed("CVE-2024-0101", "stable")
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if calls == 1 && !r.URL.Query().Has("lastModStartDate") {
-			t.Error("incremental sync omitted lastModStartDate")
-		}
-		if calls >= len(responses) {
-			t.Errorf("unexpected NVD request %s", r.URL)
-			http.Error(w, "unexpected request", http.StatusInternalServerError)
+		if strings.HasSuffix(r.URL.Path, ".meta") {
+			meta := nvdTestMeta(feed)
+			if badChecksum {
+				meta = strings.Replace(meta, fmt.Sprintf("%x", sha256.Sum256(feed)), strings.Repeat("0", 64), 1)
+			}
+			_, _ = fmt.Fprint(w, meta)
 			return
 		}
-		_, _ = fmt.Fprint(w, responses[calls])
-		calls++
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		_, _ = w.Write(nvdTestGzip(feed))
 	}))
 	defer server.Close()
 	manager := NewCVEManager(t.TempDir(), []CVESource{{Name: "nvd", URL: server.URL}})
 	manager.client = server.Client()
-	for i := range responses {
-		if i == 1 {
-			manager.lastSync = time.Now().UTC().Add(-time.Hour)
-		}
-		if err := manager.UpdateCVEData(context.Background()); err != nil {
-			t.Fatalf("NVD sync %d: %v", i+1, err)
-		}
+	if err := manager.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("initial NVD feed sync: %v", err)
 	}
-	entry, ok := manager.Lookup("CVE-2024-1111")
-	if !ok || entry.Description != "after" || manager.Count() != 1 {
-		t.Fatalf("incremental NVD record/count = %#v/%d", entry, manager.Count())
+	cachePath := filepath.Join(manager.dataDir, "security", "cve", "nvd.json")
+	before, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(manager.cveCacheDir(), ".last_updated")
+	markerBefore, err := os.ReadFile(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.lastSync = time.Now().UTC().Add(-24 * time.Hour)
+	badChecksum = true
+	if err := manager.UpdateCVEData(context.Background()); err == nil {
+		t.Fatal("NVD checksum mismatch succeeded")
+	}
+	after, err := os.ReadFile(cachePath)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("checksum failure changed last-good cache: err=%v", err)
+	}
+	markerAfter, err := os.ReadFile(markerPath)
+	if err != nil || !bytes.Equal(markerBefore, markerAfter) {
+		t.Fatalf("checksum failure changed NVD freshness marker: err=%v", err)
+	}
+	badChecksum = false
+	if err := manager.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("NVD retry did not resume: %v", err)
+	}
+}
+
+func TestCVEManagerNVDConfigurationFailureDoesNotRetry(t *testing.T) {
+	status := http.StatusOK
+	requests := 0
+	feed := nvdTestFeed("CVE-2024-0201", "stable")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, ".meta") {
+			_, _ = fmt.Fprint(w, nvdTestMeta(feed))
+			return
+		}
+		_, _ = w.Write(nvdTestGzip(feed))
+	}))
+	defer server.Close()
+	manager := NewCVEManager(t.TempDir(), []CVESource{{Name: "nvd", URL: server.URL}})
+	manager.client = server.Client()
+	if err := manager.UpdateCVEData(context.Background()); err != nil {
+		t.Fatalf("initial NVD feed sync: %v", err)
+	}
+	status = http.StatusForbidden
+	before := requests
+	if err := manager.UpdateCVEData(context.Background()); err == nil {
+		t.Fatal("NVD update succeeded after HTTP 403")
+	}
+	if requests-before != 1 {
+		t.Fatalf("HTTP 403 caused %d requests, want one non-retried request", requests-before)
+	}
+	if manager.Count() != 1 {
+		t.Fatalf("HTTP 403 changed cached records: %d", manager.Count())
 	}
 }
 
@@ -109,56 +207,5 @@ func TestNormalizeNVDTimestamp(t *testing.T) {
 		if got != test.want || ok != test.ok {
 			t.Errorf("normalizeNVDTimestamp(%q) = (%q, %t), want (%q, %t)", test.value, got, ok, test.want, test.ok)
 		}
-	}
-}
-
-func TestCVEManagerNVDFailurePreservesLoadedCache(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"resultsPerPage":1,"startIndex":0,"totalResults":2,"vulnerabilities":[{"cve":{"id":"CVE-2024-0001","descriptions":[{"lang":"en","value":"partial"}]}}]}`))
-	}))
-	defer server.Close()
-	manager := NewCVEManager(t.TempDir(), []CVESource{{Name: "nvd", URL: server.URL}})
-	manager.client = server.Client()
-	manager.entries["CVE-2020-0001"] = CVEEntry{ID: "CVE-2020-0001", Description: "cached"}
-	before := manager.LastSync()
-	if err := manager.UpdateCVEData(context.Background()); err == nil {
-		t.Fatal("incomplete NVD pagination succeeded")
-	}
-	if manager.Count() != 1 {
-		t.Fatalf("partial NVD response changed in-memory cache: %d entries", manager.Count())
-	}
-	if !manager.LastSync().Equal(before) {
-		t.Fatal("failed NVD update advanced last sync")
-	}
-	if _, err := os.Stat(filepath.Join(manager.dataDir, "security", "cve", "nvd.json")); !os.IsNotExist(err) {
-		t.Fatalf("failed update wrote cache file: %v", err)
-	}
-}
-
-func TestCVEManagerSetSecurityDirReloadsSelectedCache(t *testing.T) {
-	firstDir := t.TempDir()
-	secondDir := t.TempDir()
-	manager := NewCVEManagerWithSecurityDir(t.TempDir(), firstDir, []CVESource{})
-	if err := os.MkdirAll(filepath.Join(firstDir, "cve"), 0750); err != nil {
-		t.Fatal(err)
-	}
-	cache := nvdCache{
-		LastUpdated: time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC),
-		Entries:     []CVEEntry{{ID: "CVE-2024-0101", Description: "cached in first directory"}},
-	}
-	if err := manager.writeNVDCache(cache); err != nil {
-		t.Fatal(err)
-	}
-	if err := manager.LoadFromDisk(); err != nil {
-		t.Fatal(err)
-	}
-	if manager.Count() != 1 {
-		t.Fatalf("initial cache count = %d, want 1", manager.Count())
-	}
-	if err := manager.SetSecurityDir(secondDir); err != nil {
-		t.Fatalf("change security directory: %v", err)
-	}
-	if manager.Count() != 0 || !manager.LastSync().IsZero() {
-		t.Fatalf("cache from previous directory retained: count=%d last_sync=%v", manager.Count(), manager.LastSync())
 	}
 }
