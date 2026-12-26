@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/config"
 )
 
@@ -867,6 +868,69 @@ func TestNewsFetchFeedWithMockedHTTP(t *testing.T) {
 				t.Errorf("items = %d, want %d", len(items), tt.wantItems)
 			}
 		})
+	}
+}
+
+func TestNewsFetcherRecordsPermanentAndConfigurationFailures(t *testing.T) {
+	status := http.StatusOK
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = fmt.Fprint(w, `<rss><channel><title>Example News</title><item><title>Headline</title><link>https://example.test/story</link></item></channel></rss>`)
+	}))
+	defer server.Close()
+
+	fetcher := NewNewsFetcher(&config.NewsWidgetConfig{Sources: []string{server.URL}})
+	fetcher.client = server.Client()
+	sourceID := newsSourceID(server.URL)
+	sourcehealth.ClearFailure(sourceID)
+	t.Cleanup(func() { sourcehealth.ClearFailure(sourceID) })
+	data, err := fetcher.Fetch(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("initial Fetch() error = %v", err)
+	}
+	initial, ok := data.Data.(*NewsData)
+	if !ok || len(initial.Items) != 1 || initial.Items[0].Title != "Headline" {
+		t.Fatalf("initial news data = %#v, want the fetched headline", data.Data)
+	}
+
+	for _, test := range []struct {
+		status int
+		kind   string
+	}{{http.StatusGone, "gone"}, {http.StatusForbidden, "configuration"}} {
+		status = test.status
+		data, err := fetcher.Fetch(context.Background(), nil)
+		if err != nil {
+			t.Fatalf("Fetch() for HTTP %d returned error: %v", test.status, err)
+		}
+		previous, ok := data.Data.(*NewsData)
+		if !ok || len(previous.Items) != 1 || previous.Items[0].Title != "Headline" {
+			t.Fatalf("news data after HTTP %d = %#v, want the last good headline", test.status, data.Data)
+		}
+		var got *sourcehealth.Failure
+		for _, failure := range sourcehealth.FailureDetails() {
+			if failure.SourceID == sourceID {
+				copy := failure
+				got = &copy
+				break
+			}
+		}
+		if got == nil || got.Kind != test.kind || got.Status != test.status || got.URL != server.URL {
+			t.Fatalf("source failure = %#v, want %q HTTP %d for %q", got, test.kind, test.status, server.URL)
+		}
+	}
+
+	status = http.StatusOK
+	if _, err := fetcher.Fetch(context.Background(), nil); err != nil {
+		t.Fatalf("Fetch() after recovery error = %v", err)
+	}
+	for _, failure := range sourcehealth.FailureDetails() {
+		if failure.SourceID == sourceID {
+			t.Fatalf("recovered source failure remains registered: %#v", failure)
+		}
 	}
 }
 

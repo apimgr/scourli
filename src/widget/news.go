@@ -7,21 +7,26 @@ import (
 	"fmt"
 	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
 
 // NewsFetcher fetches news from RSS feeds
 type NewsFetcher struct {
-	client *http.Client
-	config *config.NewsWidgetConfig
+	client   *http.Client
+	config   *config.NewsWidgetConfig
+	mu       sync.RWMutex
+	lastGood map[string][]NewsItem
 }
 
 // NewsData represents news widget data
@@ -86,7 +91,8 @@ func NewNewsFetcher(cfg *config.NewsWidgetConfig) *NewsFetcher {
 		client: commonhttputil.RetryingClient(&http.Client{
 			Timeout: 15 * time.Second,
 		}),
-		config: cfg,
+		config:   cfg,
+		lastGood: make(map[string][]NewsItem),
 	}
 }
 
@@ -98,6 +104,28 @@ func (f *NewsFetcher) WidgetType() WidgetType {
 // CacheDuration returns how long to cache the data
 func (f *NewsFetcher) CacheDuration() time.Duration {
 	return 30 * time.Minute
+}
+
+func (f *NewsFetcher) HealthSourceNames() []string {
+	sources := []string{
+		"https://feeds.bbci.co.uk/news/world/rss.xml",
+		"https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+	}
+	if f != nil && f.config != nil && len(f.config.Sources) > 0 {
+		sources = f.config.Sources
+	}
+	seen := make(map[string]struct{}, len(sources))
+	ids := make([]string, 0, len(sources))
+	for _, source := range sources {
+		id := newsSourceID(source)
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // Fetch fetches news from configured RSS feeds
@@ -122,15 +150,16 @@ func (f *NewsFetcher) Fetch(ctx context.Context, params map[string]string) (*Wid
 
 	// Fetch all feeds concurrently
 	type fetchResult struct {
-		items []NewsItem
-		err   error
+		feedURL string
+		items   []NewsItem
+		err     error
 	}
 
 	results := make(chan fetchResult, len(sources))
 	for _, source := range sources {
 		go func(feedURL string) {
 			items, err := f.fetchFeed(ctx, feedURL)
-			results <- fetchResult{items: items, err: err}
+			results <- fetchResult{feedURL: feedURL, items: items, err: err}
 		}(source)
 	}
 
@@ -139,7 +168,20 @@ func (f *NewsFetcher) Fetch(ctx context.Context, params map[string]string) (*Wid
 	for range sources {
 		result := <-results
 		if result.err == nil {
+			f.mu.Lock()
+			if f.lastGood == nil {
+				f.lastGood = make(map[string][]NewsItem)
+			}
+			f.lastGood[result.feedURL] = append([]NewsItem(nil), result.items...)
+			f.mu.Unlock()
 			allItems = append(allItems, result.items...)
+			continue
+		}
+		f.mu.RLock()
+		previous := append([]NewsItem(nil), f.lastGood[result.feedURL]...)
+		f.mu.RUnlock()
+		if len(previous) > 0 {
+			allItems = append(allItems, previous...)
 		}
 	}
 
@@ -177,6 +219,7 @@ func (f *NewsFetcher) fetchFeed(ctx context.Context, feedURL string) ([]NewsItem
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(newsSourceID(feedURL), resp.StatusCode, feedURL)
 		return nil, fmt.Errorf("feed returned status %d", resp.StatusCode)
 	}
 
@@ -190,16 +233,31 @@ func (f *NewsFetcher) fetchFeed(ctx context.Context, feedURL string) ([]NewsItem
 	// Try parsing as RSS first
 	var rssFeed RSSFeed
 	if err := xml.NewDecoder(bytes.NewReader(body)).Decode(&rssFeed); err == nil && len(rssFeed.Channel.Items) > 0 {
+		sourcehealth.ClearFailure(newsSourceID(feedURL))
 		return f.parseRSSItems(rssFeed.Channel), nil
 	}
 
 	// Fall back to Atom format
 	var atomFeed AtomFeed
 	if err := xml.NewDecoder(bytes.NewReader(body)).Decode(&atomFeed); err == nil && len(atomFeed.Entries) > 0 {
+		sourcehealth.ClearFailure(newsSourceID(feedURL))
 		return f.parseAtomEntries(atomFeed), nil
 	}
 
 	return nil, fmt.Errorf("failed to parse feed")
+}
+
+func newsSourceID(feedURL string) string {
+	parsed, err := url.Parse(feedURL)
+	if err == nil {
+		switch strings.ToLower(parsed.Hostname()) {
+		case "feeds.bbci.co.uk":
+			return "widget_news_bbc_world"
+		case "rss.nytimes.com":
+			return "widget_news_nyt_world"
+		}
+	}
+	return widgetSourceID("news", feedURL)
 }
 
 // parseRSSItems converts RSS items to NewsItems

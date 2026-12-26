@@ -187,6 +187,35 @@ func (m *Manager) RegisterFetcher(fetcher Fetcher) {
 	m.fetchers[fetcher.WidgetType()] = fetcher
 }
 
+func (m *Manager) HealthSourceNames() []string {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	fetchers := make([]Fetcher, 0, len(m.fetchers))
+	for _, fetcher := range m.fetchers {
+		fetchers = append(fetchers, fetcher)
+	}
+	m.mu.RUnlock()
+	seen := make(map[string]struct{})
+	var ids []string
+	for _, fetcher := range fetchers {
+		provider, ok := fetcher.(interface{ HealthSourceNames() []string })
+		if !ok {
+			continue
+		}
+		for _, id := range provider.HealthSourceNames() {
+			if _, exists := seen[id]; exists {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
 // GetWidget returns a widget definition by type
 func (m *Manager) GetWidget(widgetType WidgetType) *Widget {
 	m.mu.RLock()

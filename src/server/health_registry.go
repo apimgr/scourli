@@ -15,6 +15,7 @@ import (
 
 	"github.com/apimgr/scourli/src/backup"
 	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/health"
 	"github.com/apimgr/scourli/src/search"
@@ -182,6 +183,12 @@ func newHealthRegistry(server *Server) *health.Registry {
 				}
 				return status
 			})
+		}
+	}
+	if server.widgetManager != nil {
+		for _, sourceID := range server.widgetManager.HealthSourceNames() {
+			id := sourceID
+			registerCheck(id, false, func() string { return sourcehealth.Status(id) })
 		}
 	}
 	if server.cveManager != nil {

@@ -106,6 +106,14 @@ func FailureDetails() []Failure {
 	return defaultFailureRegistry.All()
 }
 
+// Status returns the public-safe state for a registered source check.
+func Status(id string) string {
+	if _, failed := defaultFailureRegistry.Get(id); failed {
+		return "error"
+	}
+	return "ok"
+}
+
 func sanitizeSourceURL(value string) string {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
