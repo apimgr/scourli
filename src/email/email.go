@@ -1602,11 +1602,12 @@ func DefaultMailer() *Mailer {
 // Call sites are the abuse-detection points named in the PART 17 Operator
 // Notifications matrix, including request-flood auto-blocks and IP blocks.
 func NotifySecurityAlert(event, ip, details string) {
-	if event == SecurityAlertAbuseDetection {
+	switch event {
+	case SecurityAlertAbuseDetection:
 		slog.Warn("Abuse detected", "event", event, "ip", ip, "details", details)
-	} else if event == "ip_blocked" {
+	case "ip_blocked":
 		slog.Warn("IP blocked", "event", event, "ip", ip, "details", details)
-	} else {
+	default:
 		slog.Error("Security alert", "event", event, "ip", ip, "details", details)
 	}
 	ml := DefaultMailer()

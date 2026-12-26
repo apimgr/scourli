@@ -180,9 +180,10 @@ func TestRateLimitMiddlewareAutoBlocksAfterCounting429Requests(t *testing.T) {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
 		want := http.StatusTooManyRequests
-		if request == 1 {
+		switch request {
+		case 1:
 			want = http.StatusNoContent
-		} else if request == 11 {
+		case 11:
 			want = http.StatusForbidden
 		}
 		if response.Code != want {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/apimgr/scourli/src/cache"
+	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
 )
@@ -248,7 +249,7 @@ func (rl *RateLimiter) loadTemporaryIPBlocks(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load temporary IP blocks: %w", err)
 	}
-	defer rows.Close()
+	defer closeutil.Close(rows)
 	loaded := make(map[string]time.Time)
 	for rows.Next() {
 		var ip string

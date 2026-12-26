@@ -1191,7 +1191,7 @@ func checkLocalUpdateReadiness(cfg *config.ServerConfig) error {
 	if err != nil {
 		return fmt.Errorf("request local /readyz endpoint: %w", err)
 	}
-	defer response.Body.Close()
+	defer closeutil.Close(response.Body)
 	if _, err := io.Copy(io.Discard, io.LimitReader(response.Body, 4096)); err != nil {
 		return fmt.Errorf("read local /readyz response: %w", err)
 	}
