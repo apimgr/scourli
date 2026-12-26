@@ -1,6 +1,7 @@
 package sourcehealth
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +10,11 @@ import (
 func TestFailureRegistryStoresSanitizedOperatorDetails(t *testing.T) {
 	now := time.Date(2026, 12, 25, 21, 30, 0, 0, time.FixedZone("EST", -5*60*60))
 	registry := NewFailureRegistry()
-	registry.Record("feed_a", "gone", 410, "https://operator:password@feeds.example.test/data?api_key=private&limit=1#secret", now)
+	sourceURL := (&url.URL{
+		Scheme: "https", User: url.UserPassword("operator", "password"), Host: "feeds.example.test",
+		Path: "/data", RawQuery: url.Values{"api_key": {"private"}, "limit": {"1"}}.Encode(), Fragment: "secret",
+	}).String()
+	registry.Record("feed_a", "gone", 410, sourceURL, now)
 
 	failure, ok := registry.Get("feed_a")
 	if !ok {
