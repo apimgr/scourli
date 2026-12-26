@@ -22,6 +22,7 @@ import (
 
 	"github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/health"
@@ -232,6 +233,39 @@ func TestOperatorRouteDistinguishesOwnerTokensFromInvalidCredentials(t *testing.
 				t.Fatalf("status = %d, want %d; body=%s", response.Code, tc.statusCode, response.Body.String())
 			}
 		})
+	}
+}
+
+func TestSourceDetailsRouteRequiresOperatorAndKeepsDetailsOutOfHealth(t *testing.T) {
+	handler := NewHandler(config.DefaultServerConfig(), nil, nil)
+	handler.config.Server.Token = "operator-test-token"
+	const sourceID = "source-details-api-test"
+	defer sourcehealth.ClearFailure(sourceID)
+	sourcehealth.RecordFailure(sourceID, "gone", http.StatusGone, "https://source.example.test/feed?api_key=private")
+
+	router := chi.NewRouter()
+	handler.RegisterRoutes(router)
+	unauthorized := httptest.NewRecorder()
+	router.ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, APIPrefix+"/server/source-details", nil))
+	if unauthorized.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated source details status = %d, want %d", unauthorized.Code, http.StatusUnauthorized)
+	}
+
+	request := httptest.NewRequest(http.MethodGet, APIPrefix+"/server/source-details", nil)
+	request.Header.Set("Authorization", "Bearer operator-test-token")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("source details response status/cache = %d/%q, want 200/private, no-store", response.Code, response.Header().Get("Cache-Control"))
+	}
+	if !strings.Contains(response.Body.String(), sourceID) || !strings.Contains(response.Body.String(), "HTTP 410") || strings.Contains(response.Body.String(), "api_key=private") {
+		t.Fatalf("source details response does not contain sanitized operator detail: %s", response.Body.String())
+	}
+
+	healthResponse := httptest.NewRecorder()
+	router.ServeHTTP(healthResponse, httptest.NewRequest(http.MethodGet, APIPrefix+"/server/healthz", nil))
+	if strings.Contains(healthResponse.Body.String(), sourceID) || strings.Contains(healthResponse.Body.String(), "source.example.test") || strings.Contains(healthResponse.Body.String(), "HTTP 410") {
+		t.Fatalf("public health response leaked source detail: %s", healthResponse.Body.String())
 	}
 }
 

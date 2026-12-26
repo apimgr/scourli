@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
@@ -129,14 +130,23 @@ func (m *CVEManager) UpdateTrivyDB(ctx context.Context, source string) (returnEr
 			delete(m.configurationFailure, "trivy_db")
 			delete(m.updateFailure, "trivy_db")
 			m.mu.Unlock()
+			sourcehealth.ClearFailure("trivy_db")
 			return
 		}
 		m.mu.Lock()
 		switch trivyFailureState(returnErr) {
 		case "error":
 			m.permanentGone["trivy_db"] = true
+			var responseErr *transport.Error
+			if errors.As(returnErr, &responseErr) {
+				sourcehealth.WarnGone("trivy_db", responseErr.StatusCode, "oci://"+strings.TrimPrefix(source, "oci://"))
+			}
 		case "configuration":
 			m.configurationFailure["trivy_db"] = true
+			var responseErr *transport.Error
+			if errors.As(returnErr, &responseErr) {
+				sourcehealth.WarnConfiguration("trivy_db", responseErr.StatusCode, "oci://"+strings.TrimPrefix(source, "oci://"))
+			}
 		default:
 			m.updateFailure["trivy_db"] = true
 		}

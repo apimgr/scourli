@@ -5,6 +5,7 @@ import (
 
 	"github.com/apimgr/scourli/src/apiroute"
 	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/swagger"
 	"github.com/apimgr/scourli/src/widget"
@@ -18,6 +19,7 @@ func (h *Handler) routeDefinitions() []apiroute.Route {
 		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/cli/binaries/{filename}", PathParams: cliBinaryPath{}, OperationID: "getApiV1CliBinariesFilename", Summary: "Download a verified CLI release binary", Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: nil, Response: nil, Primary: "", Message: "Retrieved successfully", Binary: "application/octet-stream", Handler: h.handleCLIBinary},
 		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/server/healthz", PathParams: emptyRoutePath{}, OperationID: "getHealth", Summary: "Health check", Tags: []string{"Health"}, Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: nil, Response: HealthResponse{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleHealthz},
 		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/server/healthz.txt", PathParams: emptyRoutePath{}, OperationID: "getApiV1ServerHealthzTxt", Summary: "Health check", Tags: []string{"Health"}, Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: nil, Response: HealthResponse{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleHealthz},
+		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/server/source-details", PathParams: emptyRoutePath{}, OperationID: "getApiV1ServerSourceDetails", Summary: "Operator source failure details", Auth: "operator", Listed: false, Internal: false, DebugOnly: false, Request: nil, Response: routeAPIResponse[[]sourcehealth.Failure]{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleSourceDetails},
 		apiroute.Route{Method: "GET", Path: "/api/healthz", PathParams: emptyRoutePath{}, OperationID: "getApiHealthz", Summary: "Health check", Tags: []string{"Health"}, Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: nil, Response: HealthResponse{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleHealthz},
 		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/search", PathParams: emptyRoutePath{}, OperationID: "getSearch", Summary: "Search", Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: searchQueryModel{}, Response: routeAPIResponse[SearchResponse]{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleSearch},
 		apiroute.Route{Method: "GET", Path: version.APIPrefix + "/homepage", PathParams: emptyRoutePath{}, OperationID: "getHomepage", Summary: "Homepage data", Auth: "none", Listed: true, Internal: false, DebugOnly: false, Request: nil, Response: routeAPIResponse[HomepageResponse]{}, Primary: "", Message: "Retrieved successfully", Handler: h.handleHomepage},

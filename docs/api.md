@@ -74,6 +74,7 @@ These endpoints are for clients and operators, not browser navigation:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/v1/server/auth/check` | GET | Validate a bearer token and return its kind; requires `Authorization: Bearer` |
+| `/api/v1/server/source-details` | GET | List sanitized remote data source failures; requires the operator Bearer token |
 | `/api/v1/server/healthz.txt` | GET | Health status as flat `key: value` text; also accepts `Accept: text/plain` on the JSON route |
 | `/api/autodiscover` | GET | Machine-readable server metadata (see [Integrations](integrations.md)) |
 
@@ -427,6 +428,16 @@ enabled with `healthz.root.enabled`.
 `GET /api/v1/server/healthz.txt` returns the same health data as flat
 `key: value` lines. The JSON route also returns plain text when requested with
 `Accept: text/plain`.
+
+#### `GET /api/v1/server/source-details`
+
+Requires the operator Bearer token. Returns the latest gone or configuration
+failure for each remote data source, including its source ID, failure kind,
+HTTP status, sanitized URL, reason, and detection time. Credential-like URL
+query values and URL user information are redacted. A successful source update
+removes that source's failure from the response. The route uses
+`Cache-Control: private, no-store`; these details are never included in public
+health responses.
 
 **Response:**
 

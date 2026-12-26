@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 type remoteSourceURL struct {
@@ -22,6 +24,7 @@ type remoteSourceURL struct {
 	method        string
 	credentialEnv string
 	skipReason    string
+	fullGET       bool
 }
 
 func TestDefaultRemoteSourceURLs(t *testing.T) {
@@ -94,7 +97,7 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 		{id: "instant.rfc_editor", url: "https://www.rfc-editor.org/rfc/rfc9110.txt"},
 		{id: "direct.ripestat", url: "https://stat.ripe.net/data/network-info/data.json?resource=8.8.8.8"},
 		{id: "direct.bgpview_prefixes", url: "https://api.bgpview.io/asn/15169/prefixes"},
-		{id: "direct.crtsh", url: "https://crt.sh/?q=example.com&output=json"},
+		{id: "direct.crtsh", url: "https://crt.sh/?q=%25.example.com&output=json", fullGET: true},
 		{id: "direct.wayback_cdx", url: "https://web.archive.org/cdx/search/cdx?url=example.com&output=json&limit=1"},
 		{id: "direct.commoncrawl_collections", url: "https://index.commoncrawl.org/collinfo.json"},
 		{id: "direct.urbandictionary_define", url: "https://api.urbandictionary.com/v0/define?term=example"},
@@ -169,7 +172,7 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 				results <- result{source: source, status: status, seen: seen, err: err}
 				return
 			}
-			status, seen, err := verifyURL(source.url)
+			status, seen, err := verifySourceURL(source)
 			results <- result{source: source, status: status, seen: seen, err: err}
 		}()
 	}
@@ -235,6 +238,7 @@ func verifyAuthenticatedURL(source remoteSourceURL, credential string) (int, boo
 	if err != nil {
 		return 0, false, err
 	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	switch source.id {
 	case "direct.safebrowsing.google":
 		parsed, parseErr := url.Parse(endpoint)
@@ -289,6 +293,7 @@ func verifyMethodURL(source remoteSourceURL) (int, bool, error) {
 	if err != nil {
 		return 0, false, err
 	}
+	request.Header.Set("User-Agent", version.ServerUserAgent())
 	switch source.id {
 	case "search.duckduckgo.html":
 		setProbeBody(request, url.Values{"q": {"example"}}.Encode(), "application/x-www-form-urlencoded")
@@ -316,6 +321,14 @@ func setProbeBody(request *http.Request, body, contentType string) {
 }
 
 func verifyURL(rawURL string) (int, bool, error) {
+	return verifyURLWithRange(rawURL, true)
+}
+
+func verifySourceURL(source remoteSourceURL) (int, bool, error) {
+	return verifyURLWithRange(source.url, !source.fullGET)
+}
+
+func verifyURLWithRange(rawURL string, rangedGET bool) (int, bool, error) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 		return 0, false, fmt.Errorf("invalid source URL")
@@ -323,14 +336,18 @@ func verifyURL(rawURL string) (int, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	client := &http.Client{Timeout: 10 * time.Second}
-	status, seen, headErr := requestURL(ctx, client, http.MethodHead, rawURL)
+	status, seen, headErr := requestURL(ctx, client, http.MethodHead, rawURL, false)
 	if headErr == nil && status >= http.StatusOK && status < http.StatusMultipleChoices {
 		return status, seen, nil
 	}
-	getStatus, getSeen, getErr := requestURL(ctx, client, http.MethodGet, rawURL)
+	getStatus, getSeen, getErr := requestURL(ctx, client, http.MethodGet, rawURL, rangedGET)
 	if getErr != nil {
+		getMethod := "ranged GET"
+		if !rangedGET {
+			getMethod = "full GET"
+		}
 		if headErr != nil {
-			return getStatus, seen || getSeen, fmt.Errorf("HEAD: %v; ranged GET: %w", headErr, getErr)
+			return getStatus, seen || getSeen, fmt.Errorf("HEAD: %v; %s: %w", headErr, getMethod, getErr)
 		}
 		return getStatus, seen || getSeen, getErr
 	}
@@ -340,6 +357,9 @@ func verifyURL(rawURL string) (int, bool, error) {
 func TestVerifyURLFallsBackFromHEADToRangedGET(t *testing.T) {
 	var headRequests, getRequests int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != version.ServerUserAgent() {
+			t.Errorf("probe User-Agent = %q, want the canonical server User-Agent", r.Header.Get("User-Agent"))
+		}
 		switch r.Method {
 		case http.MethodHead:
 			headRequests++
@@ -366,8 +386,32 @@ func TestVerifyURLFallsBackFromHEADToRangedGET(t *testing.T) {
 	}
 }
 
+func TestVerifySourceURLUsesFullGETWhenRangeIsNotSupported(t *testing.T) {
+	var rangedGET bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %q, want GET", r.Method)
+		}
+		rangedGET = r.Header.Get("Range") != ""
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	status, seen, err := verifySourceURL(remoteSourceURL{url: server.URL, fullGET: true})
+	if err != nil || status != http.StatusOK || !seen || rangedGET {
+		t.Fatalf("verifySourceURL() = (%d, %t, %v), ranged GET = %t; want 200, seen, no error, no Range", status, seen, err, rangedGET)
+	}
+}
+
 func TestVerifyMethodURLUsesTheSourcePOSTContract(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != version.ServerUserAgent() {
+			t.Errorf("probe User-Agent = %q, want the canonical server User-Agent", r.Header.Get("User-Agent"))
+		}
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %q, want POST", r.Method)
 		}
@@ -397,6 +441,9 @@ func TestVerifyMethodURLUsesTheSourcePOSTContract(t *testing.T) {
 
 func TestVerifyAuthenticatedURLUsesCredentialAndRealMethod(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != version.ServerUserAgent() {
+			t.Errorf("probe User-Agent = %q, want the canonical server User-Agent", r.Header.Get("User-Agent"))
+		}
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %q, want POST", r.Method)
 		}
@@ -422,12 +469,13 @@ func TestVerifyAuthenticatedURLUsesCredentialAndRealMethod(t *testing.T) {
 	}
 }
 
-func requestURL(ctx context.Context, client *http.Client, method, rawURL string) (int, bool, error) {
+func requestURL(ctx context.Context, client *http.Client, method, rawURL string, rangedGET bool) (int, bool, error) {
 	request, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
 	if err != nil {
 		return 0, false, err
 	}
-	if method == http.MethodGet {
+	request.Header.Set("User-Agent", version.ServerUserAgent())
+	if method == http.MethodGet && rangedGET {
 		request.Header.Set("Range", "bytes=0-0")
 	}
 	response, err := client.Do(request)

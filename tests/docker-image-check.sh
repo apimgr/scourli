@@ -159,12 +159,21 @@ if [ "$server_started" != true ]; then
   exit 1
 fi
 
-server_pid=$(docker top "$app_container" -eo pid,args | awk '$0 ~ /\/usr\/local\/bin\/scourli/ { print $1; exit }')
-if [ -z "$server_pid" ] || [ ! -r "/proc/$server_pid/limits" ]; then
+server_limits=$(docker exec "$app_container" sh -c '
+for process in /proc/[0-9]*; do
+  [ -r "$process/comm" ] || continue
+  IFS= read -r process_name <"$process/comm"
+  [ "$process_name" = scourli ] || continue
+  sed -n "s/^Max open files[[:space:]]*//p" "$process/limits"
+  exit 0
+done
+exit 1
+' 2>/dev/null) || server_limits=''
+if [ -z "$server_limits" ]; then
   echo "FAILED: could not inspect the server process file-descriptor limits" >&2
   exit 1
 fi
-read -r nofile_soft nofile_hard < <(awk '$1 == "Max" && $2 == "open" && $3 == "files" { print $4, $5 }' "/proc/$server_pid/limits")
+read -r nofile_soft nofile_hard _ <<<"$server_limits"
 if [ -z "$nofile_soft" ] || [ "$nofile_soft" != "$nofile_hard" ]; then
   echo "FAILED: server soft file-descriptor limit $nofile_soft does not use its hard limit $nofile_hard" >&2
   exit 1

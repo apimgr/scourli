@@ -70,6 +70,7 @@ func (e *geoIPSourceGoneError) Error() string {
 
 type geoIPSourceConfigurationError struct {
 	status int
+	url    string
 }
 
 func (e *geoIPSourceConfigurationError) Error() string {
@@ -198,45 +199,49 @@ func (l *Lookup) LoadDatabases() error {
 		path := filepath.Join(l.dbDir, db.file)
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			if downloadErr := l.downloadDatabase(db.url, path); downloadErr != nil {
-				l.degraded[db.name] = true
+				l.degraded[geoIPDatabaseID(db.name)] = true
 				var gone *geoIPSourceGoneError
 				if errors.As(downloadErr, &gone) {
-					name := strings.ReplaceAll(db.name, " ", "_")
+					name := geoIPDatabaseID(db.name)
 					l.permanentGone[name] = true
 					sourcehealth.WarnGone("geoip_"+name, gone.status, gone.url)
 				} else {
 					var configurationFailure *geoIPSourceConfigurationError
 					if errors.As(downloadErr, &configurationFailure) {
-						l.configurationFailure[strings.ReplaceAll(db.name, " ", "_")] = true
+						name := geoIPDatabaseID(db.name)
+						l.configurationFailure[name] = true
+						sourcehealth.WarnConfiguration("geoip_"+name, configurationFailure.status, configurationFailure.url)
 					}
 				}
 				loadErrors = append(loadErrors, fmt.Sprintf("%s: %v", db.name, downloadErr))
 				continue
 			} else {
 				if markerErr := writeLastUpdated(filepath.Join(l.dbDir, db.marker), time.Now().UTC()); markerErr != nil {
-					l.degraded[db.name] = true
+					l.degraded[geoIPDatabaseID(db.name)] = true
 					loadErrors = append(loadErrors, fmt.Sprintf("%s freshness marker: %v", db.name, markerErr))
 				} else {
-					delete(l.degraded, db.name)
+					delete(l.degraded, geoIPDatabaseID(db.name))
 				}
 			}
 		}
 		if err := validateGeoIPDatabase(path, db.file); err != nil {
-			l.degraded[db.name] = true
+			l.degraded[geoIPDatabaseID(db.name)] = true
 			loadErrors = append(loadErrors, fmt.Sprintf("%s validation: %v", db.name, err))
 			continue
 		}
 		reader, err := openMMDB(path)
 		if err != nil {
-			l.degraded[db.name] = true
+			l.degraded[geoIPDatabaseID(db.name)] = true
 			loadErrors = append(loadErrors, fmt.Sprintf("%s load: %v", db.name, err))
 			continue
 		}
 		*db.target = reader
-		delete(l.permanentGone, strings.ReplaceAll(db.name, " ", "_"))
-		delete(l.configurationFailure, strings.ReplaceAll(db.name, " ", "_"))
-		if !l.degraded[db.name] {
-			delete(l.degraded, db.name)
+		name := geoIPDatabaseID(db.name)
+		delete(l.permanentGone, name)
+		delete(l.configurationFailure, name)
+		sourcehealth.ClearFailure("geoip_" + name)
+		if !l.degraded[name] {
+			delete(l.degraded, name)
 		}
 	}
 
@@ -284,7 +289,7 @@ func (l *Lookup) downloadDatabase(url, destPath string, sourceFile ...string) er
 			return errors.Join(&geoIPSourceGoneError{status: resp.StatusCode, url: url}, closeErr)
 		}
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusMethodNotAllowed {
-			return errors.Join(&geoIPSourceConfigurationError{status: resp.StatusCode}, closeErr)
+			return errors.Join(&geoIPSourceConfigurationError{status: resp.StatusCode, url: url}, closeErr)
 		}
 		return errors.Join(fmt.Errorf("download failed: status %d", resp.StatusCode), closeErr)
 	}
@@ -426,15 +431,18 @@ func (l *Lookup) UpdateDatabases() error {
 			continue
 		}
 		if err := l.downloadDatabase(db.url, stagePath, db.file); err != nil {
-			l.degraded[db.name] = true
+			l.degraded[geoIPDatabaseID(db.name)] = true
 			var gone *geoIPSourceGoneError
 			if errors.As(err, &gone) {
-				l.permanentGone[db.name] = true
-				sourcehealth.WarnGone("geoip_"+db.name, gone.status, gone.url)
+				name := geoIPDatabaseID(db.name)
+				l.permanentGone[name] = true
+				sourcehealth.WarnGone("geoip_"+name, gone.status, gone.url)
 			} else {
 				var configurationFailure *geoIPSourceConfigurationError
 				if errors.As(err, &configurationFailure) {
-					l.configurationFailure[db.name] = true
+					name := geoIPDatabaseID(db.name)
+					l.configurationFailure[name] = true
+					sourcehealth.WarnConfiguration("geoip_"+name, configurationFailure.status, configurationFailure.url)
 				}
 			}
 			if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
@@ -448,7 +456,7 @@ func (l *Lookup) UpdateDatabases() error {
 			slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
 		}
 		if err != nil {
-			l.degraded[db.name] = true
+			l.degraded[geoIPDatabaseID(db.name)] = true
 			updateErrors = append(updateErrors, fmt.Sprintf("%s load: %v", db.name, err))
 			continue
 		}
@@ -456,14 +464,16 @@ func (l *Lookup) UpdateDatabases() error {
 			(*db.target).Close()
 		}
 		*db.target = reader
-		delete(l.permanentGone, db.name)
-		delete(l.configurationFailure, db.name)
+		name := geoIPDatabaseID(db.name)
+		delete(l.permanentGone, name)
+		delete(l.configurationFailure, name)
+		sourcehealth.ClearFailure("geoip_" + name)
 		if err := writeLastUpdated(filepath.Join(l.dbDir, db.marker), time.Now().UTC()); err != nil {
-			l.degraded[db.name] = true
+			l.degraded[name] = true
 			updateErrors = append(updateErrors, fmt.Sprintf("%s freshness marker: %v", db.name, err))
 			continue
 		}
-		delete(l.degraded, db.name)
+		delete(l.degraded, name)
 	}
 
 	l.loaded = l.hasLoadedDatabase()
@@ -786,6 +796,10 @@ func geoIPMarkerName(database string) string {
 	default:
 		return database + ".last_updated"
 	}
+}
+
+func geoIPDatabaseID(name string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), " ", "_")
 }
 
 // writeLastUpdated atomically records one database's successful replacement.

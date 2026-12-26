@@ -39,6 +39,7 @@ import (
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/output"
 	"github.com/apimgr/scourli/src/common/prefsync"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/direct"
@@ -3542,6 +3543,14 @@ func (h *Handler) handleServerSecurity(w http.ResponseWriter, r *http.Request) {
 		data = output.AllowFields(values, "contacts", "expires", "pgp", "policy_url", "thanks_url", "report_url")
 	}
 	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: APIVersion}})
+}
+
+func (h *Handler) handleSourceDetails(w http.ResponseWriter, r *http.Request) {
+	h.requireOperator(func(w http.ResponseWriter, r *http.Request) {
+		h.jsonResponse(w, http.StatusOK, &APIResponse{
+			OK: true, Data: sourcehealth.FailureDetails(), Meta: &APIMeta{Version: APIVersion},
+		})
+	})(w, r)
 }
 
 func (h *Handler) handleServerSecurityPolicy(w http.ResponseWriter, r *http.Request) {

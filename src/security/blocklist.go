@@ -224,7 +224,14 @@ func (m *BlocklistManager) RefreshBlocklists(ctx context.Context) error {
 				m.mu.Unlock()
 				sourcehealth.WarnGone(source.Name, gone.status, gone.url)
 			} else {
-				slog.Warn("blocklist source failed", "source", source.Name, "error", err)
+				var configurationFailure *sourceConfigurationError
+				configurationFailed := errors.As(err, &configurationFailure)
+				if configurationFailed {
+					sourcehealth.WarnConfiguration(source.Name, configurationFailure.status, configurationFailure.url)
+				}
+				if !configurationFailed {
+					slog.Warn("blocklist source failed", "source", source.Name, "error", err)
+				}
 			}
 			updateErrors = append(updateErrors, fmt.Sprintf("%s: %v", source.Name, err))
 			continue
@@ -232,6 +239,7 @@ func (m *BlocklistManager) RefreshBlocklists(ctx context.Context) error {
 		m.mu.Lock()
 		delete(m.permanentGone, source.Name)
 		m.mu.Unlock()
+		sourcehealth.ClearFailure(source.Name)
 
 		// Merge results
 		for ip := range ips {
@@ -328,6 +336,9 @@ func (m *BlocklistManager) downloadAndParse(ctx context.Context, source Blocklis
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
 			return nil, nil, nil, &sourceGoneError{status: resp.StatusCode, url: source.URL}
+		}
+		if sourceConfigurationStatus(resp.StatusCode) {
+			return nil, nil, nil, &sourceConfigurationError{status: resp.StatusCode, url: source.URL}
 		}
 		return nil, nil, nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}

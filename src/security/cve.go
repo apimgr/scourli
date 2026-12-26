@@ -189,12 +189,16 @@ func (m *CVEManager) UpdateCVEData(ctx context.Context) error {
 				sourcehealth.WarnGone(source.Name, gone.status, gone.url)
 			} else {
 				var configurationFailure *sourceConfigurationError
-				if errors.As(err, &configurationFailure) {
+				configurationFailed := errors.As(err, &configurationFailure)
+				if configurationFailed {
 					m.mu.Lock()
 					m.configurationFailure[source.Name] = true
 					m.mu.Unlock()
+					sourcehealth.WarnConfiguration(source.Name, configurationFailure.status, configurationFailure.url)
 				}
-				slog.Warn("CVE source download failed", "source", source.Name, "err", err)
+				if !configurationFailed {
+					slog.Warn("CVE source download failed", "source", source.Name, "err", err)
+				}
 			}
 			failedSources++
 			if ctx.Err() != nil {
@@ -208,6 +212,7 @@ func (m *CVEManager) UpdateCVEData(ctx context.Context) error {
 		delete(m.configurationFailure, source.Name)
 		delete(m.updateFailure, source.Name)
 		m.mu.Unlock()
+		sourcehealth.ClearFailure(source.Name)
 		totalNew += count
 		slog.Info("CVE source updated", "source", source.Name, "entries", count)
 	}

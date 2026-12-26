@@ -696,6 +696,23 @@ func TestWellKnownHandlersRejectNonReadMethods(t *testing.T) {
 
 func TestServerHEADParityForRenderedPages(t *testing.T) {
 	server := newTestServer(t)
+	previousAggregator := server.aggregator
+	t.Cleanup(func() { server.aggregator = previousAggregator })
+	previousRelatedSearches := server.relatedSearches
+	server.relatedSearches = nil
+	t.Cleanup(func() { server.relatedSearches = previousRelatedSearches })
+	engineConfig := model.NewEngineConfig("head-route-parity")
+	engineConfig.Categories = []string{"general"}
+	server.aggregator = search.NewAggregator([]search.Engine{
+		fixedPageConformanceEngine{
+			BaseEngine: search.NewBaseEngine(engineConfig),
+			result: model.SearchResult{
+				Title: "HEAD parity fixture", URL: "https://example.test/head-parity",
+				Content: "Stable search result for the HEAD representation check.",
+				Engine:  "head-route-parity", Category: model.CategoryGeneral,
+			},
+		},
+	}, search.AggregatorConfig{})
 	handler := server.Handler()
 	paths := []string{
 		"/search?q=head-route-parity-test",
