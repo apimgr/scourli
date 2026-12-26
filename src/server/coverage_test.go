@@ -494,7 +494,11 @@ func TestAllowlistMiddleware(t *testing.T) {
 // TestBlocklistMiddleware verifies blocked IPs receive 403 and allowlisted bypass.
 func TestBlocklistMiddleware(t *testing.T) {
 	cfg := config.DefaultServerConfig()
-	cfg.Server.Security.BlockedIPs = []string{"5.5.5.5"}
+	cfg.Server.Security.Allowlist = []config.AllowlistEntry{{CIDR: "6.6.6.6", Description: "trusted test client"}}
+	cfg.Server.Security.BlockedIPs = []config.AllowlistEntry{
+		{CIDR: "5.5.5.5", Description: "test"},
+		{CIDR: "6.6.6.6", Description: "allowlist precedence test"},
+	}
 	mw := NewMiddleware(cfg, nil)
 
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -523,12 +527,11 @@ func TestBlocklistMiddleware(t *testing.T) {
 	})
 
 	t.Run("allowlisted bypasses blocklist", func(t *testing.T) {
+		allowlistedHandler := mw.Allowlist(handler)
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req.RemoteAddr = "5.5.5.5:1234"
-		ctx := context.WithValue(req.Context(), allowlistedCtxKey{}, true)
-		req = req.WithContext(ctx)
+		req.RemoteAddr = "6.6.6.6:1234"
 		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
+		allowlistedHandler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Errorf("allowlisted should bypass blocklist, got %d", rec.Code)
 		}

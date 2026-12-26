@@ -69,7 +69,7 @@ func (e *PeerTube) Search(ctx context.Context, query *model.Query) ([]model.Sear
 	}
 	defer closeutil.Close(response.Body)
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("peertube returned status %d", response.StatusCode)
+		return nil, providerHTTPStatusError("peertube", response)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, (4<<20)+1))
 	if err != nil || len(body) > 4<<20 {

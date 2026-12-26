@@ -9097,9 +9097,6 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
-                              "last_error": {
-                                "type": "string"
-                              },
                               "last_failure": {
                                 "type": "string",
                                 "format": "date-time"
@@ -9578,9 +9575,6 @@
                             "last_checked": {
                               "type": "string",
                               "format": "date-time"
-                            },
-                            "last_error": {
-                              "type": "string"
                             },
                             "last_failure": {
                               "type": "string",

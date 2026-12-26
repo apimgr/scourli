@@ -145,6 +145,24 @@ all requests from that IP receive `429` until the weighted window falls below
 the limit. Counters use `server.db` and flush every 30 seconds; Valkey/Redis
 uses atomic updates with persisted-memory fallback during an outage.
 
+### IP Blocks and Allowlist
+
+Configure permanent IP blocks with `security.blocked_ips` and trusted clients
+with `security.allowlist`. Entries accept an IP or CIDR in `cidr` and an
+optional description; the allowlist also accepts a bare IP string. Invalid
+entries are skipped with one indexed warning. An allowlisted client takes
+precedence over permanent blocks and downloaded blocklists.
+
+Request flood detection counts requests entering rate limiting, including
+requests answered with `429`, in a sliding 60-second window. It triggers when
+one endpoint class exceeds ten times its configured limit normalized to 60
+seconds, or all classes together exceed ten times `limit.global_burst`. The
+server stores a one-hour temporary IP block in `server.db`, records
+`abuse.request_flood`, and sends the `security_alert` email with the fixed
+event value `Abuse Detection`. The one-minute IP-block cleanup task removes
+expired rows, and the server also drops expired rows during startup. Allowlisting
+an address releases its active temporary block.
+
 ### IP and Domain Blocklists
 
 Missing enabled blocklist and CVE data is queued for a first-run refresh after the HTTP listener is ready; the refresh does not delay startup. GeoIP databases are loaded or downloaded during initialization and refreshed weekly by the built-in scheduler; blocklists refresh daily. The built-in `firehol_level1` source always filters IP addresses and CIDR ranges. Add operator-managed feeds under `security.blocklists.extra_sources` in `server.yml`:
@@ -335,7 +353,7 @@ country, and city databases load from `{data_dir}/security/geoip/`; legacy
 
 Use `allow_countries` instead to allow only the listed ISO 3166-1 alpha-2 codes. If both lists are configured, `allow_countries` takes precedence. Both lists are empty by default. Named country-list presets may be stored under `geoip.presets` for reuse, but saving a preset never applies it: copy the codes into the deny or allow list and review them before saving. Presets are edited in `server.yml`; there is no preset API or bundled regulatory list.
 
-The four databases come from the ip-location-db GitHub release assets: `origin-asn.mmdb` and `user-country.mmdb` (PDDL), plus `dbip-city-ipv4.mmdb` and `dbip-city-ipv6.mmdb` (DB-IP, CC BY 4.0). Downloads are validated as MMDB files using their exact source type, metadata, and a known public IP lookup; upstream checksum files are not used because they can mismatch the database. A failed or invalid download preserves the installed database and marks only that GeoIP check degraded. GeoIP lookup failures fail open and do not bypass authentication or other security checks. The required visible City-data attribution appears on `/server/about` as <a href="https://db-ip.com/">IP Geolocation by DB-IP</a>.
+The four databases come from the ip-location-db GitHub release assets: `origin-asn.mmdb` and `user-country.mmdb` (PDDL), plus `dbip-city-ipv4.mmdb` and `dbip-city-ipv6.mmdb` (DB-IP, CC BY 4.0). Downloads are validated as MMDB files using their exact source type, metadata, and a known public IP lookup; upstream checksum files are not used because they can mismatch the database. A failed or invalid download preserves the installed database. Transient or invalid downloads degrade only that GeoIP check; HTTP 404/410 and configuration failures 401/403/405 report `error`. GeoIP lookup failures fail open and do not bypass authentication or other security checks. The required visible City-data attribution appears on `/server/about` as <a href="https://db-ip.com/">IP Geolocation by DB-IP</a>.
 
 Each database has its own freshness marker beside its MMDB file in
 `{data_dir}/security/geoip/`, such as `country.last_updated` or

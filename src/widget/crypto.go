@@ -84,6 +84,11 @@ func (f *CryptoFetcher) CacheDuration() time.Duration {
 	return 5 * time.Minute
 }
 
+// HealthSourceNames returns the stable source ID used by CoinGecko.
+func (f *CryptoFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("crypto", "https://api.coingecko.com")
+}
+
 // Fetch fetches crypto prices
 func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
 	// Get coins from params or config
@@ -158,6 +163,7 @@ func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*W
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("crypto", apiURL), resp.StatusCode, apiURL)
 		return &WidgetData{
 			Type:      WidgetCrypto,
 			Error:     fmt.Sprintf("API returned status %d", resp.StatusCode),
@@ -176,6 +182,7 @@ func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*W
 	if err := json.Unmarshal(body, &cgResp); err != nil {
 		return &WidgetData{Type: WidgetCrypto, Error: err.Error(), UpdatedAt: time.Now()}, nil
 	}
+	clearWidgetHTTPFailure(widgetSourceID("crypto", apiURL))
 
 	// Convert response to our format
 	cryptoData := &CryptoData{
@@ -248,6 +255,7 @@ func (f *CryptoFetcher) fetchPriceChart(ctx context.Context, coinID, currency st
 		}
 	}()
 	if response.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("crypto", endpoint), response.StatusCode, endpoint)
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maximumCoinGeckoResponseBytes+1))
@@ -260,6 +268,7 @@ func (f *CryptoFetcher) fetchPriceChart(ctx context.Context, coinID, currency st
 	if json.Unmarshal(body, &payload) != nil {
 		return nil
 	}
+	clearWidgetHTTPFailure(widgetSourceID("crypto", endpoint))
 	points := make([]float64, 0, len(payload.Prices))
 	for _, point := range payload.Prices {
 		if len(point) < 2 || math.IsNaN(point[1]) || math.IsInf(point[1], 0) || point[1] <= 0 {

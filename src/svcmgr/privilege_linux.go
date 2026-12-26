@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/apimgr/scourli/src/config"
 )
 
 // GetServiceUser returns the service user name for Linux (matches the service name).
@@ -65,7 +63,10 @@ func createLinuxSystemUser(name string) (*SystemUser, error) {
 		return nil, fmt.Errorf("failed to find available ID: %w", err)
 	}
 
-	homeDir := "/var/lib/" + config.InternalOrg + "/" + name
+	homeDir, err := serviceAccountHome()
+	if err != nil {
+		return nil, err
+	}
 	createGroup, createUser, err := linuxCreateAccountTools(exec.LookPath)
 	if err != nil {
 		return nil, err

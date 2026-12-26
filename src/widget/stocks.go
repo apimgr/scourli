@@ -84,6 +84,11 @@ func (f *StocksFetcher) CacheDuration() time.Duration {
 	return 5 * time.Minute
 }
 
+// HealthSourceNames returns the stable source ID used by Yahoo Finance.
+func (f *StocksFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("stocks", "https://query1.finance.yahoo.com")
+}
+
 // Fetch fetches stock prices
 func (f *StocksFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
 	// Get symbols from params or config
@@ -153,6 +158,7 @@ func (f *StocksFetcher) fetchQuote(ctx context.Context, symbol string) (StockQuo
 		}
 	}()
 	if response.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("stocks", apiURL), response.StatusCode, apiURL)
 		return StockQuote{}, fmt.Errorf("API returned status %d", response.StatusCode)
 	}
 	const maximumResponseBytes = 2 << 20
@@ -248,6 +254,7 @@ func (f *StocksFetcher) fetchQuote(ctx context.Context, symbol string) (StockQuo
 	if len(quote.Chart) > 288 {
 		quote.Chart = quote.Chart[len(quote.Chart)-288:]
 	}
+	clearWidgetHTTPFailure(widgetSourceID("stocks", apiURL))
 	return quote, nil
 }
 

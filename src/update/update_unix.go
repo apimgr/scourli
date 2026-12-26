@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,6 +45,209 @@ func replaceBinary(currentPath, newBinaryPath string) error {
 		return fmt.Errorf("failed to restore permissions: %w", err)
 	}
 
+	return nil
+}
+
+func readProtectedState(path string) ([]byte, error) {
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(fd), path)
+	var stat syscall.Stat_t
+	if err := syscall.Fstat(fd, &stat); err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Mode&0o077 != 0 {
+		return nil, errors.Join(errors.New("update state is not a private regular file"), file.Close())
+	}
+	if stat.Uid != 0 && int(stat.Uid) != os.Geteuid() {
+		return nil, errors.Join(errors.New("update state owner is not trusted"), file.Close())
+	}
+	data, readErr := io.ReadAll(io.LimitReader(file, 1<<20))
+	return data, errors.Join(readErr, file.Close())
+}
+
+func writeAttemptFile(dataDir, version string) error {
+	updateDir := filepath.Join(dataDir, "update")
+	if err := os.MkdirAll(updateDir, 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(updateDir, version+".attempt")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.WriteString(version); err != nil {
+		return errors.Join(err, file.Close(), os.Remove(path))
+	}
+	if err := file.Sync(); err != nil {
+		return errors.Join(err, file.Close(), os.Remove(path))
+	}
+	if err := file.Close(); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	if os.Geteuid() == 0 {
+		service, err := user.Lookup(svcmgr.GetServiceUser(config.InternalName))
+		if err != nil {
+			return errors.Join(fmt.Errorf("lookup update marker service owner: %w", err), os.Remove(path))
+		}
+		uid, err := strconv.Atoi(service.Uid)
+		if err != nil {
+			return errors.Join(fmt.Errorf("parse update marker service UID: %w", err), os.Remove(path))
+		}
+		gid, err := strconv.Atoi(service.Gid)
+		if err != nil {
+			return errors.Join(fmt.Errorf("parse update marker service GID: %w", err), os.Remove(path))
+		}
+		if err := os.Chown(path, uid, gid); err != nil {
+			return errors.Join(fmt.Errorf("set update marker service owner: %w", err), os.Remove(path))
+		}
+	}
+	return syncDirectory(updateDir)
+}
+
+func consumeAttemptFile(dataDir, version string) (bool, error) {
+	updateDir := filepath.Join(dataDir, "update")
+	fd, err := syscall.Open(updateDir, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	dir := os.NewFile(uintptr(fd), updateDir)
+	if err := dir.Close(); err != nil {
+		return false, err
+	}
+	path := filepath.Join(updateDir, version+".attempt")
+	consumed := filepath.Join(updateDir, version+".attempt.consumed")
+	if _, err := os.Lstat(consumed); err == nil {
+		return false, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	fd, err = syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	file := os.NewFile(uintptr(fd), path)
+	var opened syscall.Stat_t
+	if err := syscall.Fstat(fd, &opened); err != nil {
+		return false, errors.Join(err, file.Close())
+	}
+	if opened.Mode&syscall.S_IFMT != syscall.S_IFREG || opened.Mode&0o077 != 0 {
+		return false, errors.Join(errors.New("update attempt marker is not a regular file"), file.Close())
+	}
+	if os.Geteuid() == 0 {
+		serviceUID, ownerErr := expectedServiceUID()
+		if ownerErr != nil {
+			return false, errors.Join(ownerErr, file.Close())
+		}
+		if int(opened.Uid) != serviceUID {
+			return false, errors.Join(errors.New("update attempt marker is not owned by the service account"), file.Close())
+		}
+	} else if int(opened.Uid) != os.Geteuid() {
+		return false, errors.Join(errors.New("update attempt marker is not owned by the installing user"), file.Close())
+	}
+	contents, readErr := io.ReadAll(io.LimitReader(file, 65))
+	closeErr := file.Close()
+	if err := errors.Join(readErr, closeErr); err != nil {
+		return false, err
+	}
+	if string(contents) != version {
+		return false, errors.New("update attempt marker version does not match pending update")
+	}
+	if err := os.Rename(path, consumed); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	var renamed syscall.Stat_t
+	if err := syscall.Lstat(consumed, &renamed); err != nil {
+		return false, fmt.Errorf("verify consumed update attempt marker: %w", err)
+	}
+	if renamed.Dev != opened.Dev || renamed.Ino != opened.Ino {
+		return false, errors.New("update attempt marker changed while consuming it")
+	}
+	return true, syncDirectory(updateDir)
+}
+
+func restorePreviousBinary(currentPath, previousPath string) error {
+	previousInfo, err := os.Lstat(previousPath)
+	if err != nil {
+		return err
+	}
+	if previousInfo.Mode()&os.ModeSymlink != 0 || !previousInfo.Mode().IsRegular() {
+		return errors.New("previous binary is not a regular non-symlink file")
+	}
+	if err := os.Rename(previousPath, currentPath); err != nil {
+		return err
+	}
+	return syncDirectory(filepath.Dir(currentPath))
+}
+
+func preserveBinaryOwnership(sourcePath, targetPath string) error {
+	uid, gid, err := config.GetFileOwnership(sourcePath)
+	if err != nil {
+		return err
+	}
+	return os.Chown(targetPath, uid, gid)
+}
+
+func writeRollbackMarker(dataDir, version string, data []byte) error {
+	path := filepath.Join(dataDir, "update", version+".rolled_back")
+	if err := atomicWrite(path, data, 0o600); err != nil {
+		return err
+	}
+	if os.Geteuid() == 0 {
+		service, err := user.Lookup(svcmgr.GetServiceUser(config.InternalName))
+		if err != nil {
+			return err
+		}
+		uid, err := strconv.Atoi(service.Uid)
+		if err != nil {
+			return err
+		}
+		gid, err := strconv.Atoi(service.Gid)
+		if err != nil {
+			return err
+		}
+		if err := os.Chown(path, uid, gid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkManualInstallPermission(binaryPath string) error {
+	if config.StartedElevated() {
+		return nil
+	}
+	info, err := os.Lstat(binaryPath)
+	if err != nil {
+		return fmt.Errorf("user update refused: inspect executable: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return errors.New("user update refused: executable must be a regular non-symlink file")
+	}
+	uid, _, err := config.GetFileOwnership(binaryPath)
+	if err != nil || uid != os.Geteuid() {
+		return errors.New("user update refused: executable is not owned by the effective user")
+	}
+	directory := filepath.Dir(binaryPath)
+	dirInfo, err := os.Lstat(directory)
+	if err != nil || !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
+		return errors.New("user update refused: executable directory is not a real directory")
+	}
+	dirUID, _, err := config.GetFileOwnership(directory)
+	if err != nil || dirUID != os.Geteuid() || dirInfo.Mode().Perm()&0o200 == 0 {
+		return errors.New("user update refused: executable directory is not owner-writable by the effective user")
+	}
 	return nil
 }
 
@@ -175,4 +379,12 @@ func restartSelf() error {
 	}
 
 	return syscall.Exec(exe, os.Args, os.Environ())
+}
+
+func restartServerSelf() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return syscall.Exec(exe, []string{exe}, os.Environ())
 }

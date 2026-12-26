@@ -29,6 +29,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/apimgr/scourli/src/config"
 )
 
 // fakeServer implements a minimal SMTP server over a plain TCP connection.
@@ -511,6 +513,68 @@ func TestSendSecurityAlertSuccess(t *testing.T) {
 	m.transportAvailable.Store(true)
 	if err := m.SendSecurityAlert("brute force", "1.2.3.4", "50 failed logins"); err != nil {
 		t.Fatalf("SendSecurityAlert() error = %v", err)
+	}
+}
+
+func TestSendIPBlockedAlertUsesDedicatedEventSetting(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		securityAlert bool
+		ipBlocked     bool
+		wantSent      bool
+	}{
+		{name: "disabled by default", securityAlert: true},
+		{name: "dedicated switch enables block email", ipBlocked: true, wantSent: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fs := &fakeServer{}
+			host, port, stop := startFakeServer(fs)
+			defer stop()
+
+			m := NewMailer(&EmailConfig{
+				Enabled:     true,
+				FQDN:        "search.example.net",
+				SMTP:        SMTPConfig{Host: host, Port: port, TLS: "none"},
+				From:        FromConfig{Email: "sec@example.com"},
+				AdminEmails: []string{"security@example.com"},
+				Events:      config.EmailEventsConfig{SecurityAlert: test.securityAlert, IPBlocked: test.ipBlocked},
+			})
+			m.transportAvailable.Store(true)
+			if err := m.SendSecurityAlert("ip_blocked", "192.0.2.10", "request from blocked IP"); err != nil {
+				t.Fatalf("SendSecurityAlert() error = %v", err)
+			}
+			fs.dataMu.Lock()
+			sent := len(fs.data) != 0
+			fs.dataMu.Unlock()
+			if sent != test.wantSent {
+				t.Fatalf("IP blocked email sent = %t, want %t", sent, test.wantSent)
+			}
+		})
+	}
+}
+
+func TestSendAbuseDetectionEmailIgnoresOptionalSecurityAlertSwitch(t *testing.T) {
+	fs := &fakeServer{}
+	host, port, stop := startFakeServer(fs)
+	defer stop()
+
+	m := NewMailer(&EmailConfig{
+		Enabled:     true,
+		FQDN:        "search.example.net",
+		SMTP:        SMTPConfig{Host: host, Port: port, TLS: "none"},
+		From:        FromConfig{Email: "sec@example.com"},
+		AdminEmails: []string{"security@example.com"},
+		Events:      config.EmailEventsConfig{SecurityAlert: false},
+	})
+	m.transportAvailable.Store(true)
+	if err := m.SendSecurityAlert(SecurityAlertAbuseDetection, "192.0.2.10", "request flood threshold exceeded"); err != nil {
+		t.Fatalf("SendSecurityAlert() error = %v", err)
+	}
+	fs.dataMu.Lock()
+	sent := len(fs.data) != 0
+	fs.dataMu.Unlock()
+	if !sent {
+		t.Fatal("abuse detection email was not sent while the optional security_alert event was disabled")
 	}
 }
 

@@ -56,6 +56,28 @@ func TestMetricsHandlerServesOwnRegistry(t *testing.T) {
 	}
 }
 
+func TestMetricsRequestMethodsHaveBoundedLabels(t *testing.T) {
+	m := newTestMetrics(t, config.DefaultServerConfig())
+	for _, method := range []string{http.MethodGet, http.MethodPost, "TRACE", "CONNECT", "CUSTOM-METHOD", ""} {
+		m.RecordRequest(method, "/bounded-methods", http.StatusOK, time.Millisecond, 0, 0)
+	}
+
+	rec := httptest.NewRecorder()
+	m.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
+	body := rec.Body.String()
+	if !strings.Contains(body, `scourli_http_requests_total{method="OTHER",path="/bounded-methods",status="200"} 4`) {
+		t.Fatalf("nonstandard HTTP methods were not grouped under OTHER: %s", body)
+	}
+	if !strings.Contains(body, `scourli_http_request_size_bytes_count{method="GET",path="/bounded-methods"} 1`) {
+		t.Errorf("zero-byte request body was omitted from the request-size histogram: %s", body)
+	}
+	for _, method := range []string{"TRACE", "CONNECT", "CUSTOM-METHOD"} {
+		if strings.Contains(body, `method="`+method+`"`) {
+			t.Errorf("metrics exposed nonstandard method label %q", method)
+		}
+	}
+}
+
 func TestSearchCacheAndEngineMetricsAreExposed(t *testing.T) {
 	m := newTestMetrics(t, config.DefaultServerConfig())
 	backend := cache.NewMemoryCache(1, time.Minute)
@@ -588,15 +610,15 @@ func TestMetricsMiddlewareCountsRequestsWithoutRecordingPathTokens(t *testing.T)
 	}
 }
 
-func TestMetricsRequestSizeSkipsUnknownAndEmptyBodies(t *testing.T) {
+func TestMetricsRequestSizeSkipsUnknownAndRecordsEmptyBodies(t *testing.T) {
 	metrics := newTestMetrics(t, config.DefaultServerConfig())
 	metrics.RecordRequest(http.MethodPost, "/api/v1/items", http.StatusOK, time.Millisecond, -1, 0)
 	metrics.RecordRequest(http.MethodPost, "/api/v1/items", http.StatusOK, time.Millisecond, 0, 0)
 
 	response := httptest.NewRecorder()
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/server/metrics", nil))
-	if strings.Contains(response.Body.String(), "scourli_http_request_size_bytes_count") {
-		t.Fatalf("request size histogram recorded unknown or empty request bodies:\n%s", response.Body.String())
+	if !strings.Contains(response.Body.String(), `scourli_http_request_size_bytes_count{method="POST",path="/api/v1/items"} 1`) {
+		t.Fatalf("request size histogram did not record exactly the known empty body:\n%s", response.Body.String())
 	}
 }
 

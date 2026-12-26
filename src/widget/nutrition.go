@@ -198,6 +198,7 @@ func (f *NutritionFetcher) fetchFromUSDA(ctx context.Context, foodItem string) (
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("nutrition", apiURL), resp.StatusCode, apiURL)
 		return nil, fmt.Errorf("USDA API returned status %d", resp.StatusCode)
 	}
 
@@ -205,6 +206,7 @@ func (f *NutritionFetcher) fetchFromUSDA(ctx context.Context, foodItem string) (
 	if err := decodeWidgetJSON(resp.Body, &result); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("nutrition", apiURL))
 
 	if result.TotalHits == 0 || len(result.Foods) == 0 {
 		// No results, try fallback
@@ -350,6 +352,10 @@ func (f *NutritionFetcher) fetchFromOpenFoodFacts(ctx context.Context, foodItem 
 		return nil, err
 	}
 	defer closeutil.Close(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("nutrition", apiURL), resp.StatusCode, apiURL)
+		return nil, fmt.Errorf("open Food Facts API returned status %d", resp.StatusCode)
+	}
 
 	var result struct {
 		Products []struct {
@@ -385,6 +391,7 @@ func (f *NutritionFetcher) fetchFromOpenFoodFacts(ctx context.Context, foodItem 
 	if err := decodeWidgetJSON(resp.Body, &result); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("nutrition", apiURL))
 
 	// Parse count (API sometimes returns string, sometimes int)
 	count, _ := result.Count.Int64()
@@ -452,6 +459,11 @@ func (f *NutritionFetcher) fetchFromOpenFoodFacts(ctx context.Context, foodItem 
 // CacheDuration returns how long to cache nutrition data (24 hours since nutritional data is static)
 func (f *NutritionFetcher) CacheDuration() time.Duration {
 	return 24 * time.Hour
+}
+
+// HealthSourceNames returns the stable source IDs used by nutrition providers.
+func (f *NutritionFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("nutrition", "https://api.nal.usda.gov", "https://world.openfoodfacts.org")
 }
 
 // WidgetType returns the widget type

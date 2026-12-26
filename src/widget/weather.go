@@ -162,6 +162,11 @@ func (f *WeatherFetcher) CacheDuration() time.Duration {
 	return 15 * time.Minute
 }
 
+// HealthSourceNames returns the stable source IDs used by weather providers.
+func (f *WeatherFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("weather", "https://nominatim.openstreetmap.org", "https://geocoding-api.open-meteo.com", "https://api.open-meteo.com")
+}
+
 // Fetch fetches weather data
 func (f *WeatherFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
 	units := params["units"]
@@ -292,6 +297,7 @@ func (f *WeatherFetcher) reverseGeocode(ctx context.Context, lat, lon float64) (
 
 	// If reverse geocoding fails, avoid exposing coordinates in the result.
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("weather", apiURL), resp.StatusCode, apiURL)
 		return "Current location", nil
 	}
 
@@ -299,6 +305,7 @@ func (f *WeatherFetcher) reverseGeocode(ctx context.Context, lat, lon float64) (
 	if err := decodeWidgetJSON(resp.Body, &nomResp); err != nil {
 		return "Current location", nil
 	}
+	clearWidgetHTTPFailure(widgetSourceID("weather", apiURL))
 
 	// Build location name from address parts
 	var locationName string
@@ -377,6 +384,7 @@ func (f *WeatherFetcher) geocodeCity(ctx context.Context, city string) (float64,
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("weather", apiURL), resp.StatusCode, apiURL)
 		return 0, 0, "", fmt.Errorf("geocoding API returned status %d", resp.StatusCode)
 	}
 
@@ -384,6 +392,7 @@ func (f *WeatherFetcher) geocodeCity(ctx context.Context, city string) (float64,
 	if err := decodeWidgetJSON(resp.Body, &geoResp); err != nil {
 		return 0, 0, "", err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("weather", apiURL))
 
 	if len(geoResp.Results) == 0 {
 		return 0, 0, "", fmt.Errorf("city not found: %s", city)
@@ -440,12 +449,14 @@ func (f *WeatherFetcher) geocodeUSZIP(ctx context.Context, zipCode string) (floa
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("weather", req.URL.String()), resp.StatusCode, req.URL.String())
 		return 0, 0, "", fmt.Errorf("geocoding API returned status %d", resp.StatusCode)
 	}
 	var geoResp GeocodingResponse
 	if err := decodeWidgetJSON(resp.Body, &geoResp); err != nil {
 		return 0, 0, "", err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("weather", req.URL.String()))
 	for _, result := range geoResp.Results {
 		if !strings.EqualFold(result.CountryCode, "US") {
 			continue
@@ -492,6 +503,7 @@ func (f *WeatherFetcher) fetchWeather(ctx context.Context, lat, lon float64, uni
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("weather", apiURL), resp.StatusCode, apiURL)
 		return nil, fmt.Errorf("weather API returned status %d", resp.StatusCode)
 	}
 
@@ -499,6 +511,7 @@ func (f *WeatherFetcher) fetchWeather(ctx context.Context, lat, lon float64, uni
 	if err := decodeWidgetJSON(resp.Body, &weatherResp); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("weather", apiURL))
 
 	// Map weather code to description and condition
 	description, condition := weatherCodeToDescription(weatherResp.CurrentWeather.WeatherCode)

@@ -34,6 +34,7 @@ import (
 )
 
 const scheduledFailureEmailRepeat = 24 * time.Hour
+const cookieSigningKeyRotationAge = 90 * 24 * time.Hour
 
 type scheduledFailureEmailTracker struct {
 	mu   sync.Mutex
@@ -380,6 +381,36 @@ func (s *Server) CloseMaintenance() error {
 // createTaskHandlers creates handler functions for all built-in tasks
 func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 	handlers := &scheduler.TaskHandlers{
+		CookieKeyRotation: func(ctx context.Context) error {
+			if s.dbManager == nil || s.dbManager.ServerDB() == nil {
+				return nil
+			}
+			db := s.dbManager.ServerDB()
+			if db.IsRemote() && db.IsDegraded() {
+				return nil
+			}
+			result, err := database.RotateSecretIfDue(ctx, db, database.SecretCookieSigning, time.Now().UTC(), cookieSigningKeyRotationAge)
+			if result.TimestampWarning != "" {
+				slog.Warn(result.TimestampWarning)
+			}
+			if err != nil {
+				return fmt.Errorf("scheduled cookie signing key rotation failed: %w", err)
+			}
+			if !result.Rotated || s.logManager == nil || s.logManager.Audit() == nil {
+				return nil
+			}
+			s.logManager.Audit().LogEventQuiet(
+				logging.AuditActionCookieSigningKeyRotated,
+				logging.AuditCategorySecurity,
+				logging.AuditSeverityInfo,
+				logging.AuditActor{Type: "system"},
+				&logging.AuditTarget{Type: "secret", Name: database.SecretCookieSigning},
+				"success",
+				map[string]interface{}{"source": "scheduler", "recovered": false},
+				"scheduled 90-day rotation",
+			)
+			return nil
+		},
 		// SSL Renewal - check daily and renew when 30 days or fewer remain
 		// Per AI.md PART 18 Built-in Tasks (daily 03:00) and PART 15
 		// (SSL/TLS & Let's Encrypt): renews via DNS-01 when the cert is
@@ -981,6 +1012,7 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 	applySettings(scheduler.TaskBackupDaily, tasks.BackupDaily)
 	applySettings(scheduler.TaskBackupHourly, tasks.BackupHourly)
 	applySettings(scheduler.TaskSSLRenewal, tasks.SSLRenewal)
+	applySettings(scheduler.TaskCookieKeyRotation, tasks.CookieKeyRotation)
 	applySettings(scheduler.TaskGeoIPUpdate, tasks.GeoIPUpdate)
 	applySettings(scheduler.TaskBlocklistUpdate, tasks.BlocklistUpdate)
 	applySettings(scheduler.TaskCVEUpdate, tasks.CVEUpdate)

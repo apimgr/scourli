@@ -410,6 +410,21 @@ func backupRunningUser() string {
 	return current.Username
 }
 
+func backupFileAccessError(path string, err error) error {
+	if !errors.Is(err, os.ErrPermission) {
+		return err
+	}
+	owner := "unknown"
+	if uid, _, ownerErr := config.GetFileOwnership(path); ownerErr == nil {
+		owner = strconv.Itoa(uid)
+	}
+	runningUID := "unknown"
+	if current, userErr := user.Current(); userErr == nil {
+		runningUID = current.Uid
+	}
+	return fmt.Errorf("open %s: permission denied (owner %s, mode %s, running as %s): %w", path, owner, backupDirectoryMode(path), runningUID, err)
+}
+
 // SetPassword sets the backup encryption password
 // Per AI.md PART 24: Password is NEVER stored - derived on-demand
 func (m *Manager) SetPassword(password string) {
@@ -780,9 +795,9 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 		return nil, fmt.Errorf("load configuration for backup contents: %w", err)
 	}
 
-	// Backup config directory. The SSL directory is opt-in; individually
-	// referenced connection TLS files are added below.
-	configFiles, configSize, configChecksums, err := m.addDirectoryToTar(tarWriter, m.configDir, "config")
+	// Add only the named configuration items. The configuration root is never
+	// walked, so unrelated files cannot enter an archive or fail a backup.
+	configFiles, configSize, configChecksums, err := m.addSelectedConfigToTar(tarWriter)
 	if err != nil {
 		return nil, fmt.Errorf("failed to backup config: %w", err)
 	}
@@ -792,7 +807,8 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 		checksums[k] = v
 	}
 
-	// Data files are optional; the database snapshot above remains included.
+	// Data files are optional; branding assets remain included because the
+	// configuration may refer to them by name.
 	if m.includeData {
 		dataFiles, dataSize, dataChecksums, err := m.addDirectoryToTar(tarWriter, m.dataDir, "data")
 		if err != nil {
@@ -802,6 +818,23 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 		totalSize += dataSize
 		for k, v := range dataChecksums {
 			checksums[k] = v
+		}
+	} else {
+		assetsDir := filepath.Join(m.dataDir, "assets")
+		if info, statErr := os.Lstat(assetsDir); statErr == nil && info.Mode()&os.ModeSymlink == 0 && info.IsDir() {
+			assetFiles, assetSize, assetChecksums, err := m.addDirectoryToTar(tarWriter, assetsDir, filepath.ToSlash(filepath.Join("data", "assets")))
+			if err != nil {
+				return nil, fmt.Errorf("failed to backup branding assets: %w", err)
+			}
+			files = append(files, assetFiles...)
+			totalSize += assetSize
+			for k, v := range assetChecksums {
+				checksums[k] = v
+			}
+		} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("inspect branding assets directory %s: %w", assetsDir, statErr)
+		} else if statErr == nil && (info.Mode()&os.ModeSymlink != 0 || !info.IsDir()) {
+			return nil, fmt.Errorf("branding assets path %s is not a real directory", assetsDir)
 		}
 	}
 	extraSources := make(map[string]string)
@@ -915,6 +948,105 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 	}
 
 	return buf.Bytes(), nil
+}
+
+func (m *Manager) addSelectedConfigToTar(tw *tar.Writer) ([]string, int64, map[string]string, error) {
+	var files []string
+	var totalSize int64
+	checksums := make(map[string]string)
+
+	addFile := func(name string, sanitize bool) error {
+		path := filepath.Join(m.configDir, name)
+		info, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("inspect selected config file: %w", backupFileAccessError(path, err))
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return fmt.Errorf("selected config file %s is not a regular file", path)
+		}
+		archiveName := filepath.ToSlash(filepath.Join("config", name))
+		if !sanitize {
+			archivedName, size, digest, err := addFileToTar(tw, path, archiveName)
+			if err != nil {
+				return fmt.Errorf("add selected config file %s: %w", path, err)
+			}
+			files = append(files, archivedName)
+			totalSize += size
+			checksums[archivedName] = digest
+			return nil
+		}
+
+		contents, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read selected config file: %w", backupFileAccessError(path, err))
+		}
+		contents, err = blankBackupSecrets(contents)
+		if err != nil {
+			return fmt.Errorf("sanitize selected config file %s: %w", path, err)
+		}
+		header, err := tar.FileInfoHeader(info, "")
+		if err != nil {
+			return err
+		}
+		header.Name = archiveName
+		header.Size = int64(len(contents))
+		if err := tw.WriteHeader(header); err != nil {
+			return err
+		}
+		written, err := tw.Write(contents)
+		if err != nil {
+			return err
+		}
+		if written != len(contents) {
+			return io.ErrShortWrite
+		}
+		digest := sha256.Sum256(contents)
+		files = append(files, archiveName)
+		totalSize += int64(written)
+		checksums[archiveName] = hex.EncodeToString(digest[:])
+		return nil
+	}
+
+	for _, item := range []struct {
+		name     string
+		sanitize bool
+	}{{"server.yml", false}, {"secrets.yml", true}} {
+		if err := addFile(item.name, item.sanitize); err != nil {
+			return nil, 0, nil, err
+		}
+	}
+
+	directories := []string{"server.d", "template"}
+	if m.includeSSL {
+		directories = append(directories, "ssl")
+	}
+	for _, name := range directories {
+		path := filepath.Join(m.configDir, name)
+		info, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("inspect selected config directory %s: %w", path, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return nil, 0, nil, fmt.Errorf("selected config path %s is not a directory", path)
+		}
+		prefix := filepath.ToSlash(filepath.Join("config", name))
+		dirFiles, dirSize, dirChecksums, err := m.addDirectoryToTar(tw, path, prefix)
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("add selected config directory %s: %w", path, err)
+		}
+		files = append(files, dirFiles...)
+		totalSize += dirSize
+		for key, value := range dirChecksums {
+			checksums[key] = value
+		}
+	}
+	return files, totalSize, checksums, nil
 }
 
 func (m *Manager) fileManifest(files []string, checksums map[string]string, databaseSnapshot string, extraSources map[string]string, snapshotAt time.Time) ([]BackupFileMetadata, error) {
@@ -1089,7 +1221,7 @@ func (m *Manager) addReferencedSSLFiles(tw *tar.Writer, cfg *config.ServerConfig
 func addFileToTarWithMode(tw *tar.Writer, sourcePath, archivePath string, private bool) (string, int64, string, error) {
 	info, err := os.Stat(sourcePath)
 	if err != nil {
-		return "", 0, "", err
+		return "", 0, "", backupFileAccessError(sourcePath, err)
 	}
 	if !info.Mode().IsRegular() {
 		return "", 0, "", fmt.Errorf("not a regular file")
@@ -1107,7 +1239,7 @@ func addFileToTarWithMode(tw *tar.Writer, sourcePath, archivePath string, privat
 	}
 	file, err := os.Open(sourcePath)
 	if err != nil {
-		return "", 0, "", err
+		return "", 0, "", backupFileAccessError(sourcePath, err)
 	}
 	hash := sha256.New()
 	written, copyErr := io.CopyN(io.MultiWriter(tw, hash), file, header.Size)
@@ -1447,19 +1579,12 @@ func (m *Manager) addDirectoryToTar(tw *tar.Writer, srcDir, prefix string) ([]st
 				slog.Warn("skipping vanished path in backup", "path", path, "err", err)
 				return nil
 			}
-			return err
+			return backupFileAccessError(path, err)
 		}
 
-		// Skip directories we don't want to backup
+		// Skip the database directory; its live snapshot is added separately.
 		if info.IsDir() {
-			if prefix == "config" && filepath.Clean(path) == filepath.Join(filepath.Clean(srcDir), "ssl") && !m.includeSSL {
-				return filepath.SkipDir
-			}
 			if prefix == "data" && filepath.Clean(path) != filepath.Clean(srcDir) && filepath.Clean(path) == filepath.Clean(m.databaseDir) {
-				return filepath.SkipDir
-			}
-			name := info.Name()
-			if name == "logs" || name == "cache" || name == "tmp" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -1488,35 +1613,6 @@ func (m *Manager) addDirectoryToTar(tw *tar.Writer, srcDir, prefix string) ([]st
 			return err
 		}
 		header.Name = filepath.ToSlash(filepath.Join(prefix, relPath))
-		if prefix == "config" && filepath.Clean(relPath) == "secrets.yml" {
-			// Keep service credentials while omitting the operator token and archive password.
-			contents, err := os.ReadFile(path)
-			if err != nil {
-				return fmt.Errorf("read secrets.yml for backup: %w", err)
-			}
-			contents, err = blankBackupSecrets(contents)
-			if err != nil {
-				return fmt.Errorf("sanitize secrets.yml for backup: %w", err)
-			}
-			header.Size = int64(len(contents))
-			if err := tw.WriteHeader(header); err != nil {
-				return err
-			}
-			written, err := tw.Write(contents)
-			if err != nil {
-				return err
-			}
-			if written != len(contents) {
-				return io.ErrShortWrite
-			}
-			hash := sha256.Sum256(contents)
-			name := header.Name
-			files = append(files, name)
-			totalSize += int64(written)
-			checksums[name] = hex.EncodeToString(hash[:])
-			return nil
-		}
-
 		if err := tw.WriteHeader(header); err != nil {
 			return err
 		}
@@ -1524,7 +1620,7 @@ func (m *Manager) addDirectoryToTar(tw *tar.Writer, srcDir, prefix string) ([]st
 		// Open file and compute checksum while copying
 		file, err := os.Open(path)
 		if err != nil {
-			return err
+			return backupFileAccessError(path, err)
 		}
 		closed := false
 		defer func() {
@@ -1577,7 +1673,7 @@ func isSQLiteDatabaseArtifact(databaseDir, path string) bool {
 func addFileToTar(tw *tar.Writer, sourcePath, archivePath string) (string, int64, string, error) {
 	info, err := os.Stat(sourcePath)
 	if err != nil {
-		return "", 0, "", err
+		return "", 0, "", backupFileAccessError(sourcePath, err)
 	}
 	header, err := tar.FileInfoHeader(info, "")
 	if err != nil {
@@ -1589,7 +1685,7 @@ func addFileToTar(tw *tar.Writer, sourcePath, archivePath string) (string, int64
 	}
 	file, err := os.Open(sourcePath)
 	if err != nil {
-		return "", 0, "", err
+		return "", 0, "", backupFileAccessError(sourcePath, err)
 	}
 	hash := sha256.New()
 	written, copyErr := io.CopyN(io.MultiWriter(tw, hash), file, header.Size)

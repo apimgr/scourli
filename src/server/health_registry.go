@@ -101,11 +101,15 @@ func newHealthRegistry(server *Server) *health.Registry {
 		sort.Slice(engines, func(i, j int) bool { return engines[i].Name() < engines[j].Name() })
 		for _, configured := range engines {
 			current := configured
-			key := "engine_" + healthKeySeparators.ReplaceAllString(strings.ToLower(current.Name()), "_")
+			sourceID := current.Name()
+			key := "engine_" + healthKeySeparators.ReplaceAllString(strings.ToLower(sourceID), "_")
 			key = strings.Trim(key, "_")
 			registerCheck(key, false, func() string {
 				if !current.IsEnabled() {
 					return "disabled"
+				}
+				if sourcehealth.Status(sourceID) == "error" {
+					return "error"
 				}
 				return engineHealthStatus(current)
 			})

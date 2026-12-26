@@ -288,6 +288,11 @@ func (m *Manager) FetchWidgetData(ctx context.Context, widgetType WidgetType, pa
 	// Fetch fresh data
 	data, err := fetcher.Fetch(ctx, params)
 	if err != nil {
+		if !usesPreciseLocation && m.cache != nil {
+			if lastGood, ok := m.cache.GetLastGoodWidgetData(cacheKey); ok {
+				return lastGood, nil
+			}
+		}
 		return &WidgetData{
 			Type:      widgetType,
 			Error:     err.Error(),
@@ -295,7 +300,20 @@ func (m *Manager) FetchWidgetData(ctx context.Context, widgetType WidgetType, pa
 		}, nil
 	}
 	if data == nil {
+		if !usesPreciseLocation && m.cache != nil {
+			if lastGood, ok := m.cache.GetLastGoodWidgetData(cacheKey); ok {
+				return lastGood, nil
+			}
+		}
 		return &WidgetData{Type: widgetType, Error: "widget returned no data", UpdatedAt: time.Now()}, nil
+	}
+	if data.Error != "" && !usesPreciseLocation && m.cache != nil {
+		if lastGood, ok := m.cache.GetLastGoodWidgetData(cacheKey); ok {
+			return lastGood, nil
+		}
+	}
+	if data.Error != "" {
+		return data, nil
 	}
 	data.Type = widgetType
 

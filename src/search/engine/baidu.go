@@ -108,7 +108,7 @@ func (e *Baidu) Search(ctx context.Context, query *model.Query) ([]model.SearchR
 
 	if resp.StatusCode != http.StatusOK {
 		closeutil.Close(resp.Body)
-		return nil, fmt.Errorf("baidu returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("baidu", resp)
 	}
 
 	body, err := ReadBody(resp)

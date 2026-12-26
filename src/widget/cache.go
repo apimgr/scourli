@@ -13,17 +13,19 @@ type CacheItem struct {
 
 // Cache provides thread-safe caching for widget data
 type Cache struct {
-	mu    sync.RWMutex
-	close sync.Once
-	items map[string]*CacheItem
-	stop  chan struct{}
+	mu       sync.RWMutex
+	close    sync.Once
+	items    map[string]*CacheItem
+	lastGood map[string]*WidgetData
+	stop     chan struct{}
 }
 
 // NewCache creates a new cache instance
 func NewCache() *Cache {
 	c := &Cache{
-		items: make(map[string]*CacheItem),
-		stop:  make(chan struct{}),
+		items:    make(map[string]*CacheItem),
+		lastGood: make(map[string]*WidgetData),
+		stop:     make(chan struct{}),
 	}
 
 	// Start cleanup goroutine
@@ -53,6 +55,15 @@ func (c *Cache) GetCachedWidgetData(key string) (*WidgetData, bool) {
 	}
 
 	return item.Data, true
+}
+
+// GetLastGoodWidgetData returns the latest successful result, even after its
+// ordinary cache TTL has expired.
+func (c *Cache) GetLastGoodWidgetData(key string) (*WidgetData, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	data, ok := c.lastGood[key]
+	return data, ok
 }
 
 // maxCacheItems bounds the widget cache. Keys embed user-controlled params
@@ -89,6 +100,18 @@ func (c *Cache) StoreWidgetData(key string, data *WidgetData, ttl time.Duration)
 		Data:      data,
 		ExpiresAt: time.Now().Add(ttl),
 	}
+	if c.lastGood == nil {
+		c.lastGood = make(map[string]*WidgetData)
+	}
+	if len(c.lastGood) >= maxCacheItems {
+		if _, exists := c.lastGood[key]; !exists {
+			for staleKey := range c.lastGood {
+				delete(c.lastGood, staleKey)
+				break
+			}
+		}
+	}
+	c.lastGood[key] = data
 }
 
 // Delete removes an item from the cache
@@ -97,6 +120,7 @@ func (c *Cache) DeleteCachedWidgetData(key string) {
 	defer c.mu.Unlock()
 
 	delete(c.items, key)
+	delete(c.lastGood, key)
 }
 
 // Clear removes all items from the cache
@@ -105,6 +129,7 @@ func (c *Cache) Clear() {
 	defer c.mu.Unlock()
 
 	c.items = make(map[string]*CacheItem)
+	c.lastGood = make(map[string]*WidgetData)
 }
 
 // cleanup periodically removes expired items

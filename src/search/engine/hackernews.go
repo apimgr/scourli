@@ -71,7 +71,7 @@ func (e *HackerNews) Search(ctx context.Context, query *model.Query) ([]model.Se
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("hacker news API returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("hackernews", resp)
 	}
 
 	var data struct {

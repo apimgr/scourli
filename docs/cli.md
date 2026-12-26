@@ -275,10 +275,13 @@ With SQLite, backups include `server.db` as a consistent snapshot, including
 committed WAL data. With remote libSQL/Turso, the remote database is backed up
 through its provider; the archive does not contain a database snapshot. In both
 modes, `app_secrets.json` contains every app-secret row, including active
-rotation rows. Data files and the optional `{config_dir}/ssl/` tree are omitted
-unless `--include-data` and `--include-ssl` are supplied. Referenced cache TLS
-files and external manually configured server certificates are included
-automatically.
+rotation rows. Backups include `server.yml`, `secrets.yml` when present,
+`server.d/` and `template/` when present, and branding files under
+`{data_dir}/assets/` even without `--include-data`. Other data files are
+omitted unless `--include-data` is supplied. The optional `{config_dir}/ssl/`
+tree is omitted unless `--include-ssl` is supplied. Referenced cache TLS files
+and external manually configured server certificates are included
+automatically; unrelated files directly under `{config_dir}` are not archived.
 The backup copy of `secrets.yml` blanks `server.token` and
 `backup.encryption.password`; other configured credentials remain
 available for restoring service configuration. Restore preserves the target
@@ -304,10 +307,19 @@ scourli --update branch beta
 scourli --update branch devel
 ```
 
-After a successful update, the server restarts through its installed service
-manager when a service is present; a standalone process re-executes itself.
-Update checks are unprivileged. Installing requires write access to the binary;
-run system installs with the appropriate elevated account.
+An update preserves a sibling `.previous` binary and a mode `0600`
+`.update-pending.json` record until the candidate binds its listeners and
+passes the 60-second startup readiness deadline. A matching one-shot attempt
+marker lets the restarted service skip recovery for that start. If readiness
+fails, the next eligible startup restores `.previous`; installed and failed
+notifications are sent only after the corresponding readiness or rollback
+result is known. Windows service and per-user service updates are supervised
+for up to 90 seconds by the elevated updater or installing user.
+
+Update checks are unprivileged. System installs require a root-started or
+elevated updater. A per-user install is allowed only when the effective user
+owns the regular executable and its owner-writable directory. The updater
+never escalates privileges.
 
 The stable channel accepts `MAJOR.MINOR.PATCH` releases with an optional `v` or
 `V` prefix and selects the highest SemVer version. Beta releases use either

@@ -1256,6 +1256,7 @@ func TestRegisterBuiltinTasksAllHandlers(t *testing.T) {
 
 	handlers := &TaskHandlers{
 		SSLRenewal:            func(ctx context.Context) error { return nil },
+		CookieKeyRotation:     func(context.Context) error { return nil },
 		SecurityCleanup:       func(ctx context.Context) error { return nil },
 		KeyserverRetry:        func(ctx context.Context) error { return nil },
 		GeoIPUpdate:           func(ctx context.Context) error { return nil },
@@ -1276,8 +1277,11 @@ func TestRegisterBuiltinTasksAllHandlers(t *testing.T) {
 	s.RegisterBuiltinTasks(handlers)
 
 	tasks := s.GetTasks()
-	if len(tasks) != 14 {
-		t.Errorf("Expected 14 builtin tasks, got %d", len(tasks))
+	if len(tasks) != 15 {
+		t.Errorf("Expected 15 builtin tasks, got %d", len(tasks))
+	}
+	if task, err := s.GetTask(TaskCookieKeyRotation); err != nil || task.Schedule != "20 3 * * *" || task.Skippable || !task.Enabled {
+		t.Fatalf("Cookie key rotation task = %#v, %v; want required task at 03:20", task, err)
 	}
 	if _, err := s.GetTask(TaskSecurityCleanup); err != nil {
 		t.Fatalf("Security cleanup task not found: %v", err)

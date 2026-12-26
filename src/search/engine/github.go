@@ -77,7 +77,7 @@ func (e *GitHub) Search(ctx context.Context, query *model.Query) ([]model.Search
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("github", resp)
 	}
 
 	var data struct {

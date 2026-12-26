@@ -155,6 +155,7 @@ func (f *CurrencyFetcher) fetchCurrencyJSON(ctx context.Context, target string, 
 		}
 	}()
 	if response.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("currency", target), response.StatusCode, target)
 		return fmt.Errorf("frankfurter returned HTTP %d", response.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxCurrencyResponseBytes+1))
@@ -167,6 +168,7 @@ func (f *CurrencyFetcher) fetchCurrencyJSON(ctx context.Context, target string, 
 	if err := json.Unmarshal(body, result); err != nil {
 		return fmt.Errorf("decode Frankfurter response: %w", err)
 	}
+	clearWidgetHTTPFailure(widgetSourceID("currency", target))
 	return nil
 }
 
@@ -206,6 +208,11 @@ func (f *CurrencyFetcher) CacheDuration() time.Duration {
 // WidgetType returns the currency widget type.
 func (f *CurrencyFetcher) WidgetType() WidgetType {
 	return WidgetCurrency
+}
+
+// HealthSourceNames returns the stable source ID used by Frankfurter.
+func (f *CurrencyFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("currency", "https://api.frankfurter.dev")
 }
 
 // CommonCurrencies provides display names and symbols for frequently used currencies.

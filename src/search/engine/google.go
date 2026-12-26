@@ -147,7 +147,7 @@ func (e *Google) searchGeneral(ctx context.Context, query *model.Query) ([]model
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("google returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("google", resp)
 	}
 
 	body, err := ReadBody(resp)
@@ -221,7 +221,7 @@ func (e *Google) searchImages(ctx context.Context, query *model.Query) ([]model.
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("google images returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("google", resp)
 	}
 
 	body, err := ReadBody(resp)
@@ -281,7 +281,7 @@ func (e *Google) searchNews(ctx context.Context, query *model.Query) ([]model.Se
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("google news returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("google", resp)
 	}
 
 	body, err := ReadBody(resp)
@@ -352,7 +352,7 @@ func (e *Google) searchVideos(ctx context.Context, query *model.Query) ([]model.
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("google videos returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("google", resp)
 	}
 
 	body, err := ReadBody(resp)

@@ -754,9 +754,42 @@ type AllowlistEntry struct {
 	// Human-readable label.
 	Description string `yaml:"description" json:"description"`
 	// Set at runtime when loaded from config; not persisted to YAML.
-	AddedAt time.Time `json:"-"`
+	AddedAt time.Time `yaml:"-" json:"-"`
 	// "config" when loaded from YAML, "operator" for API additions.
-	AddedBy string `json:"-"`
+	AddedBy string `yaml:"-" json:"-"`
+	// invalidField records malformed YAML entry fields for warning-only validation.
+	invalidField string
+}
+
+func (entry *AllowlistEntry) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode && node.Tag == "!!str" {
+		entry.CIDR = node.Value
+		return nil
+	}
+	if node.Kind != yaml.MappingNode {
+		entry.invalidField = "entry"
+		return nil
+	}
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		key := node.Content[index]
+		value := node.Content[index+1]
+		if key.Kind != yaml.ScalarNode || key.Tag != "!!str" {
+			continue
+		}
+		switch key.Value {
+		case "cidr", "description":
+			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+				entry.invalidField = key.Value
+				continue
+			}
+			if key.Value == "cidr" {
+				entry.CIDR = value.Value
+			} else {
+				entry.Description = value.Value
+			}
+		}
+	}
+	return nil
 }
 
 // ServerSettings represents the nested server section of the aggregate configuration.
@@ -1405,8 +1438,8 @@ type SecurityConfig struct {
 	Reports SecurityReportsConfig `yaml:"reports"`
 	// Allowlist lists IPs/CIDRs that bypass blocklist, rate-limit, and GeoIP checks.
 	Allowlist []AllowlistEntry `yaml:"allowlist"`
-	// BlockedIPs lists IPs/prefixes that are always rejected (403) before any other check.
-	BlockedIPs []string `yaml:"blocked_ips"`
+	// BlockedIPs lists permanent CIDR blocks with an optional operator description.
+	BlockedIPs []AllowlistEntry `yaml:"blocked_ips"`
 	// ExtraSources adds operator-selected IP, CIDR, and domain feeds.
 	ExtraSources []BlocklistSourceConfig `yaml:"extra_sources"`
 }
@@ -1837,6 +1870,8 @@ type SchedulerConfig struct {
 	CatchUpWindow string `yaml:"catch_up_window"`
 	// Task-specific configuration (only skippable tasks can be disabled)
 	SSLRenewal TaskConfig `yaml:"ssl_renewal"`
+	// Cookie signing key rotation schedule (required, cannot be disabled)
+	CookieKeyRotation TaskConfig `yaml:"cookie_key_rotation"`
 	// Daily backup at 02:00 (skippable)
 	BackupDaily TaskConfig `yaml:"backup_daily"`
 	// Hourly incremental backup (skippable, disabled by default)
@@ -3271,30 +3306,31 @@ Precise location coordinates are sent only when you explicitly request current-l
 			},
 		},
 		Scheduler: SchedulerConfig{
-			Timezone:        "America/New_York",
-			CatchUpWindow:   "1h",
-			SSLRenewal:      TaskConfig{Schedule: "0 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			BackupDaily:     TaskConfig{Schedule: "0 2 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			BackupHourly:    TaskConfig{Schedule: "@hourly", Enabled: false, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@hourly")},
-			DiskCheck:       TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
-			DatabaseCheck:   TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
-			GeoIPUpdate:     TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 3 * * 0")},
-			BlocklistUpdate: TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 4 * * *")},
-			CVEUpdate:       TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "5m", Timeout: defaultSchedulerTaskTimeout("0 5 * * *")},
-			UpdateCheck:     TaskConfig{Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("0 6 * * *")},
-			TokenCleanup:    TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
-			LogRotation:     TaskConfig{Schedule: "0 0 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			HealthcheckSelf: TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
-			TorHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
-			I2PHealth:       TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
-			AlertsImmediate: TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
-			AlertsDaily:     TaskConfig{Schedule: "0 8 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			AlertsWeekly:    TaskConfig{Schedule: "0 8 * * 1", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			SecurityCleanup: TaskConfig{Schedule: "30 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
-			PublicIPRefresh: TaskConfig{Schedule: "@every 12h", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 12h")},
-			KeyserverRetry:  TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
-			IPBlockCleanup:  TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
-			HealthProbe:     TaskConfig{Schedule: "@every 30s", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 30s")},
+			Timezone:          "America/New_York",
+			CatchUpWindow:     "1h",
+			SSLRenewal:        TaskConfig{Schedule: "0 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			CookieKeyRotation: TaskConfig{Schedule: "20 3 * * *", Enabled: true, RetryOnFail: false, Timeout: "1h"},
+			BackupDaily:       TaskConfig{Schedule: "0 2 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			BackupHourly:      TaskConfig{Schedule: "@hourly", Enabled: false, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@hourly")},
+			DiskCheck:         TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
+			DatabaseCheck:     TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
+			GeoIPUpdate:       TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 3 * * 0")},
+			BlocklistUpdate:   TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "1h", Timeout: defaultSchedulerTaskTimeout("0 4 * * *")},
+			CVEUpdate:         TaskConfig{Enabled: true, RetryOnFail: true, RetryDelay: "5m", Timeout: defaultSchedulerTaskTimeout("0 5 * * *")},
+			UpdateCheck:       TaskConfig{Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("0 6 * * *")},
+			TokenCleanup:      TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
+			LogRotation:       TaskConfig{Schedule: "0 0 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			HealthcheckSelf:   TaskConfig{Schedule: "@every 5m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 5m")},
+			TorHealth:         TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
+			I2PHealth:         TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
+			AlertsImmediate:   TaskConfig{Schedule: "@every 10m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 10m")},
+			AlertsDaily:       TaskConfig{Schedule: "0 8 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			AlertsWeekly:      TaskConfig{Schedule: "0 8 * * 1", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			SecurityCleanup:   TaskConfig{Schedule: "30 3 * * *", Enabled: true, RetryOnFail: true, Timeout: "1h"},
+			PublicIPRefresh:   TaskConfig{Schedule: "@every 12h", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 12h")},
+			KeyserverRetry:    TaskConfig{Schedule: "@every 15m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 15m")},
+			IPBlockCleanup:    TaskConfig{Schedule: "@every 1m", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 1m")},
+			HealthProbe:       TaskConfig{Schedule: "@every 30s", Enabled: true, RetryOnFail: true, Timeout: defaultSchedulerTaskTimeout("@every 30s")},
 		},
 		Search: SearchConfig{
 			SafeSearch:        1,
@@ -6876,6 +6912,32 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		additionalTrustedProxies = append(additionalTrustedProxies, entry)
 	}
 	c.Server.TrustedProxies.Additional = additionalTrustedProxies
+	allowlist := make([]AllowlistEntry, 0, len(c.Server.Security.Allowlist))
+	for index, entry := range c.Server.Security.Allowlist {
+		entry.CIDR = strings.TrimSpace(entry.CIDR)
+		if valid, field := validIPConfigEntry(entry); valid {
+			allowlist = append(allowlist, entry)
+		} else {
+			warnings = append(warnings, ValidationWarning{
+				Field:   fmt.Sprintf("security.allowlist[%d].%s", index, field),
+				Message: "Invalid allowlist entry; skipping entry",
+			})
+		}
+	}
+	c.Server.Security.Allowlist = allowlist
+	blockedIPs := make([]AllowlistEntry, 0, len(c.Server.Security.BlockedIPs))
+	for index, entry := range c.Server.Security.BlockedIPs {
+		entry.CIDR = strings.TrimSpace(entry.CIDR)
+		if valid, field := validIPConfigEntry(entry); valid {
+			blockedIPs = append(blockedIPs, entry)
+		} else {
+			warnings = append(warnings, ValidationWarning{
+				Field:   fmt.Sprintf("security.blocked_ips[%d].%s", index, field),
+				Message: "Invalid blocked IP entry; skipping entry",
+			})
+		}
+	}
+	c.Server.Security.BlockedIPs = blockedIPs
 	clientIPHeader := strings.ToLower(strings.TrimSpace(c.Server.TrustedProxies.ClientIPHeader))
 	if clientIPHeader == "" {
 		clientIPHeader = "auto"
@@ -6891,7 +6953,6 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		})
 		c.Server.TrustedProxies.ClientIPHeader = "auto"
 	}
-
 	// SMTP TLS modes are part of the config contract; invalid values must not
 	// silently disable transport security or make startup fail.
 	if port := c.Server.Notifications.Email.SMTP.Port; port < 1 || port > 65535 {
@@ -7327,6 +7388,20 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 	}
 
 	return warnings
+}
+
+func validIPConfigEntry(entry AllowlistEntry) (bool, string) {
+	if entry.invalidField != "" {
+		return false, entry.invalidField
+	}
+	entry.CIDR = strings.TrimSpace(entry.CIDR)
+	if net.ParseIP(entry.CIDR) != nil {
+		return true, ""
+	}
+	if _, _, err := net.ParseCIDR(entry.CIDR); err == nil {
+		return true, ""
+	}
+	return false, "cidr"
 }
 
 func validAuditFilename(filename string) bool {

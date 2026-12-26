@@ -20,6 +20,17 @@ func restartService() error {
 	return nil
 }
 
+func stopService() error {
+	if !ServiceInstalled() {
+		return nil
+	}
+	cmd := exec.Command("service", config.ProjectName, "stop")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("service %s stop failed: %w: %s", config.ProjectName, err, string(out))
+	}
+	return nil
+}
+
 // serviceManaged reports whether an rc.d script started this process.
 // rc.d exports RC_PID into the environment of the services it launches.
 func serviceManaged() bool {

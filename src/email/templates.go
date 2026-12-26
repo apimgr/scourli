@@ -159,7 +159,8 @@ func (et *EmailTemplate) RenderLocalized(templateType TemplateType, lang string,
 	renderVars := templateVarsWithNA(vars, knownVars)
 	text, ok := loadCustomTemplate(templateType)
 	if ok {
-		rendered := replaceTemplateVars(text, renderVars)
+		customVars := templateVarsWithNA(vars, templateVariableNamesForLocale(templateType, lang, vars["app_name"], vars["app_url"]))
+		rendered := replaceTemplateVars(text, customVars)
 		if unresolvedTemplateVariable.MatchString(rendered) {
 			ok = false
 		} else if subject, body, err = parseTemplate(rendered); err == nil {
@@ -447,11 +448,11 @@ func (et *EmailTemplate) ValidateTemplatesLocalized(lang, siteName, siteURL stri
 	var warnings []string
 	for _, templateType := range AllTemplateTypes {
 		if raw, ok := loadCustomTemplate(templateType); ok {
-			known := previewVariableNamesForLocale(lang, siteName, siteURL)
+			known := templateVariableNamesForLocale(templateType, lang, siteName, siteURL)
 			for _, variable := range unresolvedTemplateVariable.FindAllString(raw, -1) {
 				name := strings.TrimSuffix(strings.TrimPrefix(variable, "{"), "}")
 				if _, exists := known[name]; !exists {
-					message := "unknown variable: " + variable
+					message := "Unknown variable: " + variable
 					if suggestion := closestTemplateVariable(name, known); suggestion != "" {
 						message += ". Did you mean {" + suggestion + "}?"
 					}
@@ -477,15 +478,15 @@ func (et *EmailTemplate) ValidateTemplatesLocalized(lang, siteName, siteURL stri
 		}
 		for _, rendered := range []string{subject, body} {
 			if unknown := unresolvedTemplateVariable.FindString(rendered); unknown != "" {
-				validationErrors = append(validationErrors, fmt.Errorf("%s: unknown variable: %s", templateType, unknown))
+				validationErrors = append(validationErrors, fmt.Errorf("%s: Unknown variable: %s", templateType, unknown))
 				break
 			}
 		}
 		if strings.TrimSpace(subject) == "" {
-			validationErrors = append(validationErrors, fmt.Errorf("%s: subject cannot be empty", templateType))
+			validationErrors = append(validationErrors, fmt.Errorf("%s: Subject cannot be empty", templateType))
 		}
 		if strings.TrimSpace(body) == "" {
-			validationErrors = append(validationErrors, fmt.Errorf("%s: body cannot be empty", templateType))
+			validationErrors = append(validationErrors, fmt.Errorf("%s: Body cannot be empty", templateType))
 		}
 	}
 	return previews, validationErrors, warnings
@@ -524,6 +525,46 @@ func templateEditDistance(left, right string) int {
 
 func previewVariableNames(siteName, siteURL string) map[string]string {
 	return previewVariableNamesForLocale("en", siteName, siteURL)
+}
+
+func templateVariableNamesForLocale(templateType TemplateType, lang, siteName, siteURL string) map[string]string {
+	all := previewVariableNamesForLocale(lang, siteName, siteURL)
+	allowed := make(map[string]string)
+	for _, name := range []string{
+		"app_name", "app_url", "fqdn", "onion_url", "onion_address", "i2p_url", "i2p_address",
+		"notification_reply_to", "timestamp", "year",
+	} {
+		allowed[name] = all[name]
+	}
+	for _, name := range templateVariableNames[templateType] {
+		if value, exists := all[name]; exists {
+			allowed[name] = value
+		}
+	}
+	return allowed
+}
+
+var templateVariableNames = map[TemplateType][]string{
+	TemplateSecurityAlert:        {"event", "ip", "details"},
+	TemplateSecurityReportAck:    {"tracking_id", "status_url"},
+	TemplateSecurityReportStatus: {"tracking_id", "status"},
+	TemplateBackupCompleted:      {"filename", "size"},
+	TemplateBackupFailed:         {"filename", "size", "error"},
+	TemplateSSLExpiring:          {"certificate_domain", "expires_in", "expiry_date"},
+	TemplateSSLRenewed:           {"certificate_domain", "valid_until"},
+	TemplateSSLRenewalFailed:     {"certificate_domain", "error", "expires_in", "expiry_date", "next_retry"},
+	TemplateSchedulerError:       {"task_name", "error", "next_run"},
+	TemplateStartup:              {"hostname", "version", "mode"},
+	TemplateShutdown:             {"hostname", "version", "mode", "reason"},
+	TemplateDiskLow:              {"path", "used_percent", "free", "threshold_percent"},
+	TemplateDatabaseError:        {"error", "since"},
+	TemplateDatabaseRecovered:    {"since", "duration", "replayed", "conflicts"},
+	TemplateMaintenanceEntered:   {"reason", "since"},
+	TemplateSelfHealingExhausted: {"reason", "attempts", "since"},
+	TemplateMaintenanceRecovered: {"cause", "recovered_at", "status"},
+	TemplateUpdateAvailable:      {"current_version", "new_version", "channel"},
+	TemplateUpdateInstalled:      {"previous_version", "new_version"},
+	TemplateUpdateFailed:         {"version", "stage", "reason"},
 }
 
 func previewVariableNamesForLocale(lang, siteName, siteURL string) map[string]string {

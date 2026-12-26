@@ -883,7 +883,7 @@ func trustedForwardedHost(r *http.Request, additional []string) string {
 
 // Allowlist is middleware step 5 per AI.md PART 5.
 // Sets the allowlisted flag in the request context when the client IP is in
-// server.security.allowed_ips. Allowlisted requests bypass blocklist, rate-limit,
+// server.security.allowlist. Allowlisted requests bypass blocklist, rate-limit,
 // and GeoIP checks downstream — but NOT auth.
 func (m *Middleware) Allowlist(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -938,7 +938,7 @@ func (m *Middleware) Blocklist(next http.Handler) http.Handler {
 		}
 		ip := m.clientIdentity(r)
 		for _, blocked := range m.config.Server.Security.BlockedIPs {
-			if matchBlockedIP(ip, blocked) {
+			if matchBlockedIP(ip, blocked.CIDR) {
 				// Security records retain the normalized client identity for abuse investigation.
 				if m.logManager != nil {
 					m.logManager.Security().LogBlocked(ip, requestLogPath(r), "blocked")
@@ -1001,10 +1001,51 @@ func (m *Middleware) RateLimit(limiter *RateLimiter) func(http.Handler) http.Han
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isAllowlisted(r.Context()) {
+				if ip := m.clientIdentity(r); ip != "" {
+					if err := limiter.ReleaseTemporaryIPBlock(r.Context(), ip); err != nil {
+						slog.Error("failed to release allowlisted temporary IP block", "ip", ip, "error", err)
+					}
+				}
 				next.ServeHTTP(w, r)
 				return
 			}
 			ip := m.clientIdentity(r)
+			rateConfig := limiter.currentConfig()
+			if rateConfig == nil {
+				rateConfig = &m.config.Server.RateLimit
+			}
+			class, limit, window := m.rateClass(r, rateConfig)
+			if !m.isTorRelay(r) {
+				if floodDetected, reason := limiter.RecordRequestFlood(ip, class, limit, window, rateConfig.GlobalBurst); floodDetected {
+					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+					blocked, err := limiter.BlockTemporaryIP(ctx, ip, "request flood", time.Hour)
+					cancel()
+					if err != nil {
+						limiter.resetRequestFloodTrigger(ip)
+						slog.Error("failed to persist request-flood IP block", "ip", ip, "error", err)
+						setRateLimitRetryAfter(w, time.Second)
+						localizedHTTPError(w, r, http.StatusServiceUnavailable, "errors.server_error")
+						return
+					}
+					if blocked {
+						if m.logManager != nil {
+							if audit := m.logManager.Audit(); audit != nil {
+								audit.LogEvent(logging.AuditAction("abuse.request_flood"), logging.AuditCategorySecurity, logging.AuditSeverityWarning,
+									logging.AuditActor{Type: "system", IP: ip}, &logging.AuditTarget{Type: "ip", Name: ip}, "success",
+									map[string]interface{}{"duration_seconds": int64(time.Hour.Seconds()), "reason": "request_flood"}, reason)
+							}
+						}
+						email.NotifySecurityAlert(email.SecurityAlertAbuseDetection, ip, reason)
+					}
+				}
+			}
+			if limiter.IsTemporaryIPBlocked(ip) {
+				if m.logManager != nil {
+					m.logManager.Security().LogBlocked(ip, requestLogPath(r), "request flood")
+				}
+				localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
+				return
+			}
 			if isBrowserReportPath(r.URL.Path) {
 				ratePerMinute := m.config.Web.Reports.RateLimitPerMinute
 				burst := m.config.Web.Reports.RateLimitPerIPBurst
@@ -1036,11 +1077,6 @@ func (m *Middleware) RateLimit(limiter *RateLimiter) func(http.Handler) http.Han
 					identity = resolved
 				}
 			}
-			rateConfig := limiter.currentConfig()
-			if rateConfig == nil {
-				rateConfig = &m.config.Server.RateLimit
-			}
-			class, limit, window := m.rateClass(r, rateConfig)
 			allowed, retry := limiter.CheckClass(identity, class, limit, window)
 			globalAllowed, globalRetry := limiter.CheckClass(identity, "global_burst", rateConfig.GlobalBurst, 60)
 			if !allowed || !globalAllowed {
@@ -1048,11 +1084,8 @@ func (m *Middleware) RateLimit(limiter *RateLimiter) func(http.Handler) http.Han
 				if m.logManager != nil {
 					m.logManager.Security().LogRateLimited(ip, requestLogPath(r))
 				}
-				// Per AI.md PART 17 Operator Notifications matrix: "Rate limit
-				// exceeded" is a WARN log event with Email ✗ — a per-request 429
-				// never emails. (The emailed "Request Flood" path in PART 11's
-				// Abuse Detection table only applies when auto-blocking fires,
-				// which has no handler today.)
+				// Ordinary rate-limit responses are log-only. Request-flood detection
+				// sends its alert once when it creates a temporary IP block.
 				if globalRetry > retry {
 					retry = globalRetry
 				}

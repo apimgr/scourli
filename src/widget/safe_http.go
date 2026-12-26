@@ -3,6 +3,7 @@ package widget
 import (
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,10 +38,38 @@ func widgetSourceID(component, sourceURL string) string {
 }
 
 func recordWidgetHTTPFailure(id string, status int, sourceURL string) {
+	sourceURL = safeWidgetSourceURL(sourceURL)
 	switch status {
 	case http.StatusNotFound, http.StatusGone:
 		sourcehealth.WarnGone(id, status, sourceURL)
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
 		sourcehealth.WarnConfiguration(id, status, sourceURL)
 	}
+}
+
+func safeWidgetSourceURL(value string) string {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return ""
+	}
+	return parsed.Scheme + "://" + parsed.Host
+}
+
+func clearWidgetHTTPFailure(id string) {
+	sourcehealth.ClearFailure(id)
+}
+
+func widgetSourceNames(component string, sourceURLs ...string) []string {
+	seen := make(map[string]struct{}, len(sourceURLs))
+	ids := make([]string, 0, len(sourceURLs))
+	for _, sourceURL := range sourceURLs {
+		id := widgetSourceID(component, sourceURL)
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
 }

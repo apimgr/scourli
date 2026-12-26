@@ -57,11 +57,11 @@ func commandChangesServerData(command surface.Command) bool {
 	}
 }
 
-func showMessageDialog(ui *app.App, request dialogRequest, theme *material3.Theme, onClose func()) *dialog.Widget {
+func showMessageDialog(ui *app.App, request dialogRequest, theme *material3.Theme, fontScale *guiFontScale, onClose func()) *dialog.Widget {
 	ctx := ui.Window().Context()
 	messageDialog := dialog.New(
 		dialog.Title(request.title),
-		dialog.Content(primitives.Text(request.message).FontSize(14)),
+		dialog.Content(fontScale.Text(request.message, 14)),
 		dialog.Actions(dialog.Action{
 			Label:   surface.Text("common.ok"),
 			Variant: dialog.VariantFilled,
@@ -94,10 +94,10 @@ func Launch(client *api.Client, titleLines ...string) error {
 	contentDirection := state.NewSignal(primitives.DirectionVertical)
 	commandDirection := state.NewSignal(primitives.DirectionVertical)
 	window, initialLayout := createGUIWindow(surface.Text("client.surface.title"), 1000, 720)
+	fontScale := newGUIFontScale(initialLayout.fontScale)
 	workspaceDirection.Set(initialLayout.workspaceDirection())
 	contentDirection.Set(initialLayout.contentDirection())
 	commandDirection.Set(initialLayout.commandDirection())
-	fontSize := func(size float32) float32 { return size * float32(initialLayout.fontScale) }
 	selected := state.NewSignal(0)
 	status := state.NewSignal(surface.Text("client.surface.choose_command"))
 	theme := systemTheme()
@@ -119,7 +119,7 @@ func Launch(client *api.Client, titleLines ...string) error {
 			textfield.ValueSignal(values[i]),
 			textfield.PainterOpt(material3.TextFieldPainter{Theme: theme}),
 		).Padding(10)
-		fields = append(fields, primitives.Box(primitives.TextFn(func() string { return labels[i].Get() }), field))
+		fields = append(fields, primitives.Box(fontScale.TextFn(func() string { return labels[i].Get() }, 14), field))
 	}
 	var runID atomic.Uint64
 	dialogRequests := make(chan dialogRequest, 8)
@@ -151,7 +151,7 @@ func Launch(client *api.Client, titleLines ...string) error {
 			button.A11yHint(surface.DescriptionText(command)),
 			button.OnClick(func() { selectCommand(index) }),
 			button.PainterOpt(material3.ButtonPainter{Theme: theme}),
-		), primitives.Text(commandMenuDescription(command)).FontSize(12)).Gap(5))
+		), fontScale.Text(commandMenuDescription(command), 12)).Gap(5))
 	}
 	menu := scrollview.New(primitives.Box(menuItems...).Gap(8), scrollview.DirectionOpt(scrollview.Vertical))
 	menuPane := primitives.Box(menu).Width(float32(initialLayout.sidebarW))
@@ -189,23 +189,23 @@ func Launch(client *api.Client, titleLines ...string) error {
 		}()
 	}
 	form := primitives.Box(fields...).Gap(8)
-	result := scrollview.New(primitives.TextFn(func() string { return status.Get() }).FontSize(fontSize(14)), scrollview.DirectionOpt(scrollview.Vertical))
+	result := scrollview.New(fontScale.TextFn(func() string { return status.Get() }, 14), scrollview.DirectionOpt(scrollview.Vertical))
 	runButton = button.New(button.TextOpt(surface.Text("client.surface.run")), button.A11yHint(surface.Text("client.surface.run_accessibility")), button.OnClick(run), button.PainterOpt(material3.ButtonPainter{Theme: theme}))
 	headerItems := make([]widget.Widget, 0, len(titleLines)+2)
 	for index, line := range titleLines {
-		font := fontSize(20)
+		font := float32(20)
 		if index == 0 {
-			font = fontSize(28)
+			font = 28
 		}
-		headerItems = append(headerItems, primitives.Text(line).FontSize(font).Bold())
+		headerItems = append(headerItems, fontScale.Text(line, font).Bold())
 	}
 	if len(titleLines) == 0 {
-		headerItems = append(headerItems, primitives.Text(surface.Text("client.surface.title")).FontSize(fontSize(28)).Bold())
+		headerItems = append(headerItems, fontScale.Text(surface.Text("client.surface.title"), 28).Bold())
 	}
-	headerItems = append(headerItems, primitives.Text(surface.Text("client.surface.instructions")).FontSize(fontSize(15)))
+	headerItems = append(headerItems, fontScale.Text(surface.Text("client.surface.instructions"), 15))
 	header := primitives.Box(headerItems...).Gap(8)
 	commandForm := primitives.Box(
-		primitives.TextFn(func() string { return commands[selected.Get()].Name() }).FontSize(fontSize(20)).Bold(),
+		fontScale.TextFn(func() string { return commands[selected.Get()].Name() }, 20).Bold(),
 		form,
 		runButton,
 	).Gap(12)
@@ -216,7 +216,7 @@ func Launch(client *api.Client, titleLines ...string) error {
 		workspace,
 	).Padding(28)
 
-	return runWindow(window, root, status, theme, dialogRequests, workspaceDirection, contentDirection, commandDirection, menuPane)
+	return runWindow(window, root, status, theme, fontScale, dialogRequests, workspaceDirection, contentDirection, commandDirection, menuPane)
 }
 
 // Configure opens the first-run wizard, validates the server, and stores
@@ -232,7 +232,7 @@ func Configure() error {
 	var connected atomic.Bool
 	theme := systemTheme()
 	window, initialLayout := createGUIWindow(surface.Text("client.surface.setup.window_title"), 800, 640)
-	fontSize := func(size float32) float32 { return size * float32(initialLayout.fontScale) }
+	fontScale := newGUIFontScale(initialLayout.fontScale)
 	var connectButton *button.Widget
 	reportError := func(message string) {
 		status.Set(message)
@@ -280,9 +280,9 @@ func Configure() error {
 		button.PainterOpt(material3.ButtonPainter{Theme: theme}),
 	)
 	root := primitives.Box(
-		primitives.Text(surface.Text("client.surface.setup.title")).FontSize(fontSize(28)).Bold(),
-		primitives.Text(surface.Text("client.surface.setup.instructions")).FontSize(fontSize(15)),
-		primitives.Text(surface.Text("client.surface.setup.server_label")).FontSize(fontSize(14)),
+		fontScale.Text(surface.Text("client.surface.setup.title"), 28).Bold(),
+		fontScale.Text(surface.Text("client.surface.setup.instructions"), 15),
+		fontScale.Text(surface.Text("client.surface.setup.server_label"), 14),
 		textfield.New(
 			textfield.A11yLabel(surface.Text("client.surface.setup.server_label")),
 			textfield.Placeholder(surface.Text("client.surface.setup.server_placeholder")),
@@ -292,7 +292,7 @@ func Configure() error {
 		button.New(button.TextOpt(surface.Text("client.surface.setup.save_option")+": "+toggleLabel(saveConfig.Get())), button.OnClick(func() { saveConfig.Set(!saveConfig.Get()) }), button.PainterOpt(material3.ButtonPainter{Theme: theme})),
 		button.New(button.TextOpt(surface.Text("client.surface.setup.default_option")+": "+toggleLabel(setDefault.Get())), button.OnClick(func() { setDefault.Set(!setDefault.Get()) }), button.PainterOpt(material3.ButtonPainter{Theme: theme})),
 		button.New(button.TextOpt(surface.Text("client.surface.setup.autostart_option")+": "+toggleLabel(autostart.Get())), button.OnClick(func() { autostart.Set(!autostart.Get()) }), button.PainterOpt(material3.ButtonPainter{Theme: theme})),
-		primitives.Text(surface.Text("client.surface.setup.token_label")).FontSize(fontSize(14)),
+		fontScale.Text(surface.Text("client.surface.setup.token_label"), 14),
 		textfield.New(
 			textfield.A11yLabel(surface.Text("client.surface.setup.token_label")),
 			textfield.Placeholder(surface.Text("client.surface.setup.token_placeholder")),
@@ -301,9 +301,9 @@ func Configure() error {
 			textfield.PainterOpt(material3.TextFieldPainter{Theme: theme}),
 		).Padding(12),
 		connectButton,
-		primitives.TextFn(func() string { return status.Get() }).FontSize(fontSize(14)).MaxLines(5),
+		fontScale.TextFn(func() string { return status.Get() }, 14).MaxLines(5),
 	).Padding(28).Gap(14)
-	if err := runWindow(window, root, status, theme, dialogRequests, nil, nil, nil, nil); err != nil {
+	if err := runWindow(window, root, status, theme, fontScale, dialogRequests, nil, nil, nil, nil); err != nil {
 		return err
 	}
 	if !connected.Load() {
@@ -348,7 +348,7 @@ func createGUIWindow(title string, width, height int) (*gogpu.App, guiLayout) {
 	return window, initialLayout
 }
 
-func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signal[string], theme *material3.Theme, dialogRequests <-chan dialogRequest, workspaceDirection, contentDirection, commandDirection state.Signal[primitives.Direction], menuPane *primitives.BoxWidget) error {
+func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signal[string], theme *material3.Theme, fontScale *guiFontScale, dialogRequests <-chan dialogRequest, workspaceDirection, contentDirection, commandDirection state.Signal[primitives.Direction], menuPane *primitives.BoxWidget) error {
 	ui := app.New(
 		app.WithWindowProvider(window),
 		app.WithPlatformProvider(window),
@@ -363,25 +363,27 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 		if w <= 0 || h <= 0 {
 			return
 		}
-		if workspaceDirection != nil {
-			scale := dc.ScaleFactor()
-			if scale <= 0 {
-				scale = 1
-			}
-			layout := calculateGUILayout(w, h, scale*96)
-			if layout != lastLayout {
+		scale := dc.ScaleFactor()
+		if scale <= 0 {
+			scale = 1
+		}
+		layout := calculateGUILayout(w, h, scale*96)
+		if layout != lastLayout {
+			window.SetMinSize(layout.minWidth, layout.minHeight)
+			fontScale.SetScale(layout.fontScale)
+			if workspaceDirection != nil {
 				workspaceDirection.Set(layout.workspaceDirection())
 				contentDirection.Set(layout.contentDirection())
 				commandDirection.Set(layout.commandDirection())
-				if menuPane != nil {
-					menuWidth := float32(0)
-					if layout.sidebar {
-						menuWidth = float32(layout.sidebarW)
-					}
-					menuPane.Width(menuWidth)
-				}
-				lastLayout = layout
 			}
+			if menuPane != nil {
+				menuWidth := float32(0)
+				if layout.sidebar {
+					menuWidth = float32(layout.sidebarW)
+				}
+				menuPane.Width(menuWidth)
+			}
+			lastLayout = layout
 		}
 		if canvas == nil {
 			provider := window.GPUContextProvider()
@@ -398,7 +400,7 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 		if activeDialog == nil {
 			select {
 			case request := <-dialogRequests:
-				activeDialog = showMessageDialog(ui, request, theme, func() { activeDialog = nil })
+				activeDialog = showMessageDialog(ui, request, theme, fontScale, func() { activeDialog = nil })
 			default:
 			}
 		}

@@ -37,27 +37,28 @@ type TaskID string
 
 // Built-in task IDs per AI.md PART 18 (canonical underscore names)
 const (
-	TaskSSLRenewal      TaskID = "ssl_renewal"
-	TaskGeoIPUpdate     TaskID = "geoip_update"
-	TaskBlocklistUpdate TaskID = "blocklist_update"
-	TaskCVEUpdate       TaskID = "cve_update"
-	TaskUpdateCheck     TaskID = "update_check"
-	TaskSecurityCleanup TaskID = "security_cleanup"
-	TaskKeyserverRetry  TaskID = "keyserver_retry"
-	TaskTokenCleanup    TaskID = "token_cleanup"
-	TaskIPBlockCleanup  TaskID = "ip_block_cleanup"
-	TaskLogRotation     TaskID = "log_rotation"
-	TaskBackupDaily     TaskID = "backup_daily"
-	TaskBackupHourly    TaskID = "backup_hourly"
-	TaskDiskCheck       TaskID = "disk_check"
-	TaskDatabaseCheck   TaskID = "database_check"
-	TaskHealthcheckSelf TaskID = "healthcheck_self"
-	TaskHealthProbe     TaskID = "health_probe"
-	TaskTorHealth       TaskID = "tor_health"
-	TaskI2PHealth       TaskID = "i2p_health"
-	TaskAlertsImmediate TaskID = "alerts_immediate"
-	TaskAlertsDaily     TaskID = "alerts_daily"
-	TaskAlertsWeekly    TaskID = "alerts_weekly"
+	TaskSSLRenewal        TaskID = "ssl_renewal"
+	TaskCookieKeyRotation TaskID = "cookie_key_rotation"
+	TaskGeoIPUpdate       TaskID = "geoip_update"
+	TaskBlocklistUpdate   TaskID = "blocklist_update"
+	TaskCVEUpdate         TaskID = "cve_update"
+	TaskUpdateCheck       TaskID = "update_check"
+	TaskSecurityCleanup   TaskID = "security_cleanup"
+	TaskKeyserverRetry    TaskID = "keyserver_retry"
+	TaskTokenCleanup      TaskID = "token_cleanup"
+	TaskIPBlockCleanup    TaskID = "ip_block_cleanup"
+	TaskLogRotation       TaskID = "log_rotation"
+	TaskBackupDaily       TaskID = "backup_daily"
+	TaskBackupHourly      TaskID = "backup_hourly"
+	TaskDiskCheck         TaskID = "disk_check"
+	TaskDatabaseCheck     TaskID = "database_check"
+	TaskHealthcheckSelf   TaskID = "healthcheck_self"
+	TaskHealthProbe       TaskID = "health_probe"
+	TaskTorHealth         TaskID = "tor_health"
+	TaskI2PHealth         TaskID = "i2p_health"
+	TaskAlertsImmediate   TaskID = "alerts_immediate"
+	TaskAlertsDaily       TaskID = "alerts_daily"
+	TaskAlertsWeekly      TaskID = "alerts_weekly"
 	// TaskPublicIPRefresh refreshes the cached server public IP per
 	// AI.md PART 8 step 16 (startup + every 12h, hardcoded — not configurable).
 	TaskPublicIPRefresh TaskID = "public_ip_refresh"
@@ -568,6 +569,19 @@ func (s *Scheduler) RegisterBuiltinTasks(handlers *TaskHandlers) {
 		}
 	}
 
+	if handlers.CookieKeyRotation != nil {
+		s.registerBuiltinTask(&Task{
+			ID:          TaskCookieKeyRotation,
+			Name:        "Cookie Signing Key Rotation",
+			Description: "Rotate the cookie signing key when it is at least 90 days old",
+			Schedule:    "20 3 * * *",
+			TaskType:    TaskTypeGlobal,
+			Run:         handlers.CookieKeyRotation,
+			Skippable:   false,
+			Enabled:     true,
+		})
+	}
+
 	// GeoIP Update - Weekly Sunday, skippable; server configuration supplies its persisted random minute.
 	if handlers.GeoIPUpdate != nil {
 		if err := s.Register(&Task{
@@ -875,6 +889,7 @@ func (s *Scheduler) registerBuiltinTask(task *Task) {
 // TaskHandlers holds handler functions for built-in tasks
 type TaskHandlers struct {
 	SSLRenewal            func(ctx context.Context) error
+	CookieKeyRotation     func(ctx context.Context) error
 	SecurityCleanup       func(ctx context.Context) error
 	KeyserverRetry        func(ctx context.Context) error
 	GeoIPUpdate           func(ctx context.Context) error

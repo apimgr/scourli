@@ -278,6 +278,7 @@ func (f *TranslateFetcher) fetchFromLingva(ctx context.Context, text, sourceLang
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("translate", apiURL), resp.StatusCode, apiURL)
 		return &WidgetData{
 			Type:      WidgetTranslate,
 			Error:     fmt.Sprintf("Lingva API returned status %d", resp.StatusCode),
@@ -295,6 +296,7 @@ func (f *TranslateFetcher) fetchFromLingva(ctx context.Context, text, sourceLang
 	if err := decodeTranslationResponse(resp.Body, &result); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("translate", apiURL))
 
 	detectedLang := result.Info.DetectedSource
 	if detectedLang == "" && sourceLang != "auto" {
@@ -320,6 +322,11 @@ func (f *TranslateFetcher) fetchFromLingva(ctx context.Context, text, sourceLang
 // CacheDuration returns how long to cache translation data
 func (f *TranslateFetcher) CacheDuration() time.Duration {
 	return 1 * time.Hour
+}
+
+// HealthSourceNames returns the stable source ID used by Lingva Translate.
+func (f *TranslateFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("translate", "https://lingva.ml")
 }
 
 // WidgetType returns the widget type

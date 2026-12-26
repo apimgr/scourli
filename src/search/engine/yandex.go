@@ -118,7 +118,7 @@ func (e *Yandex) Search(ctx context.Context, query *model.Query) ([]model.Search
 
 	if resp.StatusCode != http.StatusOK {
 		closeutil.Close(resp.Body)
-		return nil, fmt.Errorf("yandex returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("yandex", resp)
 	}
 
 	body, err := ReadBody(resp)

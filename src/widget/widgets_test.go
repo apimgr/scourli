@@ -466,6 +466,35 @@ func TestManagerFetchWidgetDataFetcherError(t *testing.T) {
 	}
 }
 
+func TestManagerReturnsLastGoodDataAfterRefreshFailure(t *testing.T) {
+	m := NewManager(&config.WidgetsConfig{Enabled: true})
+	defer m.Close()
+	fetcher := &mockFetcher{
+		widgetType:    WidgetWeather,
+		cacheDuration: time.Hour,
+		data:          &WidgetData{Data: "last good weather"},
+	}
+	m.RegisterFetcher(fetcher)
+	params := map[string]string{"location": "Boston"}
+	first, err := m.FetchWidgetData(context.Background(), WidgetWeather, params)
+	if err != nil || first.Error != "" {
+		t.Fatalf("initial fetch = (%#v, %v), want successful data", first, err)
+	}
+
+	cacheKey := m.buildCacheKey(WidgetWeather, params)
+	m.cache.mu.Lock()
+	m.cache.items[cacheKey].ExpiresAt = time.Now().Add(-time.Second)
+	m.cache.mu.Unlock()
+	fetcher.err = context.DeadlineExceeded
+	result, err := m.FetchWidgetData(context.Background(), WidgetWeather, params)
+	if err != nil {
+		t.Fatalf("failed refresh returned error: %v", err)
+	}
+	if result.Error != "" || result.Data != "last good weather" {
+		t.Fatalf("failed refresh data = %#v, want last good weather", result)
+	}
+}
+
 func TestManagerFetchWidgetDataCached(t *testing.T) {
 	m := NewManager(&config.WidgetsConfig{Enabled: true})
 

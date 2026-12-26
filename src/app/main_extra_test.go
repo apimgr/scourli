@@ -187,6 +187,38 @@ func TestBuildListenURLs(t *testing.T) {
 	})
 }
 
+func TestLocalUpdateReadinessURL(t *testing.T) {
+	config.SetBaseURLOverride("")
+	t.Cleanup(func() { config.SetBaseURLOverride("") })
+	t.Run("specific bind address and base path", func(t *testing.T) {
+		cfg := newMinimalConfig("192.0.2.10", 8080)
+		cfg.Server.BaseURL = "/search/"
+		got, err := localUpdateReadinessURL(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "http://192.0.2.10:8080/search/readyz" {
+			t.Errorf("localUpdateReadinessURL() = %q", got)
+		}
+	})
+	t.Run("wildcard TLS listener uses loopback", func(t *testing.T) {
+		cfg := newMinimalConfig("::", 8443)
+		cfg.Server.SSL.Enabled = true
+		got, err := localUpdateReadinessURL(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "https://127.0.0.1:8443/readyz" {
+			t.Errorf("localUpdateReadinessURL() = %q", got)
+		}
+	})
+	t.Run("invalid listener port", func(t *testing.T) {
+		if _, err := localUpdateReadinessURL(newMinimalConfig("127.0.0.1", 0)); err == nil {
+			t.Fatal("localUpdateReadinessURL() error = nil, want invalid port error")
+		}
+	})
+}
+
 // ============================================================
 // printVersion — output smoke tests
 // ============================================================

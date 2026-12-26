@@ -90,7 +90,7 @@ func (e *WikipediaEngine) Search(ctx context.Context, query *model.Query) ([]mod
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("wikipedia returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("wikipedia", resp)
 	}
 
 	var wikiResp wikipediaExtractsResponse

@@ -22,7 +22,7 @@ func TestMessageDialogTakesAndRestoresFocus(t *testing.T) {
 		title:   surface.Text("common.error"),
 		message: "The server rejected the request.",
 		trigger: trigger,
-	}, systemTheme(), nil)
+	}, systemTheme(), newGUIFontScale(1), nil)
 	if !message.IsOpen() {
 		t.Fatal("message dialog is not visible after opening")
 	}

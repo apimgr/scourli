@@ -22,3 +22,5 @@ func serviceManaged() bool {
 func serviceInstalled() bool {
 	return false
 }
+
+func stopService() error { return nil }

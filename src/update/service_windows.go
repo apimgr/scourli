@@ -4,7 +4,6 @@ package update
 
 import (
 	"fmt"
-	"os/exec"
 	"time"
 
 	"golang.org/x/sys/windows/svc"
@@ -16,17 +15,34 @@ import (
 // restartService restarts the Windows service through the SCM
 // per AI.md PART 22
 func restartService() error {
-	// Stop the service; a stopped service is not an error here
-	exec.Command("sc", "stop", config.ProjectName).Run()
-
-	// Wait for the stop to settle before starting again
-	time.Sleep(2 * time.Second)
-
-	startCmd := exec.Command("sc", "start", config.ProjectName)
-	if out, err := startCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("sc start %s failed: %w: %s", config.ProjectName, err, string(out))
+	if err := stopService(); err != nil {
+		return err
 	}
-	return nil
+	m, err := mgr.Connect()
+	if err != nil {
+		return fmt.Errorf("connect to Windows service manager: %w", err)
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(config.ProjectName)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	if err := s.Start(); err != nil {
+		return fmt.Errorf("start Windows service %s: %w", config.ProjectName, err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		status, err := s.Query()
+		if err != nil {
+			return err
+		}
+		if status.State == svc.Running {
+			return nil
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return fmt.Errorf("Windows service %s did not start before timeout", config.ProjectName)
 }
 
 // serviceManaged reports whether the SCM started this process

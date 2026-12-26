@@ -3,6 +3,7 @@
 package svcmgr
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,8 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/apimgr/scourli/src/config"
 )
 
 // GetServiceUser returns the service user name for BSD (matches the service name).
@@ -64,16 +63,31 @@ func createFreeBSDSystemUser(name string) (*SystemUser, error) {
 		return nil, fmt.Errorf("failed to find available ID: %w", err)
 	}
 
-	// Create user with pw command using org-scoped home path per AI.md PART 23
-	homeDir := filepath.Join("/var/lib", config.InternalOrg, name)
-	cmd := exec.Command("pw", "useradd", name,
-		"-u", strconv.Itoa(id),
-		"-g", strconv.Itoa(id),
+	homeDir, err := serviceAccountHome()
+	if err != nil {
+		return nil, err
+	}
+	return createBSDSystemAccount(name, id, homeDir, func(args ...string) error {
+		return runCmd("pw", args...)
+	})
+}
+
+func createBSDSystemAccount(name string, id int, homeDir string, run func(args ...string) error) (*SystemUser, error) {
+	idArg := strconv.Itoa(id)
+	if err := run("groupadd", "-n", name, "-g", idArg); err != nil {
+		return nil, fmt.Errorf("failed to create group: %w", err)
+	}
+	if err := run("useradd", "-n", name,
+		"-u", idArg,
+		"-g", idArg,
 		"-d", homeDir,
 		"-s", "/usr/sbin/nologin",
-		"-c", name+" service account")
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("failed to create user: %w", err)
+		"-c", name+" service account"); err != nil {
+		userErr := fmt.Errorf("failed to create user: %w", err)
+		if cleanupErr := run("groupdel", name); cleanupErr != nil {
+			return nil, errors.Join(userErr, fmt.Errorf("failed to remove group after user creation failed: %w", cleanupErr))
+		}
+		return nil, userErr
 	}
 
 	return &SystemUser{

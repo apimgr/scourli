@@ -2282,6 +2282,46 @@ func TestGeoIPUnknownAndTorBehaviorsDefaultAllow(t *testing.T) {
 	}
 }
 
+func TestBlockedIPEntriesValidateCIDRAndPreserveDescriptions(t *testing.T) {
+	cfg := DefaultServerConfig()
+	var allowlist []AllowlistEntry
+	if err := yaml.Unmarshal([]byte("- 198.51.100.8\n- cidr: 192.0.2.0/24\n  description: 7\n"), &allowlist); err != nil {
+		t.Fatalf("decode allowlist entries: %v", err)
+	}
+	cfg.Server.Security.Allowlist = allowlist
+	cfg.Server.Security.BlockedIPs = []AllowlistEntry{
+		{CIDR: " 192.0.2.10 ", Description: "single host"},
+		{CIDR: "2001:db8::/32", Description: "IPv6 range"},
+		{CIDR: "not-an-ip", Description: "invalid entry"},
+	}
+	warnings := cfg.ValidateAndApplyDefaults()
+	if len(cfg.Server.Security.BlockedIPs) != 2 {
+		t.Fatalf("blocked IP entries = %#v, want two valid entries", cfg.Server.Security.BlockedIPs)
+	}
+	if cfg.Server.Security.BlockedIPs[0].CIDR != "192.0.2.10" || cfg.Server.Security.BlockedIPs[0].Description != "single host" {
+		t.Fatalf("normalized first entry = %#v", cfg.Server.Security.BlockedIPs[0])
+	}
+	if cfg.Server.Security.BlockedIPs[1].Description != "IPv6 range" {
+		t.Fatalf("second entry description = %q", cfg.Server.Security.BlockedIPs[1].Description)
+	}
+	warningCount := 0
+	allowlistWarningCount := 0
+	for _, warning := range warnings {
+		if warning.Field == "security.blocked_ips[2].cidr" {
+			warningCount++
+		}
+		if warning.Field == "security.allowlist[1].description" {
+			allowlistWarningCount++
+		}
+	}
+	if warningCount != 1 {
+		t.Fatalf("invalid entry warnings = %d, want one", warningCount)
+	}
+	if len(cfg.Server.Security.Allowlist) != 1 || cfg.Server.Security.Allowlist[0].CIDR != "198.51.100.8" || allowlistWarningCount != 1 {
+		t.Fatalf("allowlist = %#v, description warnings = %d; want bare CIDR accepted and malformed description skipped once", cfg.Server.Security.Allowlist, allowlistWarningCount)
+	}
+}
+
 func TestGeoIPContentRestrictionsRemainEmptyWithoutEligibleResources(t *testing.T) {
 	cfg := DefaultServerConfig()
 	if cfg.Server.GeoIP.ContentRestrictions == nil || len(cfg.Server.GeoIP.ContentRestrictions) != 0 {

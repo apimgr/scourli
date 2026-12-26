@@ -3,9 +3,55 @@
 package svcmgr
 
 import (
+	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestCreateBSDSystemAccountCreatesGroupBeforeUser(t *testing.T) {
+	var calls [][]string
+	account, err := createBSDSystemAccount("scourli", 812, "/custom/data/scourli", func(args ...string) error {
+		calls = append(calls, append([]string(nil), args...))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("createBSDSystemAccount() error = %v", err)
+	}
+	want := [][]string{
+		{"groupadd", "-n", "scourli", "-g", "812"},
+		{"useradd", "-n", "scourli", "-u", "812", "-g", "812", "-d", "/custom/data/scourli", "-s", "/usr/sbin/nologin", "-c", "scourli service account"},
+	}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("pw calls = %#v, want %#v", calls, want)
+	}
+	if account.UID != 812 || account.GID != 812 || account.Home != "/custom/data/scourli" || !account.Created {
+		t.Fatalf("created account = %#v, want matching ID and resolved data directory", account)
+	}
+}
+
+func TestCreateBSDSystemAccountRemovesGroupWhenUserCreationFails(t *testing.T) {
+	userErr := errors.New("user creation failed")
+	var calls [][]string
+	account, err := createBSDSystemAccount("scourli", 812, "/data/scourli", func(args ...string) error {
+		calls = append(calls, append([]string(nil), args...))
+		if args[0] == "useradd" {
+			return userErr
+		}
+		return nil
+	})
+	if account != nil || !errors.Is(err, userErr) {
+		t.Fatalf("createBSDSystemAccount() = (%#v, %v), want nil account and user creation error", account, err)
+	}
+	want := [][]string{
+		{"groupadd", "-n", "scourli", "-g", "812"},
+		{"useradd", "-n", "scourli", "-u", "812", "-g", "812", "-d", "/data/scourli", "-s", "/usr/sbin/nologin", "-c", "scourli service account"},
+		{"groupdel", "scourli"},
+	}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("pw calls = %#v, want %#v", calls, want)
+	}
+}
 
 func TestValidateBSDExistingServiceAccount(t *testing.T) {
 	tests := []struct {

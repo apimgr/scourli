@@ -23,6 +23,8 @@ type WikipediaFetcher struct {
 	httpClient *http.Client
 }
 
+const wikipediaSourceName = "widget_wikipedia"
+
 // WikipediaData represents Wikipedia summary result
 type WikipediaData struct {
 	Title           string           `json:"title"`
@@ -170,6 +172,7 @@ func (f *WikipediaFetcher) fetchArticleDetails(ctx context.Context, title, lang 
 	}
 	defer closeutil.Close(resp.Body)
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(wikipediaSourceName, resp.StatusCode, "https://wikipedia.org")
 		return nil, nil, fmt.Errorf("wikipedia parse API error: %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, wikipediaDetailsLimit+1))
@@ -183,6 +186,7 @@ func (f *WikipediaFetcher) fetchArticleDetails(ctx context.Context, title, lang 
 	if err := json.Unmarshal(body, &result); err != nil {
 		return nil, nil, err
 	}
+	clearWidgetHTTPFailure(wikipediaSourceName)
 	markup, err := decodeWikipediaHTML(result.Parse.Text)
 	if err != nil || markup == "" {
 		return nil, nil, fmt.Errorf("wikipedia parse response has no article HTML")
@@ -449,11 +453,13 @@ func (f *WikipediaFetcher) fetchArticleSummary(ctx context.Context, title, lang 
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode == 404 {
+		recordWidgetHTTPFailure(wikipediaSourceName, resp.StatusCode, "https://wikipedia.org")
 		// Not found, will try search
 		return nil, nil
 	}
 
 	if resp.StatusCode != 200 {
+		recordWidgetHTTPFailure(wikipediaSourceName, resp.StatusCode, "https://wikipedia.org")
 		return nil, fmt.Errorf("wikipedia API error: %d", resp.StatusCode)
 	}
 
@@ -480,6 +486,7 @@ func (f *WikipediaFetcher) fetchArticleSummary(ctx context.Context, title, lang 
 	if err := decodeWidgetJSON(resp.Body, &result); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(wikipediaSourceName)
 
 	// Skip disambiguation pages - try search instead
 	if result.Type == "disambiguation" {
@@ -524,6 +531,7 @@ func (f *WikipediaFetcher) searchAndFetch(ctx context.Context, query, lang strin
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != 200 {
+		recordWidgetHTTPFailure(wikipediaSourceName, resp.StatusCode, "https://wikipedia.org")
 		return nil, fmt.Errorf("wikipedia search API error: %d", resp.StatusCode)
 	}
 
@@ -539,6 +547,7 @@ func (f *WikipediaFetcher) searchAndFetch(ctx context.Context, query, lang strin
 	if err := decodeWidgetJSON(resp.Body, &searchResult); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(wikipediaSourceName)
 
 	if len(searchResult.Query.Search) == 0 {
 		// No results
@@ -572,6 +581,7 @@ func (f *WikipediaFetcher) fetchRelatedArticles(ctx context.Context, title, lang
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != 200 {
+		recordWidgetHTTPFailure(wikipediaSourceName, resp.StatusCode, "https://wikipedia.org")
 		return nil, fmt.Errorf("wikipedia links API error: %d", resp.StatusCode)
 	}
 
@@ -588,6 +598,7 @@ func (f *WikipediaFetcher) fetchRelatedArticles(ctx context.Context, title, lang
 	if err := decodeWidgetJSON(resp.Body, &linksResult); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(wikipediaSourceName)
 
 	var related []RelatedArticle
 	seenTitles := make(map[string]bool)
@@ -630,6 +641,11 @@ func (f *WikipediaFetcher) fetchRelatedArticles(ctx context.Context, title, lang
 // CacheDuration returns how long to cache Wikipedia data
 func (f *WikipediaFetcher) CacheDuration() time.Duration {
 	return 1 * time.Hour
+}
+
+// HealthSourceNames returns the stable source ID used by Wikipedia APIs.
+func (f *WikipediaFetcher) HealthSourceNames() []string {
+	return []string{wikipediaSourceName}
 }
 
 // WidgetType returns the widget type

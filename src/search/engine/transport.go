@@ -72,6 +72,36 @@ func SearchEngineTransport() http.RoundTripper {
 	return outboundRoundTripper{}
 }
 
+type providerStatusError struct {
+	provider string
+	status   int
+	url      string
+}
+
+func (e providerStatusError) Error() string {
+	return fmt.Sprintf("%s returned status %d", e.provider, e.status)
+}
+
+func (e providerStatusError) SourceFailureStatus() int { return e.status }
+
+func (e providerStatusError) SourceFailureURL() string { return e.url }
+
+func providerHTTPStatusError(provider string, response *http.Response) error {
+	status := 0
+	sourceURL := ""
+	if response != nil {
+		status = response.StatusCode
+		if response.Request != nil && response.Request.URL != nil {
+			endpoint := *response.Request.URL
+			endpoint.RawQuery = ""
+			endpoint.ForceQuery = false
+			endpoint.Fragment = ""
+			sourceURL = endpoint.String()
+		}
+	}
+	return providerStatusError{provider: provider, status: status, url: sourceURL}
+}
+
 type outboundRoundTripper struct{}
 
 func (outboundRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {

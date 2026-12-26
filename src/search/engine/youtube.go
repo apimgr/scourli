@@ -85,7 +85,7 @@ func (e *YouTube) Search(ctx context.Context, query *model.Query) ([]model.Searc
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("youtube returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("youtube", resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

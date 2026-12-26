@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,15 @@ func TestBuildArchiveOptionalSSLAndDataContents(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(configDir, "ssl"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(configDir, "server.d"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(configDir, "template"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dataDir, "assets"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -88,9 +98,17 @@ func TestBuildArchiveOptionalSSLAndDataContents(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, content := range map[string]string{
-		filepath.Join(configDir, "ssl", "optional.pem"): "optional ssl",
-		filepath.Join(dataDir, "payload.json"):          "optional data",
+		filepath.Join(configDir, "ssl", "optional.pem"):       "optional ssl",
+		filepath.Join(configDir, "server.d", "20-extra.yml"):  "server:\n  title: Drop-in\n",
+		filepath.Join(configDir, "template", "welcome.txt"):   "custom template",
+		filepath.Join(configDir, "unselected.swap"):           "never archive",
+		filepath.Join(dataDir, "assets", "logo.png"):          "branding asset",
+		filepath.Join(dataDir, "payload.json"):                "optional data",
+		filepath.Join(dataDir, "cache", "operator-data.json"): "data below a cache-named directory",
 	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -124,11 +142,19 @@ func TestBuildArchiveOptionalSSLAndDataContents(t *testing.T) {
 		return found
 	}
 	defaultFiles := archiveNames(false, false)
-	if defaultFiles["config/ssl/optional.pem"] || defaultFiles["data/payload.json"] {
+	if defaultFiles["config/ssl/optional.pem"] || defaultFiles["data/payload.json"] || defaultFiles["data/cache/operator-data.json"] {
 		t.Fatalf("default backup unexpectedly includes optional files: %#v", defaultFiles)
 	}
+	for _, name := range []string{"config/server.yml", "config/server.d/20-extra.yml", "config/template/welcome.txt", "data/assets/logo.png"} {
+		if !defaultFiles[name] {
+			t.Errorf("default backup omitted selected file %q: %#v", name, defaultFiles)
+		}
+	}
+	if defaultFiles["config/unselected.swap"] {
+		t.Fatalf("default backup included an unselected config-root file: %#v", defaultFiles)
+	}
 	withOptionalFiles := archiveNames(true, true)
-	if !withOptionalFiles["config/ssl/optional.pem"] || !withOptionalFiles["data/payload.json"] {
+	if !withOptionalFiles["config/ssl/optional.pem"] || !withOptionalFiles["data/payload.json"] || !withOptionalFiles["data/cache/operator-data.json"] {
 		t.Fatalf("backup with inclusion options omits optional files: %#v", withOptionalFiles)
 	}
 }
@@ -2399,7 +2425,7 @@ func TestManagerVerifyBackupDetectsContentTampering(t *testing.T) {
 	if err := os.MkdirAll(m.dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.configDir, "test.yml"), []byte("test"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), []byte("server:\n  title: Original\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	backupPath, err := m.CreateBackup("")
@@ -2410,7 +2436,7 @@ func TestManagerVerifyBackupDetectsContentTampering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive = rewriteTarEntry(t, archive, "config/test.yml", []byte("evil"))
+	archive = rewriteTarEntry(t, archive, "config/server.yml", []byte(strings.Repeat("x", len("server:\n  title: Original\n"))))
 	if err := os.WriteFile(backupPath, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -2576,8 +2602,10 @@ func TestManagerRestoreEncrypted(t *testing.T) {
 
 	os.MkdirAll(m.configDir, 0755)
 	os.MkdirAll(m.dataDir, 0755)
-	originalContent := []byte("original content")
-	os.WriteFile(filepath.Join(m.configDir, "test.yml"), originalContent, 0644)
+	originalContent := []byte("server:\n  title: Original\n")
+	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), originalContent, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create encrypted backup
 	backupPath, err := m.CreateEncrypted("")
@@ -2586,7 +2614,9 @@ func TestManagerRestoreEncrypted(t *testing.T) {
 	}
 
 	// Modify the file
-	os.WriteFile(filepath.Join(m.configDir, "test.yml"), []byte("modified"), 0644)
+	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), []byte("server:\n  title: Modified\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	// Restore encrypted backup
 	if err := m.RestoreEncrypted(backupPath); err != nil {
@@ -2594,7 +2624,7 @@ func TestManagerRestoreEncrypted(t *testing.T) {
 	}
 
 	// Verify restored content
-	content, _ := os.ReadFile(filepath.Join(m.configDir, "test.yml"))
+	content, _ := os.ReadFile(filepath.Join(m.configDir, "server.yml"))
 	if !bytes.Equal(content, originalContent) {
 		t.Errorf("Content not restored: got %q", content)
 	}
@@ -2922,7 +2952,7 @@ func TestManagerScheduledBackupWithVerification(t *testing.T) {
 
 // Tests for addDirectoryToTar - excluding directories
 
-func TestAddDirectoryToTarSkipsDirs(t *testing.T) {
+func TestAddDirectoryToTarIncludesNestedRegularFiles(t *testing.T) {
 	tempDir := t.TempDir()
 	srcDir := filepath.Join(tempDir, "src")
 	os.MkdirAll(srcDir, 0755)
@@ -2930,7 +2960,7 @@ func TestAddDirectoryToTarSkipsDirs(t *testing.T) {
 	// Create normal file
 	os.WriteFile(filepath.Join(srcDir, "file.txt"), []byte("content"), 0644)
 
-	// Create directories that should be skipped
+	// Nested regular files remain eligible; callers select the source directories.
 	os.MkdirAll(filepath.Join(srcDir, "logs"), 0755)
 	os.WriteFile(filepath.Join(srcDir, "logs", "log.txt"), []byte("log"), 0644)
 
@@ -2953,13 +2983,14 @@ func TestAddDirectoryToTarSkipsDirs(t *testing.T) {
 
 	tw.Close()
 
-	// Should only have file.txt
-	if len(files) != 1 {
-		t.Errorf("Should have 1 file, got %d: %v", len(files), files)
+	want := []string{
+		"test/cache/cache.txt",
+		"test/file.txt",
+		"test/logs/log.txt",
+		"test/tmp/tmp.txt",
 	}
-
-	if len(files) > 0 && !strings.Contains(files[0], "file.txt") {
-		t.Errorf("Should only contain file.txt: %v", files)
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("addDirectoryToTar() files = %v, want %v", files, want)
 	}
 }
 
@@ -3721,10 +3752,15 @@ func TestManagerVerifyBackupLegacyNoChecksum(t *testing.T) {
 // Tests for CreateAndVerify error paths
 
 func TestManagerCreateAndVerifyCreationFails(t *testing.T) {
+	root := t.TempDir()
+	backupDir := filepath.Join(root, "backups")
+	if err := os.WriteFile(backupDir, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	m := &Manager{
-		backupDir: "/nonexistent/impossible/path",
-		configDir: "/nonexistent/config",
-		dataDir:   "/nonexistent/data",
+		backupDir: backupDir,
+		configDir: filepath.Join(root, "config"),
+		dataDir:   filepath.Join(root, "data"),
 	}
 
 	_, _, err := m.CreateAndVerify("")
@@ -3757,15 +3793,21 @@ func TestManagerCreateEncryptedAndVerifyNoPassword(t *testing.T) {
 // Tests for ScheduledBackupWithVerification error paths
 
 func TestManagerScheduledBackupWithVerificationCreateFails(t *testing.T) {
+	root := t.TempDir()
+	backupDir := filepath.Join(root, "backups")
+	if err := os.WriteFile(backupDir, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	m := &Manager{
-		backupDir: "/nonexistent/path",
-		configDir: "/nonexistent/config",
-		dataDir:   "/nonexistent/data",
+		backupDir: backupDir,
+		configDir: filepath.Join(root, "config"),
+		dataDir:   filepath.Join(root, "data"),
 	}
 
 	err := m.ScheduledBackupWithVerification(5)
 	if err == nil {
 		t.Error("ScheduledBackupWithVerification() should error when backup creation fails")
+		return
 	}
 	if !strings.Contains(err.Error(), "existing backups preserved") {
 		t.Errorf("Error should mention preserving existing backups: %v", err)
@@ -4254,12 +4296,10 @@ func TestRestoreKeepsLiveRemoteKeyMaterialWhenGuardFindsMismatch(t *testing.T) {
 		t.Fatal("archive app secrets were restored despite a remote key-material mismatch")
 	}
 	for path, want := range map[string]string{
-		filepath.Join(targetConfig, "secrets.yml"):          "server:\n  token: live-token\n  security:\n    encryption_key: live-key\n",
-		filepath.Join(targetSecurity, "pgp.pub.asc"):        "live-public",
-		filepath.Join(targetSecurity, "pgp.priv.asc.enc"):   "live-private",
-		filepath.Join(targetSecurity, "keyservers.state"):   "live-keyserver-state",
-		filepath.Join(targetSecurity, "operator-owned.yml"): "from: archive\n",
-		filepath.Join(targetConfig, "operator.yml"):         "from: archive\n",
+		filepath.Join(targetConfig, "secrets.yml"):        "server:\n  token: live-token\n  security:\n    encryption_key: live-key\n",
+		filepath.Join(targetSecurity, "pgp.pub.asc"):      "live-public",
+		filepath.Join(targetSecurity, "pgp.priv.asc.enc"): "live-private",
+		filepath.Join(targetSecurity, "keyservers.state"): "live-keyserver-state",
 	} {
 		got, err := os.ReadFile(path)
 		if err != nil {

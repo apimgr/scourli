@@ -7,8 +7,10 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,6 +37,20 @@ type reportTokenBucket struct {
 	UpdatedAt time.Time
 }
 
+type requestFloodEvent struct {
+	At    time.Time
+	Class string
+}
+
+type requestFloodCounter struct {
+	Events    []requestFloodEvent
+	Total     int64
+	Read      int64
+	Write     int64
+	Health    int64
+	Triggered bool
+}
+
 // RateLimiter keeps weighted aligned-window counters and periodically stores
 // them in server.db. The counter map contains only keyed identities.
 type RateLimiter struct {
@@ -42,6 +58,8 @@ type RateLimiter struct {
 	cfgMu              sync.RWMutex
 	entries            map[string]rateCounter
 	reportBuckets      map[string]reportTokenBucket
+	floodCounters      map[string]requestFloodCounter
+	temporaryIPBlocks  map[string]time.Time
 	legacyTable        bool
 	config             *config.RateLimitConfig
 	db                 *database.DB
@@ -97,6 +115,10 @@ func (rl *RateLimiter) ConfigurePersistence(db *database.DB, key []byte, backend
 		rl.storageUnavailable.Store(true)
 		return err
 	}
+	if err := rl.loadTemporaryIPBlocks(context.Background()); err != nil {
+		rl.storageUnavailable.Store(true)
+		return err
+	}
 	rl.storageUnavailable.Store(false)
 	return nil
 }
@@ -105,7 +127,7 @@ func newPersistentRateLimiter(cfg *config.RateLimitConfig, db *database.DB, key 
 	if cfg == nil {
 		cfg = &config.RateLimitConfig{}
 	}
-	rl := &RateLimiter{entries: make(map[string]rateCounter), config: cfg, db: db, key: append([]byte(nil), key...), stop: make(chan struct{}), done: make(chan struct{}), logger: logger, now: time.Now}
+	rl := &RateLimiter{entries: make(map[string]rateCounter), floodCounters: make(map[string]requestFloodCounter), temporaryIPBlocks: make(map[string]time.Time), config: cfg, db: db, key: append([]byte(nil), key...), stop: make(chan struct{}), done: make(chan struct{}), logger: logger, now: time.Now}
 	if db != nil {
 		if err := rl.load(context.Background()); err != nil && logger != nil {
 			logger.Warn("failed to load persisted rate-limit counters", "error", err)
@@ -121,6 +143,217 @@ func (rl *RateLimiter) counterKey(identity, class string) string {
 	_, _ = mac.Write([]byte{0})
 	_, _ = mac.Write([]byte(class))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (rl *RateLimiter) RecordRequestFlood(ip, class string, classLimit, classWindow, globalLimit int) (bool, string) {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return false, ""
+	}
+	ip = parsedIP.String()
+	now := rl.now()
+	key := rl.counterKey("ip:"+ip, "request_flood")
+
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	if rl.floodCounters == nil {
+		rl.floodCounters = make(map[string]requestFloodCounter)
+	}
+	counter := rl.floodCounters[key]
+	cutoff := now.Add(-60 * time.Second)
+	first := 0
+	for first < len(counter.Events) && !counter.Events[first].At.After(cutoff) {
+		first++
+	}
+	if first > 0 {
+		for _, event := range counter.Events[:first] {
+			switch event.Class {
+			case "read":
+				counter.Read--
+			case "write":
+				counter.Write--
+			case "health":
+				counter.Health--
+			}
+		}
+		counter.Total -= int64(first)
+		counter.Events = counter.Events[first:]
+		if len(counter.Events) == 0 {
+			counter.Triggered = false
+			counter.Events = nil
+		}
+	}
+	if counter.Triggered {
+		rl.floodCounters[key] = counter
+		return false, ""
+	}
+	counter.Events = append(counter.Events, requestFloodEvent{At: now, Class: class})
+	counter.Total++
+	var classCount int64
+	switch class {
+	case "read":
+		counter.Read++
+		classCount = counter.Read
+	case "write":
+		counter.Write++
+		classCount = counter.Write
+	case "health":
+		counter.Health++
+		classCount = counter.Health
+	}
+
+	if classCount > 0 && classLimit > 0 && classWindow > 0 {
+		normalizedLimit := int64(math.Ceil(float64(classLimit) * 60 / float64(classWindow)))
+		threshold := normalizedLimit * 10
+		if classCount > threshold {
+			counter.Triggered = true
+			rl.floodCounters[key] = counter
+			return true, fmt.Sprintf("request flood exceeded %s class threshold (%d requests; threshold %d in 60 seconds)", class, classCount, threshold)
+		}
+	}
+	if globalLimit > 0 {
+		threshold := int64(globalLimit) * 10
+		if counter.Total > threshold {
+			counter.Triggered = true
+			rl.floodCounters[key] = counter
+			return true, fmt.Sprintf("request flood exceeded global threshold (%d requests; threshold %d in 60 seconds)", counter.Total, threshold)
+		}
+	}
+	rl.floodCounters[key] = counter
+	return false, ""
+}
+
+func (rl *RateLimiter) resetRequestFloodTrigger(ip string) {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return
+	}
+	key := rl.counterKey("ip:"+parsedIP.String(), "request_flood")
+	rl.mu.Lock()
+	counter := rl.floodCounters[key]
+	counter.Triggered = false
+	rl.floodCounters[key] = counter
+	rl.mu.Unlock()
+}
+
+func (rl *RateLimiter) loadTemporaryIPBlocks(ctx context.Context) error {
+	if rl.db == nil {
+		return nil
+	}
+	table := database.ServerTableName(rl.db, "ip_blocks")
+	if _, err := rl.db.ExecWithTimeout(ctx, database.TimeoutSimpleQuery, "DELETE FROM "+table+" WHERE type = ? AND expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP", "temporary"); err != nil {
+		return fmt.Errorf("remove expired temporary IP blocks on load: %w", err)
+	}
+	rows, err := rl.db.Query(ctx, "SELECT ip, expires_at FROM "+table+" WHERE type = ? AND expires_at > CURRENT_TIMESTAMP", "temporary")
+	if err != nil {
+		return fmt.Errorf("load temporary IP blocks: %w", err)
+	}
+	defer rows.Close()
+	loaded := make(map[string]time.Time)
+	for rows.Next() {
+		var ip string
+		var expiresAt time.Time
+		if err := rows.Scan(&ip, &expiresAt); err != nil {
+			return fmt.Errorf("read temporary IP block: %w", err)
+		}
+		if parsedIP := net.ParseIP(ip); parsedIP != nil {
+			loaded[parsedIP.String()] = expiresAt.UTC()
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("finish loading temporary IP blocks: %w", err)
+	}
+	rl.mu.Lock()
+	rl.temporaryIPBlocks = loaded
+	rl.mu.Unlock()
+	return nil
+}
+
+func (rl *RateLimiter) IsTemporaryIPBlocked(ip string) bool {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return false
+	}
+	ip = parsedIP.String()
+	now := rl.now()
+	rl.mu.Lock()
+	expiresAt, exists := rl.temporaryIPBlocks[ip]
+	if exists && !now.Before(expiresAt) {
+		delete(rl.temporaryIPBlocks, ip)
+		exists = false
+	}
+	rl.mu.Unlock()
+	return exists
+}
+
+func (rl *RateLimiter) BlockTemporaryIP(ctx context.Context, ip, reason string, duration time.Duration) (bool, error) {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return false, fmt.Errorf("temporary IP block requires a valid IP address")
+	}
+	ip = parsedIP.String()
+	now := rl.now().UTC()
+	expiresAt := now.Add(duration)
+	rl.mu.Lock()
+	if existingExpiry, exists := rl.temporaryIPBlocks[ip]; exists && now.Before(existingExpiry) {
+		rl.mu.Unlock()
+		return false, nil
+	}
+	rl.mu.Unlock()
+
+	if rl.db != nil {
+		table := database.ServerTableName(rl.db, "ip_blocks")
+		err := rl.db.Write(ctx, func(tx database.Tx) error {
+			result, err := tx.Exec("UPDATE "+table+" SET type = ?, reason = ?, blocked_at = ?, expires_at = ?, offense_count = offense_count + 1, auto_blocked = ? WHERE ip = ?", "temporary", reason, now, expiresAt, true, ip)
+			if err != nil {
+				return err
+			}
+			updated, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if updated > 0 {
+				return nil
+			}
+			_, err = tx.Exec("INSERT INTO "+table+" (ip, cidr, type, reason, blocked_at, expires_at, offense_count, auto_blocked) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)", ip, "temporary", reason, now, expiresAt, 1, true)
+			return err
+		})
+		if err != nil {
+			return false, fmt.Errorf("persist temporary IP block: %w", err)
+		}
+	}
+
+	rl.mu.Lock()
+	if rl.temporaryIPBlocks == nil {
+		rl.temporaryIPBlocks = make(map[string]time.Time)
+	}
+	rl.temporaryIPBlocks[ip] = expiresAt
+	rl.mu.Unlock()
+	return true, nil
+}
+
+func (rl *RateLimiter) ReleaseTemporaryIPBlock(ctx context.Context, ip string) error {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return nil
+	}
+	ip = parsedIP.String()
+	rl.mu.Lock()
+	_, exists := rl.temporaryIPBlocks[ip]
+	rl.mu.Unlock()
+	if !exists {
+		return nil
+	}
+	if rl.db != nil {
+		table := database.ServerTableName(rl.db, "ip_blocks")
+		if _, err := rl.db.ExecWithTimeout(ctx, database.TimeoutSimpleQuery, "DELETE FROM "+table+" WHERE ip = ? AND type = ? AND auto_blocked = ?", ip, "temporary", true); err != nil {
+			return fmt.Errorf("release allowlisted temporary IP block: %w", err)
+		}
+	}
+	rl.mu.Lock()
+	delete(rl.temporaryIPBlocks, ip)
+	rl.mu.Unlock()
+	return nil
 }
 
 func (rl *RateLimiter) allow(identity, class string, limit, window int, count bool) (bool, time.Duration) {
@@ -575,7 +808,8 @@ func (rl *RateLimiter) flushLoop() {
 func (rl *RateLimiter) flush(ctx context.Context) error {
 	rl.mu.Lock()
 	snapshot := make(map[string]rateCounter, len(rl.entries))
-	now := rl.now().Unix()
+	nowTime := rl.now()
+	now := nowTime.Unix()
 	cutoff := now - rateLimitRetentionSeconds
 	for key, counter := range rl.entries {
 		stale := counter.UpdatedAt < cutoff
@@ -588,6 +822,18 @@ func (rl *RateLimiter) flush(ctx context.Context) error {
 			continue
 		}
 		snapshot[key] = counter
+	}
+	floodCutoff := nowTime.Add(-60 * time.Second)
+	for key, counter := range rl.floodCounters {
+		if len(counter.Events) == 0 || !counter.Events[len(counter.Events)-1].At.After(floodCutoff) {
+			delete(rl.floodCounters, key)
+		}
+	}
+	currentTime := time.Unix(now, 0)
+	for ip, expiresAt := range rl.temporaryIPBlocks {
+		if !currentTime.Before(expiresAt) {
+			delete(rl.temporaryIPBlocks, ip)
+		}
 	}
 	rl.mu.Unlock()
 	if rl.db == nil {

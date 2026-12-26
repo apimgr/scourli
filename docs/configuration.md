@@ -834,6 +834,11 @@ report content and is sent once without queue retries. The
 `security_report_status` template is the researcher-facing status notice; its
 available data is limited to the tracking ID and status and never includes
 submitted report content.
+Overrides may use the shared email variables and variables documented for that
+specific template. A variable belonging to a different template is rejected,
+and the embedded default remains in use. Automatic request-flood alerts always
+use the `security_alert` template with the fixed event value `Abuse Detection`;
+they do not depend on the optional security-alert email switch.
 
 Maintenance notifications use the `maintenance_entered`,
 `self_healing_exhausted`, and `maintenance_recovered` templates. The first is
@@ -1297,9 +1302,9 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `security.encryption_key_version` | integer | `1` | No | Version of the at-rest key, raised by each rotation; kept in `secrets.yml` next to the key (not a secret itself) |
 | `security.blocklists.enabled` | boolean | `true` | No | Master enable/disable for all blocklist enforcement |
 | `security.blocklists.extra_sources` | list | `[]` | No | Blocklist sources the operator adds (the built-in firehol_level1 is always on) |
-| `security.allowlist` | string | `# IPv4 - cidr: 10.0.0.0/8 descripti...` | No | IPs and CIDR ranges that bypass blocklists and country blocking |
+| `security.allowlist` | list | `- cidr: 10.0.0.0/8` | No | IP/CIDR entries with optional descriptions; a bare IP string is also accepted |
 | `security.reports.retention_days` | integer | `365` | No | Days closed security reports are kept |
-| `security.blocked_ips` | list | `[]` | No | IPs and CIDR ranges blocked at start (list) |
+| `security.blocked_ips` | list | `- cidr: 198.51.100.0/24` | No | Permanent IP/CIDR blocks with an optional description; allowlisted clients take precedence |
 | `import.max_archive_size` | string | `1G` | No | Largest archive accepted by a user-facing import (only when IDEA.md declares one) |
 | `import.max_expanded_size` | string | `4G` | No | Largest total expanded size of an import |
 | `import.max_files` | integer | `10000` | No | Most files in an import archive |
@@ -1376,6 +1381,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `scheduler.geoip_update.schedule` | string | random minute on Sunday from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.geoip_update.retry_on_fail` | boolean | `true` | No | Retry the geoip update task after a failure |
 | `scheduler.geoip_update.retry_delay` | duration | `1h` | No | Wait before the retry |
+| `scheduler.cookie_key_rotation.schedule` | string | `"20 3 * * *"` | No | Daily check for the 90-day cookie signing key rotation; this required task cannot be disabled and failed rotations retry at the next scheduled run |
 | `scheduler.blocklist_update.enabled` | boolean | `true` | No | Run the blocklist update task |
 | `scheduler.blocklist_update.schedule` | string | random minute from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
 | `scheduler.blocklist_update.retry_on_fail` | boolean | `true` | No | Retry the blocklist update task after a failure |

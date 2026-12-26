@@ -101,10 +101,10 @@ func (e *DuckDuckGo) searchGeneral(ctx context.Context, query *model.Query) ([]m
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("duckduckgo rate-limited: status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("duckduckgo", resp)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("duckduckgo returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("duckduckgo", resp)
 	}
 
 	respBody, err := ReadBody(resp)
@@ -302,7 +302,7 @@ func (e *DuckDuckGo) searchImages(ctx context.Context, query *model.Query) ([]mo
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DuckDuckGo images returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("duckduckgo", resp)
 	}
 
 	var data struct {
@@ -476,7 +476,7 @@ func (e *DuckDuckGo) searchVideos(ctx context.Context, query *model.Query) ([]mo
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DuckDuckGo videos returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("duckduckgo", resp)
 	}
 
 	var data struct {
@@ -573,7 +573,7 @@ func (e *DuckDuckGo) searchNews(ctx context.Context, query *model.Query) ([]mode
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DuckDuckGo news returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("duckduckgo", resp)
 	}
 
 	var data struct {

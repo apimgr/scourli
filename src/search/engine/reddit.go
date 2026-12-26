@@ -101,7 +101,7 @@ func (e *Reddit) getAccessToken(ctx context.Context, clientID, clientSecret stri
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("Reddit access_token request returned status %d", resp.StatusCode)
+		return "", providerHTTPStatusError("reddit", resp)
 	}
 
 	var tokenResp struct {
@@ -176,7 +176,7 @@ func (e *Reddit) searchAuthenticated(ctx context.Context, query *model.Query, cl
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Reddit API returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("reddit", resp)
 	}
 
 	var data redditListing

@@ -125,7 +125,6 @@ type EngineResultHealth {
   failureCount: Int
   healthy: Boolean
   lastChecked: String
-  lastError: String
   lastFailure: String
   lastResponseTimeMs: Int
   lastSuccess: String
@@ -150,7 +149,6 @@ type EnginesResultItemHealth {
   failureCount: Int
   healthy: Boolean
   lastChecked: String
-  lastError: String
   lastFailure: String
   lastResponseTimeMs: Int
   lastSuccess: String

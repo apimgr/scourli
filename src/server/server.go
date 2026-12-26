@@ -2421,6 +2421,19 @@ func (s *Server) NotifyUpdateFailed(version, reason string) {
 	}
 }
 
+// NotifyUpdateRollback records the ordered rollback audit events and sends the
+// existing update_failed notification with version-only details.
+func (s *Server) NotifyUpdateRollback(previousVersion, attemptedVersion, stage, reason string, rollbackFailed bool) {
+	slog.Error("updated server rolled back", "previous_version", previousVersion, "attempted_version", attemptedVersion, "failure_stage", stage, "reason", reason)
+	_ = rollbackFailed
+	if mailer := s.currentMailer(); mailer != nil {
+		detail := fmt.Sprintf("previous_version=%s; attempted_version=%s; failure_stage=%s; reason=%s", previousVersion, attemptedVersion, stage, reason)
+		if err := mailer.SendUpdateFailed(attemptedVersion, stage, detail); err != nil {
+			slog.Error("failed to send update-failed rollback notification", "err", err)
+		}
+	}
+}
+
 // newPageData creates PageData with Tor status and theme automatically set
 // Per AI.md PART 32: Tor section shown if enabled (always, not just when connected)
 // Per AI.md PART 16: Theme read from cookie set by client-side JS

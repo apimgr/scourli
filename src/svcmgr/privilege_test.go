@@ -25,6 +25,20 @@ func TestFindAvailableUnixSystemIDFailsClosedOnUnreadableAccountDB(t *testing.T)
 	}
 }
 
+func TestServiceAccountHomeUsesResolvedDataDirectory(t *testing.T) {
+	want := filepath.Join(t.TempDir(), "custom-data")
+	config.SetDataDirOverride(want)
+	t.Cleanup(func() { config.SetDataDirOverride("") })
+
+	got, err := serviceAccountHome()
+	if err != nil {
+		t.Fatalf("serviceAccountHome() error = %v", err)
+	}
+	if got != want {
+		t.Fatalf("serviceAccountHome() = %q, want resolved data directory %q", got, want)
+	}
+}
+
 func TestSystemUserOwnershipMarker(t *testing.T) {
 	dir := t.TempDir()
 	config.SetConfigDirOverride(dir)

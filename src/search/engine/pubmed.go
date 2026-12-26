@@ -188,7 +188,7 @@ func (e *PubMed) searchIDs(ctx context.Context, query *model.Query) ([]string, e
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("PubMed esearch returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("pubmed", resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -242,7 +242,7 @@ func (e *PubMed) fetchArticles(ctx context.Context, ids []string) ([]pubmedArtic
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("PubMed efetch returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("pubmed", resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

@@ -4,6 +4,46 @@ package gui
 
 import "github.com/gogpu/ui/primitives"
 
+type guiFontScale struct {
+	scale float32
+	texts []guiScaledText
+}
+
+type guiScaledText struct {
+	widget   *primitives.TextWidget
+	baseSize float32
+}
+
+func newGUIFontScale(scale float64) *guiFontScale {
+	result := &guiFontScale{}
+	result.SetScale(scale)
+	return result
+}
+
+func (s *guiFontScale) Text(content string, baseSize float32) *primitives.TextWidget {
+	return s.add(primitives.Text(content), baseSize)
+}
+
+func (s *guiFontScale) TextFn(content func() string, baseSize float32) *primitives.TextWidget {
+	return s.add(primitives.TextFn(content), baseSize)
+}
+
+func (s *guiFontScale) add(text *primitives.TextWidget, baseSize float32) *primitives.TextWidget {
+	s.texts = append(s.texts, guiScaledText{widget: text, baseSize: baseSize})
+	text.FontSize(baseSize * s.scale)
+	return text
+}
+
+func (s *guiFontScale) SetScale(scale float64) {
+	if scale <= 0 {
+		scale = 1
+	}
+	s.scale = float32(scale)
+	for _, text := range s.texts {
+		text.widget.FontSize(text.baseSize * s.scale)
+	}
+}
+
 type guiLayout struct {
 	mode      string
 	columns   int

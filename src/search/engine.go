@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/model"
 )
 
@@ -44,7 +45,7 @@ type EngineHealth struct {
 	LastChecked         time.Time `json:"last_checked,omitempty"`
 	LastSuccess         time.Time `json:"last_success,omitempty"`
 	LastFailure         time.Time `json:"last_failure,omitempty"`
-	LastError           string    `json:"last_error,omitempty"`
+	LastError           string    `json:"-"`
 	LastResponseTimeMS  int64     `json:"last_response_time_ms,omitempty"`
 	SuccessCount        int64     `json:"success_count"`
 	FailureCount        int64     `json:"failure_count"`
@@ -119,7 +120,6 @@ func (e *BaseEngine) CanSearch(now time.Time) bool {
 // RecordSuccess updates runtime health after a successful request.
 func (e *BaseEngine) RecordSuccess(duration time.Duration) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 
 	now := time.Now()
 	e.health.LastChecked = now
@@ -135,12 +135,13 @@ func (e *BaseEngine) RecordSuccess(duration time.Duration) {
 	snapshot := e.healthSnapshotLocked(now)
 	e.health.Status = snapshot.Status
 	e.health.Healthy = snapshot.Healthy
+	e.mu.Unlock()
+	sourcehealth.ClearFailure(e.Name())
 }
 
 // RecordFailure updates runtime health after a failed request.
 func (e *BaseEngine) RecordFailure(err error) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 
 	now := time.Now()
 	e.health.LastChecked = now
@@ -157,10 +158,30 @@ func (e *BaseEngine) RecordFailure(err error) {
 	snapshot := e.healthSnapshotLocked(now)
 	e.health.Status = snapshot.Status
 	e.health.Healthy = snapshot.Healthy
+	e.mu.Unlock()
+
+	statusError, ok := err.(interface {
+		SourceFailureStatus() int
+		SourceFailureURL() string
+	})
+	if !ok {
+		return
+	}
+	switch status := statusError.SourceFailureStatus(); status {
+	case 404, 410:
+		sourcehealth.WarnGone(e.Name(), status, statusError.SourceFailureURL())
+	case 401, 403, 405:
+		sourcehealth.WarnConfiguration(e.Name(), status, statusError.SourceFailureURL())
+	}
 }
 
 func (e *BaseEngine) healthSnapshotLocked(now time.Time) EngineHealth {
 	snapshot := e.health
+	if sourcehealth.Status(e.Name()) == "error" {
+		snapshot.Status = "unhealthy"
+		snapshot.Healthy = false
+		return snapshot
+	}
 
 	switch {
 	case snapshot.CooldownUntil.After(now):

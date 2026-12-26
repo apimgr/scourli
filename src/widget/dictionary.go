@@ -75,11 +75,16 @@ func (f *DictionaryFetcher) Fetch(ctx context.Context, params map[string]string)
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode == 404 {
+		recordWidgetHTTPFailure(widgetSourceID("dictionary", apiURL), resp.StatusCode, apiURL)
 		return &WidgetData{
 			Type:      WidgetDictionary,
 			Error:     "word not found",
 			UpdatedAt: time.Now(),
 		}, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("dictionary", apiURL), resp.StatusCode, apiURL)
+		return nil, fmt.Errorf("dictionary API returned status %d", resp.StatusCode)
 	}
 
 	var results []struct {
@@ -105,6 +110,7 @@ func (f *DictionaryFetcher) Fetch(ctx context.Context, params map[string]string)
 	if err := decodeWidgetJSON(resp.Body, &results); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("dictionary", apiURL))
 
 	if len(results) == 0 {
 		return &WidgetData{
@@ -192,6 +198,11 @@ func uniqueStrings(input []string) []string {
 // CacheDuration returns how long to cache dictionary data
 func (f *DictionaryFetcher) CacheDuration() time.Duration {
 	return 24 * time.Hour
+}
+
+// HealthSourceNames returns the stable source ID used by the dictionary API.
+func (f *DictionaryFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("dictionary", "https://api.dictionaryapi.dev")
 }
 
 // WidgetType returns the widget type

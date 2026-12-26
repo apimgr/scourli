@@ -74,7 +74,7 @@ func (e *Brave) Search(ctx context.Context, query *model.Query) ([]model.SearchR
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Brave returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("brave", resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

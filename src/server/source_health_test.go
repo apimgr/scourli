@@ -4,8 +4,31 @@ import (
 	"testing"
 
 	"github.com/apimgr/scourli/src/common/sourcehealth"
+	searchengine "github.com/apimgr/scourli/src/search/engine"
 	"github.com/apimgr/scourli/src/widget"
 )
+
+func TestSearchEngineSourceHealthCheckExposesOnlyStatus(t *testing.T) {
+	engine := searchengine.NewDuckDuckGo()
+	sourceID := engine.Name()
+	sourcehealth.ClearFailure(sourceID)
+	t.Cleanup(func() { sourcehealth.ClearFailure(sourceID) })
+	sourcehealth.RecordFailure(sourceID, "configuration", 403, "https://provider.example.test/search?q=private")
+	registry := searchengine.NewRegistry()
+	registry.Register(engine)
+
+	healthRegistry := newHealthRegistry(&Server{registry: registry})
+	for _, check := range healthRegistry.Checks() {
+		if check.Key != "engine_duckduckgo" {
+			continue
+		}
+		if check.Status != "error" || check.Critical {
+			t.Fatalf("search source health check = %#v, want noncritical error status", check)
+		}
+		return
+	}
+	t.Fatal("health response is missing the search source check")
+}
 
 func TestWidgetSourceHealthChecksExposeOnlyStatus(t *testing.T) {
 	manager := widget.NewManager(nil)

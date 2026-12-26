@@ -78,7 +78,7 @@ func (e *StackOverflow) Search(ctx context.Context, query *model.Query) ([]model
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("stack overflow API returned status %d", resp.StatusCode)
+		return nil, providerHTTPStatusError("stackoverflow", resp)
 	}
 
 	var data struct {

@@ -296,6 +296,11 @@ func (f *SportsFetcher) CacheDuration() time.Duration {
 	}
 }
 
+// HealthSourceNames returns the stable source ID used by TheSportsDB.
+func (f *SportsFetcher) HealthSourceNames() []string {
+	return widgetSourceNames("sports", "https://www.thesportsdb.com")
+}
+
 // Fetch fetches sports scores based on query parameters
 // Supported params:
 //   - team: Team name (e.g., "lakers", "yankees", "Manchester United")
@@ -637,10 +642,14 @@ func (f *SportsFetcher) doRequest(ctx context.Context, apiURL string, target int
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("sports", apiURL), resp.StatusCode, apiURL)
 		return fmt.Errorf("API returned status %d", resp.StatusCode)
 	}
-
-	return decodeWidgetJSON(resp.Body, target)
+	if err := decodeWidgetJSON(resp.Body, target); err != nil {
+		return err
+	}
+	clearWidgetHTTPFailure(widgetSourceID("sports", apiURL))
+	return nil
 }
 
 // convertEvent converts a TheSportsDB event to our GameData structure

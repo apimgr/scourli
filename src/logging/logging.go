@@ -1893,6 +1893,7 @@ const (
 	// Secret rotation events (AI.md PART 11 "Secret Rotation")
 	AuditActionInstallationSecretRotated AuditAction = "security.installation_secret_rotated"
 	AuditActionEncryptionKeyRotated      AuditAction = "security.encryption_key_rotated"
+	AuditActionCookieSigningKeyRotated   AuditAction = "security.cookie_signing_key_rotated"
 
 	// Compliance events (AI.md PART 12 "Compliance Audit Events")
 	AuditActionConsentUpdated        AuditAction = "compliance.consent_updated"

@@ -34,7 +34,6 @@ func newTestManager(t *testing.T, version string) *Manager {
 	return &Manager{
 		currentVersion: version,
 		binaryPath:     binaryPath,
-		backupDir:      filepath.Join(dir, "backups"),
 		tempDir:        filepath.Join(dir, "tmp"),
 		dataDir:        filepath.Join(dir, "data"),
 	}
@@ -56,6 +55,103 @@ func TestConsumeUpdateAttemptMarker(t *testing.T) {
 	}
 	if got := os.Getenv(name); got != "1.2.4" {
 		t.Fatalf("ignored marker changed to %q", got)
+	}
+}
+
+func TestPendingUpdateRequiresReadinessAndFinalizes(t *testing.T) {
+	manager := newTestManager(t, "1.0.0")
+	config.SetLogDirOverride(filepath.Join(t.TempDir(), "logs"))
+	t.Cleanup(func() { config.SetLogDirOverride("") })
+	pending, err := manager.preparePendingUpdate("1.1.0", false)
+	if err != nil {
+		t.Fatalf("preparePendingUpdate(): %v", err)
+	}
+	if pending.PreviousVersion != "1.0.0" || pending.AttemptedVersion != "1.1.0" {
+		t.Fatalf("pending update versions = (%q, %q)", pending.PreviousVersion, pending.AttemptedVersion)
+	}
+	if info, err := os.Stat(pendingRecordPath(manager.binaryPath)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("pending record mode/stat = %v, %v; want existing mode 0600", info, err)
+	}
+	if err := os.WriteFile(manager.binaryPath, []byte("candidate binary"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager.currentVersion = "1.1.0"
+	t.Setenv(updateAttemptEnvironmentName(), "1.1.0")
+	result, err := manager.RecoverPendingUpdate()
+	if err != nil || !result.Attempt {
+		t.Fatalf("RecoverPendingUpdate() = %#v, %v; want matching attempt", result, err)
+	}
+	if err := manager.MarkUpdateReady("1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	result, err = manager.RecoverPendingUpdate()
+	if err != nil || !result.Installed {
+		t.Fatalf("RecoverPendingUpdate() after ready = %#v, %v; want finalized update", result, err)
+	}
+	for _, path := range []string{pendingRecordPath(manager.binaryPath), previousBinaryPath(manager.binaryPath)} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("finalized state %s still exists: %v", path, err)
+		}
+	}
+}
+
+func TestPendingUpdateRollsBackWithoutReadyMarker(t *testing.T) {
+	manager := newTestManager(t, "1.0.0")
+	config.SetLogDirOverride(filepath.Join(t.TempDir(), "logs"))
+	defer config.SetLogDirOverride("")
+	if _, err := manager.preparePendingUpdate("1.1.0", false); err != nil {
+		t.Fatalf("preparePendingUpdate(): %v", err)
+	}
+	if err := os.WriteFile(manager.binaryPath, []byte("candidate binary"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager.currentVersion = "1.1.0"
+	result, err := manager.RecoverPendingUpdate()
+	if err != nil || result.FailureStage != "readiness" {
+		t.Fatalf("RecoverPendingUpdate() = %#v, %v; want readiness rollback", result, err)
+	}
+	contents, err := os.ReadFile(manager.binaryPath)
+	if err != nil || string(contents) != "current binary" {
+		t.Fatalf("restored binary = %q, %v; want original bytes", contents, err)
+	}
+}
+
+func TestPendingUpdateRejectsMismatchedReadyMarker(t *testing.T) {
+	manager := newTestManager(t, "1.0.0")
+	config.SetLogDirOverride(filepath.Join(t.TempDir(), "logs"))
+	t.Cleanup(func() { config.SetLogDirOverride("") })
+	if _, err := manager.preparePendingUpdate("1.1.0", false); err != nil {
+		t.Fatalf("preparePendingUpdate(): %v", err)
+	}
+	if err := os.WriteFile(manager.binaryPath, []byte("candidate binary"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager.currentVersion = "1.1.0"
+	readyPath := updateMarkerPath(manager.dataDir, "1.1.0", ".ready")
+	if err := os.MkdirAll(filepath.Dir(readyPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(readyPath, []byte("1.0.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := manager.RecoverPendingUpdate()
+	if err != nil || result.FailureStage != "readiness" {
+		t.Fatalf("RecoverPendingUpdate() = %#v, %v; want rollback for mismatched ready marker", result, err)
+	}
+	contents, err := os.ReadFile(manager.binaryPath)
+	if err != nil || string(contents) != "current binary" {
+		t.Fatalf("restored binary = %q, %v; want original bytes", contents, err)
+	}
+}
+
+func TestStageUpdateRefusesWhilePendingUpdateExists(t *testing.T) {
+	manager := newTestManager(t, "1.0.0")
+	if _, err := manager.preparePendingUpdate("1.1.0", false); err != nil {
+		t.Fatalf("preparePendingUpdate(): %v", err)
+	}
+	err := manager.StageUpdate(filepath.Join(manager.dataDir, "download"), "asset", "", "1.2.0", time.Now())
+	if err == nil || !strings.Contains(err.Error(), "another update is pending") {
+		t.Fatalf("StageUpdate() error = %v, want pending-update refusal", err)
 	}
 }
 
@@ -116,13 +212,13 @@ func TestStageUpdateVerifiesAndStoresRelease(t *testing.T) {
 	}
 }
 
-func TestDiscardStagedUpdateRemovesBinaryAndMetadata(t *testing.T) {
+func TestDiscardStagedUpdatePreservesRecoveryMarkers(t *testing.T) {
 	manager := newTestManager(t, "1.0.0")
 	updateDir := filepath.Join(manager.dataDir, "update")
 	if err := os.MkdirAll(updateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"scourli.new", "scourli.sha256", "scourli.new.version"} {
+	for _, name := range []string{"scourli.new", "scourli.sha256", "scourli.new.version", "1.1.0.ready", "1.1.0.attempt"} {
 		if err := os.WriteFile(filepath.Join(updateDir, name), []byte("staged"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -130,8 +226,15 @@ func TestDiscardStagedUpdateRemovesBinaryAndMetadata(t *testing.T) {
 	if err := manager.DiscardStagedUpdate(); err != nil {
 		t.Fatalf("DiscardStagedUpdate(): %v", err)
 	}
-	if _, err := os.Stat(updateDir); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("staged update directory stat error = %v, want not-exist", err)
+	for _, name := range []string{"scourli.new", "scourli.sha256", "scourli.new.version"} {
+		if _, err := os.Stat(filepath.Join(updateDir, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("staged file %s stat error = %v, want not-exist", name, err)
+		}
+	}
+	for _, name := range []string{"1.1.0.ready", "1.1.0.attempt"} {
+		if _, err := os.Stat(filepath.Join(updateDir, name)); err != nil {
+			t.Errorf("recovery marker %s was removed: %v", name, err)
+		}
 	}
 }
 
@@ -195,9 +298,6 @@ func TestNewManager(t *testing.T) {
 	}
 	if m.GetCurrentVersion() != config.Version {
 		t.Errorf("GetCurrentVersion() = %q, want %q", m.GetCurrentVersion(), config.Version)
-	}
-	if m.backupDir == "" {
-		t.Error("NewManager() backupDir is empty")
 	}
 	if m.tempDir == "" {
 		t.Error("NewManager() tempDir is empty")
@@ -567,37 +667,6 @@ func TestCompareVersions(t *testing.T) {
 	}
 }
 
-func TestBackupCurrentBinary(t *testing.T) {
-	m := newTestManager(t, "1.0.0")
-
-	if err := m.backupCurrentBinary(); err != nil {
-		t.Fatalf("backupCurrentBinary() error = %v", err)
-	}
-
-	backupPath := m.backupBinaryPath(m.currentVersion)
-	if got, want := filepath.Base(backupPath), config.ProjectName+"-"+m.currentVersion+".backup"; got != want {
-		t.Fatalf("backup binary name = %q, want %q", got, want)
-	}
-	content, err := os.ReadFile(backupPath)
-	if err != nil {
-		t.Fatalf("ReadFile(backup) error = %v", err)
-	}
-	if string(content) != "current binary" {
-		t.Errorf("backup content = %q, want %q", string(content), "current binary")
-	}
-}
-
-func TestBackupCurrentBinaryMissingSource(t *testing.T) {
-	m := newTestManager(t, "1.0.0")
-	if err := os.Remove(m.binaryPath); err != nil {
-		t.Fatalf("Remove() error = %v", err)
-	}
-
-	if err := m.backupCurrentBinary(); err == nil {
-		t.Error("backupCurrentBinary() = nil, want an error when the binary is missing")
-	}
-}
-
 func TestCopyFile(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "src")
@@ -664,21 +733,6 @@ func TestGetCurrentVersion(t *testing.T) {
 	m := newTestManager(t, "3.4.5")
 	if got := m.GetCurrentVersion(); got != "3.4.5" {
 		t.Errorf("GetCurrentVersion() = %q, want %q", got, "3.4.5")
-	}
-}
-
-func TestCheckBinaryWritableRejectsDirectoryTarget(t *testing.T) {
-	target := t.TempDir()
-	err := checkBinaryWritable(target)
-	if err == nil || !strings.Contains(err.Error(), "not writable") || !strings.Contains(err.Error(), "not a regular file") {
-		t.Fatalf("checkBinaryWritable(directory) error = %v, want not-writable error", err)
-	}
-}
-
-func TestCheckBinaryWritableAllowsMissingTargetForClearBackupError(t *testing.T) {
-	target := filepath.Join(t.TempDir(), "missing", config.ProjectName)
-	if err := checkBinaryWritable(target); err != nil {
-		t.Fatalf("checkBinaryWritable(missing target) = %v, want nil", err)
 	}
 }
 

@@ -55,6 +55,20 @@ func TestCalculateGUILayoutScalesMinimumsAndSidebarForDPI(t *testing.T) {
 	}
 }
 
+func TestGUIFontScaleUpdatesRegisteredTextWidgets(t *testing.T) {
+	scaler := newGUIFontScale(1)
+	staticText := scaler.Text("Static", 14)
+	dynamicText := scaler.TextFn(func() string { return "Dynamic" }, 20)
+	if staticText.Style().FontSize != 14 || dynamicText.Style().FontSize != 20 {
+		t.Fatalf("initial font sizes = (%g, %g), want (14, 20)", staticText.Style().FontSize, dynamicText.Style().FontSize)
+	}
+
+	scaler.SetScale(2)
+	if staticText.Style().FontSize != 28 || dynamicText.Style().FontSize != 40 {
+		t.Fatalf("HiDPI font sizes = (%g, %g), want (28, 40)", staticText.Style().FontSize, dynamicText.Style().FontSize)
+	}
+}
+
 func TestCalculateGUILayoutKeepsPhysicalWidthTierAcrossDPI(t *testing.T) {
 	for _, test := range []struct {
 		width int

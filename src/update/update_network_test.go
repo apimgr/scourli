@@ -829,8 +829,8 @@ func TestInstallUpdateWithChecksumSuccess(t *testing.T) {
 	m := &Manager{
 		currentVersion: "1.0.0",
 		binaryPath:     currentBinary,
-		backupDir:      filepath.Join(tempDir, "backup"),
 		tempDir:        tempDir,
+		dataDir:        filepath.Join(tempDir, "data"),
 	}
 
 	if err := m.InstallUpdate(newBinaryPath, filepath.Base(newBinaryPath), server.URL+"/checksums.txt"); err != nil {
@@ -880,8 +880,8 @@ func TestInstallUpdateWithChecksumMismatch(t *testing.T) {
 	m := &Manager{
 		currentVersion: "1.0.0",
 		binaryPath:     currentBinary,
-		backupDir:      filepath.Join(tempDir, "backup"),
 		tempDir:        tempDir,
+		dataDir:        filepath.Join(tempDir, "data"),
 	}
 
 	err = m.InstallUpdate(newBinaryPath, filepath.Base(newBinaryPath), server.URL+"/checksums.txt")

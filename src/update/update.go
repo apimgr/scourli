@@ -65,7 +65,6 @@ type Manager struct {
 	// rolling "devel" release is newer than this binary (AI.md PART 22)
 	buildEpoch int64
 	binaryPath string
-	backupDir  string
 	tempDir    string
 	dataDir    string
 }
@@ -136,7 +135,6 @@ func NewManager() *Manager {
 		currentVersion: config.Version,
 		buildEpoch:     epoch,
 		binaryPath:     binaryPath,
-		backupDir:      config.GetBackupDir(),
 		tempDir:        config.GetTempDir(),
 		dataDir:        config.GetDataDir(),
 	}
@@ -678,9 +676,9 @@ func (m *Manager) VerifyChecksum(filePath, assetName, checksumURL string) error 
 // published asset name used to look its hash up in sha256.txt; checksumURL
 // points at that sha256.txt. Per AI.md PART 22 the flow is
 // "verify SHA-256 -> back up current binary -> replace running binary".
-func (m *Manager) InstallUpdate(downloadPath, assetName, checksumURL string) error {
+func (m *Manager) InstallUpdate(downloadPath, assetName, checksumURL string, attemptedVersions ...string) error {
 	defer cleanupUpdateDownload(downloadPath)
-	if err := checkBinaryWritable(m.binaryPath); err != nil {
+	if err := checkManualInstallPermission(m.binaryPath); err != nil {
 		return err
 	}
 
@@ -688,54 +686,62 @@ func (m *Manager) InstallUpdate(downloadPath, assetName, checksumURL string) err
 	if err := m.VerifyChecksum(downloadPath, assetName, checksumURL); err != nil {
 		return fmt.Errorf("checksum verification failed: %w", err)
 	}
+	protectedBinary, err := protectedUpdateCopy(downloadPath, filepath.Dir(m.binaryPath))
+	if err != nil {
+		return fmt.Errorf("protect downloaded update binary: %w", err)
+	}
+	defer func() {
+		if err := os.Remove(protectedBinary); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("failed to remove protected update copy", "err", err)
+		}
+	}()
 
-	// Create backup of current binary
-	if err := m.backupCurrentBinary(); err != nil {
-		return fmt.Errorf("failed to backup current binary: %w", err)
+	serviceHandoff := ServiceManaged() || ServiceInstalled() || !config.StartedElevated()
+	attemptedVersion := "unknown"
+	if len(attemptedVersions) > 0 && strings.TrimSpace(attemptedVersions[0]) != "" {
+		attemptedVersion = attemptedVersions[0]
+	}
+	pending, err := m.preparePendingUpdate(attemptedVersion, serviceHandoff)
+	if err != nil {
+		return fmt.Errorf("prepare safe update: %w", err)
 	}
 
 	// The release asset is the binary itself; make it executable before it
 	// takes the place of the running one
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(downloadPath, 0755); err != nil {
-			return fmt.Errorf("failed to set permissions: %w", err)
-		}
-	}
-
 	// Replace current binary
-	if err := m.replaceBinary(downloadPath); err != nil {
-		return fmt.Errorf("failed to replace binary: %w", err)
+	if err := m.replaceBinary(protectedBinary); err != nil {
+		restoreErr := restorePreviousBinary(m.binaryPath, previousBinaryPath(m.binaryPath))
+		cleanupErr := m.removePendingState(pending)
+		return errors.Join(fmt.Errorf("failed to replace binary: %w", err), restoreErr, cleanupErr)
+	}
+	if !serviceHandoff {
+		if err := os.Setenv(updateAttemptEnvironmentName(), pending.AttemptedVersion); err != nil {
+			return fmt.Errorf("set update attempt marker: %w", err)
+		}
 	}
 
 	// Clean up any leftover download
 	if err := os.Remove(downloadPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("update installed but failed to remove download: %w", err)
+		slog.Warn("update installed but download cleanup failed", "err", err)
 	}
 	return nil
 }
 
-func checkBinaryWritable(binaryPath string) error {
-	info, err := os.Stat(binaryPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+func (m *Manager) removePendingState(pending pendingUpdate) error {
+	var result error
+	for _, path := range []string{pendingRecordPath(m.binaryPath), previousBinaryPath(m.binaryPath)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			result = errors.Join(result, err)
 		}
-		return fmt.Errorf("binary path %s is not writable: %w", binaryPath, err)
 	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("binary path %s is not writable: target is not a regular file", binaryPath)
+	if pending.Attempt != "" {
+		for _, suffix := range []string{".attempt", ".attempt.consumed"} {
+			if err := os.Remove(updateMarkerPath(m.dataDir, pending.AttemptedVersion, suffix)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				result = errors.Join(result, err)
+			}
+		}
 	}
-	probe, err := os.CreateTemp(filepath.Dir(binaryPath), ".update-write-probe-*")
-	if err != nil {
-		return fmt.Errorf("binary path %s is not writable: %w", binaryPath, err)
-	}
-	name := probe.Name()
-	closeErr := probe.Close()
-	removeErr := os.Remove(name)
-	if err := errors.Join(closeErr, removeErr); err != nil {
-		return fmt.Errorf("check binary path %s writability: %w", binaryPath, err)
-	}
-	return nil
+	return result
 }
 
 func newStagedChecksumClient() *http.Client {
@@ -887,6 +893,11 @@ func (e *StagedUpdateFailure) Unwrap() error {
 // {data_dir}/update for the next root-started process to install.
 func (m *Manager) StageUpdate(downloadPath, assetName, checksumURL, version string, publishedAt time.Time) (result error) {
 	defer cleanupUpdateDownload(downloadPath)
+	if _, err := os.Lstat(pendingRecordPath(m.binaryPath)); err == nil {
+		return errors.New("cannot stage an update while another update is pending")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect pending update before staging: %w", err)
+	}
 	if filepath.Base(version) != version || strings.TrimSpace(version) == "" {
 		return fmt.Errorf("invalid staged update version %q", version)
 	}
@@ -907,7 +918,7 @@ func (m *Manager) StageUpdate(downloadPath, assetName, checksumURL, version stri
 	cleanupOnFailure := true
 	defer func() {
 		if cleanupOnFailure {
-			if err := os.RemoveAll(updateDir); err != nil {
+			if err := removeStagedUpdateFiles(updateDir); err != nil {
 				result = errors.Join(result, fmt.Errorf("remove failed staged update: %w", err))
 			}
 		}
@@ -952,8 +963,26 @@ func (m *Manager) DiscardStagedUpdate() error {
 	if dataDir == "" {
 		dataDir = config.GetDataDir()
 	}
-	if err := os.RemoveAll(filepath.Join(dataDir, "update")); err != nil {
+	if err := removeStagedUpdateFiles(filepath.Join(dataDir, "update")); err != nil {
 		return fmt.Errorf("remove staged update: %w", err)
+	}
+	return nil
+}
+
+// removeStagedUpdateFiles removes only the untrusted staged payload and its
+// metadata. Readiness and attempt markers share the directory and belong to
+// the update recovery protocol, so cleanup must preserve them.
+func removeStagedUpdateFiles(updateDir string) error {
+	for _, name := range []string{
+		config.ProjectName + ".new",
+		config.ProjectName + ".new.tmp",
+		config.ProjectName + ".new.version",
+		config.ProjectName + ".sha256",
+	} {
+		path := filepath.Join(updateDir, name)
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove staged update file %s: %w", name, err)
+		}
 	}
 	return nil
 }
@@ -978,7 +1007,7 @@ func (m *Manager) ApplyStagedUpdate() (bool, error) {
 		return false, fmt.Errorf("inspect staged update directory: %w", err)
 	}
 	cleanup := func() {
-		if err := os.RemoveAll(updateDir); err != nil {
+		if err := removeStagedUpdateFiles(updateDir); err != nil {
 			slog.Error("failed to remove staged update files", "err", err)
 		}
 	}
@@ -1036,35 +1065,26 @@ func (m *Manager) ApplyStagedUpdate() (bool, error) {
 	if err := verifyStagedBinary(protectedBinary, version, GetBinaryName(), nil); err != nil {
 		return failUpdate(err)
 	}
-	if err := m.backupCurrentBinary(); err != nil {
-		return failUpdate(fmt.Errorf("backup current binary before staged update: %w", err))
+	pending, err := m.preparePendingUpdate(version, false)
+	if err != nil {
+		return failUpdate(fmt.Errorf("prepare pending update: %w", err))
 	}
 	if err := m.replaceBinary(protectedBinary); err != nil {
-		return failUpdate(fmt.Errorf("replace binary from staged update: %w", err))
+		restoreErr := restorePreviousBinary(m.binaryPath, previousBinaryPath(m.binaryPath))
+		cleanupErr := m.removePendingState(pending)
+		return failUpdate(errors.Join(fmt.Errorf("replace binary from staged update: %w", err), restoreErr, cleanupErr))
 	}
 	cleanup()
-	if err := os.Setenv("_SCOURLI_UPDATE_PREVIOUS_VERSION", m.currentVersion); err != nil {
-		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
-		return failUpdate(errors.Join(fmt.Errorf("record previous version for update restart: %w", err), rollbackErr))
-	}
-	if err := os.Setenv("_SCOURLI_UPDATE_NEW_VERSION", version); err != nil {
-		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
-		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
-		return failUpdate(errors.Join(fmt.Errorf("record new version for update restart: %w", err), rollbackErr))
-	}
 	if err := os.Setenv(updateAttemptEnvironmentName(), version); err != nil {
-		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
-		rollbackErr := m.replaceBinary(m.backupBinaryPath(m.currentVersion))
-		return failUpdate(errors.Join(fmt.Errorf("record update attempt version: %w", err), rollbackErr))
+		restoreErr := restorePreviousBinary(m.binaryPath, previousBinaryPath(m.binaryPath))
+		cleanupErr := m.removePendingState(pending)
+		return failUpdate(errors.Join(fmt.Errorf("record update attempt version: %w", err), restoreErr, cleanupErr))
 	}
 	if err := RestartSelf(); err != nil {
-		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
 		_ = os.Unsetenv(updateAttemptEnvironmentName())
-		backupPath := m.backupBinaryPath(m.currentVersion)
-		rollbackErr := m.replaceBinary(backupPath)
-		return failUpdate(errors.Join(fmt.Errorf("restart after staged update: %w", err), rollbackErr))
+		restoreErr := restorePreviousBinary(m.binaryPath, previousBinaryPath(m.binaryPath))
+		cleanupErr := m.removePendingState(pending)
+		return failUpdate(errors.Join(fmt.Errorf("restart after staged update: %w", err), restoreErr, cleanupErr))
 	}
 	return true, nil
 }
@@ -1149,45 +1169,6 @@ func cleanupUpdateDownload(downloadPath string) {
 	if err := os.RemoveAll(tempDir); err != nil {
 		slog.Warn("failed to remove update temp directory", "error", err)
 	}
-}
-
-// backupCurrentBinary creates a backup of the current binary
-func (m *Manager) backupCurrentBinary() error {
-	if err := os.MkdirAll(m.backupDir, 0755); err != nil {
-		return err
-	}
-
-	backupPath := m.backupBinaryPath(m.currentVersion)
-
-	src, err := os.Open(m.binaryPath)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err := src.Close(); err != nil {
-			slog.Warn("failed to close current binary source", "error", err)
-		}
-	}()
-
-	dst, err := os.Create(backupPath)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err := dst.Close(); err != nil {
-			slog.Warn("failed to close current binary backup", "error", err)
-		}
-	}()
-
-	if _, err := io.Copy(dst, src); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (m *Manager) backupBinaryPath(version string) string {
-	return filepath.Join(m.backupDir, fmt.Sprintf("%s-%s.backup", config.ProjectName, version))
 }
 
 // replaceBinary swaps the new binary in for the currently installed one using

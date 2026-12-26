@@ -465,6 +465,7 @@ func (f *TrackingFetcher) fetchLiveTracking(ctx context.Context, trackingNumber,
 	}
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure(widgetSourceID("tracking", url), resp.StatusCode, url)
 		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)
 	}
 
@@ -507,6 +508,7 @@ func (f *TrackingFetcher) fetchLiveTracking(ctx context.Context, trackingNumber,
 	if err := decodeWidgetJSON(resp.Body, &apiResp); err != nil {
 		return nil, err
 	}
+	clearWidgetHTTPFailure(widgetSourceID("tracking", url))
 
 	if len(apiResp.Data.Accepted) == 0 {
 		return nil, fmt.Errorf("no tracking data found")
@@ -655,6 +657,14 @@ func (f *TrackingFetcher) CacheDuration() time.Duration {
 // Implements the Fetcher interface
 func (f *TrackingFetcher) WidgetType() WidgetType {
 	return WidgetTracking
+}
+
+// HealthSourceNames returns the configured 17track source ID.
+func (f *TrackingFetcher) HealthSourceNames() []string {
+	if f == nil || f.apiKey == "" {
+		return nil
+	}
+	return widgetSourceNames("tracking", "https://api.17track.net/track/v2/gettrackinfo")
 }
 
 // HasAPIEnabled returns whether API tracking is enabled

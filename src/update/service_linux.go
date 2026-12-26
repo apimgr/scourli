@@ -14,10 +14,31 @@ import (
 // restartService restarts the service on Linux.
 // Per AI.md PART 22, restart through the host's detected service manager.
 func restartService() error {
+	if !config.StartedElevated() && userServiceInstalled() {
+		cmd := exec.Command("systemctl", "--user", "restart", config.ProjectName)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("restart user service %s: %w: %s", config.ProjectName, err, string(output))
+		}
+		return nil
+	}
 	if err := svcmgr.NewServiceManager(config.DefaultServerConfig()).RestartAllServices(); err != nil {
 		return fmt.Errorf("restart service %s: %w", config.InternalName, err)
 	}
 	return nil
+}
+
+func stopService() error {
+	if !ServiceInstalled() {
+		return nil
+	}
+	if !config.StartedElevated() && userServiceInstalled() {
+		cmd := exec.Command("systemctl", "--user", "stop", config.ProjectName)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("stop user service %s: %w: %s", config.ProjectName, err, string(output))
+		}
+		return nil
+	}
+	return svcmgr.NewServiceManager(config.DefaultServerConfig()).StopAllServices()
 }
 
 // serviceManaged reports whether systemd started this process.
@@ -39,5 +60,12 @@ func serviceInstalled() bool {
 			return true
 		}
 	}
-	return false
+	return userServiceInstalled()
+}
+
+func userServiceInstalled() bool {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return false
+	}
+	return exec.Command("systemctl", "--user", "cat", config.ProjectName).Run() == nil
 }

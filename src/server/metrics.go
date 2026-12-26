@@ -751,13 +751,24 @@ func (m *Metrics) recordRequestAt(method, path string, statusCode int, duration 
 		m.requestStatsMu.Unlock()
 	}
 
+	method = metricMethodLabel(method)
 	status := strconv.Itoa(statusCode)
 	m.httpRequestsTotal.WithLabelValues(method, path, status).Inc()
 	m.httpRequestDuration.WithLabelValues(method, path).Observe(duration.Seconds())
-	if reqSize > 0 {
+	if reqSize >= 0 {
 		m.httpRequestSize.WithLabelValues(method, path).Observe(float64(reqSize))
 	}
 	m.httpResponseSize.WithLabelValues(method, path).Observe(float64(respSize))
+}
+
+func metricMethodLabel(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete,
+		http.MethodPatch, http.MethodOptions, http.MethodHead:
+		return method
+	default:
+		return "OTHER"
+	}
 }
 
 // RecordSearch records a search operation

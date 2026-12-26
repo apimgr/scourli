@@ -794,8 +794,17 @@ func localizeEmailDate(value, lang string) string {
 // Per AI.md PART 30 "Email Template Translation": translated strings are
 // resolved server-side via i18n.T before being passed as plain {variable}
 // values to the {variable}-substitution template engine (AI.md PART 17).
+const SecurityAlertAbuseDetection = "Abuse Detection"
+
 func (ml *Mailer) SendSecurityAlert(event, ip, details string) error {
-	if !ml.CanSend() || !ml.config.Events.SecurityAlert {
+	if !ml.CanSend() {
+		return nil
+	}
+	if event == "ip_blocked" {
+		if !ml.config.Events.IPBlocked {
+			return nil
+		}
+	} else if event != SecurityAlertAbuseDetection && !ml.config.Events.SecurityAlert {
 		return nil
 	}
 	lang := ml.lang()
@@ -1585,17 +1594,21 @@ func DefaultMailer() *Mailer {
 }
 
 // NotifySecurityAlert records a security event and emails the operator when
-// SMTP is available. It implements the AI.md PART 17 "Log vs Email Decision
-// Matrix" for security events: the event is ALWAYS logged, and email is added
-// only when SMTP is configured and `events.security_alert` is enabled. It is
-// makes one direct SMTP send attempt. Delivery errors are logged without
-// changing the guarded request's response.
+// SMTP is available. Optional security alerts honor `events.security_alert`;
+// request-flood alerts use the fixed Abuse Detection event and always send
+// when SMTP is available. Delivery errors are logged without changing the
+// guarded request's response.
 //
 // Call sites are the abuse-detection points named in the PART 17 Operator
-// Notifications matrix: rate limit exceeded, authentication failure and IP
-// block (blocklist hit).
+// Notifications matrix, including request-flood auto-blocks and IP blocks.
 func NotifySecurityAlert(event, ip, details string) {
-	slog.Error("Security alert", "event", event, "ip", ip, "details", details)
+	if event == SecurityAlertAbuseDetection {
+		slog.Warn("Abuse detected", "event", event, "ip", ip, "details", details)
+	} else if event == "ip_blocked" {
+		slog.Warn("IP blocked", "event", event, "ip", ip, "details", details)
+	} else {
+		slog.Error("Security alert", "event", event, "ip", ip, "details", details)
+	}
 	ml := DefaultMailer()
 	if ml == nil {
 		return

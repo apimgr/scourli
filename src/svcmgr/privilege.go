@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // PrivilegeEscalator handles privilege escalation for service installation
@@ -90,6 +91,14 @@ type SystemUser struct {
 	Home    string
 	Shell   string
 	Created bool
+}
+
+func serviceAccountHome() (string, error) {
+	home := config.GetDataDir()
+	if home == "" {
+		return "", fmt.Errorf("data directory is unavailable for the service account home")
+	}
+	return home, nil
 }
 
 // reservedSystemIDs contains IDs to avoid per AI.md PART 24

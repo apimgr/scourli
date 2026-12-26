@@ -55,6 +55,11 @@ func (f *RSSFetcher) CacheDuration() time.Duration {
 	return 30 * time.Minute
 }
 
+// HealthSourceNames returns the source ID used by user-configured RSS feeds.
+func (f *RSSFetcher) HealthSourceNames() []string {
+	return []string{"widget_rss"}
+}
+
 // Fetch fetches items from user-configured RSS feeds
 func (f *RSSFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
 	// Get feeds from params (user-configured via localStorage)
@@ -168,6 +173,7 @@ func (f *RSSFetcher) fetchSingleFeed(ctx context.Context, feedURL string) ([]RSS
 	defer closeutil.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		recordWidgetHTTPFailure("widget_rss", resp.StatusCode, feedURL)
 		return nil, fmt.Errorf("feed returned status %d", resp.StatusCode)
 	}
 
@@ -178,11 +184,13 @@ func (f *RSSFetcher) fetchSingleFeed(ctx context.Context, feedURL string) ([]RSS
 		return nil, err
 	}
 	if err := xml.NewDecoder(bytes.NewReader(body)).Decode(&rssFeed); err == nil && len(rssFeed.Channel.Items) > 0 {
+		clearWidgetHTTPFailure("widget_rss")
 		return f.convertRSSItems(rssFeed.Channel), nil
 	}
 
 	var atomFeed AtomFeed
 	if err := xml.NewDecoder(bytes.NewReader(body)).Decode(&atomFeed); err == nil && len(atomFeed.Entries) > 0 {
+		clearWidgetHTTPFailure("widget_rss")
 		return f.convertAtomEntries(atomFeed), nil
 	}
 

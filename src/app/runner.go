@@ -853,12 +853,24 @@ func runServerServiceBody() {
 	}
 	configureStartupPIDFile()
 
-	// PART 8 step 7b: a root-started process applies service-user staged updates
-	// before creating users, changing ownership, binding ports, or dropping
-	// privileges. User-started and Windows processes never replace the binary.
-	updateCandidate := update.ConsumeUpdateAttemptMarker(config.Version)
+	// Resolve pending updates before changing privilege or applying another
+	// staged version. A corrupt pending record fails startup closed.
+	updateManager := update.NewManager()
+	updateRecovery, recoveryErr := updateManager.RecoverPendingUpdate()
+	if recoveryErr != nil {
+		slog.Error("pending update recovery failed; refusing startup", "err", recoveryErr)
+		exitFunc(1)
+		return
+	}
+	updateCandidate := updateRecovery.Attempt
+	if updateRecovery.FailureStage != "" {
+		slog.Warn("unhealthy update was rolled back", "previous_version", updateRecovery.PreviousVersion, "attempted_version", updateRecovery.AttemptedVersion, "failure_stage", updateRecovery.FailureStage, "reason", updateRecovery.Reason)
+	}
+	// PART 8 step 7b: the root-started process applies service-user staged
+	// updates before creating users, changing ownership, binding ports, or
+	// dropping privileges.
 	if config.StartedElevated() && !updateCandidate {
-		applied, err := update.NewManager().ApplyStagedUpdate()
+		applied, err := updateManager.ApplyStagedUpdate()
 		if err != nil {
 			slog.Error("staged update could not be applied; continuing with current binary", "err", err)
 			if setErr := os.Setenv("_SCOURLI_UPDATE_FAILED", err.Error()); setErr != nil {
@@ -1048,7 +1060,12 @@ func runServerServiceBody() {
 		close(serverErrCh)
 	}()
 
-	// Wait for server to signal readiness (timeout after 5 min to allow Tor bootstrap)
+	// Candidate updates get a strict 60-second readiness deadline; ordinary
+	// startup retains the longer Tor bootstrap allowance.
+	startupDeadline := 5 * time.Minute
+	if updateCandidate {
+		startupDeadline = 60 * time.Second
+	}
 	select {
 	case <-readyCh:
 		// Socket is bound and accepting connections
@@ -1057,9 +1074,29 @@ func runServerServiceBody() {
 			slog.Error("Server failed to start", "err", err)
 		}
 		exitFunc(1)
-	case <-time.After(5 * time.Minute):
-		slog.Error("Server failed to start within 5-minute timeout")
+	case <-time.After(startupDeadline):
+		slog.Error("Server failed to become ready before startup deadline", "timeout", startupDeadline)
 		exitFunc(1)
+		return
+	}
+	if updateCandidate {
+		if err := checkLocalUpdateReadiness(cfg); err != nil {
+			slog.Error("updated server failed its local readiness check", "err", err)
+			exitFunc(1)
+			return
+		}
+		if err := updateManager.MarkUpdateReady(updateRecovery.AttemptedVersion); err != nil {
+			slog.Error("updated server could not record readiness", "err", err)
+			exitFunc(1)
+			return
+		}
+	}
+	if rollbackNotification, err := updateManager.ConsumeRollbackNotification(); err != nil {
+		slog.Error("could not consume update rollback notification", "err", err)
+		exitFunc(1)
+		return
+	} else if rollbackNotification != nil {
+		updateRecovery = *rollbackNotification
 	}
 	// Step 19: Register signal handlers after the listener is ready.
 	shutdownDone := sigsvc.Setup(sigsvc.ShutdownConfig{
@@ -1087,18 +1124,17 @@ func runServerServiceBody() {
 
 	hostname, _ := os.Hostname()
 	srv.NotifyStartup(hostname)
-	previousVersion := os.Getenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
-	newVersion := os.Getenv("_SCOURLI_UPDATE_NEW_VERSION")
-	if previousVersion != "" && newVersion != "" {
-		_ = os.Unsetenv("_SCOURLI_UPDATE_PREVIOUS_VERSION")
-		_ = os.Unsetenv("_SCOURLI_UPDATE_NEW_VERSION")
-		srv.NotifyUpdateInstalled(previousVersion, newVersion)
+	if updateCandidate && updateRecovery.PreviousVersion != "" && updateRecovery.AttemptedVersion != "" {
+		srv.NotifyUpdateInstalled(updateRecovery.PreviousVersion, updateRecovery.AttemptedVersion)
 	}
 	if updateFailure := os.Getenv("_SCOURLI_UPDATE_FAILED"); updateFailure != "" {
 		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED")
 		failedVersion := os.Getenv("_SCOURLI_UPDATE_FAILED_VERSION")
 		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED_VERSION")
 		srv.NotifyUpdateFailed(failedVersion, updateFailure)
+	}
+	if updateRecovery.FailureStage != "" {
+		srv.NotifyUpdateRollback(updateRecovery.PreviousVersion, updateRecovery.AttemptedVersion, updateRecovery.FailureStage, updateRecovery.Reason, updateRecovery.FailureStage == "rollback")
 	}
 	if cfg.Scheduler.BlocklistUpdate.Enabled {
 		srv.StartBlocklistUpdateIfMissing()
@@ -1143,6 +1179,50 @@ func runServerServiceBody() {
 	if !cancelled {
 		exitFunc(sigsvc.ShutdownExitCode())
 	}
+}
+
+func checkLocalUpdateReadiness(cfg *config.ServerConfig) error {
+	url, err := localUpdateReadinessURL(cfg)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	response, err := client.Get(url)
+	if err != nil {
+		return fmt.Errorf("request local /readyz endpoint: %w", err)
+	}
+	defer response.Body.Close()
+	if _, err := io.Copy(io.Discard, io.LimitReader(response.Body, 4096)); err != nil {
+		return fmt.Errorf("read local /readyz response: %w", err)
+	}
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("local /readyz returned HTTP %d", response.StatusCode)
+	}
+	return nil
+}
+
+func localUpdateReadinessURL(cfg *config.ServerConfig) (string, error) {
+	if cfg == nil || cfg.Server.Port < 1 || cfg.Server.Port > 65535 {
+		return "", errors.New("HTTP listener port is unavailable for the local readiness check")
+	}
+	host := strings.Trim(strings.TrimSpace(cfg.Server.Address), "[]")
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	scheme := "http"
+	if cfg.Server.SSL.Enabled && !cfg.Server.IsDualPortMode() {
+		scheme = "https"
+	}
+	baseURL := cfg.Server.BaseURL
+	if override, ok := config.GetBaseURLOverride(); ok {
+		baseURL = override
+	}
+	basePath := strings.Trim(baseURL, "/")
+	readinessPath := "/readyz"
+	if basePath != "" {
+		readinessPath = "/" + basePath + readinessPath
+	}
+	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(cfg.Server.Port)) + readinessPath, nil
 }
 
 func emitStartupConsoleOutput(writeBanner func(), logStartupInfo func(string), listeningAddresses []string, mode, torAddress, i2pAddress string) {
@@ -1760,12 +1840,12 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 						return
 					}
 					fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_install_user_service", "error", err))
-					exitFunc(1)
+					exitFunc(serviceOperationExitCode(err))
 					return
 				}
 				if err := sm.StartAllServices(); err != nil {
 					fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_start_user_service", "error", err))
-					exitFunc(1)
+					exitFunc(serviceOperationExitCode(err))
 					return
 				}
 				fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.user_service_installed"))
@@ -1775,12 +1855,12 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLITf("server_cli.main.installing_service", "os", runtime.GOOS))
 		if err := sm.Install(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_install_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		if err := sm.StartAllServices(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_start_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_installed"))
@@ -1808,7 +1888,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLIText("server_cli.main.uninstalling_service"))
 		if err := sm.Uninstall(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_uninstall_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		// Account ownership is recorded in the configuration directory, so
@@ -1835,7 +1915,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		}
 		if err := errors.Join(cleanupErrors...); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.service_uninstall_incomplete", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(i18n.TfDefault("service.uninstalled_remove_binary", "binary_path", config.GetBinaryPath()))
@@ -1844,7 +1924,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLIText("server_cli.main.starting_service"))
 		if err := sm.StartAllServices(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_start_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_started"))
@@ -1853,7 +1933,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLIText("server_cli.main.stopping_service"))
 		if err := sm.StopAllServices(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_stop_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_stopped"))
@@ -1862,7 +1942,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLIText("server_cli.main.restarting_service"))
 		if err := sm.RestartAllServices(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_restart_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_restarted"))
@@ -1871,7 +1951,7 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		fmt.Println(serverCLIText("server_cli.main.reloading_service"))
 		if err := sm.Reload(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_reload_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_reloaded"))
@@ -1880,21 +1960,21 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 		status, err := sm.Status()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLIText("server_cli.main.service_status_unavailable")+": "+err.Error())
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		if status == "active" || status == "running" || status == "started" {
 			fmt.Println(serverCLIText("server_cli.main.stopping_service"))
 			if err := sm.StopAllServices(); err != nil {
 				fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_stop_service", "error", err))
-				exitFunc(1)
+				exitFunc(serviceOperationExitCode(err))
 				return
 			}
 		}
 		fmt.Println(serverCLIText("server_cli.main.disabling_service"))
 		if err := sm.Disable(); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.failed_disable_service", "error", err))
-			exitFunc(1)
+			exitFunc(serviceOperationExitCode(err))
 			return
 		}
 		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.main.service_disabled"))
@@ -1904,6 +1984,16 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 func reportNoUserServiceAvailable(stderr io.Writer, binary string) int {
 	_, _ = fmt.Fprintln(stderr, serverCLITf("server_cli.main.no_user_service_available", "binary", binary))
 	return 0
+}
+
+func serviceOperationExitCode(err error) int {
+	if errors.Is(err, svcmgr.ErrNoServiceManager) {
+		return 69
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return 77
+	}
+	return 1
 }
 
 func printServiceHelp() {
@@ -2826,44 +2916,39 @@ func runUpdate(subCmd string) {
 
 		if err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.update.download_failed", "error", err))
+			notifyManualUpdateFailure(config.Version, info.LatestVersion, "download", "release download failed")
 			exitFunc(1)
 			return
 		}
 
 		fmt.Println(serverCLIText("server_cli.update.installing"))
-		if err := um.InstallUpdate(downloadPath, info.AssetName, info.ChecksumURL); err != nil {
+		if err := um.InstallUpdate(downloadPath, info.AssetName, info.ChecksumURL, info.LatestVersion); err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.update.install_failed", "error", err))
-			exitFunc(1)
-			return
-		}
-
-		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.update.installed"))
-
-		// Per AI.md PART 17 "Default Templates" -> update_installed and the
-		// Operator Notifications matrix ("Update installed | INFO | ✓ |
-		// Important change record"): notify admins on successful self-update.
-		if cfg, cfgErr := config.LoadServerConfigFromFile(config.GetConfigPath()); cfgErr == nil {
-			if mailer, configured, bootstrapErr := email.BootstrapMailer(cfg); bootstrapErr != nil {
-				slog.Error("failed to verify SMTP before update installed notification", "err", bootstrapErr)
-			} else if configured && mailer != nil {
-				if sendErr := mailer.SendUpdateInstalled(config.Version, info.LatestVersion); sendErr != nil {
-					slog.Error("failed to send update installed notification email", "err", sendErr)
-				}
+			stage, reason := "replace", "binary installation failed"
+			if strings.Contains(strings.ToLower(err.Error()), "checksum") {
+				stage, reason = "checksum", "release checksum verification failed"
 			}
-		}
-
-		// Per AI.md PART 22 "Service-Aware Update": the new binary only takes
-		// effect once the running instance restarts. A supervised instance
-		// restarts through its service manager; an unsupervised instance
-		// re-executes itself so the CLI applies the update immediately.
-		fmt.Println(serverCLIText("server_cli.update.restarting"))
-		if err := update.Restart(); err != nil {
-			fmt.Fprintln(os.Stderr, display.Emoji("⚠️", "[WARN]")+" "+serverCLITf("server_cli.update.restart_failed", "error", err))
-			fmt.Fprintln(os.Stderr, "   "+serverCLIText("server_cli.update.restart_manual"))
+			notifyManualUpdateFailure(config.Version, info.LatestVersion, stage, reason)
 			exitFunc(1)
 			return
 		}
-		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.update.restarted"))
+
+		fmt.Println(serverCLIText("server_cli.update.restarting"))
+		// The installed candidate must become ready before success is reported;
+		// the update manager supervises service restart and rollback.
+		if err := um.RestartAfterUpdate(info.LatestVersion); err != nil {
+			fmt.Fprintln(os.Stderr, display.Emoji("⚠️", "[WARN]")+" "+serverCLITf("server_cli.update.restart_failed", "error", err))
+			if !strings.Contains(err.Error(), "rolled back after readiness timeout") {
+				stage, reason := "replace", "supervised update restart failed"
+				if strings.Contains(strings.ToLower(err.Error()), "rollback") || strings.Contains(strings.ToLower(err.Error()), "previous binary") {
+					stage, reason = "rollback", "previous binary recovery failed"
+				}
+				notifyManualUpdateFailure(config.Version, info.LatestVersion, stage, reason)
+			}
+			exitFunc(1)
+			return
+		}
+		fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLIText("server_cli.update.installed"))
 
 	case "branch":
 		branch := updateBranchArg()
@@ -2923,6 +3008,21 @@ func runUpdate(subCmd string) {
 		fmt.Fprintln(os.Stderr, serverCLIText("server_cli.update.valid_actions"))
 		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.update.usage", "binary", processBinaryName()))
 		exitFunc(2)
+	}
+}
+
+func notifyManualUpdateFailure(previousVersion, attemptedVersion, stage, reason string) {
+	cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath())
+	if err != nil || cfg == nil {
+		return
+	}
+	mailer, configured, err := email.BootstrapMailer(cfg)
+	if err != nil || !configured || mailer == nil {
+		return
+	}
+	detail := fmt.Sprintf("previous_version=%s; attempted_version=%s; %s", previousVersion, attemptedVersion, reason)
+	if err := mailer.SendUpdateFailed(attemptedVersion, stage, detail); err != nil {
+		slog.Error("failed to send manual update failure notification", "err", err)
 	}
 }
 

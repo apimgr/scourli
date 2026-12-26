@@ -2249,6 +2249,7 @@ func TestMoreAuditActions(t *testing.T) {
 		{AuditActionSchedulerTaskRun, "scheduler.task_manual_run"},
 		{AuditActionSchedulerTaskEnabled, "scheduler.task_enabled"},
 		{AuditActionSchedulerTaskDisabled, "scheduler.task_disabled"},
+		{AuditActionCookieSigningKeyRotated, "security.cookie_signing_key_rotated"},
 	}
 
 	for _, a := range actions {

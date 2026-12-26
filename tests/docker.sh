@@ -566,7 +566,12 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
     printf '%s' "$LINKED_TOKEN" >"$TEST_TMP/cli-token"
     chmod 600 "$TEST_TMP/cli-token"
     TEST_CLIENT_IP=2001:db8::4
-    expected_health=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' -H "Authorization: Bearer $LINKED_TOKEN" "$BASE_URL/api/v1/server/healthz" | jq -er '.status | select(type == "string" and length > 0)')
+    if ! health_response=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' -H "Authorization: Bearer $LINKED_TOKEN" "$BASE_URL/api/v1/server/healthz" 2>&1); then
+        printf 'FAILED: server health preflight before CLI status: %s\n' "$health_response" >&2
+        sed -E 's/(Operator Token: ).*/\1[REDACTED]/' "$SERVER_LOG" | tail -40 >&2
+        exit 1
+    fi
+    expected_health=$(printf '%s\n' "$health_response" | jq -er '.status | select(type == "string" and length > 0)')
     set +e
     cli_status_output=$("/app/$PROJECTNAME-cli" --server "$BASE_URL" --token-file "$TEST_TMP/cli-token" status 2>&1)
     cli_status_code=$?

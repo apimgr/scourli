@@ -287,6 +287,50 @@ func RotateSecret(ctx context.Context, db *DB, name string) (*AppSecret, error) 
 	return RotateSecretTo(ctx, db, name, value)
 }
 
+// SecretRotationResult describes an age-based secret rotation check.
+type SecretRotationResult struct {
+	Secret           *AppSecret
+	Rotated          bool
+	TimestampWarning string
+}
+
+// RotateSecretIfDue rotates a secret once its updated_at timestamp reaches
+// maxAge. An unparseable timestamp is treated as due and returned for one
+// caller warning; it never turns a bad timestamp into a recurring task error.
+func RotateSecretIfDue(ctx context.Context, db *DB, name string, now time.Time, maxAge time.Duration) (SecretRotationResult, error) {
+	if db == nil {
+		return SecretRotationResult{}, fmt.Errorf("rotate %s: database is nil", name)
+	}
+	if name == "" || maxAge <= 0 {
+		return SecretRotationResult{}, fmt.Errorf("rotate secret: name and positive maximum age are required")
+	}
+	secret, err := GetSecret(ctx, db, name)
+	if err != nil {
+		return SecretRotationResult{}, fmt.Errorf("read %s: %w", name, err)
+	}
+	if secret.PreviousValue != "" {
+		return SecretRotationResult{Secret: secret}, nil
+	}
+	updatedAt, parseErr := parseSecretTimestamp(sql.NullString{String: secret.UpdatedAt, Valid: true})
+	if parseErr == nil && updatedAt.IsZero() {
+		parseErr = fmt.Errorf("timestamp is empty")
+	}
+	if parseErr == nil && now.UTC().Sub(updatedAt) < maxAge {
+		return SecretRotationResult{Secret: secret}, nil
+	}
+	result := SecretRotationResult{}
+	if parseErr != nil {
+		result.TimestampWarning = fmt.Sprintf("%s updated_at %q is unparseable; rotating because age cannot be proven", name, secret.UpdatedAt)
+	}
+	rotated, err := RotateSecret(ctx, db, name)
+	if err != nil {
+		return result, fmt.Errorf("rotate %s: %w", name, err)
+	}
+	result.Secret = rotated
+	result.Rotated = true
+	return result, nil
+}
+
 // RotateSecretTo stores the supplied new value and its previous-value rows in
 // one transaction. Callers that must re-encrypt dependent material can use
 // the same value for both operations.
@@ -306,6 +350,9 @@ func RotateSecretTo(ctx context.Context, db *DB, name, value string) (*AppSecret
 	until := time.Now().UTC().Add(secretGrace).Format(time.RFC3339Nano)
 	stamp := time.Now().UTC().Format(time.RFC3339Nano)
 	if err := WithTransaction(ctx, db, func(tx Tx) error {
+		if db.IsRemote() && db.IsDegraded() {
+			return fmt.Errorf("remote database is degraded")
+		}
 		for rowName, rowValue := range map[string]string{name + "_previous": current.Value, name + "_previous_until": until} {
 			if _, err := tx.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s (name, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, table), rowName, rowValue, stamp); err != nil {
 				return err

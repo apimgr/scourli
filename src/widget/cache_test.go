@@ -47,6 +47,24 @@ func TestCacheGetNotFound(t *testing.T) {
 	}
 }
 
+func TestCacheRetainsLastGoodDataAfterTTLExpires(t *testing.T) {
+	c := NewCache()
+	defer c.Close()
+	want := &WidgetData{Type: WidgetWeather, Data: "last good"}
+	c.StoreWidgetData("weather:test", want, time.Minute)
+
+	c.mu.Lock()
+	c.items["weather:test"].ExpiresAt = time.Now().Add(-time.Second)
+	c.mu.Unlock()
+	if _, ok := c.GetCachedWidgetData("weather:test"); ok {
+		t.Fatal("expired widget data remained in the active cache")
+	}
+	got, ok := c.GetLastGoodWidgetData("weather:test")
+	if !ok || got != want {
+		t.Fatalf("last good data = (%#v, %t), want (%#v, true)", got, ok, want)
+	}
+}
+
 func TestCacheGetExpired(t *testing.T) {
 	c := NewCache()
 
