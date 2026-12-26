@@ -253,7 +253,7 @@ the built-in challenge even when an external provider is configured.
 
 Form checkbox fields accept the configured boolean vocabulary, including the
 standard HTML `on` value. A non-empty value that is not a recognized boolean
-is rejected with HTTP 400 instead of silently disabling the option.
+is rejected with HTTP 422 instead of silently disabling the option.
 
 ## Well-Known Namespace
 

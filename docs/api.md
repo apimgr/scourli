@@ -296,7 +296,7 @@ errors or logs.
 
 Contact form boolean request fields are strings parsed by the server's extended
 boolean vocabulary (for example, `"true"`, `"yes"`, or `"1"`). Invalid values
-return HTTP 400 with a field validation error.
+return HTTP 422 with a field validation error.
 
 `GET /api/v1/server/dpo` is public and always returns the standard success
 envelope. Its `email` uses `contact.dpo.email`, falling back to
@@ -343,11 +343,11 @@ Create an alert subscription for a query.
 | `webhook_url` | string | No | Webhook destination when webhook delivery is enabled |
 
 JSON boolean inputs are strings so the API accepts the same extended boolean
-vocabulary as configuration. Invalid strings return HTTP 400.
+vocabulary as configuration. Invalid strings return HTTP 422.
 
 The browser form uses checkboxes for delivery settings. Checkbox values follow
 the server's boolean vocabulary (including HTML's `on` value); an invalid
-non-empty boolean value receives HTTP 400.
+non-empty boolean value receives HTTP 422.
 
 **Example Response:**
 
@@ -388,7 +388,7 @@ Return alert details for a manage token, including the current manage and RSS UR
 Update alert query filters, delivery settings, or pause state. Send
 `{"paused":"true"}` to pause or `{"paused":"false"}` to resume. Delivery and
 pause booleans are string values using the extended boolean vocabulary; invalid
-strings return HTTP 400. Settings updates return alert details; pause-only
+strings return HTTP 422. Settings updates return alert details; pause-only
 updates return the resulting `paused` value.
 
 #### `DELETE /api/v1/alerts/{token}`
