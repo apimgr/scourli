@@ -47,6 +47,14 @@ Reddit search uses its OAuth API and requires a registered Reddit application, i
 - No paid tiers, license keys, or feature gating (per AI.md PART 1 — all features free).
 - Core search remains usable without JavaScript on mobile and desktop.
 
+### Terminology
+
+| Term | Meaning | Not |
+|------|---------|-----|
+| `scourli` | The server process and HTTP service that provide this product's search and API features. | `search provider` |
+| `scourli-cli` | The required command-line client for managing a Scourli server. | `admin web UI` |
+| `operator` | The person managing Scourli through `scourli-cli` and `server.yml`. | `visitor` |
+
 ### Roles & permissions
 
 | Role | Authentication | Permissions |
