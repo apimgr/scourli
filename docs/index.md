@@ -71,4 +71,4 @@ ARM64. Docker images are available for supported container platforms. See
 
 ## License
 
-Scourli is released under the [MIT License](https://github.com/apimgr/scourli/blob/main/LICENSE.md).
+Scourli source code is licensed under MIT. Built binaries and images are licensed under GPL-3.0-or-later. See the [license terms](https://github.com/apimgr/scourli/blob/main/LICENSE.md).

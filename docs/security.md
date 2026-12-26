@@ -241,6 +241,10 @@ when Trivy is disabled; enabled checks report source configuration or permanent
 not-found failures as `error`, transient failures or data older than 72 hours
 as `degraded`, and a current database as `ok`.
 
+Direct `cve:{id}` answers make a separate on-demand NVD API request with the
+requested CVE identifier; they do not wait for or alter the scheduled feed
+refresh. Failed direct lookups are omitted from the answer.
+
 The contact form includes a honeypot and requires a single-use CAPTCHA on every
 submission. The default `simple` challenge is served locally and works without
 JavaScript, including over Tor. Operators may configure reCAPTCHA or hCaptcha

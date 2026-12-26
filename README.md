@@ -640,4 +640,4 @@ By using this software, you acknowledge that you have read and understood this d
 
 ## License
 
-This project is licensed under the MIT License — see [LICENSE.md](LICENSE.md) for details.
+Source code is licensed under MIT. Built binaries and images are licensed under GPL-3.0-or-later. See [LICENSE.md](LICENSE.md) for details.

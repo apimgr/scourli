@@ -152,6 +152,9 @@ checks against libSQL, PostgreSQL, MySQL, and SQL Server, and the configured
 binary integration suite. The separate Incus system integration and browser
 E2E scripts remain manual checks.
 
+The coverage floor defaults to 60%. An optional `coverage_minimum` in the
+`IDEA.md` project variables can raise the floor but cannot lower it.
+
 ```bash
 make test
 ```
