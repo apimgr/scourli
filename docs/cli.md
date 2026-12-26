@@ -293,6 +293,16 @@ applies archived secrets only when its `app_secrets` table is empty. If archived
 and live installation secrets or PGP fingerprints differ, the live remote key
 material remains authoritative and the restore reports the mismatch.
 
+Backups normally use the primary `backup.dir`. If that directory is unavailable,
+Scourli writes to `{data_dir}/backup/`, logs a warning, and keeps the primary
+path for later recovery. When the primary returns, fallback archives are copied
+back and verified before they are removed locally. Backup listings include both
+locations. The first successful backup records the default primary path in
+`{data_dir}/backup.state`, so later starts keep using the same location. The
+primary must pass a write probe within 30 seconds; after a backup has been
+written there, its `.{internal_name}-backup` marker must also exist. If a mounted
+backup disk is deliberately emptied or replaced, recreate that marker file.
+
 ### Update Management
 
 ```bash
