@@ -52,7 +52,9 @@ Programmable completions are available for Bash, Zsh, Fish, PowerShell, and
 PowerShell Core (`pwsh`). POSIX `sh`, `dash`, and `ksh` do not support
 programmable completion; requesting a completion script for one returns a
 usage error with exit code 2. Their `init` command prints a comment-only safe
-no-op, so evaluating it has no effect.
+no-op, so evaluating it has no effect. If either output command cannot write
+to standard output, it prints one error to standard error and exits with code
+74.
 
 ```bash
 # Evaluate the detected shell's init command in the current shell
