@@ -111,7 +111,7 @@ glossary use, and layout. Native-speaker review is welcome but is not a merge
 requirement. Review the page in the target language at 320, 768, and 1280 CSS
 pixels. Check right-to-left languages in their mirrored direction. Long
 translations must not clip, overflow, or break controls. Scripts that the
-system font stack may not cover need an appropriate `--font-family` entry and
+system font stack may not cover need an appropriate `--font-sans` entry and
 a check that long unspaced text wraps.
 
 Run the project test suite in Docker to verify locale keys, placeholders,

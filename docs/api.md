@@ -613,7 +613,9 @@ GraphQL is query-only and exposes public read operations that are also available
 
 GraphQL type and field descriptions are translated for the request language,
 including introspection results.
-GraphQL responses containing public data use `Cache-Control: public, max-age=60`.
+Eligible public GraphQL GET responses use `Cache-Control: public, max-age=30`;
+POST, health, authenticated, cookie-bearing, and error responses use
+`private, no-store` or `no-store` as appropriate.
 REST responses with public data use the same short cache policy; private and
 error responses use `private, no-store` or `no-store` as appropriate.
 
