@@ -475,7 +475,7 @@ require a token. The client also accepts `--server`, `--token`, `--token-file`,
 `--output`, `--page`, and `--limit` flags. Token lookup uses `--token`,
 `SCOURLI_TOKEN`, `TOKEN`, then `auth.token`; `--token-file` is an explicit
 one-run source. A supplied `--token` is saved only after the server confirms it
-with `/api/v1/server/auth/check`, and it replaces a configured token only after
+with `/api/{api_version}/server/auth/check`, and it replaces a configured token only after
 that token returns `401`. Timeouts, network failures, and other indeterminate
 responses leave the configured token unchanged. Environment and token-file
 values are never saved to `cli.yml`. When an anonymous alert creation returns

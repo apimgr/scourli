@@ -32,7 +32,7 @@ list. The CLI carries its own configuration.
 To let a server distribute CLI updates, provision the release artifacts in
 `{data_dir}/cli/`: `scourli-cli-{os}-{arch}[.exe]`, `version.txt`, and
 `sha256.txt`. The server recomputes each binary's SHA-256 before publishing it
-or serving `GET /api/v1/cli/binaries/scourli-cli-{os}-{arch}`. Set
+or serving `GET /api/{api_version}/cli/binaries/scourli-cli-{os}-{arch}`. Set
 `cli.binary_download.dir` in `server.yml` or a `server.d/` drop-in to override
 the directory,
 or set `cli.binary_download.require_auth: true` there to require the operator
@@ -86,7 +86,7 @@ email and RSS. Configure a webhook URL when creating an alert:
 
 ```bash
 # Via API
-curl -q -LSsf -X POST https://YOUR_SERVER/api/v1/alerts \
+curl -q -LSsf -X POST https://YOUR_SERVER/api/{api_version}/alerts \
   -H "Content-Type: application/json" \
   -d '{
     "query": "golang security",
@@ -148,7 +148,7 @@ token.
 ## Prometheus Metrics
 
 Scourli exposes Prometheus and Grafana dashboard services under
-`/server/metrics`, `/api/v1/server/metrics`, `/api/metrics`, and (by default)
+`/server/metrics`, `/api/{api_version}/server/metrics`, `/api/metrics`, and (by default)
 `/metrics`. Metrics are enabled by default, but each service requires its own
 bearer token. Configure `metrics.prometheus.token` for Prometheus,
 `metrics.grafana.token` for the dashboard, and
@@ -188,7 +188,7 @@ metrics settings.
 ## GraphQL
 
 Scourli exposes a read-only GraphQL API. The interactive GraphiQL explorer is
-served at `GET /server/docs/graphql`. Both `/api/v1/server/graphql` and the
+served at `GET /server/docs/graphql`. Both `/api/{api_version}/server/graphql` and the
 direct `/api/graphql` alias accept queries over GET or POST. GET uses `query`
 and optional JSON `variables` and `operationName` URL parameters. POST accepts
 JSON query requests; the versioned endpoint also accepts the explorer's
@@ -199,7 +199,7 @@ Schema type and field descriptions follow the request language, including in
 GraphQL introspection responses.
 
 ```bash
-curl -q -LSsf -X POST https://YOUR_SERVER/api/v1/server/graphql \
+curl -q -LSsf -X POST https://YOUR_SERVER/api/{api_version}/server/graphql \
   -H "Content-Type: application/json" \
   -d '{"query": "{ search(q: \"golang\") { results { title url } } }"}'
 ```
@@ -208,7 +208,7 @@ curl -q -LSsf -X POST https://YOUR_SERVER/api/v1/server/graphql \
 
 Scourli exposes an MCP Streamable HTTP endpoint backed by the REST API. It uses
 JSON-RPC over `POST`; there is no stdio mode or separate MCP service. The
-canonical endpoint is `/api/v1/server/mcp`, with direct aliases at `/api/mcp`
+canonical endpoint is `/api/{api_version}/server/mcp`, with direct aliases at `/api/mcp`
 and `/mcp`. MCP is always enabled; there is no configuration, environment, or
 CLI switch for disabling it.
 

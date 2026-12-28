@@ -202,24 +202,25 @@ The following inventory records product-specific API capabilities and routes dec
 
 | Method | Path | Authentication | Purpose | Request / response summary | GraphQL field |
 |--------|------|----------------|---------|----------------------------|---------------|
-| GET, POST | `/api/v1/search` | None | Aggregate search | Query parameters or JSON search request; returns ranked results | `search` (GET only) |
-| GET | `/api/v1/search/related` | None | Related queries | Query parameter `q`; returns suggestions | `relatedSearches` |
-| GET | `/api/v1/autocomplete` | None | Search suggestions | Query parameter `q`; returns suggestions | `autocomplete` |
-| GET | `/api/v1/engines` | None | List search engines | No body; returns engine metadata and state | `engines` |
-| GET | `/api/v1/engines/{engine_id}` | None | Inspect an engine | Engine identifier path parameter; returns engine details | `engine(engineId:)` |
-| GET | `/api/v1/categories` | None | List search categories | No body; returns categories | `categories` |
-| GET | `/api/v1/bangs` | None | List currently available search bang shortcuts | No body; local-engine bangs reflect the current engine availability | `bangs` |
-| GET | `/api/v1/widgets` | None | List instant-answer widgets | No body; returns widget metadata | `widgets` |
-| GET | `/api/v1/widgets/{widget_id}` | None | Fetch widget data | Widget identifier path parameter and query; returns widget data | `-` (Document: arbitrary JSON) |
-| GET | `/api/v1/instant` | None | Fetch an instant answer | Required query parameter `q`; returns answer data | `-` (Document: arbitrary JSON) |
-| GET | `/api/v1/direct/{type}/{term}` | None | Fetch a direct answer | Answer type and term path parameters; returns answer data | `-` (Document: arbitrary JSON) |
-| GET | `/api/v1/server/source-details` | Operator Bearer token | Inspect remote data source failures | Returns source ID, gone/configuration kind, HTTP status, sanitized URL, reason, and detection time; recovered sources are omitted | `-` (operator-only REST detail) |
-| GET | `/api/v1/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
-| GET, POST | `/api/v1/alerts` | GET: Operator; POST: None | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read and write) |
-| GET, DELETE | `/api/v1/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
-| PATCH | `/api/v1/alerts/{token}` | Signed alert token | Update alert settings or pause state | Settings fields or `{"paused": true|false}`; settings updates return alert details and pause-only updates return the paused state | `-` (token-gated REST operation) |
-| GET | `/api/v1/alerts/{token}/rss` | Signed RSS token | Read alert RSS feed | Token in path; returns RSS XML | `-` (Binary) |
-| GET | `/api/v1/server/preferences/sync/import` | None | Import shared browser preferences | Validated preference values in the query; applies accepted values as cookies only when this device has accepted the Preferences cookie category | `-` (state-changing GET) |
+| GET, POST | `/api/{api_version}/search` | None | Aggregate search | Query parameters or JSON search request; returns ranked results | `search` (GET only) |
+| GET | `/api/{api_version}/search/related` | None | Related queries | Query parameter `q`; returns suggestions | `relatedSearches` |
+| GET | `/api/{api_version}/autocomplete` | None | Search suggestions | Query parameter `q`; returns suggestions | `autocomplete` |
+| GET | `/api/{api_version}/engines` | None | List search engines | No body; returns engine metadata and state | `engines` |
+| GET | `/api/{api_version}/engines/{engine_id}` | None | Inspect an engine | Engine identifier path parameter; returns engine details | `engine(engineId:)` |
+| GET | `/api/{api_version}/categories` | None | List search categories | No body; returns categories | `categories` |
+| GET | `/api/{api_version}/bangs` | None | List currently available search bang shortcuts | No body; local-engine bangs reflect the current engine availability | `bangs` |
+| GET | `/api/{api_version}/widgets` | None | List instant-answer widgets | No body; returns widget metadata | `widgets` |
+| GET | `/api/{api_version}/widgets/{widget_id}` | None | Fetch widget data | Widget identifier path parameter and query; returns widget data | `-` (Document: arbitrary JSON) |
+| GET | `/api/{api_version}/instant` | None | Fetch an instant answer | Required query parameter `q`; returns answer data | `-` (Document: arbitrary JSON) |
+| GET | `/api/{api_version}/direct/{type}/{term}` | None | Fetch a direct answer | Answer type and term path parameters; returns answer data | `-` (Document: arbitrary JSON) |
+| GET | `/api/{api_version}/server/source-details` | Operator Bearer token | Inspect remote data source failures | Returns source ID, gone/configuration kind, HTTP status, sanitized URL, reason, and detection time; recovered sources are omitted | `-` (operator-only REST detail) |
+| GET | `/api/{api_version}/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
+| GET, POST | `/api/{api_version}/server/preferences/widgets` | None | Read or update this device's homepage widget order | GET returns the effective ordered widget IDs; POST accepts `{"widgets":[...]}` or `{"widget":"weather","direction":"up"}` and returns the order. POST changes only the `search_widgets` cookie when existing preference consent permits it; it does not add widget order to portable preference sync. Invalid direction or an unknown directional widget returns `422`; malformed JSON returns `400`; requests over 4 KiB return `413`; blocked writes return the current order and `consent_required: true` | `-` (device-cookie state) |
+| GET, POST | `/api/{api_version}/alerts` | GET: Operator; POST: None | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read and write) |
+| GET, DELETE | `/api/{api_version}/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
+| PATCH | `/api/{api_version}/alerts/{token}` | Signed alert token | Update alert settings or pause state | Settings fields or `{"paused": true|false}`; settings updates return alert details and pause-only updates return the paused state | `-` (token-gated REST operation) |
+| GET | `/api/{api_version}/alerts/{token}/rss` | Signed RSS token | Read alert RSS feed | Token in path; returns RSS XML | `-` (Binary) |
+| GET | `/api/{api_version}/server/preferences/sync/import` | None | Import shared browser preferences | Validated preference values in the query; applies accepted values as cookies only when this device has accepted the Preferences cookie category | `-` (state-changing GET) |
 
 ### Page routes
 
@@ -228,19 +229,19 @@ This inventory records the search, alert, and project-specific preferences pages
 | Method | Path | Page or action | Auth requirement | Purpose | Action fields and paired API route |
 |--------|------|----------------|------------------|---------|-----------------------------------|
 | GET | `/` | Search homepage | None | Render search and homepage widgets | N/A |
-| GET | `/search` | Search results | None | Render shareable search results | N/A; corresponds to `GET /api/v1/search` |
+| GET | `/search` | Search results | None | Render shareable search results | N/A; corresponds to `GET /api/{api_version}/search` |
 | GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | N/A |
-| GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/v1/server/preferences` |
-| POST | `/server/preferences` | Save preferences | None; CSRF protected | Validate the single form, apply consent-gated preference writes, and redirect back with `303 See Other`; Reset clears noncredential site data | Preference and consent fields, including `theme`, `lang`, `widget`, and `search_pref_*`; Reset submits to `/server/preferences?action=reset`; API mirror: `POST /api/v1/server/preferences` |
+| GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/{api_version}/server/preferences` |
+| POST | `/server/preferences` | Save preferences | None; CSRF protected | Validate the single form, apply consent-gated preference writes, and redirect back with `303 See Other`; Reset clears noncredential site data | Preference and consent fields, including `theme`, `lang`, `widget`, and `search_pref_*`; Reset submits to `/server/preferences?action=reset`; API mirror: `POST /api/{api_version}/server/preferences` |
 | GET | `/alerts/new` | Alert creation form | None | Render alert creation form | N/A |
-| POST | `/alerts` | Create alert | None | Create an accountless alert | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `POST /api/v1/alerts` |
+| POST | `/alerts` | Create alert | None | Create an accountless alert | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `POST /api/{api_version}/alerts` |
 | GET | `/alerts/created` | Alert creation result | One-time signed result token | Render the one-time alert creation result | N/A |
 | GET | `/alerts/manage/{token}` | Alert management page | Signed alert token | Render alert management controls | N/A |
-| POST | `/alerts/{token}/update` | Update alert | Signed alert token | Update alert settings | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `PATCH /api/v1/alerts/{token}` |
-| POST | `/alerts/{token}/pause` | Pause or resume alert | Signed alert token | Change alert paused state | `paused`; `PATCH /api/v1/alerts/{token}` |
-| POST | `/alerts/{token}/delete` | Delete alert | Signed alert token | Delete the alert | No fields; `DELETE /api/v1/alerts/{token}` |
+| POST | `/alerts/{token}/update` | Update alert | Signed alert token | Update alert settings | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `PATCH /api/{api_version}/alerts/{token}` |
+| POST | `/alerts/{token}/pause` | Pause or resume alert | Signed alert token | Change alert paused state | `paused`; `PATCH /api/{api_version}/alerts/{token}` |
+| POST | `/alerts/{token}/delete` | Delete alert | Signed alert token | Delete the alert | No fields; `DELETE /api/{api_version}/alerts/{token}` |
 | GET | `/server/preferences/tools` | Preferences tools page | None | Render available search tools and categories | N/A |
-| POST | `/server/preferences/widgets` | Save widget order | None; CSRF protected | Move one enabled homepage widget up or down and redirect to the home page | One `widget` ID and a `direction` of `up` or `down`; an ordered widget list remains accepted for existing clients; N/A |
+| POST | `/server/preferences/widgets` | Save widget order | None; CSRF protected | Move one enabled homepage widget up or down and redirect to the home page | One `widget` ID and a `direction` of `up` or `down`; an ordered widget list remains accepted for existing clients; `POST /api/{api_version}/server/preferences/widgets` |
 
 ### Homepage
 

@@ -164,7 +164,7 @@ MCP is always enabled and has no configuration switch.
 language map. A map uses the request's resolved language, then its `default`
 entry; when neither is available, the built-in help page is used. Invalid
 content is reset to the built-in page with one configuration warning. The
-`/api/v1/server/help` endpoint returns localized Markdown with `title`,
+`/api/{api_version}/server/help` endpoint returns localized Markdown with `title`,
 `content`, `format: markdown`, and the registry-ordered help `pages` list.
 
 ### Privacy settings

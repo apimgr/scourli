@@ -193,7 +193,7 @@ scourli --update yes
 ### Firewall Configuration
 
 Metrics are internal operational endpoints. Do not proxy `/server/metrics`,
-`/api/metrics`, `/api/v1/server/metrics`, or their `/metrics` aliases to the
+`/api/metrics`, `/api/{api_version}/server/metrics`, or their `/metrics` aliases to the
 public internet. Restrict them at the reverse proxy or machine firewall to the
 monitoring network. Each service also requires its own bearer token; token
 authentication is defense in depth and does not replace network restrictions.
@@ -214,13 +214,13 @@ disclosure and health monitoring:
 | `/server/security/thanks` | Publicly credited, completed disclosures |
 | `/server/privacy` | Privacy policy, configured data practices, and the conditional CCPA opt-out form |
 | `/server/ccpa` | Records the CCPA opt-out when data sales are enabled |
-| `/api/v1/server/security` | Ordered `{type, value}` disclosure contacts, expiry, PGP metadata (`url` and `fingerprint` are `null` when unavailable), request-resolved policy/thanks URLs, and `report_url` when the contact form is enabled (JSON) |
-| `/api/v1/server/security/policy` | Configured disclosure policy Markdown (JSON) |
-| `/api/v1/server/security/thanks` | Opt-in credits for disclosed reports (JSON) |
-| `/api/v1/server/reports/{name}` | Public, per-IP rate-limited browser security reports (CSP, NEL, and Reporting API) |
+| `/api/{api_version}/server/security` | Ordered `{type, value}` disclosure contacts, expiry, PGP metadata (`url` and `fingerprint` are `null` when unavailable), request-resolved policy/thanks URLs, and `report_url` when the contact form is enabled (JSON) |
+| `/api/{api_version}/server/security/policy` | Configured disclosure policy Markdown (JSON) |
+| `/api/{api_version}/server/security/thanks` | Opt-in credits for disclosed reports (JSON) |
+| `/api/{api_version}/server/reports/{name}` | Public, per-IP rate-limited browser security reports (CSP, NEL, and Reporting API) |
 | `/server/contact` | Contact form (supports `security_id` deep links) |
 | `/server/healthz` | Public health check |
-| `/api/v1/server/healthz` | Public health check (JSON) |
+| `/api/{api_version}/server/healthz` | Public health check (JSON) |
 
 The scheduled NVD updater uses the JSON 2.0 data feeds, not the rate-limited
 NVD API; no API key is required. It checks the `modified` feed daily and checks
@@ -274,9 +274,9 @@ If you discover a security vulnerability, please report it responsibly:
 
 The full disclosure policy is published at `/server/security/policy`.
 
-Browser security reports are sent with `POST` to `/api/v1/server/reports/csp`,
-`/api/v1/server/reports/nel`, or `/api/v1/server/reports/default`. The generic
-`/api/v1/server/reports/{name}` route accepts other Reporting API groups. The
+Browser security reports are sent with `POST` to `/api/{api_version}/server/reports/csp`,
+`/api/{api_version}/server/reports/nel`, or `/api/{api_version}/server/reports/default`. The generic
+`/api/{api_version}/server/reports/{name}` route accepts other Reporting API groups. The
 handler accepts legacy `application/csp-report` and modern
 `application/reports+json` bodies, returns `204 No Content`, and never echoes
 report fields in its response. CSP security-log entries retain only the

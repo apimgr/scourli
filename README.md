@@ -183,7 +183,7 @@ The CLI checks server candidates in this order: `--server`,
 when `GET /api/autodiscover` identifies the Scourli project. `SCOURLI_TOKEN`
 takes precedence over `TOKEN`; neither environment value is saved. An explicit
 `--token` is saved only after the server confirms it at
-`/api/v1/server/auth/check`; an existing token is replaced only after it gets
+`/api/{api_version}/server/auth/check`; an existing token is replaced only after it gets
 `401`. An invalid explicit address reports an error. Invalid configured
 defaults are skipped; if no candidate identifies a Scourli server, the CLI
 starts its setup wizard. Autodiscovery is performed without an API token, and
@@ -327,26 +327,26 @@ for a 30-day grace period; interrupted migrations resume at server startup.
 
 ## API
 
-The REST API is versioned under `/api/v1/`. The server also provides a GraphQL API and JSON representations of informational pages; see the [API reference](docs/api.md) for the documented endpoints.
+The REST API is versioned under `/api/{api_version}/`; replace `{api_version}` with `data.api.current_version` from `GET /api/autodiscover`. The server also provides a GraphQL API and JSON representations of informational pages; see the [API reference](docs/api.md) for the documented endpoints.
 
 ### Search
 
 ```bash
 # Search
-curl -q -LSsf "https://YOUR_SERVER/api/v1/search?q=golang&category=general"
+curl -q -LSsf "https://YOUR_SERVER/api/{api_version}/search?q=golang&category=general"
 
 # Autocomplete
-curl -q -LSsf "https://YOUR_SERVER/api/v1/autocomplete?q=gol"
+curl -q -LSsf "https://YOUR_SERVER/api/{api_version}/autocomplete?q=gol"
 
 # List engines
-curl -q -LSsf "https://YOUR_SERVER/api/v1/engines"
+curl -q -LSsf "https://YOUR_SERVER/api/{api_version}/engines"
 ```
 
 ### Alerts
 
 ```bash
 # Create an alert (accountless)
-curl -q -LSsf -X POST "https://YOUR_SERVER/api/v1/alerts" \
+curl -q -LSsf -X POST "https://YOUR_SERVER/api/{api_version}/alerts" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "golang release notes",
@@ -357,7 +357,7 @@ curl -q -LSsf -X POST "https://YOUR_SERVER/api/v1/alerts" \
   }'
 
 # Manage alert with returned token
-curl -q -LSsf "https://YOUR_SERVER/api/v1/alerts/MANAGE_TOKEN"
+curl -q -LSsf "https://YOUR_SERVER/api/{api_version}/alerts/MANAGE_TOKEN"
 
 # Read the private feed with its RSS token
 scourli-cli alerts rss RSS_TOKEN
@@ -370,7 +370,7 @@ scourli-cli alerts rss RSS_TOKEN
 curl -q -LSsf https://YOUR_SERVER/server/healthz
 
 # List available search engines (public)
-curl -q -LSsf https://YOUR_SERVER/api/v1/engines
+curl -q -LSsf https://YOUR_SERVER/api/{api_version}/engines
 ```
 
 ### API Documentation
@@ -568,7 +568,7 @@ make docker
 The production and development images both include `bash`, `curl`, `tor`,
 `i2pd`, `tini`, `tzdata`, and CA certificates. `make docker` and each CI image
 pipeline run `tests/docker-image-check.sh`, which verifies required commands
-and health-port publication, then probes `/api/v1/server/healthz` for JSON from
+and health-port publication, then probes `/api/{api_version}/server/healthz` for JSON from
 inside the running container using temporary runtime mounts. A remaining
 `starting` or `unavailable` status
 is skipped only when an outbound connectivity probe also fails; with network
