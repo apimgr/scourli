@@ -40,6 +40,7 @@ var (
 // LokiRemoteOptions configures the asynchronous Loki sink.
 type LokiRemoteOptions struct {
 	Enabled       bool
+	ForwardDebug  bool
 	PushURL       string
 	TenantID      string
 	AuthType      string
@@ -55,25 +56,25 @@ type LokiRemoteOptions struct {
 
 // SyslogRemoteOptions configures the asynchronous remote syslog sink.
 type SyslogRemoteOptions struct {
-	Enabled    bool
-	Address    string
-	Transport  string
-	AppName    string
-	Facility   string
-	VerifyPeer bool
-	CAFile     string
-	ClientCert string
-	ClientKey  string
-	ConfigDir  string
+	Enabled      bool
+	ForwardDebug bool
+	Address      string
+	Transport    string
+	AppName      string
+	Facility     string
+	VerifyPeer   bool
+	CAFile       string
+	ClientCert   string
+	ClientKey    string
+	ConfigDir    string
 }
 
 // RemoteOptions contains remote logging configuration and secret values that
 // must be removed from event text before it leaves the process.
 type RemoteOptions struct {
-	Loki         LokiRemoteOptions
-	Syslog       SyslogRemoteOptions
-	Secrets      []string
-	ForwardDebug bool
+	Loki    LokiRemoteOptions
+	Syslog  SyslogRemoteOptions
+	Secrets []string
 }
 
 type remoteEvent struct {
@@ -336,9 +337,6 @@ func (d *RemoteDispatcher) Enqueue(kind, level string, timestamp time.Time, line
 		return
 	}
 	kind = strings.ToLower(kind)
-	if kind == "debug" && !d.options.ForwardDebug {
-		return
-	}
 	switch kind {
 	case "access", "server", "error", "audit", "security", "debug":
 	default:
@@ -353,7 +351,7 @@ func (d *RemoteDispatcher) Enqueue(kind, level string, timestamp time.Time, line
 	if d.closed {
 		return
 	}
-	if d.loki != nil {
+	if d.loki != nil && (kind != "debug" || d.options.Loki.ForwardDebug) {
 		d.lokiPending.Add(1)
 		select {
 		case d.loki <- event:
@@ -362,7 +360,7 @@ func (d *RemoteDispatcher) Enqueue(kind, level string, timestamp time.Time, line
 			dropRemoteEvent("loki")
 		}
 	}
-	if d.syslog != nil {
+	if d.syslog != nil && (kind != "debug" || d.options.Syslog.ForwardDebug) {
 		select {
 		case d.syslog <- event:
 		default:

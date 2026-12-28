@@ -2,7 +2,11 @@
 
 package gui
 
-import "github.com/gogpu/ui/primitives"
+import (
+	"math"
+
+	"github.com/gogpu/ui/primitives"
+)
 
 type guiFontScale struct {
 	scale float32
@@ -45,34 +49,42 @@ func (s *guiFontScale) SetScale(scale float64) {
 }
 
 type guiLayout struct {
-	mode      string
-	columns   int
-	sidebar   bool
-	sidebarW  int
-	fontScale float64
-	minWidth  int
-	minHeight int
+	mode        string
+	columns     int
+	sidebar     bool
+	sidebarW    int
+	fontScale   float64
+	minWidthPx  int
+	minHeightPx int
 }
 
-func calculateGUILayout(width, height int, dpi float64) guiLayout {
+func calculateGUILayout(widthPx, heightPx int, dpi float64) guiLayout {
 	if dpi <= 0 {
 		dpi = 96
 	}
 	scale := dpi / 96
 	layout := guiLayout{mode: "mobile", columns: 1, fontScale: scale}
 	switch {
-	case width >= 3840:
+	case widthPx >= 3840:
 		layout.mode, layout.columns, layout.sidebar, layout.sidebarW = "dashboard", 4, true, int(300*scale)
-	case width >= 2560:
+	case widthPx >= 2560:
 		layout.mode, layout.columns, layout.sidebar, layout.sidebarW = "wide", 3, true, int(280*scale)
-	case width >= 1920:
+	case widthPx >= 1920:
 		layout.mode, layout.columns, layout.sidebar, layout.sidebarW = "standard", 2, true, int(250*scale)
-	case width >= 1280:
+	case widthPx >= 1280:
 		layout.mode, layout.sidebar, layout.sidebarW = "compact", true, int(200*scale)
 	}
-	layout.minWidth = int(800 * scale)
-	layout.minHeight = int(600 * scale)
+	layout.minWidthPx = int(800 * scale)
+	layout.minHeightPx = int(600 * scale)
 	return layout
+}
+
+func logicalWindowMinimum(layout guiLayout, dpi float64) (width, height int) {
+	if dpi <= 0 {
+		dpi = 96
+	}
+	scale := dpi / 96
+	return int(math.Ceil(float64(layout.minWidthPx) / scale)), int(math.Ceil(float64(layout.minHeightPx) / scale))
 }
 
 func (layout guiLayout) workspaceDirection() primitives.Direction {

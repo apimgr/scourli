@@ -48,6 +48,22 @@ const maxClientBinarySize = 512 << 20
 // DownloadAndInstall fetches a platform binary, verifies its published SHA-256,
 // and atomically replaces the running executable.
 func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token, binaryName, expectedSHA256 string) (installedPath string, resultErr error) {
+	return DownloadAndInstallForVersion(ctx, client, baseURL, token, binaryName, expectedSHA256, version.APIVersion)
+}
+
+func DownloadAndInstallForVersion(ctx context.Context, client *http.Client, baseURL, token, binaryName, expectedSHA256, apiVersion string) (installedPath string, resultErr error) {
+	currentPath, err := os.Executable()
+	if err != nil {
+		return "", classifiedFileError("locate installed client binary", err)
+	}
+	return downloadAndInstallForVersion(ctx, client, baseURL, token, binaryName, expectedSHA256, currentPath, apiVersion)
+}
+
+func downloadAndInstall(ctx context.Context, client *http.Client, baseURL, token, binaryName, expectedSHA256, currentPath string) (installedPath string, resultErr error) {
+	return downloadAndInstallForVersion(ctx, client, baseURL, token, binaryName, expectedSHA256, currentPath, version.APIVersion)
+}
+
+func downloadAndInstallForVersion(ctx context.Context, client *http.Client, baseURL, token, binaryName, expectedSHA256, currentPath, apiVersion string) (installedPath string, resultErr error) {
 	if client == nil {
 		client = commonhttputil.RetryingClient(http.DefaultClient)
 	}
@@ -66,7 +82,7 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 	if err != nil || parsedBase.Host == "" || parsedBase.User != nil || parsedBase.Scheme != "https" {
 		return "", fmt.Errorf("client updates require HTTPS")
 	}
-	downloadURL := urlutil.BuildAPIURL(parsedBase.String(), version.APIPrefix+"/cli/binaries/{filename}", map[string]string{"filename": binaryName}, nil)
+	downloadURL := urlutil.BuildAPIURL(parsedBase.String(), "/api/"+version.NormalizeAPIVersion(apiVersion)+"/cli/binaries/{filename}", map[string]string{"filename": binaryName}, nil)
 	if downloadURL == "" {
 		return "", fmt.Errorf("invalid client binary download URL")
 	}
@@ -150,10 +166,6 @@ func DownloadAndInstall(ctx context.Context, client *http.Client, baseURL, token
 		if err := os.Chmod(tempPath, 0755); err != nil {
 			return "", classifiedFileError("set staged update permissions", err)
 		}
-	}
-	currentPath, err := os.Executable()
-	if err != nil {
-		return "", classifiedFileError("locate installed client binary", err)
 	}
 	installedInfo, err := os.Stat(currentPath)
 	if err != nil {

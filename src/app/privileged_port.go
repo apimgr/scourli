@@ -3,6 +3,7 @@ package app
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -22,8 +23,24 @@ func portPromptAccepted(response string, readErr error) bool {
 	if readErr != nil {
 		return false
 	}
-	answer := strings.TrimSpace(response)
-	return answer == "" || strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes")
+	accepted, err := config.ParseBool(response, true)
+	return err == nil && accepted
+}
+
+func readBooleanConfirmation(reader *bufio.Reader, output io.Writer, prompt string, defaultValue bool) (bool, error) {
+	for {
+		if _, err := fmt.Fprint(output, prompt); err != nil {
+			return false, err
+		}
+		answer, readErr := reader.ReadString('\n')
+		accepted, parseErr := config.ParseBool(answer, defaultValue)
+		if parseErr == nil {
+			return accepted, nil
+		}
+		if readErr != nil {
+			return false, readErr
+		}
+	}
 }
 
 func maybeEscalateForPrivilegedPort() error {
@@ -43,9 +60,12 @@ func maybeEscalateForPrivilegedPort() error {
 	) {
 		return nil
 	}
-	fmt.Print(i18n.Tf(serverCLILanguage(), "server_cli.main.privileged_port_prompt", "port", port))
-	response, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-	if !portPromptAccepted(response, readErr) {
+	prompt := i18n.Tf(serverCLILanguage(), "server_cli.main.privileged_port_prompt", "port", port)
+	accepted, err := readBooleanConfirmation(bufio.NewReader(os.Stdin), os.Stdout, prompt, true)
+	if err != nil {
+		return fmt.Errorf("read privileged port confirmation: %w", err)
+	}
+	if !accepted {
 		return nil
 	}
 	args := privilegedPortReexecArgs(processArguments(), cfg.Server.Port, cfg.Server.HTTPSPort)

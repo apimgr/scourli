@@ -19,6 +19,7 @@ func configureRemoteLogging(manager *logging.Manager, cfg *config.ServerConfig) 
 	options := logging.RemoteOptions{
 		Loki: logging.LokiRemoteOptions{
 			Enabled:       remote.Loki.Enabled,
+			ForwardDebug:  remote.Loki.Debug,
 			PushURL:       remote.Loki.PushURL,
 			TenantID:      remote.Loki.TenantID,
 			AuthType:      remote.Loki.Auth.Type,
@@ -32,19 +33,19 @@ func configureRemoteLogging(manager *logging.Manager, cfg *config.ServerConfig) 
 			QueueCapacity: remote.Loki.QueueCapacity,
 		},
 		Syslog: logging.SyslogRemoteOptions{
-			Enabled:    remote.Syslog.Enabled,
-			Address:    remote.Syslog.Address,
-			Transport:  remote.Syslog.Transport,
-			AppName:    remote.Syslog.AppName,
-			Facility:   remote.Syslog.Facility,
-			VerifyPeer: remote.Syslog.TLS.VerifyPeer,
-			CAFile:     remote.Syslog.TLS.CAFile,
-			ClientCert: remote.Syslog.TLS.ClientCertFile,
-			ClientKey:  remote.Syslog.TLS.ClientKeyFile,
-			ConfigDir:  config.GetConfigDir(),
+			Enabled:      remote.Syslog.Enabled,
+			ForwardDebug: remote.Syslog.ForwardDebug,
+			Address:      remote.Syslog.Address,
+			Transport:    remote.Syslog.Transport,
+			AppName:      remote.Syslog.AppName,
+			Facility:     remote.Syslog.Facility,
+			VerifyPeer:   remote.Syslog.TLS.VerifyPeer,
+			CAFile:       remote.Syslog.TLS.CAFile,
+			ClientCert:   remote.Syslog.TLS.ClientCertFile,
+			ClientKey:    remote.Syslog.TLS.ClientKeyFile,
+			ConfigDir:    config.GetConfigDir(),
 		},
-		Secrets:      configuredLogSecrets(reflect.ValueOf(cfg), ""),
-		ForwardDebug: cfg.Server.Logs.Debug.Enabled,
+		Secrets: configuredLogSecrets(reflect.ValueOf(cfg), ""),
 	}
 	return manager.ConfigureRemote(options)
 }

@@ -648,7 +648,9 @@ func TestResolveGeneralPrefsVideoPreviewCookie(t *testing.T) {
 	}{
 		{name: "default enabled", want: true},
 		{name: "enabled", value: "1", want: true},
+		{name: "shared truthy word", value: "always", want: true},
 		{name: "disabled", value: "0", want: false},
+		{name: "shared falsy word", value: "never", want: false},
 		{name: "invalid defaults enabled", value: "maybe", want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

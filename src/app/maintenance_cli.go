@@ -413,14 +413,6 @@ func runMaintenanceToken(action, prefix string) {
 		exitFunc(1)
 		return
 	}
-	if affected > 0 {
-		if _, err := db.Exec(ctx, "INSERT INTO "+database.ServerTableName(db, "audit_log")+" (id, timestamp, actor_type, action, resource_type, resource_id, details) VALUES (?, ?, 'operator', 'token.revoked', 'api_token', ?, ?)", uuid.NewString(), time.Now().Unix(), prefix, `{"reason":"operator_action"}`); err != nil {
-			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.token_revoked_audit_failed", "error", err))
-			exitFunc(1)
-			return
-		}
-	}
-
 	pgpAuditLogger().LogTokenRevoke(pgpActor(), pgpAuditIP, prefix)
 	fmt.Println(display.Emoji("✅", "[OK]") + " " + serverCLITf("server_cli.maintenance.tokens_revoked", "count", affected, "prefix", prefix))
 }
@@ -558,12 +550,12 @@ func parseDataActionFlags(action string, args []string) (dataActionFlags, error)
 	fs := flag.NewFlagSet("data "+action, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&result.ownerPrefix, "owner", "", serverCLIText("server_cli.maintenance.flag_owner_help"))
-	fs.BoolVar(&result.help, "help", false, serverCLIText("server_cli.maintenance.flag_data_help"))
-	fs.BoolVar(&result.help, "h", false, serverCLIText("server_cli.maintenance.flag_data_help"))
+	fs.Var(config.NewBooleanFlag("--help", &result.help, false, false), "help", serverCLIText("server_cli.maintenance.flag_data_help"))
+	fs.Var(config.NewBooleanFlag("--help", &result.help, false, false), "h", serverCLIText("server_cli.maintenance.flag_data_help"))
 	if action == "export" {
 		fs.StringVar(&result.output, "output", "", serverCLIText("server_cli.maintenance.flag_output_help"))
 	} else {
-		fs.BoolVar(&result.yes, "yes", false, serverCLIText("server_cli.maintenance.flag_yes_help"))
+		fs.Var(config.NewBooleanFlag("--yes", &result.yes, false, false), "yes", serverCLIText("server_cli.maintenance.flag_yes_help"))
 	}
 	if err := fs.Parse(args); err != nil {
 		return result, err
@@ -826,7 +818,7 @@ func deletePersonalData(ctx context.Context, dm *database.DatabaseManager, dataO
 		}
 	}
 
-	counts, err = deleteOwnerData(ctx, dm.ServerDB(), dataOwner.ID, requestID)
+	counts, err = deleteOwnerData(ctx, dm.ServerDB(), dataOwner.ID)
 	if err != nil {
 		return err
 	}
@@ -840,20 +832,9 @@ func deletePersonalData(ctx context.Context, dm *database.DatabaseManager, dataO
 	return nil
 }
 
-func logDataDeletionRequested(ctx context.Context, db *database.DB, ownerID, requestID string) error {
-	audit := database.ServerTableName(db, "audit_log")
-	details, err := json.Marshal(map[string]string{"request_id": requestID})
-	if err != nil {
-		return err
-	}
-	_, err = db.Exec(ctx, fmt.Sprintf(`
-		INSERT INTO %s (id, timestamp, actor_type, actor_id, action, resource_type, resource_id, details, severity, category)
-		VALUES (?, ?, 'operator', ?, ?, 'owner', ?, ?, 'info', 'compliance')
-	`, audit), uuid.NewString(), time.Now().UTC().Unix(), pgpActor(), string(logging.AuditActionDataDeletionRequested), ownerID, string(details))
-	if err == nil {
-		logComplianceEvent(logging.AuditActionDataDeletionRequested, ownerID, requestID, nil)
-	}
-	return err
+func logDataDeletionRequested(_ context.Context, _ *database.DB, ownerID, requestID string) error {
+	logComplianceEvent(logging.AuditActionDataDeletionRequested, ownerID, requestID, nil)
+	return nil
 }
 
 func countOwnerData(ctx context.Context, db *database.DB, ownerID string) (ownerDeletionCounts, error) {
@@ -882,12 +863,11 @@ func countOwnerData(ctx context.Context, db *database.DB, ownerID string) (owner
 	return counts, nil
 }
 
-func deleteOwnerData(ctx context.Context, db *database.DB, ownerID, requestID string) (ownerDeletionCounts, error) {
+func deleteOwnerData(ctx context.Context, db *database.DB, ownerID string) (ownerDeletionCounts, error) {
 	owners := database.ServerTableName(db, "owners")
 	tokens := database.ServerTableName(db, "api_tokens")
 	alerts := database.ServerTableName(db, "search_alerts")
 	results := database.ServerTableName(db, "search_alert_results")
-	audit := database.ServerTableName(db, "audit_log")
 	counts := ownerDeletionCounts{}
 	err := db.Write(ctx, func(tx database.Tx) error {
 		var exists int
@@ -932,22 +912,6 @@ func deleteOwnerData(ctx context.Context, db *database.DB, ownerID, requestID st
 			return errors.New(serverCLIText("server_cli.maintenance.owner_missing"))
 		}
 
-		details, err := json.Marshal(map[string]interface{}{
-			"owner_id":         ownerID,
-			"request_id":       requestID,
-			"deleted_count":    counts.tokens + counts.alerts + counts.results + 1,
-			"anonymized_count": counts.anonymized,
-		})
-		if err != nil {
-			return err
-		}
-		_, err = database.ExecContext(ctx, tx, fmt.Sprintf(`
-			INSERT INTO %s (id, timestamp, actor_type, actor_id, action, resource_type, resource_id, details, severity, category)
-			VALUES (?, ?, 'operator', ?, ?, 'owner', ?, ?, 'info', 'compliance')
-		`, audit), uuid.NewString(), time.Now().UTC().Unix(), pgpActor(), string(logging.AuditActionDataDeletionCompleted), ownerID, string(details))
-		if err != nil {
-			return err
-		}
 		counts.deleted = counts.tokens + counts.alerts + counts.results + 1
 		return nil
 	})

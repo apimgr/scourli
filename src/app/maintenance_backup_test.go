@@ -4,6 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,21 @@ import (
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/security"
 )
+
+func TestReadBackupInstallationSecretHonorsCanceledContext(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatalf("open in-memory database: %v", err)
+	}
+	defer db.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = readBackupInstallationSecret(ctx, db)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("readBackupInstallationSecret() error = %v, want context.Canceled", err)
+	}
+}
 
 func TestExtractBackupPGPFilesUsesPrefixedTempFiles(t *testing.T) {
 	var archive bytes.Buffer

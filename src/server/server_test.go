@@ -36,6 +36,7 @@ import (
 	"github.com/apimgr/scourli/src/search"
 	"github.com/apimgr/scourli/src/search/engine"
 	"github.com/apimgr/scourli/src/security"
+	"github.com/apimgr/scourli/src/search/bang"
 	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 )
@@ -825,6 +826,7 @@ func TestStaticOfflinePageRouteIsRemoved(t *testing.T) {
 func TestBangNavigationPassesThroughServiceWorkerAndRedirects(t *testing.T) {
 	server := newTestServer(t)
 	server.config.Search.Bangs.Enabled = true
+	server.bangManager = bang.NewManager()
 
 	request := httptest.NewRequest(http.MethodGet, "/search?q=%21gh+rex", nil)
 	response := httptest.NewRecorder()
@@ -1100,13 +1102,17 @@ func TestDynamicHealthDegradationDoesNotMarkUnhealthy(t *testing.T) {
 	if critical || !degraded {
 		t.Fatalf("aggregateDynamicHealth() = (%v, %v), want (false, true)", critical, degraded)
 	}
-	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "engines", Critical: true, Status: "degraded"}})
+	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "engines", Critical: false, Status: "degraded"}})
 	if critical || !degraded {
-		t.Fatalf("partially healthy critical aggregate = (%v, %v), want (false, true)", critical, degraded)
+		t.Fatalf("partially healthy engine aggregate = (%v, %v), want (false, true)", critical, degraded)
 	}
-	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "engines", Critical: true, Status: "error"}})
+	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "engines", Critical: false, Status: "error"}})
+	if critical || !degraded {
+		t.Fatalf("unavailable engine aggregate = (%v, %v), want (false, true)", critical, degraded)
+	}
+	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "workers", Critical: true, Status: "error"}})
 	if !critical || degraded {
-		t.Fatalf("critical error aggregateDynamicHealth() = (%v, %v), want (true, false)", critical, degraded)
+		t.Fatalf("critical worker aggregate = (%v, %v), want (true, false)", critical, degraded)
 	}
 	critical, degraded = aggregateDynamicHealth([]health.Check{{Key: "geoip_city", Status: "error"}})
 	if critical || !degraded {
@@ -2090,6 +2096,54 @@ func TestMiddlewareSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestMiddlewareOnionLocationPolicy(t *testing.T) {
+	const onionAddress = "serviceexample.onion"
+	tests := []struct {
+		name        string
+		expose      bool
+		address     string
+		contentType string
+		fetchDest   string
+		status      int
+		overlayHost string
+		want        string
+	}{
+		{name: "published html document", expose: true, address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusOK, want: "http://serviceexample.onion/search?q=term"},
+		{name: "hidden by default", address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusOK},
+		{name: "address unavailable", expose: true, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusOK},
+		{name: "json response", expose: true, address: onionAddress, contentType: "application/json", fetchDest: "document", status: http.StatusOK},
+		{name: "redirect", expose: true, address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusFound},
+		{name: "non-document request", expose: true, address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "image", status: http.StatusOK},
+		{name: "Tor response", expose: true, address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusOK, overlayHost: onionAddress},
+		{name: "I2P response", expose: true, address: onionAddress, contentType: "text/html; charset=utf-8", fetchDest: "document", status: http.StatusOK, overlayHost: "example.b32.i2p"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := &config.ServerConfig{}
+			cfg.Server.Tor.Expose = test.expose
+			middleware := NewMiddleware(cfg, nil)
+			middleware.SetTorAddressResolver(func() string { return test.address })
+			handler := middleware.SecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", test.contentType)
+				w.WriteHeader(test.status)
+				_, _ = w.Write([]byte("<html></html>"))
+			}))
+			request := httptest.NewRequest(http.MethodGet, "https://public.example.test/search?q=term", nil)
+			request.Header.Set("Accept", "text/html")
+			request.Header.Set("Sec-Fetch-Dest", test.fetchDest)
+			if test.overlayHost != "" {
+				request.Host = test.overlayHost
+				request = httputil.WithOverlayURLContext(request, onionAddress, "example.b32.i2p", true)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if got := response.Header().Get("Onion-Location"); got != test.want {
+				t.Fatalf("Onion-Location = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestMiddlewareReportingHeadersUseCanonicalEndpoints(t *testing.T) {
 	cfg := &config.ServerConfig{}
 	cfg.Server.Security.NEL.Enabled = true
@@ -2481,6 +2535,61 @@ func TestMCPOwnOriginRequiresConfiguredOrLocalHost(t *testing.T) {
 	}
 }
 
+func TestRequestUsedPrivateLocalAddress(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "https://custom.example/mcp", nil)
+	request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("10.0.0.4"), Port: 8080}))
+	if !requestUsedPrivateLocalAddress(request) {
+		t.Fatal("private local destination was not detected")
+	}
+	request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("203.0.113.4"), Port: 8080}))
+	if requestUsedPrivateLocalAddress(request) {
+		t.Fatal("public local destination was reported private")
+	}
+}
+
+func TestCustomDomainOwnOriginRequiresPublicDirectDestination(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Port = 8080
+	origin, err := url.Parse("http://alias.example.org:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		ip   string
+		want bool
+	}{
+		{name: "public listener address", ip: "203.0.113.10", want: true},
+		{name: "private listener address", ip: "10.0.0.10", want: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "http://alias.example.org:8080/mcp", nil)
+			request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP(test.ip), Port: 8080}))
+			if got := customDomainOwnOriginAllowed(cfg, request, origin, "alias.example.org", true); got != test.want {
+				t.Errorf("customDomainOwnOriginAllowed() = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
+func TestMCPOwnOriginAllowsTrustedProxyForwardedHost(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Port = 8080
+	request := httptest.NewRequest(http.MethodPost, "http://internal:8080/mcp", nil)
+	request.RemoteAddr = "127.0.0.1:50000"
+	request.Header.Set("X-Forwarded-Host", "alias.example.org:8080")
+	request.Header.Set("X-Forwarded-Proto", "http")
+	request.Header.Set("X-Forwarded-Port", "8080")
+	request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("10.0.0.10"), Port: 8080}))
+	origin, err := url.Parse("http://alias.example.org:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !mcpOwnOriginAllowed(cfg, request, origin) {
+		t.Fatal("trusted proxy host was rejected for own-origin trust")
+	}
+}
+
 // Tests for RateLimiter
 
 func TestNewRateLimiter(t *testing.T) {
@@ -2751,6 +2860,7 @@ func TestCSRFOwnerBindingAndCanonicalEncoding(t *testing.T) {
 }
 
 func TestCSRFRejectsCrossOriginRequests(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example.test")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.Security.CSRF.Enabled = true
 	csrf := NewCSRFMiddleware(cfg)
@@ -2909,12 +3019,12 @@ func TestRecoveryHTMLUsesDependencyFreeFallback(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`<html lang="en"`, "<main>", "<h1>500 Internal Server Error</h1>", `href="/">Home</a>`} {
+	for _, want := range []string{`<html lang="de" dir="ltr"`, "<main>", "<h1>500</h1>", "Serverfehler"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dependency-free recovery response missing %q", want)
 		}
 	}
-	for _, forbidden := range []string{"theme-dark", "public.css", "Interner Serverfehler", "localized recovery test"} {
+	for _, forbidden := range []string{"theme-dark", "public.css", "localized recovery test", `href="/">Home</a>`} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("recovery response depends on forbidden value %q", forbidden)
 		}
@@ -2936,14 +3046,14 @@ func TestRecoveryJSONUsesSanitizedErrorEnvelope(t *testing.T) {
 	if got := recorder.Header().Get("Content-Type"); got != "application/json" {
 		t.Fatalf("Content-Type = %q, want application/json", got)
 	}
-	for _, expected := range []string{`"ok": false`, `"error": "SERVER_ERROR"`, `"message": "Internal Server Error"`} {
+	for _, expected := range []string{`"ok": false`, `"error": "SERVER_ERROR"`, `"message": "Server error"`} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("recovery JSON missing %s: %s", expected, recorder.Body.String())
 		}
 	}
 }
 
-func TestRenderTemplateFailureUsesConstantEnglishFallback(t *testing.T) {
+func TestRenderTemplateFailureUsesLocalizedFallback(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/?lang=de", nil)
 	rec := httptest.NewRecorder()
 	(&Server{}).renderTemplateFailure(rec, req, http.StatusNotFound)
@@ -2952,12 +3062,12 @@ func TestRenderTemplateFailureUsesConstantEnglishFallback(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`<html lang="en">`, "<title>404 Not Found</title>", "<h1>404 Not Found</h1>", `href="/">Home</a>`} {
+	for _, want := range []string{`<html lang="de" dir="ltr">`, "<title>404 Serverfehler</title>", "<h1>404</h1>", "Serverfehler"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("constant fallback missing %q: %s", want, body)
 		}
 	}
-	for _, forbidden := range []string{"lang=\"de\"", "theme-", "public.css", "Interner Fehler", "Something went wrong"} {
+	for _, forbidden := range []string{"theme-", "public.css", "Interner Fehler", "Something went wrong", `href="/">Home</a>`} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("constant fallback depends on forbidden value %q: %s", forbidden, body)
 		}
@@ -2981,7 +3091,7 @@ func TestRecoveryJSONUsesDependencyFreeFallback(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode JSON fallback: %v", err)
 	}
-	if payload["ok"] != false || payload["error"] != "SERVER_ERROR" || payload["message"] != "Internal Server Error" {
+	if payload["ok"] != false || payload["error"] != "SERVER_ERROR" || payload["message"] != "Server error" {
 		t.Errorf("JSON fallback = %#v", payload)
 	}
 }
@@ -3773,8 +3883,16 @@ func TestChmodModeFromQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := chmodModeFromQuery(query), "741"; got != want {
-		t.Errorf("chmodModeFromQuery() = %q, want %q", got, want)
+	if got, err := chmodModeFromQuery(query); err != nil || got != "741" {
+		t.Errorf("chmodModeFromQuery() = %q, %v; want 741", got, err)
+	}
+	query.Set("owner_read", "confirm")
+	if got, err := chmodModeFromQuery(query); err != nil || got != "741" {
+		t.Errorf("extended boolean chmod mode = %q, %v; want 741", got, err)
+	}
+	query.Set("owner_read", "perhaps")
+	if _, err := chmodModeFromQuery(query); err == nil {
+		t.Fatal("chmodModeFromQuery() accepted an invalid boolean")
 	}
 }
 
@@ -3814,6 +3932,9 @@ func TestSetTheme(t *testing.T) {
 					}
 					if !c.Secure {
 						t.Error("HTTPS theme cookie must be Secure")
+					}
+					if !c.HttpOnly {
+						t.Error("theme preference cookie must be HttpOnly")
 					}
 				}
 			}
@@ -4946,6 +5067,7 @@ func TestBuildHealthInfoMaintenanceMode(t *testing.T) {
 }
 
 func TestContactHoneypotSilentlyAcceptsWithoutDelivery(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	previousCaptcha := s.config.Server.Pages.Contact.Captcha
 	previousMinFillSeconds := s.config.Server.Pages.Contact.Antispam.MinFillSeconds
@@ -5280,10 +5402,25 @@ func TestAlertEngineOptionsNilRegistry(t *testing.T) {
 func TestSafeAlertURLKeepsPrivateOriginsAndUsesStaticFQDNFallback(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	const path = "/alerts/token.rss"
-
-	privateOrigin := httptest.NewRequest(http.MethodGet, "http://192.168.1.100:64580/", nil)
-	if got := safeAlertURL(privateOrigin, path); got != "http://192.168.1.100:64580"+path {
-		t.Errorf("safeAlertURL(private origin) = %q, want private LAN URL", got)
+	privateIP := net.IP(nil)
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range addresses {
+		ip, _, parseErr := net.ParseCIDR(address.String())
+		if parseErr == nil && ip.IsPrivate() {
+			privateIP = ip
+			break
+		}
+	}
+	if privateIP == nil {
+		t.Skip("no private interface address is available")
+	}
+	privateHost := net.JoinHostPort(privateIP.String(), "64580")
+	privateOrigin := httptest.NewRequest(http.MethodGet, "http://"+privateHost+"/", nil)
+	if got, want := safeAlertURL(privateOrigin, path), "http://"+privateHost+path; got != want {
+		t.Errorf("safeAlertURL(private origin) = %q, want %q", got, want)
 	}
 
 	t.Setenv("DOMAIN", "fallback.example.com")
@@ -5708,7 +5845,7 @@ func TestDebugRouteSettingsAndPprofSymbolPost(t *testing.T) {
 // Tests for opensearch.go
 
 func TestGetBaseURLConfigured(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "search.example.com")
 	config.SetBaseURLOverride("")
 	cfg := &config.ServerConfig{}
 	cfg.Server.BaseURL = "/search"
@@ -5722,7 +5859,7 @@ func TestGetBaseURLConfigured(t *testing.T) {
 }
 
 func TestGetBaseURLConfiguredTrailingSlash(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "search.example.com")
 	config.SetBaseURLOverride("")
 	cfg := &config.ServerConfig{}
 	cfg.Server.BaseURL = "/search/"
@@ -5736,7 +5873,7 @@ func TestGetBaseURLConfiguredTrailingSlash(t *testing.T) {
 }
 
 func TestGetBaseURLCLIPrefixOverridesServerConfig(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "search.example.com")
 	config.SetBaseURLOverride("/cli-prefix")
 	t.Cleanup(func() { config.SetBaseURLOverride("") })
 	cfg := &config.ServerConfig{}
@@ -5778,7 +5915,7 @@ func TestGetBaseURLXForwardedHost(t *testing.T) {
 }
 
 func TestGetBaseURLHTTP(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "example.com")
 	config.SetBaseURLOverride("")
 	s := &Server{config: &config.ServerConfig{}}
 	r := httptest.NewRequest(http.MethodGet, "http://example.com:8080/", nil)
@@ -5983,6 +6120,7 @@ func TestPreferencesPageKeepsSingleFormActionsAndMovesTools(t *testing.T) {
 }
 
 func TestHandleGeneralPreferencesSaveAppliesHeaderThemeForm(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example.test")
 	server := &Server{config: &config.ServerConfig{}, i18nManager: i18n.NewManager("en", []string{"en"})}
 	request := httptest.NewRequest(http.MethodPost, "https://search.example.test/server/preferences", strings.NewReader("theme=light"))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -6024,7 +6162,7 @@ func TestHandleGeneralPreferencesSaveDoesNotWriteThemeWithoutConsent(t *testing.
 
 func TestHandleGeneralPreferencesSaveAppliesThemeWhenConsentGranted(t *testing.T) {
 	server := &Server{config: &config.ServerConfig{}, i18nManager: i18n.NewManager("en", []string{"en"})}
-	request := httptest.NewRequest(http.MethodPost, "/server/preferences", strings.NewReader("theme=light&consent_form=1&consent_preferences=on"))
+	request := httptest.NewRequest(http.MethodPost, "/server/preferences", strings.NewReader("theme=light&consent_form=confirm&consent_preferences=always"))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response := httptest.NewRecorder()
 	server.handleGeneralPreferencesSave(response, request)
@@ -6042,7 +6180,7 @@ func TestHandleGeneralPreferencesSaveAppliesThemeWhenConsentGranted(t *testing.T
 
 func TestHandleGeneralPreferencesSavePersistsLocalVideoPreviewPreference(t *testing.T) {
 	server := &Server{config: &config.ServerConfig{}, i18nManager: i18n.NewManager("en", []string{"en"})}
-	request := httptest.NewRequest(http.MethodPost, "/server/preferences", strings.NewReader("search_pref_video_previews_present=1&search_pref_video_previews=0"))
+	request := httptest.NewRequest(http.MethodPost, "/server/preferences", strings.NewReader("search_pref_video_previews_present=1&search_pref_video_previews=none"))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.PathEscape(`{"essential":true,"preferences":true,"analytics":false,"timestamp":1704067200}`)})
 	response := httptest.NewRecorder()
@@ -6060,6 +6198,17 @@ func TestHandleGeneralPreferencesSavePersistsLocalVideoPreviewPreference(t *test
 		}
 	}
 	t.Fatal("video preview preference cookie was not set")
+}
+
+func TestHandleGeneralPreferencesSaveRejectsInvalidBoolean(t *testing.T) {
+	server := &Server{config: &config.ServerConfig{}, i18nManager: i18n.NewManager("en", []string{"en"})}
+	request := httptest.NewRequest(http.MethodPost, "/server/preferences", strings.NewReader("consent_form=1&consent_preferences=perhaps"))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response := httptest.NewRecorder()
+	server.handleGeneralPreferencesSave(response, request)
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid boolean status = %d, want %d", response.Code, http.StatusUnprocessableEntity)
+	}
 }
 
 func TestHandleGeneralPreferencesSaveResetClearsSiteData(t *testing.T) {
@@ -6081,7 +6230,7 @@ func TestHandleGeneralPreferencesSaveResetClearsSiteData(t *testing.T) {
 			cleared[cookie.Name] = true
 		}
 	}
-	for _, name := range []string{"theme", "lang", "cookie_consent", "ccpa_opt_out", "search_build", "dismissed_announcements", "contact_captcha_required", "search_pref_custom_css"} {
+	for _, name := range []string{"theme", "lang", "cookie_consent", "ccpa_opt_out", "scourli_build", "dismissed_announcements", "contact_captcha_required", "search_pref_custom_css"} {
 		if !cleared[name] {
 			t.Errorf("reset did not clear %q", name)
 		}

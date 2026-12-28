@@ -1,6 +1,6 @@
 {{define "base"}}
 <!DOCTYPE html>
-<html lang="{{default "en" .Lang}}" dir="{{default "ltr" .Dir}}" class="theme-{{default "dark" .Theme}} font-size-{{default "medium" .Prefs.FontSize}} results-density-{{default "comfortable" .Prefs.ResultsDensity}}" data-theme-mode="{{default "dark" .ThemeMode}}" data-keyboard-shortcuts="{{.Prefs.KeyboardShortcuts}}" data-save-history="{{.Prefs.SaveHistory}}" data-api-base="{{.APIBasePath}}" data-base-path="{{.BasePath}}" data-build="{{buildStamp}}">
+<html lang="{{default "en" .Lang}}" dir="{{default "ltr" .Dir}}" class="theme-{{default "dark" .Theme}} font-size-{{default "medium" .Prefs.FontSize}} results-density-{{default "comfortable" .Prefs.ResultsDensity}}" data-theme-mode="{{default "dark" .ThemeMode}}" data-keyboard-shortcuts="{{.Prefs.KeyboardShortcuts}}" data-save-history="{{.Prefs.SaveHistory}}" data-video-previews="{{.Prefs.VideoPreviews}}" data-api-base="{{.APIBasePath}}" data-base-path="{{.BasePath}}" data-build="{{buildStamp}}">
   <head>
     {{template "head" .}}
     {{block "extra_head" .}}{{end}}

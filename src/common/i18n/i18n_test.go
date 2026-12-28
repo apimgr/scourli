@@ -211,6 +211,19 @@ func TestManagerResolveLanguageSetsCookieForSupportedQuery(t *testing.T) {
 	}
 }
 
+func TestManagerResolveLanguageUsesCallerResolvedSecureScheme(t *testing.T) {
+	m := NewManager("en", []string{"en", "fr"})
+	request := httptest.NewRequest(http.MethodGet, "/?lang=fr", nil)
+	response := httptest.NewRecorder()
+	if got := m.ResolveLanguageWithSecure(response, request, true, true); got != "fr" {
+		t.Fatalf("ResolveLanguageWithSecure() = %q, want fr", got)
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].Secure || !cookies[0].HttpOnly {
+		t.Fatalf("language cookie = %#v, want Secure and HttpOnly", cookies)
+	}
+}
+
 func TestManagerResolveLanguageDoesNotPersistInvalidQuery(t *testing.T) {
 	m := NewManager("en", []string{"en", "de", "fr"})
 	req := httptest.NewRequest(http.MethodGet, "/?lang=zz", nil)
@@ -504,8 +517,8 @@ func TestSetLanguageCookie(t *testing.T) {
 	if cookie.Path != "/" {
 		t.Errorf("Cookie path = %q, want %q", cookie.Path, "/")
 	}
-	if cookie.HttpOnly {
-		t.Error("preference cookie must be readable by JavaScript")
+	if !cookie.HttpOnly {
+		t.Error("preference cookie must be inaccessible to JavaScript")
 	}
 	if cookie.MaxAge != 365*24*60*60 {
 		t.Errorf("Cookie MaxAge = %d, want %d", cookie.MaxAge, 365*24*60*60)

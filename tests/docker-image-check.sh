@@ -88,7 +88,7 @@ if [ -z "$health_port" ]; then
   echo "FAILED: $IMAGE did not publish its health port" >&2
   exit 1
 fi
-health_url="http://127.0.0.1:80/api/v1/server/healthz"
+health_url=''
 health_poll_interval=30
 health_response_file="$runtime_dir/health-response.json"
 health_headers_file="$runtime_dir/health-response.headers"
@@ -144,7 +144,7 @@ server_started=false
 for _ in $(seq 1 "$bootstrap_wait"); do
   if ! docker inspect --format '{{.State.Running}}' "$app_container" 2>/dev/null | grep -q -- true; then
     docker logs "$app_container" 2>&1 | sed -E 's/(Admin token \(shown once\): ).*/\1xxxxx/; s/(Operator Token: ).*/\1xxxxx/; s/(token: ).*(shown once)/\1xxxxx (shown once)/' >&2 || true
-    echo "FAILED: $IMAGE exited before /api/v1/server/healthz became available" >&2
+    echo "FAILED: $IMAGE exited before /api/{api_version}/server/healthz became available" >&2
     exit 1
   fi
   if docker logs --tail 10 "$app_container" 2>/dev/null | grep -q -- '^started on '; then
@@ -158,6 +158,21 @@ if [ "$server_started" != true ]; then
   echo "FAILED: $IMAGE did not finish server startup within ${bootstrap_wait}s" >&2
   exit 1
 fi
+
+api_version=''
+for _ in $(seq 1 "$bootstrap_wait"); do
+  discovery_response=$(docker exec "$app_container" curl -q --noproxy '*' -LSsf --max-time 2 \
+    'http://127.0.0.1:80/api/autodiscover' 2>/dev/null || true)
+  api_version=$(printf '%s' "$discovery_response" | jq -er \
+    '.data.api.current_version | select(type == "string" and test("^[a-z0-9]+$"))' 2>/dev/null || true)
+  [ -n "$api_version" ] && break
+  sleep 1
+done
+if [ -z "$api_version" ]; then
+  echo "FAILED: $IMAGE did not publish its API version through /api/autodiscover" >&2
+  exit 1
+fi
+health_url="http://127.0.0.1:80/api/$api_version/server/healthz"
 
 server_limits=$(docker exec "$app_container" sh -c '
 for process in /proc/[0-9]*; do
@@ -219,7 +234,7 @@ esac
 case "$status" in
   healthy | starting | unavailable) ;;
   *)
-    echo "FAILED: $IMAGE did not serve a valid Tor status at /api/v1/server/healthz within ${bootstrap_wait}s" >&2
+    echo "FAILED: $IMAGE did not serve a valid Tor status at /api/{api_version}/server/healthz within ${bootstrap_wait}s" >&2
     exit 1
     ;;
 esac

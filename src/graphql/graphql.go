@@ -69,12 +69,12 @@ func Handler(cfg *config.ServerConfig, dependencies ...Dependencies) http.Handle
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		w.Header().Set("Cache-Control", "private, no-store")
 		// Handle POST requests (GraphQL queries)
 		if r.Method == http.MethodPost {
 			if len(dependencies) > 0 {
 				ctx := context.WithValue(r.Context(), dependenciesContextKey{}, dependencies[0])
-				handleGraphQLQueryWithContext(w, r.WithContext(ctx))
+				handleGraphQLQueryWithContext(w, r.WithContext(ctx), cfg)
 			} else {
 				handleGraphQLQuery(w, r)
 			}
@@ -83,7 +83,7 @@ func Handler(cfg *config.ServerConfig, dependencies ...Dependencies) http.Handle
 
 		// Handle GET requests (GraphiQL UI)
 		if r.Method == http.MethodGet {
-			serveGraphiQL(w, r, "Run a query to see results.")
+			serveGraphiQL(w, r, "Run a query to see results.", cfg)
 			return
 		}
 
@@ -96,7 +96,7 @@ func handleGraphQLQuery(w http.ResponseWriter, r *http.Request) {
 	handleGraphQLQueryWithContext(w, r)
 }
 
-func handleGraphQLQueryWithContext(w http.ResponseWriter, r *http.Request) {
+func handleGraphQLQueryWithContext(w http.ResponseWriter, r *http.Request, cfg ...*config.ServerConfig) {
 	var params GraphQLRequest
 	if r.Method == http.MethodGet {
 		query := QueryRequest{
@@ -110,7 +110,7 @@ func handleGraphQLQueryWithContext(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if params.Query == "" {
-			writeGraphQLUsage(w)
+			writeGraphQLUsage(w, cfg...)
 			return
 		}
 		params.OperationName = query.OperationName
@@ -142,6 +142,7 @@ func handleGraphQLQueryWithContext(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := executeGraphQLQuery(w, r, params)
+	setGraphQLQueryCacheControl(w, r, params.Query, result)
 	w.Header().Set("Content-Type", "application/json")
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
@@ -150,10 +151,70 @@ func handleGraphQLQueryWithContext(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func writeGraphQLUsage(w http.ResponseWriter) {
+func setGraphQLQueryCacheControl(w http.ResponseWriter, r *http.Request, query string, result *graphql.Result) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if r == nil || r.Method != http.MethodGet || r.Header.Get("Authorization") != "" || len(r.Cookies()) != 0 || result == nil || len(result.Errors) != 0 || queryContainsHealthField(query) || len(w.Header().Values("Set-Cookie")) != 0 {
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=30")
+	w.Header().Add("Vary", "Accept-Language")
+}
+
+func queryContainsHealthField(query string) bool {
+	document, err := parser.Parse(parser.ParseParams{Source: query})
+	if err != nil {
+		return true
+	}
+	fragments := make(map[string]*ast.FragmentDefinition)
+	for _, definition := range document.Definitions {
+		if fragment, ok := definition.(*ast.FragmentDefinition); ok && fragment.Name != nil {
+			fragments[fragment.Name.Value] = fragment
+		}
+	}
+	var containsHealth func(*ast.SelectionSet, map[string]bool) bool
+	containsHealth = func(selectionSet *ast.SelectionSet, active map[string]bool) bool {
+		if selectionSet == nil {
+			return false
+		}
+		for _, selection := range selectionSet.Selections {
+			switch item := selection.(type) {
+			case *ast.Field:
+				if (item.Name != nil && item.Name.Value == "health") || containsHealth(item.SelectionSet, active) {
+					return true
+				}
+			case *ast.InlineFragment:
+				if containsHealth(item.SelectionSet, active) {
+					return true
+				}
+			case *ast.FragmentSpread:
+				if item.Name == nil || active[item.Name.Value] {
+					continue
+				}
+				fragment := fragments[item.Name.Value]
+				if fragment != nil {
+					active[item.Name.Value] = true
+					found := containsHealth(fragment.SelectionSet, active)
+					delete(active, item.Name.Value)
+					if found {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	for _, definition := range document.Definitions {
+		if operation, ok := definition.(*ast.OperationDefinition); ok && containsHealth(operation.SelectionSet, make(map[string]bool)) {
+			return true
+		}
+	}
+	return false
+}
+
+func writeGraphQLUsage(w http.ResponseWriter, cfg ...*config.ServerConfig) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	message := "Usage: GET " + api.APIBasePath() + "/server/graphql?query=%7Bhealth%7Bstatus%7D%7D\n"
+	message := "Usage: GET " + api.APIBasePath(cfg...) + "/server/graphql?query=%7Bhealth%7Bstatus%7D%7D\n"
 	if _, err := io.WriteString(w, message); err != nil {
 		slog.Debug("failed to write GraphQL usage response", "error", err)
 	}
@@ -284,7 +345,7 @@ func graphQLSelectionCost(set *ast.SelectionSet, fragments map[string]*ast.Fragm
 }
 
 // serveGraphiQL serves a native GraphQL query form without inline styles or scripts.
-func serveGraphiQL(w http.ResponseWriter, r *http.Request, response string) {
+func serveGraphiQL(w http.ResponseWriter, r *http.Request, response string, cfg ...*config.ServerConfig) {
 	lang, dir := i18n.DetectRequestLocale(r)
 	theme := getTheme(r)
 	pageTitle := html.EscapeString(i18n.RequestString(r, "graphql.ui.title"))
@@ -294,13 +355,13 @@ func serveGraphiQL(w http.ResponseWriter, r *http.Request, response string) {
 	runLabel := html.EscapeString(i18n.RequestString(r, "graphql.ui.run_button"))
 	responseHeading := html.EscapeString(i18n.RequestString(r, "graphql.ui.response_heading"))
 	schemaLabel := html.EscapeString(i18n.RequestString(r, "graphql.ui.schema_summary"))
-	endpoint := html.EscapeString(api.APIBasePath() + "/server/graphql")
+	endpoint := html.EscapeString(api.APIBasePath(cfg...) + "/server/graphql")
 	query := r.FormValue("query")
 	if query == "" {
 		query = "{ health { status version mode uptime } }"
 	}
 	page := `<!DOCTYPE html>
-<html lang="` + lang + `" dir="` + dir + `" class="theme-` + theme + `" data-theme="` + theme + `" data-api-base="` + html.EscapeString(api.APIBasePath()) + `">
+<html lang="` + lang + `" dir="` + dir + `" class="theme-` + theme + `" data-theme="` + theme + `" data-api-base="` + html.EscapeString(api.APIBasePath(cfg...)) + `">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -359,7 +420,7 @@ func UIHandler(cfg *config.ServerConfig) http.HandlerFunc {
 
 func UIHandlerWithDependencies(cfg *config.ServerConfig, dependencies Dependencies) http.HandlerFunc {
 	return UIHandlerWithRenderer(cfg, dependencies, func(w http.ResponseWriter, r *http.Request, query, response string) {
-		serveGraphiQL(w, r, response)
+		serveGraphiQL(w, r, response, cfg)
 	})
 }
 
@@ -448,7 +509,7 @@ func QueryHandlerWithRenderer(cfg *config.ServerConfig, dependencies Dependencie
 		}
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		w.Header().Set("Cache-Control", "private, no-store")
 		if r.Method != http.MethodPost && r.Method != http.MethodGet {
 			localizedHTTPError(w, r, http.StatusMethodNotAllowed, "errors.method_not_allowed")
 			return
@@ -488,7 +549,7 @@ func QueryHandlerWithRenderer(cfg *config.ServerConfig, dependencies Dependencie
 			return
 		}
 		ctx := context.WithValue(r.Context(), dependenciesContextKey{}, dependencies)
-		handleGraphQLQueryWithContext(w, r.WithContext(ctx))
+		handleGraphQLQueryWithContext(w, r.WithContext(ctx), cfg)
 	}
 }
 

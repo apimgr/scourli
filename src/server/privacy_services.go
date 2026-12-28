@@ -31,6 +31,25 @@ var fixedPrivacyDisclosures = []config.PrivacyThirdPartyService{
 	{Name: "Open-Meteo", Purpose: "Weather lookup and geocoding", DataSent: "Requested city, ZIP code, or explicitly submitted coordinates; no visitor IP is sent", PolicyURL: "https://open-meteo.com/en/terms"},
 	{Name: "Frankfurter", Purpose: "Currency-rate lookup", DataSent: "Currency codes only; conversion amounts remain local", PolicyURL: "https://frankfurter.dev/license/"},
 	{Name: "Free Dictionary API", Purpose: "Word definitions", DataSent: "Requested word", PolicyURL: "https://github.com/meetDeveloper/freeDictionaryAPI#privacy"},
+	{Name: "Datamuse API", Purpose: "Synonym, antonym, rhyme, and related-word answers", DataSent: "Requested word and relation type; Datamuse temporarily logs queries until the end of the day and sees the server's egress IP", PolicyURL: "https://www.datamuse.com/api/"},
+	{Name: "ABC Thesaurus", Purpose: "Synonym and antonym answers", DataSent: "Requested word; the provider can see the server's egress IP", PolicyURL: "https://abcthesaurus.com/terms/"},
+	{Name: "Wiktionary", Purpose: "Word definitions and lexical information", DataSent: "Requested word; Wikimedia can see the server's egress IP", PolicyURL: "https://foundation.wikimedia.org/wiki/Policy:Privacy_policy/en"},
+	{Name: "npm", Purpose: "Package registry metadata and download statistics", DataSent: "Requested package name; the registry can see the server's egress IP", PolicyURL: "https://docs.npmjs.com/policies/privacy"},
+	{Name: "PyPI", Purpose: "Python package metadata and download statistics", DataSent: "Requested package name; PyPI can see the server's egress IP", PolicyURL: "https://www.python.org/privacy/"},
+	{Name: "Go Module Proxy", Purpose: "Go module metadata and source archives", DataSent: "Requested module path and version; the proxy can see the server's egress IP", PolicyURL: "https://policies.google.com/privacy"},
+	{Name: "pkg.go.dev", Purpose: "Go package documentation and metadata", DataSent: "Requested module path and version; Google can see the server's egress IP", PolicyURL: "https://policies.google.com/privacy"},
+	{Name: "crates.io", Purpose: "Rust package metadata", DataSent: "Requested crate name; the registry can see the server's egress IP", PolicyURL: "https://crates.io/policies"},
+	{Name: "RubyGems", Purpose: "Ruby package metadata", DataSent: "Requested gem name; the registry can see the server's egress IP", PolicyURL: "https://rubygems.org/policies/privacy?locale=en"},
+	// These providers publish no policy URL; matching operator rows can override these disclosures.
+	{Name: "man.cx", Purpose: "Unix command manual pages", DataSent: "Requested command name and manual section; the provider can see the server's egress IP"},
+	{Name: "cheat.sh", Purpose: "Command cheat sheets", DataSent: "Requested command name; the provider can see the server's egress IP"},
+	{Name: "IETF Datatracker", Purpose: "RFC and IETF document metadata", DataSent: "Requested RFC number; the provider can see the server's egress IP", PolicyURL: "https://www.ietf.org/privacy-policy/"},
+	{Name: "Urban Dictionary", Purpose: "Slang definitions", DataSent: "Requested slang term; the provider can see the server's egress IP", PolicyURL: "https://urbandictionary.help/privacy/"},
+	{Name: "Wayback Machine", Purpose: "Archived-page lookup and retrieval", DataSent: "Requested original page URL; Internet Archive can see the server's egress IP", PolicyURL: "https://archive.org/about/terms.php"},
+	{Name: "Archive.today", Purpose: "Archived-page lookup and retrieval", DataSent: "Requested original page URL; Archive.today can see the server's egress IP"},
+	{Name: "Common Crawl", Purpose: "Archived-page lookup and retrieval", DataSent: "Requested original page URL and selected WARC record range; Common Crawl can see the server's egress IP", PolicyURL: "https://commoncrawl.org/privacy-policy"},
+	{Name: "Requested webpage", Purpose: "Live preview of a user-requested archived page", DataSent: "The requested HTTPS URL, including its path and query; the destination can see the server's egress IP and Scourli User-Agent, but no visitor IP, cookies, or account identifier"},
+	{Name: "crt.sh", Purpose: "Certificate-transparency hostname lookup", DataSent: "Requested hostname; the provider can see the server's egress IP", PolicyURL: "https://www.sectigo.com/privacy-policy"},
 	{Name: "Lingva Translate", Purpose: "On-demand translation answers", DataSent: "Text submitted for translation and source/target language codes; the server's egress IP is visible to Lingva, with no visitor IP, cookies, or account identifier forwarded", PolicyURL: "https://lingva.ml/terms"},
 	{Name: "BBC News RSS", Purpose: "Default news widget feed", DataSent: "The server requests the configured BBC feed URL; BBC can see the server's egress IP and Scourli User-Agent, but receives no search query or visitor identifier", PolicyURL: "https://www.bbc.com/pages/privacy-policy"},
 	{Name: "The New York Times RSS", Purpose: "Default news widget feed", DataSent: "The server requests the configured New York Times feed URL; the provider can see the server's egress IP and Scourli User-Agent, but receives no search query or visitor identifier", PolicyURL: "https://help.nytimes.com/policies/10940941449492-The-New-York-Times-Company-Privacy-Policy"},
@@ -41,14 +60,30 @@ var fixedPrivacyDisclosures = []config.PrivacyThirdPartyService{
 	{Name: "Open Food Facts", Purpose: "Nutrition lookup for packaged foods", DataSent: "Submitted food search term when USDA has no result or fails; the provider can see the server's egress IP, but receives no visitor IP, cookies, or account identifier", PolicyURL: "https://world.openfoodfacts.org/privacy"},
 	{Name: "ip-location-db", Purpose: "Server-side GeoIP database updates", DataSent: "Public database download request; no visitor lookup data is sent", PolicyURL: "https://github.com/sapics/ip-location-db"},
 	{Name: "RIPEstat Data API", Purpose: "Public ASN registration and routing answers", DataSent: "Requested ASN or prefix", PolicyURL: "https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/"},
-	{Name: "NVD", Purpose: "Vulnerability database updates", DataSent: "Server-side database update requests; no visitor query data is sent", PolicyURL: "https://www.nist.gov/privacy-policy"},
+	{Name: "RDAP.org", Purpose: "Domain registration details, domain age, and registration privacy checks", DataSent: "Requested domain name; RDAP.org and the authoritative RDAP server it selects can see the server's egress IP, with no visitor IP, cookies, or account identifier forwarded", PolicyURL: "https://about.rdap.org/#privacy-considerations"},
+	{Name: "NVD", Purpose: "Vulnerability database updates and CVE lookup", DataSent: "Scheduled database update requests and the explicitly requested CVE identifier; the provider can see the server's egress IP", PolicyURL: "https://www.nist.gov/privacy-policy"},
 }
 
-func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService, engines []search.Engine, captchaProvider string) []config.PrivacyThirdPartyService {
+func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService, engines []search.Engine, captchaProvider string, safe config.SafeSearchConfig) []config.PrivacyThirdPartyService {
 	services := append([]config.PrivacyThirdPartyService(nil), existing...)
 	seen := make(map[string]struct{}, len(services))
-	for _, service := range services {
-		seen[normalizePrivacyServiceName(service.Name)] = struct{}{}
+	knownPolicyURLs := make(map[string]string, len(enginePrivacyDisclosures)+len(fixedPrivacyDisclosures))
+	for _, disclosure := range enginePrivacyDisclosures {
+		if disclosure.PolicyURL != "" {
+			knownPolicyURLs[normalizePrivacyServiceName(disclosure.Name)] = disclosure.PolicyURL
+		}
+	}
+	for _, disclosure := range fixedPrivacyDisclosures {
+		if disclosure.PolicyURL != "" {
+			knownPolicyURLs[normalizePrivacyServiceName(disclosure.Name)] = disclosure.PolicyURL
+		}
+	}
+	for index := range services {
+		name := normalizePrivacyServiceName(services[index].Name)
+		seen[name] = struct{}{}
+		if services[index].PolicyURL == "" {
+			services[index].PolicyURL = knownPolicyURLs[name]
+		}
 	}
 	appendService := func(service config.PrivacyThirdPartyService) {
 		name := normalizePrivacyServiceName(service.Name)
@@ -71,6 +106,22 @@ func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService
 	}
 	for _, disclosure := range fixedPrivacyDisclosures {
 		appendService(disclosure)
+	}
+	if strings.TrimSpace(safe.GoogleSafeBrowsingAPIKey) != "" {
+		appendService(config.PrivacyThirdPartyService{
+			Name:      "Google Safe Browsing",
+			Purpose:   "Domain reputation checks for the safe direct answer",
+			DataSent:  "Requested domain root and server authentication key; Google can see the server's egress IP, with no visitor IP, cookies, or account identifier forwarded",
+			PolicyURL: "https://policies.google.com/privacy",
+		})
+	}
+	if strings.TrimSpace(safe.PhishTankAPIKey) != "" {
+		appendService(config.PrivacyThirdPartyService{
+			Name:      "PhishTank",
+			Purpose:   "Domain reputation checks for the safe direct answer",
+			DataSent:  "Requested domain root and server authentication key; PhishTank can see the server's egress IP, with no visitor IP, cookies, or account identifier forwarded",
+			PolicyURL: "https://www.cisco.com/site/us/en/about/legal/privacy.html",
+		})
 	}
 	switch strings.ToLower(strings.TrimSpace(captchaProvider)) {
 	case "recaptcha":

@@ -46,6 +46,7 @@ func sharedServer() *Server {
 		cfg.Scheduler.DatabaseCheck.Enabled = false
 		cfg.Scheduler.DiskCheck.Enabled = false
 		cfg.Server.Security.EncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+		cfg.Server.FQDN = "search.example.test"
 		sharedServerInst = newServer(cfg, append([]string(nil), publicIPProviders...), true, false)
 	})
 	return sharedServerInst
@@ -383,7 +384,7 @@ func TestHandleRobotsTxt(t *testing.T) {
 
 // TestHandleSecurityTxtEnhanced validates RFC 9116 required fields.
 func TestHandleSecurityTxtEnhanced(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "example.com")
 	tests := []struct {
 		name         string
 		contact      string
@@ -1055,7 +1056,7 @@ func TestSanitizeInput(t *testing.T) {
 
 // TestGetBaseURL covers BaseURL config, TLS detection, and proxy headers.
 func TestGetBaseURL(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "example.com")
 	config.SetBaseURLOverride("")
 	tests := []struct {
 		name       string
@@ -1098,6 +1099,7 @@ func TestGetBaseURL(t *testing.T) {
 
 // TestGetBaseURL_TrailingSlashStripped confirms trailing slash is stripped from configured BaseURL.
 func TestGetBaseURL_TrailingSlashStripped(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	origURL := s.config.Server.BaseURL
 	s.config.Server.BaseURL = "/search/"
@@ -2099,6 +2101,7 @@ func TestPagesMetricHelpers(t *testing.T) {
 
 // TestHandleSitemap returns XML content type.
 func TestHandleSitemap(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil)
 	req.Host = "example.com"
@@ -2537,6 +2540,7 @@ func TestHandleRobotsTxt_DenyPaths(t *testing.T) {
 
 // TestHandleSecurityTxtEnhanced_ContactFallback uses security email fallback.
 func TestHandleSecurityTxtEnhanced_ContactFallback(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	origContact := s.config.Web.Security.Contact
 	origEmail := s.config.Server.Contact.Security.Email
@@ -3290,8 +3294,8 @@ func TestHandleDirectRejectsInvalidShortenURLBoolean(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/direct/qr?url=https%3A%2F%2Fexample.com&shorten_url=perhaps", nil)
 	rec := httptest.NewRecorder()
 	s.handleDirect(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("invalid shorten_url status = %d, want %d", rec.Code, http.StatusBadRequest)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid shorten_url status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
 	}
 }
 
@@ -3459,7 +3463,7 @@ func TestRenderPageTemplateDiscardsPartialOutputOnFailure(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "partial-output") {
 		t.Fatalf("failed template leaked partial output: %s", rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "500 Internal Server Error") {
+	if !strings.Contains(rec.Body.String(), "500 Server error") {
 		t.Fatalf("recovery response missing generic status: %s", rec.Body.String())
 	}
 }
@@ -3910,7 +3914,7 @@ func TestRegisterDebugRoutes_DebugEnabled(t *testing.T) {
 	if errorResponse.Code != http.StatusInternalServerError {
 		t.Errorf("debug error trigger returned %d, want 500", errorResponse.Code)
 	}
-	if !strings.Contains(errorResponse.Body.String(), "Internal Server Error") {
+	if !strings.Contains(errorResponse.Body.String(), "Server error") {
 		t.Errorf("debug error trigger did not use the standard localized error response: %q", errorResponse.Body.String())
 	}
 	if strings.Contains(errorResponse.Body.String(), "/debug/error500") {
@@ -4287,8 +4291,8 @@ func TestHandleAlertsRejectsInvalidBooleanField(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 	s.handleAlerts(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("invalid delivery boolean status = %d, want %d", rec.Code, http.StatusBadRequest)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid delivery boolean status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
 	}
 }
 

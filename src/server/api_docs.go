@@ -15,7 +15,7 @@ import (
 func (s *Server) renderGraphQLDocs(w http.ResponseWriter, r *http.Request, query, response string) {
 	data := s.newPageData(w, r, "GraphQL Explorer", "graphql")
 	basePath := strings.TrimRight(httputil.GetBaseURLFromRequest(r), "/")
-	graphqlPath := basePath + api.APIPrefix + "/server/graphql"
+	graphqlPath := basePath + api.APIBasePath(s.config) + "/server/graphql"
 	data.Data = map[string]interface{}{
 		"Query":    query,
 		"Response": response,
@@ -67,7 +67,7 @@ func (s *Server) handleSwaggerDocs(w http.ResponseWriter, r *http.Request) {
 	data := s.newPageData(w, r, "API Documentation", "swagger")
 	basePath := strings.TrimRight(httputil.GetBaseURLFromRequest(r), "/")
 	data.Data = map[string]interface{}{
-		"SpecURL":  basePath + api.APIPrefix + "/server/swagger",
+		"SpecURL":  basePath + api.APIBasePath(s.config) + "/server/swagger",
 		"APIAlias": basePath + "/api/swagger",
 	}
 	if err := s.renderer.RenderContext(r.Context(), w, "swagger", data); err != nil {

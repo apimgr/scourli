@@ -124,3 +124,37 @@ func TestParseSearchPreferencesInvalidValuesUseDefaults(t *testing.T) {
 		t.Fatal("KeyboardShortcuts = false, want true")
 	}
 }
+
+func TestParseSearchPreferencesUsesSharedBooleanVocabulary(t *testing.T) {
+	compact := parseSearchPreferences("n=always;k=none")
+	if !compact.NewTab || compact.KeyboardShortcuts {
+		t.Fatalf("compact boolean preferences = (%t, %t), want (true, false)", compact.NewTab, compact.KeyboardShortcuts)
+	}
+	jsonPreferences := parseSearchPreferences(`{"new_tab":"okay","keyboard_shortcuts":"inactive"}`)
+	if !jsonPreferences.NewTab || jsonPreferences.KeyboardShortcuts {
+		t.Fatalf("JSON boolean preferences = (%t, %t), want (true, false)", jsonPreferences.NewTab, jsonPreferences.KeyboardShortcuts)
+	}
+}
+
+func TestValidateSearchPreferenceBooleans(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{name: "compact shared words", input: "n=always;k=none", valid: true},
+		{name: "JSON booleans", input: `{"new_tab":true,"keyboard_shortcuts":false}`, valid: true},
+		{name: "JSON shared words", input: `{"new_tab":"confirm","keyboard_shortcuts":"inactive"}`, valid: true},
+		{name: "compact invalid word", input: "n=perhaps", valid: false},
+		{name: "JSON invalid word", input: `{"new_tab":"perhaps"}`, valid: false},
+		{name: "JSON nonboolean", input: `{"new_tab":1}`, valid: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := validateSearchPreferenceBooleans(test.input)
+			if (err == nil) != test.valid {
+				t.Fatalf("validateSearchPreferenceBooleans() error = %v, valid = %t", err, test.valid)
+			}
+		})
+	}
+}

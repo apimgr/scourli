@@ -7,15 +7,47 @@ import (
 	"testing"
 
 	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/config"
 )
 
+func TestConfiguredControlEndpoint(t *testing.T) {
+	tests := []struct {
+		name       string
+		port       int
+		httpsPort  int
+		tlsEnabled bool
+		wantPort   int
+		wantScheme string
+	}{
+		{name: "HTTP", port: 8080, wantPort: 8080, wantScheme: "http"},
+		{name: "dual port", port: 8080, httpsPort: 8443, wantPort: 8080, wantScheme: "http"},
+		{name: "HTTPS only", httpsPort: 8443, wantPort: 8443, wantScheme: "https"},
+		{name: "single TLS port", port: 8443, tlsEnabled: true, wantPort: 8443, wantScheme: "https"},
+		{name: "single port 443", port: 443, wantPort: 443, wantScheme: "https"},
+	}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			cfg := &config.ServerConfig{}
+			cfg.Server.Port = testCase.port
+			cfg.Server.HTTPSPort = testCase.httpsPort
+			cfg.Server.SSL.Enabled = testCase.tlsEnabled
+			if got := configuredControlPort(cfg); got != testCase.wantPort {
+				t.Errorf("configuredControlPort() = %d, want %d", got, testCase.wantPort)
+			}
+			if got := configuredControlScheme(cfg); got != testCase.wantScheme {
+				t.Errorf("configuredControlScheme() = %q, want %q", got, testCase.wantScheme)
+			}
+		})
+	}
+}
+
 func TestTorConfirmationAccepted(t *testing.T) {
-	for _, input := range []string{"yes", " YES ", "Yes"} {
+	for _, input := range []string{"yes", " YES ", "Yes", "always", "confirm", "okay"} {
 		if !torConfirmationAccepted(input) {
 			t.Errorf("torConfirmationAccepted(%q) = false, want true", input)
 		}
 	}
-	for _, input := range []string{"", "y", "no"} {
+	for _, input := range []string{"", "no", "never", "cancel", "nix"} {
 		if torConfirmationAccepted(input) {
 			t.Errorf("torConfirmationAccepted(%q) = true, want false", input)
 		}

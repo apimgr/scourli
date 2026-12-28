@@ -153,6 +153,8 @@
     "safe_search_moderate": "Moderada",
     "safe_search_strict": "Restrita",
     "time_range": "Período",
+    "time_from": "Data inicial",
+    "time_to": "Data final",
     "any_time": "Qualquer momento",
     "past_day": "Últimas 24 horas",
     "past_week": "Última semana",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "Dados partilhados",
     "third_parties_col_policy": "Política de privacidade",
     "third_parties_view_policy": "Ver política",
+    "third_parties_policy_unavailable": "Nenhuma política do provedor está disponível",
     "your_rights_intro": "Tem os seguintes direitos sobre os seus dados:",
     "your_rights_access_label": "Acesso",
     "your_rights_access_desc": "Solicite uma cópia dos dados pessoais que mantemos sobre si.",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "Descrever ferramentas de preferências",
       "homepage_data_e256d0201d3a": "Dados da página inicial",
+"get_homepage_widget_order_0693ff1a9cb8": "Obter a ordem dos widgets da página inicial",
+"update_homepage_widget_order_2c447b304285": "Atualizar a ordem dos widgets da página inicial",
       "per_service_bearer_token_3505a5adaf93": "Token Bearer por serviço",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "Token Bearer válido do proprietário ou vinculado",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "Um token de proprietário válido já existente recebe uma resposta de conflito",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "Comandos de integração de shell",
       "shell_integration_completions_init_help_ad61b17a64f9": "integração do shell: conclusões|init|--help",
       "shortcut_9e4ecd40e26f": "ATALHO",
-      "show_or_update_server_side_preferences_a009961d38cb": "Mostrar ou atualizar preferências do servidor",
       "show_server_information_0fecdbe2067d": "Mostrar informações do servidor",
       "show_the_server_autodiscover_document_b397e92920a4": "Mostrar o documento de descoberta automática do servidor",
       "show_the_server_health_report_0df483493416": "Mostrar o relatório de integridade do servidor",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go: {version}",
       "install_this_update_now_y_n_62f4ed875b07": "Instalar esta atualização agora? [s/N] ",
       "os_arch_os_arch_8f2991a30190": "SO/arquitetura: {os}/{arch}",
-      "preferences_updated_1bc6a40def51": "Preferências atualizadas",
       "server_version_version_354645dab422": "Versão do servidor: {version}",
       "server_not_configured_ee3249e41749": "Servidor: não configurado",
       "server_address_b705e411d684": "Servidor: {address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "Nenhum servidor está configurado; defina server.primary em cli.yml ou execute o assistente de configuração.",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "Nenhum servidor está configurado; defina server.primary em cli.yml ou execute {binary} para concluir a configuração.",
       "color_output_auto_on_off_ef18fc3a0f59": "saída de cores: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "é necessária uma consulta de pesquisa",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "alerts list não aceita argumentos",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "alerts requer uma ação: create, get, list, update, delete ou rss",
+      "flag_requires_a_value_b15885eb325f": "a opção requer um valor",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "o limite deve estar entre 1 e 250",
+      "page_must_be_a_positive_number_eead0ec17444": "o número da página deve ser positivo",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "a pesquisa segura deve ser 0, 1 ou 2",
+      "total_count_alerts_0412e81c7a30": "Total: {count} alertas",
+      "unsupported_search_option_option_cc34ed8f62ce": "opção de pesquisa não suportada: {option}"
+},
+    "tui": {
+      "filters":         {
+          "edit": "Editar filtros de pesquisa",
+          "help": "Tab/Shift+Tab: mudar de filtro; Enter: próximo ou pesquisar; Esc: cancelar",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "IDs dos mecanismos separados por vírgulas",
+          "safe_search_hint": "0: desativado; 1: moderado; 2: rigoroso",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "Para um intervalo personalizado, informe as duas datas no formato YYYY-MM-DD.",
+          "invalid_value": "Valor inválido para {field}.",
+          "custom_range_required": "O intervalo personalizado requer as duas datas."
+        }
     },
     "surface": {
       "title": "CLI Scourli",
@@ -3272,8 +3297,6 @@
         "filter.label": "Filtro",
         "id.label": "ID",
         "query.label": "Consulta",
-        "storage.label": "Armazenamento",
-        "fields.label": "Campos",
         "task.label": "Tarefa",
         "widget.label": "Widget",
         "parameters.label": "Parâmetros"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "desconhecido",
       "service_status_pid": "\n  PID: {pid}",
       "service_status_unavailable": "\nStatus atual indisponível",
-      "failed_create_system_user": "Falha ao criar a conta de serviço do sistema"
+      "failed_create_system_user": "Falha ao criar a conta de serviço do sistema",
+      "stdout_write_failed": "Erro: não foi possível escrever na saída padrão: {reason}"
     },
     "help": {
       "full": "{binary} - Mecanismo de metabusca que respeita a privacidade\n\nUso:\n  {binary} [opções] Iniciar o servidor com sinalizadores opcionais\n  {binary} [comando] Executar um comando\n\nSinalizadores de tempo de execução:\n  --mode <mode> Definir modo de aplicativo (produção | desenvolvimento | depuração)\n  --data <dir> Definir diretório de dados\n  --config <dir> Definir diretório de configuração\n  --cache <dir> Definir diretório de cache\n  --log <dir> Definir diretório de log\n  --backup <dir> Definir diretório de backup\n  --pid <file> Definir caminho do arquivo PID\n  --address <addr> Definir endereço de escuta\n  --port <porta[,https]> Definir porta(s) de escuta\n  --baseurl <path> Definir prefixo de caminho URL para proxy reverso (padrão: /)\n  --color <mode> Definir modo de saída de cores (auto|on|off)\n  --lang <code> Definir idioma para saída (padrão: automático, do env LANG)\n  --daemon Daemonize (desconectar do terminal, somente Unix)\n  --debug Ativar modo de depuração (registro detalhado, pontos de extremidade de depuração)\n\nInformações:\n  --help, -h Mostrar esta mensagem de ajuda\n  --version, -v Mostrar informações de versão\n  --status Mostrar status e integridade do servidor\n\nIntegração de casca:\n  Conclusões --shell [SHELL] Imprimir script de conclusões do shell\n  --shell init [SHELL] Imprime o comando init do shell para avaliação\n  --shell --help Mostrar ajuda do shell\n\nGerenciamento de serviços:\n  --service <action> Gerenciamento de serviço (requer privilégios):\n    --install Instalar, ativar e iniciar o serviço do sistema\n    --uninstall Parar, desativar e remover serviço do sistema\n    iniciar Iniciar o serviço\n    parar Parar o serviço\n    reiniciar Reinicie o serviço\n    recarregar Configuração de recarregamento (SIGHUP)\n    --disable Parar e desativar a inicialização automática do serviço\n    --help Mostrar comandos de serviço e status atual\n\nManutenção:--maintenance <action> Comandos de manutenção:\n    backup [arquivo] Criar arquivo de backup\n    teste de backup [arquivo] Verifica um backup sem restaurá-lo\n                           Configure server.backup.encryption_password em secrets.yml para criptografia\n    restaurar <file> Restaurar do backup\n                           Digite a senha quando solicitado, se criptografado\n    atualizar Alias para --update sim\n    modo Alternar modo de manutenção\n    setup Redefinir configuração para os padrões\n    pgp <action> PGP gerenciamento de par de chaves (gerar/exportar/importar)\n    rotação secreta <name> Rotação de um segredo de instalação ou criptografia\n    lista de tokens|revogar <prefix> Gerenciar tokens API\n    exportação de dados --owner <prefix> [--output FILE]\n                             Exporte os dados de um proprietário (FILE pode ser - para stdout)\n    exclusão de dados --owner <prefix> [--yes]\n                             Excluir um proprietário e seus recursos\n    relatório de conformidade Imprimir um resumo de conformidade\n    teste de e-mail [--to ADDRESS] [--dry-run]\n                           Envie ou visualize modelos de e-mail\n    lista de agendadores | mostrar | executar | ativar | desativar | histórico\n                           Inspecione e controle tarefas agendadas\n    --help Mostrar comandos de manutenção\n\nAtualizações:\n  --update [subcomando] Gerenciamento de atualização:\n    check Verifique se há atualizações disponíveis\n    sim Baixe e instale a atualização (padrão)\n    branch <name> Definir branch de atualização (estável|beta|devel; aliases: diário, contínuo, dev, desenvolvimento)\n\nServiço oculto Tor:\n  --maintenance tor <subcommand> Tor gerenciamento de serviço oculto (fala com um servidor em execução\n                           servidor sobre seu terminal de controle de loopback):\n    status Ver status do serviço oculto do Tor\n    validar Validar configuração do Tor\n    reiniciar Reinicie o processo Tor\n    regenerar Gere novamente o endereço .onion\n    início da vaidade <prefix> Iniciar pesquisa de endereço personalizado\n    vanity apply Aplique o endereço personalizado encontradoimport-keys <path> Importe um arquivo de chave Tor existente\n\nVariáveis de ambiente:\n  DOMAIN Substituição de nome de host público\n  MODE Modo de aplicação (produção | desenvolvimento | depuração)\n  Driver de banco de dados DATABASE_DRIVER\n  DATABASE_URL Sequência de conexão do banco de dados\n  Conexão do servidor SMTP_HOST, SMTP_PORT SMTP\n  SMTP_USERNAME, SMTP_PASSWORD\n                           Autenticação SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           Identidade e transporte do remetente SMTP\n  I2P_ENABLED Ativar ou desativar o eepsite I2P\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Diretórios de configuração, dados e log\n  DATABASE_DIR, BACKUP_DIR Banco de dados e diretórios de backup\n  PORT, LISTEN Porta do servidor e endereço de escuta, verificados a cada inicialização\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Título e descrição da primeira execução\n  DEBUG Ativar recursos de depuração\n  NO_COLOR, TERM Comportamento padrão do terminal\n\nExemplos:\n  {binary} Iniciar servidor com padrões\n  {binary} --port 8080 Inicie na porta 8080\n  Desenvolvimento {binary} --mode Iniciar no modo dev\n  {binary} --config /etc/scourli --data /var/lib/scourli Diretórios personalizados\n  {binary} --service --install Instalar como serviço do sistema\n  {binary} --service recarregar Recarregar configuração\n  {binary} --update verificação Verifique se há atualizações\n\nPara mais informações: https://github.com/apimgr/scourli"
@@ -3996,7 +4020,7 @@
       "backup_directory": "Diretório de backups",
       "pid_file": "Arquivo PID",
       "listen_address": "Endereço de escuta",
-      "listen_ports": "Porta(s) de escuta, HTTP ou HTTP,HTTPS",
+      "listen_ports": "Porta(s) de escuta, HTTP, HTTP,HTTPS / HTTP:HTTPS ou 0:HTTPS",
       "enable_i2p": "Ativar o site I2P (ativado por padrão em contêineres do aplicativo)",
       "service_management": "Gerenciamento do serviço",
       "maintenance": "Manutenção",

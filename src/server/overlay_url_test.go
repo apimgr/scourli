@@ -75,6 +75,7 @@ func TestServerURLContextProvidesConfiguredListenerPorts(t *testing.T) {
 }
 
 func TestServerURLContextAppliesConfiguredBasePath(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example.test")
 	handler := overlayURLContextMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got, want := httputil.BuildURL(r, "/api/v1/search"), "http://search.example.test:8080/prefix/api/v1/search"; got != want {
 			t.Errorf("BuildURL() = %q, want %q", got, want)

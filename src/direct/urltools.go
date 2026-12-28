@@ -1902,7 +1902,7 @@ func NewCacheHandler() *CacheHandler {
 		client: commonhttputil.RetryingClient(&http.Client{Timeout: 15 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		}}),
-		liveClient: newPublicHTTPClient(8 * time.Second),
+		liveClient: newPublicHTTPSHTTPClient(8 * time.Second),
 	}
 }
 
@@ -2058,7 +2058,7 @@ func (h *CacheHandler) fetchLivePreview(ctx context.Context, targetURL string) s
 		return ""
 	}
 	parsed, err := validatePublicHTTPURL(targetURL)
-	if err != nil || validatePublicDirectoryHost(ctx, parsed.Hostname()) != nil {
+	if err != nil || parsed.Scheme != "https" || validatePublicDirectoryHost(ctx, parsed.Hostname()) != nil {
 		return ""
 	}
 	request, err := requestid.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)

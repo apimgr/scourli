@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/url"
@@ -417,6 +418,10 @@ func clientTitleLines() []string {
 
 // runSearch performs a search with the given query
 func runSearch(query string) error {
+	return runSearchWithOptions(api.SearchOptions{Query: query, Page: page, Limit: limit})
+}
+
+func runSearchWithOptions(options api.SearchOptions) error {
 	// Initialize client if not already done
 	if apiClient == nil {
 		if err := initClient(); err != nil {
@@ -424,7 +429,7 @@ func runSearch(query string) error {
 		}
 	}
 
-	result, err := apiClient.Search(query, page, limit)
+	result, err := apiClient.SearchWithOptions(options)
 	if err != nil {
 		return fmt.Errorf("%s: %w", localizedCLIText("search failed"), err)
 	}
@@ -534,7 +539,11 @@ func initClient() error {
 
 func newAPIClient(serverAddr, tokenValue string, timeoutSeconds int) *api.Client {
 	retries, retryDelay := clicfg.RetryPolicy()
-	return api.NewClientWithRetry(serverAddr, tokenValue, timeoutSeconds, retries, retryDelay)
+	client := api.NewClientWithRetry(serverAddr, tokenValue, timeoutSeconds, retries, retryDelay)
+	if configured := strings.TrimSpace(clicfg.GetString("server.api_version")); configured != "" {
+		client.APIVersion = configured
+	}
+	return client
 }
 
 func runClientUpdate(action string) error {
@@ -671,7 +680,7 @@ func installClientUpdate(latest api.CLIBinaryInfo, quiet bool) error {
 	if !quiet {
 		fmt.Fprintln(os.Stderr, localizedCLITextf("Updating {binary} from {current} to {latest}…", "binary", getBinaryName(), "current", Version, "latest", latest.Version))
 	}
-	installedPath, err := clientupdate.DownloadAndInstall(context.Background(), apiClient.HTTPClient, apiClient.BaseURL, apiClient.Token, assetName, latest.SHA256)
+	installedPath, err := clientupdate.DownloadAndInstallForVersion(context.Background(), apiClient.HTTPClient, apiClient.BaseURL, apiClient.Token, assetName, latest.SHA256, apiClient.APIVersion)
 	if err != nil {
 		if removeErr := os.Remove(markerPath); removeErr != nil && !os.IsNotExist(removeErr) {
 			slog.Warn("failed to clear pending client update marker", "error", removeErr)
@@ -890,8 +899,11 @@ func backgroundAutodiscover() error {
 				if term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd())) {
 					fmt.Fprintln(os.Stderr, localizedCLITextf("A newer version of {binary} is available: {latest} (you have {current}). Run '{binary} --update yes' to upgrade.", "binary", getBinaryName(), "latest", latest.Version, "current", Version))
 					fmt.Fprint(os.Stderr, localizedCLIText("Install this update now? [y/N] "))
-					answer, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-					if readErr == nil && (strings.EqualFold(strings.TrimSpace(answer), "y") || strings.EqualFold(strings.TrimSpace(answer), "yes")) {
+					confirmed, readErr := readCLIConfirmation(bufio.NewReader(os.Stdin), os.Stderr)
+					if readErr != nil {
+						return fmt.Errorf("%s: %w", localizedCLIText("read update confirmation"), readErr)
+					}
+					if confirmed {
 						return installClientUpdate(latest, false)
 					}
 				}
@@ -919,17 +931,37 @@ func backgroundAutodiscover() error {
 				"binary", getBinaryName(), "latest", latest.Version, "current", Version))
 			if term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd())) {
 				fmt.Fprint(os.Stderr, localizedCLIText("Install this update now? [y/N] "))
-				answer, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-				if readErr != nil && len(answer) == 0 {
+				confirmed, readErr := readCLIConfirmation(bufio.NewReader(os.Stdin), os.Stderr)
+				if readErr != nil {
 					return fmt.Errorf("%s: %w", localizedCLIText("read update confirmation"), readErr)
 				}
-				if strings.EqualFold(strings.TrimSpace(answer), "y") || strings.EqualFold(strings.TrimSpace(answer), "yes") {
+				if confirmed {
 					return installClientUpdate(latest, false)
 				}
 			}
 		}
 	}
 	return nil
+}
+
+func readCLIConfirmation(reader *bufio.Reader, output io.Writer) (bool, error) {
+	for {
+		answer, readErr := reader.ReadString('\n')
+		confirmed, parseErr := config.ParseBool(answer, false)
+		if parseErr == nil {
+			return confirmed, nil
+		}
+		message := strings.ReplaceAll(localizedClientSetupText("choose_one"), "{choices}", "yes, no")
+		if _, err := fmt.Fprintln(output, message); err != nil {
+			return false, err
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return false, nil
+			}
+			return false, readErr
+		}
+	}
 }
 
 // versionLessThan compares the project's three published version formats.

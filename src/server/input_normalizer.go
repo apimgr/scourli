@@ -20,7 +20,6 @@ import (
 	"github.com/apimgr/scourli/src/config"
 
 	"github.com/apimgr/scourli/src/common/i18n"
-	"github.com/apimgr/scourli/src/common/version"
 )
 
 type normalizedFormBodyDigestKey struct{}
@@ -263,11 +262,11 @@ func normalizeJSONInputs(r *http.Request, maxBodySize int64) {
 }
 
 func isBrowserReportRoute(path string) bool {
-	return strings.HasPrefix(path, version.APIPrefix+"/server/reports/")
+	return strings.HasPrefix(path, "/api/") && strings.Contains(path, "/server/reports/")
 }
 
 func isGraphQLRoute(path string) bool {
-	return path == "/api/graphql" || path == version.APIPrefix+"/server/graphql"
+	return path == "/api/graphql" || strings.HasPrefix(path, "/api/") && strings.HasSuffix(path, "/server/graphql")
 }
 
 func trimGraphQLJSON(value any) any {
@@ -294,10 +293,10 @@ func trimGraphQLJSON(value any) any {
 
 func isMCPRoute(path string) bool {
 	switch path {
-	case "/mcp", "/api/mcp", version.APIPrefix + "/server/mcp":
+	case "/mcp", "/api/mcp":
 		return true
 	default:
-		return false
+		return strings.HasPrefix(path, "/api/") && strings.HasSuffix(path, "/server/mcp")
 	}
 }
 

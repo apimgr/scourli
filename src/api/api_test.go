@@ -22,6 +22,7 @@ import (
 
 	"github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/prefsync"
 	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
@@ -1169,6 +1170,7 @@ func TestAPIErrorResponse(t *testing.T) {
 // Tests for Autodiscover endpoint
 
 func TestAutodiscoverEndpoint(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	handler := newTestHandler()
 	handler.SetPublicOriginsProvider(func() []string {
 		return []string{"https://api.example.com", "http://example.com", "javascript:invalid"}
@@ -1300,8 +1302,29 @@ func TestCLIBinaryMetadataAndDownload(t *testing.T) {
 	if got := handler.cliBinaryVersions()["linux-amd64"]; got.Version != "1.2.3" || got.SHA256 != hex.EncodeToString(digest[:]) {
 		t.Fatalf("published metadata = %#v", got)
 	}
-	req := cliBinaryTestRequest(filename)
+	request := httptest.NewRequest(http.MethodGet, "/api/autodiscover", nil)
 	response := httptest.NewRecorder()
+	handler.handleAutodiscover(response, request)
+	var discovered struct {
+		Data AutodiscoverResponse `json:"data"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&discovered); err != nil {
+		t.Fatalf("decode autodiscover response: %v", err)
+	}
+	if discovered.Data.CLIMinVersion != "1.0.0" {
+		t.Errorf("autodiscover minimum version = %q, want valid same-format minimum", discovered.Data.CLIMinVersion)
+	}
+	handler.config.Server.Update.CLIMinVersion = "20261226120000-beta"
+	response = httptest.NewRecorder()
+	handler.handleAutodiscover(response, request)
+	if err := json.NewDecoder(response.Body).Decode(&discovered); err != nil {
+		t.Fatalf("decode autodiscover response with mismatched minimum: %v", err)
+	}
+	if discovered.Data.CLIMinVersion != "" {
+		t.Errorf("autodiscover minimum version = %q, want omitted on format mismatch", discovered.Data.CLIMinVersion)
+	}
+	req := cliBinaryTestRequest(filename)
+	response = httptest.NewRecorder()
 	handler.handleCLIBinary(response, req)
 	if response.Code != http.StatusOK || response.Body.String() != string(binary) {
 		t.Fatalf("download status/body = %d/%q", response.Code, response.Body.String())
@@ -1322,6 +1345,37 @@ func TestCLIBinaryMetadataAndDownload(t *testing.T) {
 	handler.handleCLIBinary(authorized, authorizedRequest)
 	if authorized.Code != http.StatusOK {
 		t.Errorf("authenticated download status = %d, want 200", authorized.Code)
+	}
+}
+
+func TestValidCLIMinVersionMatchesPublishedArtifactFormat(t *testing.T) {
+	tests := []struct {
+		name      string
+		minimum   string
+		published string
+		want      bool
+	}{
+		{name: "stable", minimum: "1.2.3", published: "v1.3.0", want: true},
+		{name: "stable format mismatch", minimum: "1.2.3", published: "20261226120000-beta"},
+		{name: "timestamp beta", minimum: "20261226120000-beta", published: "20261227120000-beta", want: true},
+		{name: "semver beta", minimum: "v1.2.3-beta", published: "1.3.0-beta", want: true},
+		{name: "beta formats differ", minimum: "v1.2.3-beta", published: "20261226120000-beta"},
+		{name: "devel exact format", minimum: "abcdef0", published: "123abcd", want: true},
+		{name: "malformed stable", minimum: "1.2", published: "1.2.3"},
+		{name: "stable leading zero", minimum: "01.2.3", published: "1.2.3"},
+		{name: "malformed date", minimum: "20261326120000-beta", published: "20261226120000-beta"},
+		{name: "missing published artifact", minimum: "1.2.3", published: ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			published := map[string]CLIBinaryInfo{}
+			if test.published != "" {
+				published["linux-amd64"] = CLIBinaryInfo{Version: test.published}
+			}
+			if got := validCLIMinVersion(test.minimum, published); got != test.want {
+				t.Errorf("validCLIMinVersion(%q, %q) = %t, want %t", test.minimum, test.published, got, test.want)
+			}
+		})
 	}
 }
 
@@ -3000,8 +3054,8 @@ func TestServeOpenAPISpec(t *testing.T) {
 
 	// Check Cache-Control header
 	cache := w.Header().Get("Cache-Control")
-	if cache != "public, max-age=60" {
-		t.Errorf("Expected Cache-Control 'public, max-age=60', got %q", cache)
+	if cache != "public, max-age=30" {
+		t.Errorf("Expected Cache-Control 'public, max-age=30', got %q", cache)
 	}
 }
 
@@ -3032,6 +3086,7 @@ func TestServeSwaggerUI(t *testing.T) {
 // TestServeSwaggerUISpecURL verifies the UI fetches the spec from the
 // canonical /api/swagger alias per AI.md PART 14 Root-Level Endpoints.
 func TestServeSwaggerUISpecURL(t *testing.T) {
+	t.Setenv("DOMAIN", "api.example.com")
 	handler := newTestHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/server/docs/swagger", nil)
@@ -4204,8 +4259,8 @@ func TestHandleServerContactPOSTEnabled(t *testing.T) {
 	invalidBooleanRequest.Header.Set("Content-Type", "application/json")
 	invalidBooleanResponse := httptest.NewRecorder()
 	handler.handleServerContact(invalidBooleanResponse, invalidBooleanRequest)
-	if invalidBooleanResponse.Code != http.StatusBadRequest {
-		t.Fatalf("invalid boolean status = %d, want %d", invalidBooleanResponse.Code, http.StatusBadRequest)
+	if invalidBooleanResponse.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid boolean status = %d, want %d", invalidBooleanResponse.Code, http.StatusUnprocessableEntity)
 	}
 	bodyBytes, err := json.Marshal(bodyFields)
 	if err != nil {
@@ -4394,6 +4449,7 @@ func TestHandlePreferencesPOST(t *testing.T) {
 	body := `{"theme":"dark","language":"en"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
 	w := httptest.NewRecorder()
 
 	handler.handlePreferences(w, req)
@@ -4416,6 +4472,7 @@ func TestHandlePreferencesPOSTIgnoresWebSyncCode(t *testing.T) {
 	body := `{"theme":"dark","code":"theme=light&lang=fr"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
 	w := httptest.NewRecorder()
 
 	handler.handlePreferences(w, req)
@@ -4436,6 +4493,132 @@ func TestHandlePreferencesPOSTIgnoresWebSyncCode(t *testing.T) {
 	}
 	if data["theme"] != "dark" {
 		t.Errorf("direct theme = %v, want dark to take precedence over code", data["theme"])
+	}
+}
+
+func TestHandlePreferencesPOSTRequiresConsent(t *testing.T) {
+	handler := newTestHandler()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences", strings.NewReader(`{"theme":"light","lang":"fr"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.handlePreferences(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", w.Code, http.StatusOK, w.Body.String())
+	}
+	if cookies := w.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Fatalf("preferences without consent set cookies: %v", cookies)
+	}
+	var response APIResponse
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	data, ok := response.Data.(map[string]interface{})
+	if !ok {
+		t.Fatalf("data = %T, want object", response.Data)
+	}
+	if data["consent_required"] != true || data["theme"] != "dark" || data["lang"] != "en" {
+		t.Fatalf("blocked preference response = %#v", data)
+	}
+	if applied, ok := data["applied"].([]interface{}); !ok || len(applied) != 0 {
+		t.Fatalf("applied = %#v, want empty", data["applied"])
+	}
+	ignored, ok := data["ignored"].([]interface{})
+	if !ok || len(ignored) != 2 || ignored[0] != "lang" || ignored[1] != "theme" {
+		t.Fatalf("ignored = %#v, want [lang theme]", data["ignored"])
+	}
+}
+
+func TestHandlePreferencesPOSTInvalidValuesReturnUnprocessableEntity(t *testing.T) {
+	handler := newTestHandler()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences", strings.NewReader(`{"theme":"neon"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
+	w := httptest.NewRecorder()
+	handler.handlePreferences(w, req)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
+	}
+}
+
+func TestHandlePreferencesImportRequiresConsent(t *testing.T) {
+	handler := newTestHandler()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/sync/import?theme=light&lang=fr", nil)
+	w := httptest.NewRecorder()
+	handler.handleServerPreferencesImport(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", w.Code, http.StatusOK, w.Body.String())
+	}
+	if cookies := w.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Fatalf("import without consent set cookies: %v", cookies)
+	}
+	var response APIResponse
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	data, ok := response.Data.(map[string]interface{})
+	if !ok || data["consent_required"] != true || data["theme"] != "dark" || data["lang"] != "en" {
+		t.Fatalf("blocked import response = %#v", response.Data)
+	}
+}
+
+func TestHandlePreferencesImportWithConsentSetsHttpOnlyCookies(t *testing.T) {
+	handler := newTestHandler()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/sync/import?theme=light&lang=fr", nil)
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
+	w := httptest.NewRecorder()
+	handler.handleServerPreferencesImport(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", w.Code, http.StatusOK, w.Body.String())
+	}
+	cookies := w.Result().Cookies()
+	if len(cookies) != 2 {
+		t.Fatalf("set cookies = %v, want theme and lang", cookies)
+	}
+	for _, cookie := range cookies {
+		if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != prefsync.CookieMaxAge {
+			t.Errorf("cookie attributes = %#v", cookie)
+		}
+	}
+}
+
+func TestHandlePreferencesImportGPCBlocksPreferenceCookies(t *testing.T) {
+	handler := newTestHandler()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/sync/import?theme=light", nil)
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
+	req.Header.Set("Sec-GPC", "1")
+	w := httptest.NewRecorder()
+	handler.handleServerPreferencesImport(w, req)
+	if cookies := w.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Fatalf("GPC request set preference cookies: %v", cookies)
+	}
+	var response APIResponse
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	data, ok := response.Data.(map[string]interface{})
+	if !ok || data["consent_required"] != true {
+		t.Fatalf("GPC response = %#v", response.Data)
+	}
+}
+
+func TestHandlePreferencesImportHonoredDNTBlocksPreferenceCookies(t *testing.T) {
+	handler := newTestHandler()
+	handler.config.Web.Headers.HonorDNT = true
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/sync/import?theme=light", nil)
+	req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
+	req.Header.Set("DNT", "1")
+	w := httptest.NewRecorder()
+	handler.handleServerPreferencesImport(w, req)
+	if cookies := w.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Fatalf("honored DNT request set preference cookies: %v", cookies)
+	}
+	var response APIResponse
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	data, ok := response.Data.(map[string]interface{})
+	if !ok || data["consent_required"] != true {
+		t.Fatalf("honored DNT response = %#v", response.Data)
 	}
 }
 
@@ -4472,7 +4655,7 @@ func TestHandleDirectAnswerMethodNotAllowed(t *testing.T) {
 func TestHandleDirectAnswerMissingType(t *testing.T) {
 	handler := newTestHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/direct/", nil)
+	req := httptest.NewRequest(http.MethodGet, APIPrefix+"/direct/", nil)
 	w := httptest.NewRecorder()
 
 	handler.handleDirectAnswer(w, req)
@@ -4598,6 +4781,7 @@ func TestBaseURLFromRequestHTTP(t *testing.T) {
 }
 
 func TestBaseURLFromRequestHTTPS(t *testing.T) {
+	t.Setenv("DOMAIN", "secure.example.com")
 	handler := newTestHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -5011,7 +5195,7 @@ func TestHandleAlertByTokenPatchInvalidJSON(t *testing.T) {
 	handler, _, db := newAlertAPIHandler(t)
 	defer db.Close()
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/anytoken", strings.NewReader("not json"))
+	req := httptest.NewRequest(http.MethodPatch, APIPrefix+"/alerts/anytoken", strings.NewReader("not json"))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 
@@ -5019,6 +5203,13 @@ func TestHandleAlertByTokenPatchInvalidJSON(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+	var response APIResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode error response: %v", err)
+	}
+	if response.OK || response.Error != "BAD_REQUEST" {
+		t.Fatalf("invalid JSON response = %#v, want BAD_REQUEST", response)
 	}
 }
 
@@ -5262,6 +5453,9 @@ func TestHandleEngineByIDFound(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
 	}
+	if got := w.Header().Get("Cache-Control"); got != "public, max-age=30" {
+		t.Fatalf("Cache-Control = %q, want public, max-age=30", got)
+	}
 
 	var resp APIResponse
 	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
@@ -5280,10 +5474,14 @@ func TestHandleEngineByIDFound(t *testing.T) {
 func TestJSONResponseEncodingFailureUsesCanonicalFallback(t *testing.T) {
 	handler := &Handler{}
 	response := httptest.NewRecorder()
+	response.Header().Set("Cache-Control", "public, max-age=30")
 	handler.jsonResponse(response, http.StatusOK, map[string]interface{}{"unsupported": make(chan int)})
 
 	if response.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusInternalServerError)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store on encoding failure", got)
 	}
 	var payload APIResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
@@ -5314,11 +5512,11 @@ func TestAPIJSONResponseAppliesPublicOutputSanitization(t *testing.T) {
 
 func TestJSONResponseCacheControlDefaultsAndPrivateOverride(t *testing.T) {
 	handler := &Handler{}
-	t.Run("public success", func(t *testing.T) {
+	t.Run("unspecified success is private", func(t *testing.T) {
 		response := httptest.NewRecorder()
 		handler.jsonResponse(response, http.StatusOK, map[string]bool{"ok": true})
-		if got := response.Header().Get("Cache-Control"); got != "public, max-age=60" {
-			t.Fatalf("Cache-Control = %q, want public, max-age=60", got)
+		if got := response.Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Fatalf("Cache-Control = %q, want private, no-store", got)
 		}
 	})
 	t.Run("error", func(t *testing.T) {
@@ -5336,6 +5534,83 @@ func TestJSONResponseCacheControlDefaultsAndPrivateOverride(t *testing.T) {
 			t.Fatalf("Cache-Control = %q, want private, no-store", got)
 		}
 	})
+}
+
+func TestPublicCatalogResponsesUseRequestAwareCacheControl(t *testing.T) {
+	handler := newTestHandler()
+	tests := []struct {
+		name    string
+		path    string
+		handler http.HandlerFunc
+	}{
+		{name: "categories", path: "/api/v1/categories", handler: handler.handleCategories},
+		{name: "bangs", path: "/api/v1/bangs", handler: handler.handleBangs},
+		{name: "engines", path: "/api/v1/engines", handler: handler.handleEngines},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for _, credential := range []struct {
+				name  string
+				set   func(*http.Request)
+				cache string
+			}{
+				{name: "anonymous", cache: "public, max-age=30"},
+				{name: "authorization", set: func(request *http.Request) { request.Header.Set("Authorization", "Bearer token") }, cache: "private, no-store"},
+				{name: "cookie", set: func(request *http.Request) { request.Header.Set("Cookie", "session=value") }, cache: "private, no-store"},
+			} {
+				t.Run(credential.name, func(t *testing.T) {
+					request := httptest.NewRequest(http.MethodGet, test.path, nil)
+					if credential.set != nil {
+						credential.set(request)
+					}
+					response := httptest.NewRecorder()
+					test.handler(response, request)
+					if got := response.Header().Get("Cache-Control"); got != credential.cache {
+						t.Fatalf("Cache-Control = %q, want %q", got, credential.cache)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestPublicAPIResponseCacheScope(t *testing.T) {
+	tests := []struct {
+		name        string
+		method      string
+		authorize   bool
+		cookie      bool
+		setCookie   bool
+		wantControl string
+	}{
+		{name: "public GET", method: http.MethodGet, wantControl: "public, max-age=30"},
+		{name: "public HEAD", method: http.MethodHead, wantControl: "public, max-age=30"},
+		{name: "write method", method: http.MethodPost, wantControl: "private, no-store"},
+		{name: "authorization", method: http.MethodGet, authorize: true, wantControl: "private, no-store"},
+		{name: "request cookie", method: http.MethodGet, cookie: true, wantControl: "private, no-store"},
+		{name: "response cookie", method: http.MethodGet, setCookie: true, wantControl: "private, no-store"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(test.method, APIPrefix+"/categories", nil)
+			if test.authorize {
+				request.Header.Set("Authorization", "Bearer token")
+			}
+			if test.cookie {
+				request.Header.Set("Cookie", "session=value")
+			}
+			response := httptest.NewRecorder()
+			if test.setCookie {
+				response.Header().Add("Set-Cookie", "session=value")
+			}
+			setPublicAPIResponseCacheControl(response, request)
+			handler := &Handler{}
+			handler.jsonResponse(response, http.StatusOK, map[string]bool{"ok": true})
+			if got := response.Header().Get("Cache-Control"); got != test.wantControl {
+				t.Fatalf("Cache-Control = %q, want %q", got, test.wantControl)
+			}
+		})
+	}
 }
 
 func TestPreferenceAndOwnerResponsesAreNotCacheable(t *testing.T) {

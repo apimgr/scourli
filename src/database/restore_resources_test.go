@@ -30,3 +30,12 @@ func TestHasRestoreResourcesIgnoresGeneratedRowsAndDetectsResources(t *testing.T
 		t.Fatalf("HasRestoreResources(resource row): got (%v, %v), want (true, nil)", hasResources, err)
 	}
 }
+
+func TestHasRestoreResourcesHonorsCanceledContext(t *testing.T) {
+	manager := newManagerTempDir(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := HasRestoreResources(ctx, manager.ServerDB()); err == nil {
+		t.Fatal("HasRestoreResources() succeeded with a canceled context")
+	}
+}

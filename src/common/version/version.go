@@ -15,8 +15,27 @@ import (
 // Never hardcode "v1" directly in code — always reference APIVersion or APIPrefix.
 const APIVersion = "v1"
 
-// APIPrefix is the versioned API base path (e.g., "/api/v1").
+// APIPrefix is the versioned API base path (e.g., "/api/{api_version}").
 const APIPrefix = "/api/" + APIVersion
+
+// IsValidAPIVersion reports whether value is a safe numbered API version segment.
+func IsValidAPIVersion(value string) bool {
+	if !strings.HasPrefix(value, "v") {
+		return false
+	}
+	number := strings.TrimPrefix(value, "v")
+	parsed, err := strconv.Atoi(number)
+	return err == nil && parsed > 0 && strconv.Itoa(parsed) == number
+}
+
+// NormalizeAPIVersion returns a safe configured version or the supported default.
+func NormalizeAPIVersion(value string) string {
+	value = strings.TrimSpace(value)
+	if IsValidAPIVersion(value) {
+		return value
+	}
+	return APIVersion
+}
 
 // Label constants for the FullVersionString() output format — used in tests to avoid hardcoded strings.
 const (

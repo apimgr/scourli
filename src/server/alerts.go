@@ -222,7 +222,7 @@ func (s *Server) handleAlertNew(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.renderer.RenderContext(r.Context(), w, "alerts-new", data); err != nil {
 		slog.Error("template render error", "err", err)
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 	}
 }
 
@@ -263,7 +263,7 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.renderer.RenderContext(r.Context(), w, "alerts-created", data); err != nil {
 		slog.Error("template render error", "err", err)
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 	}
 }
 
@@ -302,17 +302,17 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 	deliverEmail, err := parseFormBoolean(r.PostForm, "deliver_email")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	deliverRSS, err := parseFormBoolean(r.PostForm, "deliver_rss")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	deliverWebhook, err := parseFormBoolean(r.PostForm, "deliver_webhook")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	safeSearch, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("safe_search")))
@@ -465,7 +465,7 @@ func (s *Server) renderManageAlert(w http.ResponseWriter, r *http.Request, token
 	w.Header().Set("Cache-Control", "no-store")
 	if err := s.renderer.RenderContext(r.Context(), w, "alerts-manage", data); err != nil {
 		slog.Error("template render error", "err", err)
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 	}
 }
 
@@ -484,17 +484,17 @@ func (s *Server) handleAlertUpdate(w http.ResponseWriter, r *http.Request, token
 	}
 	deliverEmail, err := parseFormBoolean(r.PostForm, "deliver_email")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	deliverRSS, err := parseFormBoolean(r.PostForm, "deliver_rss")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	deliverWebhook, err := parseFormBoolean(r.PostForm, "deliver_webhook")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	safeSearch, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("safe_search")))
@@ -528,7 +528,7 @@ func (s *Server) handleAlertPause(w http.ResponseWriter, r *http.Request, token 
 	}
 	pause, err := config.ParseBool(r.FormValue("paused"), true)
 	if err != nil {
-		http.Redirect(w, r, "/alerts/manage/"+token+"?error="+urlQueryEscape(localizeAlertUserError(r, err)), http.StatusSeeOther)
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 	if err := s.currentAlertManager().SetPaused(r.Context(), token, pause); err != nil {

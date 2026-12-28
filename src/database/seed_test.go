@@ -205,3 +205,15 @@ func TestRestoreServerDatabaseFromSQLiteRemoteSemantics(t *testing.T) {
 		t.Fatalf("populated remote secret = %q, want existing value", secret)
 	}
 }
+
+func TestSQLiteBackupQueryContextAddsDeadline(t *testing.T) {
+	timeout := time.Second
+	ctx, cancel := sqliteBackupQueryContext(context.Background(), timeout)
+	defer cancel()
+
+	deadline, ok := ctx.Deadline()
+	remaining := time.Until(deadline)
+	if !ok || remaining <= 0 || remaining > timeout {
+		t.Fatalf("SQLite backup query deadline = (%v, %t), remaining=%s; want within %s", deadline, ok, remaining, timeout)
+	}
+}

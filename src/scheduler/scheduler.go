@@ -191,6 +191,7 @@ type TaskFailureNotification struct {
 	Attempts  int
 	LastRun   time.Time
 	FailCount int64
+	Scheduled bool
 }
 
 // NotifyFunc is a callback function for task failure notifications
@@ -208,6 +209,7 @@ type TaskExecution struct {
 	Attempts  int
 	StartedAt time.Time
 	Duration  time.Duration
+	Scheduled bool
 }
 
 // AuditFunc is a callback invoked after every task execution so the host
@@ -1005,7 +1007,7 @@ func (s *Scheduler) checkAndRunTasks(now time.Time) {
 		if !s.beginTask(task) {
 			continue
 		}
-		go s.runTask(task)
+		go s.runTask(task, true)
 	}
 }
 
@@ -1035,11 +1037,11 @@ func (s *Scheduler) beginTask(task *Task) bool {
 // runTask runs a single task with DB-level deduplication for global tasks.
 // Per AI.md PART 18: Implements exponential backoff retry policy.
 //
-// Always launched via `go s.runTask(task)`, so a panic here is on its own
+// Launched by scheduled, startup, and manual entry points, so a panic here is on its own
 // goroutine — left unrecovered, Go terminates the entire process regardless
 // of which goroutine panicked, taking the whole server down. Recovering here
 // keeps a single misbehaving task handler from causing a full outage.
-func (s *Scheduler) runTask(task *Task) {
+func (s *Scheduler) runTask(task *Task, scheduled bool) {
 	// Release the shutdown WaitGroup slot reserved by beginTask.
 	defer s.taskWG.Done()
 
@@ -1067,7 +1069,7 @@ func (s *Scheduler) runTask(task *Task) {
 		}
 
 		s.recordHistory(task, skipStart, time.Now(), StatusSkipped, "task is disabled")
-		s.emitAudit(task, StatusSkipped, "task is disabled", 0, skipStart, 0)
+		s.emitAudit(task, StatusSkipped, "task is disabled", 0, skipStart, 0, scheduled)
 		slog.Info("Task skipped - disabled", "task", task.ID)
 		return
 	}
@@ -1105,7 +1107,7 @@ func (s *Scheduler) runTask(task *Task) {
 
 			panicErr := fmt.Sprintf("panic: %v", r)
 			s.recordHistory(task, execStart, time.Now(), StatusFailed, panicErr)
-			s.emitAudit(task, StatusFailed, panicErr, 1, execStart, time.Since(execStart))
+			s.emitAudit(task, StatusFailed, panicErr, 1, execStart, time.Since(execStart), scheduled)
 
 			if notifyFn != nil {
 				notifyFn(&TaskFailureNotification{
@@ -1115,6 +1117,7 @@ func (s *Scheduler) runTask(task *Task) {
 					Attempts:  1,
 					LastRun:   task.LastRun,
 					FailCount: failCount,
+					Scheduled: scheduled,
 				})
 			}
 		}
@@ -1158,7 +1161,6 @@ func (s *Scheduler) runTask(task *Task) {
 
 	// Execute with retry logic
 	var lastErr error
-	notificationSent := false
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
 			// Exponential backoff: 5m, 10m, 20m per spec
@@ -1220,31 +1222,13 @@ func (s *Scheduler) runTask(task *Task) {
 			}
 
 			s.recordHistory(task, attemptStart, attemptEnd, StatusSuccess, "")
-			s.emitAudit(task, StatusSuccess, "", attempt+1, attemptStart, attemptEnd.Sub(attemptStart))
+			s.emitAudit(task, StatusSuccess, "", attempt+1, attemptStart, attemptEnd.Sub(attemptStart), scheduled)
 
 			slog.Debug("Task completed successfully", "task", task.ID)
 			return
 		}
 
 		slog.Warn("Task attempt failed", "task", task.ID, "attempt", attempt+1, "max_attempts", maxRetries+1, "err", lastErr)
-		if !notificationSent {
-			s.mu.RLock()
-			notifyFn := s.notifyFunc
-			lastRun := task.LastRun
-			failCount := task.FailCount + 1
-			s.mu.RUnlock()
-			if notifyFn != nil {
-				notifyFn(&TaskFailureNotification{
-					TaskID:    string(task.ID),
-					TaskName:  task.Name,
-					Error:     lastErr.Error(),
-					Attempts:  attempt + 1,
-					LastRun:   lastRun,
-					FailCount: failCount,
-				})
-			}
-			notificationSent = true
-		}
 	}
 
 	// All retries exhausted - task failed
@@ -1262,9 +1246,30 @@ func (s *Scheduler) runTask(task *Task) {
 	}
 
 	s.recordHistory(task, execStart, time.Now(), StatusFailed, lastErr.Error())
-	s.emitAudit(task, StatusFailed, lastErr.Error(), maxRetries+1, execStart, time.Since(execStart))
+	s.emitAudit(task, StatusFailed, lastErr.Error(), maxRetries+1, execStart, time.Since(execStart), scheduled)
 
-	slog.Error("Task failed after all attempts", "task", task.ID, "attempts", maxRetries+1, "err", lastErr)
+	if scheduled && (task.ID == TaskGeoIPUpdate || task.ID == TaskBlocklistUpdate || task.ID == TaskCVEUpdate) {
+		slog.Warn("Task failed after all attempts", "task", task.ID, "attempts", maxRetries+1, "err", lastErr)
+	} else {
+		slog.Error("Task failed after all attempts", "task", task.ID, "attempts", maxRetries+1, "err", lastErr)
+	}
+
+	s.mu.RLock()
+	notifyFn := s.notifyFunc
+	lastRun := task.LastRun
+	failCount := task.FailCount
+	s.mu.RUnlock()
+	if notifyFn != nil {
+		notifyFn(&TaskFailureNotification{
+			TaskID:    string(task.ID),
+			TaskName:  task.Name,
+			Error:     lastErr.Error(),
+			Attempts:  maxRetries + 1,
+			LastRun:   lastRun,
+			FailCount: failCount,
+			Scheduled: scheduled,
+		})
+	}
 
 }
 
@@ -1512,7 +1517,7 @@ func (s *Scheduler) catchUpMissedTasks() {
 			continue
 		}
 		slog.Info("Catching up missed task", "task", task.ID, "last_run", task.LastRun, "missed_run", task.NextRun)
-		go s.runTask(task)
+		go s.runTask(task, true)
 	}
 }
 
@@ -1538,7 +1543,7 @@ func (s *Scheduler) runStartupTasks() {
 			continue
 		}
 		slog.Info("Running startup task", "task", task.ID)
-		s.runTask(task)
+		s.runTask(task, true)
 	}
 }
 
@@ -2115,7 +2120,7 @@ func parseHistoryTimestamp(value string) (time.Time, error) {
 // emitAudit hands a completed execution to the audit callback.
 // Per AI.md PART 18 Implementation Requirements: all task executions are
 // logged to the audit log.
-func (s *Scheduler) emitAudit(task *Task, status TaskStatus, errMsg string, attempts int, startedAt time.Time, duration time.Duration) {
+func (s *Scheduler) emitAudit(task *Task, status TaskStatus, errMsg string, attempts int, startedAt time.Time, duration time.Duration, scheduled bool) {
 	s.mu.RLock()
 	auditFn := s.auditFunc
 	s.mu.RUnlock()
@@ -2132,6 +2137,7 @@ func (s *Scheduler) emitAudit(task *Task, status TaskStatus, errMsg string, atte
 		Attempts:  attempts,
 		StartedAt: startedAt,
 		Duration:  duration,
+		Scheduled: scheduled,
 	})
 }
 
@@ -2239,7 +2245,7 @@ func (s *Scheduler) RunNow(id TaskID) error {
 		return fmt.Errorf("task %s is already running or the scheduler is shutting down", id)
 	}
 
-	go s.runTask(task)
+	go s.runTask(task, false)
 	return nil
 }
 
@@ -2256,7 +2262,7 @@ func (s *Scheduler) RunNowAndWait(id TaskID) error {
 	if !s.beginTask(task) {
 		return fmt.Errorf("task %s is already running or the scheduler is shutting down", id)
 	}
-	s.runTask(task)
+	s.runTask(task, false)
 
 	s.mu.RLock()
 	status, lastError := task.LastStatus, task.LastError

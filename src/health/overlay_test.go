@@ -2,6 +2,26 @@ package health
 
 import "testing"
 
+func TestPublishedHostnameRequiresExposure(t *testing.T) {
+	tests := []struct {
+		name     string
+		expose   bool
+		hostname string
+		want     string
+	}{
+		{name: "hidden by default", hostname: "site.onion"},
+		{name: "published", expose: true, hostname: "site.onion", want: "site.onion"},
+		{name: "empty when published but unavailable", expose: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := PublishedHostname(test.expose, test.hostname); got != test.want {
+				t.Fatalf("PublishedHostname() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestTorStatePublicContract(t *testing.T) {
 	tests := []struct {
 		name                       string

@@ -64,7 +64,7 @@ func SetTheme(w http.ResponseWriter, r *http.Request, theme string) {
 		Value:    theme,
 		Path:     "/",
 		MaxAge:   31536000,
-		HttpOnly: false,
+		HttpOnly: true,
 		Secure:   strings.HasPrefix(strings.ToLower(httputil.BuildURL(r, "/")), "https://"),
 		SameSite: http.SameSiteLaxMode,
 	}

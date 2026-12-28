@@ -572,7 +572,11 @@ func TestEncryptedDailyPairHeaderAndPasswordChange(t *testing.T) {
 	if incMetadata.BaseSHA256 != fullMetadata.SHA256 {
 		t.Fatalf("incremental base_sha256 = %q, want base manifest sha256 %q", incMetadata.BaseSHA256, fullMetadata.SHA256)
 	}
-	if !manager.retainedIncrementalBases()[filepath.Base(fullPath)] {
+	retainedBases, err := manager.retainedIncrementalBases()
+	if err != nil {
+		t.Fatalf("retainedIncrementalBases(): %v", err)
+	}
+	if !retainedBases[filepath.Base(fullPath)] {
 		t.Fatal("retention did not protect the encrypted incremental's base")
 	}
 
@@ -763,6 +767,9 @@ func TestPrepareScheduledBackupSweepsOnlyIncompleteArtifacts(t *testing.T) {
 		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(backupDirectoryMarkerPath(directory), nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
 	manager := &Manager{backupDir: directory}
 	if err := manager.PrepareScheduledBackup(); err != nil {
@@ -3436,6 +3443,9 @@ func TestManagerApplyRetentionWeekly(t *testing.T) {
 	// 30 days old
 	oldTime := now.AddDate(0, 0, -30)
 	os.Chtimes(oldBackup, oldTime, oldTime)
+	if err := os.WriteFile(backupDirectoryMarkerPath(backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	policy := RetentionPolicy{
 		Count: 1,
@@ -3475,6 +3485,9 @@ func TestManagerApplyRetentionDeleteErrors(t *testing.T) {
 		// Very old
 		fileTime := now.AddDate(0, 0, -100-i)
 		os.Chtimes(backupFile, fileTime, fileTime)
+	}
+	if err := os.WriteFile(backupDirectoryMarkerPath(backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	policy := RetentionPolicy{
@@ -3757,6 +3770,14 @@ func TestManagerCreateAndVerifyCreationFails(t *testing.T) {
 	if err := os.WriteFile(backupDir, []byte("not a directory"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "data", "backup"), []byte("not a directory"), 0o600); err != nil {
+		if err := os.MkdirAll(filepath.Join(root, "data"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "data", "backup"), []byte("not a directory"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	m := &Manager{
 		backupDir: backupDir,
 		configDir: filepath.Join(root, "config"),
@@ -3796,6 +3817,12 @@ func TestManagerScheduledBackupWithVerificationCreateFails(t *testing.T) {
 	root := t.TempDir()
 	backupDir := filepath.Join(root, "backups")
 	if err := os.WriteFile(backupDir, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "data"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "data", "backup"), []byte("not a directory"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m := &Manager{
@@ -4156,6 +4183,9 @@ func TestManagerScheduledBackupWithVerificationCleanup(t *testing.T) {
 			0644,
 		)
 	}
+	if err := os.WriteFile(backupDirectoryMarkerPath(m.backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	// Run scheduled backup with keep=3
 	if err := m.ScheduledBackupWithVerification(3); err != nil {
@@ -4171,11 +4201,132 @@ func TestManagerScheduledBackupWithVerificationCleanup(t *testing.T) {
 
 // Test for Create error when backup dir creation fails
 
+func TestCreateBackupCreatesMissingBackupDirectory(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	backupDir := filepath.Join(root, "backups")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{backupDir: backupDir, dataDir: dataDir, configDir: root}
+	backupPath, err := manager.CreateBackup("")
+	if err != nil {
+		t.Fatalf("CreateBackup() with a creatable backup directory: %v", err)
+	}
+	if _, err := os.Stat(backupDir); err != nil {
+		t.Fatalf("CreateBackup() did not create the backup directory: %v", err)
+	}
+	if _, err := os.Stat(backupPath); err != nil {
+		t.Fatalf("stat created backup: %v", err)
+	}
+}
+
+func TestCreateBackupCreatesMissingBackupDirectoryBelowData(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	backupDir := filepath.Join(dataDir, "backups", "scourli")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{backupDir: backupDir, dataDir: dataDir, configDir: root}
+	backupPath, err := manager.CreateBackup("")
+	if err != nil {
+		t.Fatalf("CreateBackup() below data directory: %v", err)
+	}
+	info, err := os.Stat(backupDir)
+	if err != nil {
+		t.Fatalf("stat on-demand backup directory: %v", err)
+	}
+	if !info.IsDir() {
+		t.Fatalf("backup path is not a directory: mode = %s", info.Mode())
+	}
+	if _, err := os.Stat(backupPath); err != nil {
+		t.Fatalf("stat created backup: %v", err)
+	}
+}
+
+func TestPrepareScheduledBackupCreatesMissingBackupDirectory(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	backupDir := filepath.Join(root, "backups")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{backupDir: backupDir, dataDir: dataDir}
+	if err := manager.PrepareScheduledBackup(); err != nil {
+		t.Fatalf("PrepareScheduledBackup() with a creatable backup directory: %v", err)
+	}
+	if info, err := os.Stat(backupDir); err != nil || !info.IsDir() {
+		t.Fatalf("PrepareScheduledBackup() did not create a backup directory: info=%v error=%v", info, err)
+	}
+}
+
+func TestCreateBackupFallsBackToDataDirectoryWhenPrimaryIsUnavailable(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	primary := filepath.Join(root, "backups")
+	if err := os.WriteFile(primary, []byte("mount unavailable"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{backupDir: primary, dataDir: dataDir, configDir: root}
+	backupPath, err := manager.CreateBackup("")
+	if err != nil {
+		t.Fatalf("CreateBackup() with fallback available: %v", err)
+	}
+	wantPrefix := filepath.Join(dataDir, "backup") + string(os.PathSeparator)
+	if !strings.HasPrefix(backupPath, wantPrefix) {
+		t.Fatalf("backup path = %q, want path below %q", backupPath, wantPrefix)
+	}
+	if _, err := os.Stat(backupPath); err != nil {
+		t.Fatalf("stat fallback backup: %v", err)
+	}
+	backups, err := manager.List()
+	if err != nil || len(backups) != 1 || backups[0].Path != backupPath {
+		t.Fatalf("List() = %#v, %v; want fallback backup %q", backups, err, backupPath)
+	}
+}
+
+func TestBackupTargetSyncsFallbackArchiveBackToPrimary(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	primary := filepath.Join(root, "backups")
+	fallback := filepath.Join(dataDir, "backup")
+	for _, directory := range []string{dataDir, primary, fallback} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(backupDirectoryMarkerPath(primary), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	localArchive := filepath.Join(fallback, "scourli_backup_2026-01-01.tar.gz")
+	if err := os.WriteFile(localArchive, []byte("fallback archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{backupDir: primary, dataDir: dataDir}
+	if _, err := manager.backupTarget(); err != nil {
+		t.Fatalf("backupTarget(): %v", err)
+	}
+	primaryArchive := filepath.Join(primary, filepath.Base(localArchive))
+	if _, err := os.Stat(primaryArchive); err != nil {
+		t.Fatalf("stat synced primary archive: %v", err)
+	}
+	if _, err := os.Stat(localArchive); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("fallback archive remains after verified sync: %v", err)
+	}
+}
+
 func TestManagerCreateBackupDirFails(t *testing.T) {
 	// Create a file where we'd want to create the backup directory
 	tempDir := t.TempDir()
 	blockingFile := filepath.Join(tempDir, "backups")
 	os.WriteFile(blockingFile, []byte("blocking"), 0644)
+	if err := os.WriteFile(filepath.Join(tempDir, "backup"), []byte("blocking fallback"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	m := &Manager{
 		// Will fail because backups is a file
@@ -4345,6 +4496,9 @@ func TestManagerApplyRetentionSundayBackup(t *testing.T) {
 	sundayBackup := filepath.Join(backupDir, "sunday.tar.gz")
 	os.WriteFile(sundayBackup, createMinimalTarGz(t), 0644)
 	os.Chtimes(sundayBackup, lastSunday, lastSunday)
+	if err := os.WriteFile(backupDirectoryMarkerPath(backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	policy := RetentionPolicy{
 		Count: 0,
@@ -4382,6 +4536,9 @@ func TestManagerApplyRetentionFirstOfMonth(t *testing.T) {
 	monthlyBackup := filepath.Join(backupDir, "monthly.tar.gz")
 	os.WriteFile(monthlyBackup, createMinimalTarGz(t), 0644)
 	os.Chtimes(monthlyBackup, firstOfMonth, firstOfMonth)
+	if err := os.WriteFile(backupDirectoryMarkerPath(backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	policy := RetentionPolicy{
 		Count: 0,
@@ -4418,6 +4575,9 @@ func TestManagerApplyRetentionYearly(t *testing.T) {
 	yearlyBackup := filepath.Join(backupDir, "yearly.tar.gz")
 	os.WriteFile(yearlyBackup, createMinimalTarGz(t), 0644)
 	os.Chtimes(yearlyBackup, janFirst, janFirst)
+	if err := os.WriteFile(backupDirectoryMarkerPath(backupDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	policy := RetentionPolicy{
 		Count: 0,
@@ -4567,6 +4727,9 @@ func TestManagerScheduledBackupListError(t *testing.T) {
 	// Create a file where backupDir should be (to cause List to fail)
 	backupFile := filepath.Join(tempDir, "backups")
 	os.WriteFile(backupFile, []byte("blocking"), 0644)
+	if err := os.WriteFile(filepath.Join(tempDir, "backup"), []byte("blocking fallback"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	m := &Manager{
 		// Will cause issues
@@ -5427,6 +5590,9 @@ func TestCheckDiskSpaceSmallFixtureBackupOK(t *testing.T) {
 	if err := os.WriteFile(fixture, []byte("x"), 0644); err != nil {
 		t.Fatalf("failed to write fixture backup: %v", err)
 	}
+	if err := os.WriteFile(backupDirectoryMarkerPath(tempDir), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	backups, err := m.List()
 	if err != nil {
@@ -5445,14 +5611,17 @@ func TestCheckDiskSpaceSmallFixtureBackupOK(t *testing.T) {
 	}
 }
 
-// TestCheckDiskSpaceBadPath verifies CheckDiskSpace surfaces the DiskUsage
-// error for an unresolvable backup directory.
-func TestCheckDiskSpaceBadPath(t *testing.T) {
+// TestCheckDiskSpaceCreatesMissingDirectory verifies a creatable target is
+// available under the backup directory rules.
+func TestCheckDiskSpaceCreatesMissingDirectory(t *testing.T) {
 	badPath := filepath.Join(t.TempDir(), "does", "not", "exist")
 	m := &Manager{backupDir: badPath}
 
-	if _, _, _, err := m.CheckDiskSpace(90); err == nil {
-		t.Error("CheckDiskSpace() error = nil, want error for nonexistent backup dir")
+	if _, _, _, err := m.CheckDiskSpace(90); err != nil {
+		t.Fatalf("CheckDiskSpace() with a creatable target: %v", err)
+	}
+	if info, err := os.Stat(badPath); err != nil || !info.IsDir() {
+		t.Fatalf("CheckDiskSpace() did not create the target: info=%v error=%v", info, err)
 	}
 }
 
@@ -5556,5 +5725,106 @@ func TestEnforceMaxTotalSizeKeepsPairWhenProtectedBaseExceedsCap(t *testing.T) {
 	}
 	if len(remaining) != 2 {
 		t.Errorf("enforceMaxTotalSize() left %d backups, want protected pair of 2", len(remaining))
+	}
+}
+
+type cancellingSnapshotter struct {
+	cancel context.CancelFunc
+	called bool
+}
+
+func (s *cancellingSnapshotter) SnapshotTo(ctx context.Context, _ string) error {
+	s.called = true
+	s.cancel()
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type cancelAfterErrContext struct {
+	context.Context
+	cancel   context.CancelFunc
+	errCalls int
+	cancelAt int
+}
+
+func (c *cancelAfterErrContext) Err() error {
+	c.errCalls++
+	if c.errCalls == c.cancelAt {
+		c.cancel()
+	}
+	return c.Context.Err()
+}
+
+func TestScheduledBackupOperationsStopWhenContextIsCanceled(t *testing.T) {
+	root := t.TempDir()
+	backupDir := filepath.Join(root, "backups")
+	if err := os.MkdirAll(backupDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	backupPath := filepath.Join(backupDir, "scourli_backup_2026-12-27.tar.gz")
+	if err := os.WriteFile(backupPath, []byte("existing backup"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	manager := &Manager{backupDir: backupDir, targetDir: backupDir, configDir: filepath.Join(root, "config"), dataDir: filepath.Join(root, "data")}
+	manager.SetContext(ctx)
+
+	if err := manager.PrepareScheduledBackup(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("PrepareScheduledBackup() error = %v, want context.Canceled", err)
+	}
+	if _, _, _, err := manager.CheckDiskSpace(90); !errors.Is(err, context.Canceled) {
+		t.Fatalf("CheckDiskSpace() error = %v, want context.Canceled", err)
+	}
+	if _, err := manager.CreateAt("new.tar.gz", time.Now().UTC()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("CreateAt() error = %v, want context.Canceled", err)
+	}
+	if _, err := manager.VerifyBackup(backupPath); !errors.Is(err, context.Canceled) {
+		t.Fatalf("VerifyBackup() error = %v, want context.Canceled", err)
+	}
+	if err := manager.ApplyRetention(RetentionPolicy{Count: 0, MaxTotalSize: "1b"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ApplyRetention() error = %v, want context.Canceled", err)
+	}
+	if _, err := os.Stat(backupPath); err != nil {
+		t.Fatalf("canceled backup operation removed existing archive: %v", err)
+	}
+}
+
+func TestScheduledBackupContextCancelsDatabaseSnapshot(t *testing.T) {
+	root := t.TempDir()
+	configDir := filepath.Join(root, "config")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	manager := &Manager{configDir: configDir, dataDir: filepath.Join(root, "data"), databaseDir: filepath.Join(root, "database")}
+	manager.SetContext(ctx)
+	snapshotter := &cancellingSnapshotter{cancel: cancel}
+	manager.SetServerDatabaseSnapshotter(snapshotter)
+
+	_, err := manager.buildArchiveAt(time.Now().UTC())
+	if !snapshotter.called || !errors.Is(err, context.Canceled) {
+		t.Fatalf("buildArchiveAt() called snapshotter=%v, error=%v; want canceled snapshot", snapshotter.called, err)
+	}
+}
+
+func TestScheduledBackupVerificationStopsDuringArchiveRead(t *testing.T) {
+	root := t.TempDir()
+	backupDir := filepath.Join(root, "backups")
+	if err := os.MkdirAll(backupDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	backupPath := filepath.Join(backupDir, "scourli_backup_2026-12-27.tar.gz")
+	if err := os.WriteFile(backupPath, make([]byte, 2<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	base, cancel := context.WithCancel(context.Background())
+	ctx := &cancelAfterErrContext{Context: base, cancel: cancel, cancelAt: 2}
+	manager := &Manager{backupDir: backupDir, targetDir: backupDir}
+	manager.SetContext(ctx)
+
+	if _, err := manager.VerifyBackup(backupPath); !errors.Is(err, context.Canceled) {
+		t.Fatalf("VerifyBackup() error = %v, want context.Canceled during archive read", err)
 	}
 }

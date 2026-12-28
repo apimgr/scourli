@@ -1,7 +1,9 @@
 package app
 
 import (
+	"bufio"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -40,8 +42,10 @@ func TestPortPromptAccepted(t *testing.T) {
 	}{
 		{name: "empty accepts default", response: "\n", want: true},
 		{name: "yes accepts", response: "yes\n", want: true},
+		{name: "new truthy word accepts", response: "always\n", want: true},
 		{name: "case insensitive yes", response: "Y\n", want: true},
 		{name: "no declines", response: "n\n"},
+		{name: "new falsy word declines", response: "never\n"},
 		{name: "other text declines", response: "later\n"},
 		{name: "input failure declines", response: "y", readErr: errors.New("closed input")},
 	}
@@ -51,6 +55,20 @@ func TestPortPromptAccepted(t *testing.T) {
 				t.Fatalf("portPromptAccepted() = %t, want %t", got, test.want)
 			}
 		})
+	}
+}
+
+func TestReadBooleanConfirmationRetriesInvalidReplies(t *testing.T) {
+	var output strings.Builder
+	accepted, err := readBooleanConfirmation(bufio.NewReader(strings.NewReader("later\nconfirm\n")), &output, "Continue? ", false)
+	if err != nil {
+		t.Fatalf("readBooleanConfirmation() error = %v", err)
+	}
+	if !accepted {
+		t.Fatal("readBooleanConfirmation() did not accept the valid second reply")
+	}
+	if got := strings.Count(output.String(), "Continue? "); got != 2 {
+		t.Fatalf("prompt count = %d, want 2", got)
 	}
 }
 

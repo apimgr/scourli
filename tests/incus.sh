@@ -197,8 +197,13 @@ __port() {
     fi
     awk '/Listening on / {v=$NF; sub(/^.*:/, "", v); if (v ~ /^[0-9]+$/ && v > 0 && v <= 65535) active=v} END {if (active != "") print active}' "$SERVER_LOG" 2>/dev/null
 }
-__api() { echo "http://localhost:$(__port)/api/v1/server/healthz"; }
-__api_base() { echo "http://localhost:$(__port)/api/v1"; }
+__api_version() {
+    curl -q -LSsf --max-time 10 -H 'Accept: application/json' \
+        "http://localhost:$(__port)/api/autodiscover" \
+        | jq -er '.data.api.current_version | select(test("^[a-z0-9]+$"))'
+}
+__api() { echo "http://localhost:$(__port)$API_PREFIX/server/healthz"; }
+__api_base() { echo "http://localhost:$(__port)$API_PREFIX"; }
 __api_route_inventory() {
     local base root spec_file route_file count=0 method path secured verb request_url request_path has_parameter body status
     base=$(__api_base)
@@ -246,7 +251,7 @@ __api_route_inventory() {
         case "$status" in
             2??|400|409|422) ;;
             404)
-                if [ "$has_parameter" -eq 1 ] || { [ "$method" = post ] && [ "$path" = /api/v1/server/contact ]; }; then
+                if [ "$has_parameter" -eq 1 ] || { [ "$method" = post ] && [ "$path" = "$API_PREFIX/server/contact" ]; }; then
                     :
                 else
                     __fail "public route $verb $path returned 404"
@@ -309,6 +314,8 @@ if [ "$INIT_MODE" = "openrc" ]; then
 fi
 __check "service enabled at boot" __svc_enabled
 __check "service active after install" __wait_for 30 __svc_active
+API_VERSION=$(__api_version)
+API_PREFIX="/api/$API_VERSION"
 __check "health endpoint answers after install" __wait_for 60 __healthz_up
 __check "service account exists" getent passwd "$INTERNAL_NAME"
 __check "server runs as the service account after the privilege drop" test "$(stat -c %U /proc/$(__svc_pid))" = "$INTERNAL_NAME"
@@ -330,9 +337,9 @@ __check "health endpoint answers after start" __wait_for 60 __healthz_up
 
 echo "=== API Endpoint Tests ==="
 # JSON response (default)
-curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz || __fail "/api/v1/server/healthz"
+curl -q -LSsf "http://localhost:$(__port)$API_PREFIX/server/healthz" || __fail "$API_PREFIX/server/healthz"
 # .txt extension (plain text)
-curl -q -LSsf http://localhost:$(__port)/api/v1/server/healthz.txt || __fail "/api/v1/server/healthz.txt"
+curl -q -LSsf "http://localhost:$(__port)$API_PREFIX/server/healthz.txt" || __fail "$API_PREFIX/server/healthz.txt"
 # Accept: application/json
 curl -q -LSsf -H 'Accept: application/json' http://localhost:$(__port)/server/healthz || __fail "Accept JSON"
 # Accept: text/plain
@@ -385,7 +392,7 @@ else
         && __pass "Alert management page renders" \
         || __fail "Alert management page"
     RSS_STATUS=$(curl -q -LSsf --max-time 15 -o "$TEST_TMP/alert.rss" -w '%{http_code}' \
-        "http://localhost:$(__port)/api/v1/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
+        "http://localhost:$(__port)$API_PREFIX/alerts/$ALERT_RSS_TOKEN/rss" 2>/dev/null || true)
     if [ "$RSS_STATUS" = "200" ] && grep -q -- '<rss' "$TEST_TMP/alert.rss"; then
         __pass "private alert RSS feed returns XML"
     else
@@ -431,9 +438,9 @@ curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/nu
 # Test FULL CRUD if project has CRUD operations
 #
 # Example for jokes API (API routes with .txt extension):
-#   curl -q -LSsf http://localhost:$(__port)/api/v1/jokes/random || fail "API JSON"
-#   curl -q -LSsf http://localhost:$(__port)/api/v1/jokes/random.txt || fail "API .txt"
-#   curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/api/v1/jokes/random || fail "API Accept text"
+#   curl -q -LSsf "http://localhost:$(__port)/api/{api_version}/jokes/random" || fail "API JSON"
+#   curl -q -LSsf "http://localhost:$(__port)/api/{api_version}/jokes/random.txt" || fail "API .txt"
+#   curl -q -LSsf -H 'Accept: text/plain' "http://localhost:$(__port)/api/{api_version}/jokes/random" || fail "API Accept text"
 #
 # Example for jokes frontend (smart detection, no .txt - test with text for simplicity):
 #   JOKE=$(curl -q -LSsf http://localhost:$(__port)/jokes/random)
@@ -441,10 +448,10 @@ curl -q -LSsf --max-time 20 "http://localhost:$(__port)/server/about" -o /dev/nu
 #   curl -q -LSsfI -H 'Accept: text/html' http://localhost:$(__port)/jokes/random | grep 'text/html' >/dev/null || fail "Frontend HTML"
 #
 # Example for open data CRUD (full test suite):
-#   curl -q -LSsf http://localhost:$(__port)/api/v1/items || fail "LIST items API"
-#   curl -q -LSsf http://localhost:$(__port)/api/v1/items/1 || fail "GET item API JSON"
-#   curl -q -LSsf http://localhost:$(__port)/api/v1/items/1.txt || fail "GET item API .txt"
-#   curl -q -LSsf -X POST -H 'Content-Type: application/json' -d '{"name":"test"}' http://localhost:$(__port)/api/v1/items || fail "CREATE item API"
+#   curl -q -LSsf "http://localhost:$(__port)/api/{api_version}/items" || fail "LIST items API"
+#   curl -q -LSsf "http://localhost:$(__port)/api/{api_version}/items/1" || fail "GET item API JSON"
+#   curl -q -LSsf "http://localhost:$(__port)/api/{api_version}/items/1.txt" || fail "GET item API .txt"
+#   curl -q -LSsf -X POST -H 'Content-Type: application/json' -d '{"name":"test"}' "http://localhost:$(__port)/api/{api_version}/items" || fail "CREATE item API"
 #   ITEMS=$(curl -q -LSsf http://localhost:$(__port)/items)
 #
 # Test ALL project-specific endpoints defined in IDEA.md

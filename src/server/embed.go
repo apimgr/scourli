@@ -29,6 +29,7 @@ import (
 	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/output"
+	"github.com/apimgr/scourli/src/common/prefsync"
 	"github.com/apimgr/scourli/src/common/theme"
 	"github.com/apimgr/scourli/src/common/timing"
 	"github.com/apimgr/scourli/src/common/version"
@@ -714,8 +715,13 @@ type PageData struct {
 	BuildDate                string
 	Announcements            []Announcement
 	TorEnabled               bool
+	TorRunning               bool
+	TorExpose                bool
 	TorStatus                string
 	OnionAddress             string
+	I2PEnabled               bool
+	I2PRunning               bool
+	I2PExpose                bool
 	I2PAddress               string
 	OverlayURL               httputil.OverlayURL
 	WidgetsEnabled           bool
@@ -1157,7 +1163,7 @@ func NewPageData(cfg *config.ServerConfig, title, page string) *PageData {
 		Description:        cfg.Server.Description,
 		BrandingLogo:       assetURL("/static/images/logo.svg"),
 		BrandingLogoMobile: assetURL("/static/images/logo.svg"),
-		APIBasePath:        api.APIBasePath(),
+		APIBasePath:        api.APIBasePath(cfg),
 		Page:               page,
 		NavigationLinks:    publicNavigationLinks(page),
 		Theme:              "dark",
@@ -1165,6 +1171,8 @@ func NewPageData(cfg *config.ServerConfig, title, page string) *PageData {
 		Dir:                "ltr",
 		Config:             cfg,
 		BuildDate:          version.HealthBuildDate(),
+		TorExpose:          cfg.Server.Tor.Expose,
+		I2PExpose:          cfg.Server.I2P.Expose,
 	}
 
 	// Populate active announcements from config
@@ -1237,10 +1245,7 @@ var knownWidgetTypes = map[string]bool{
 }
 
 // widgetCookieName is the HTTP cookie that stores the user's enabled widget list.
-const widgetCookieName = "search_widgets"
-
-// widgetCookieMaxAge is the cookie lifetime in seconds (1 year).
-const widgetCookieMaxAge = 31536000
+const widgetCookieName = prefsync.WidgetCookieName
 
 // widgetI18nKey returns the i18n translation key for a widget type.
 func widgetI18nKey(widgetType string) string {
@@ -1310,12 +1315,6 @@ func widgetIconForType(widgetType string) string {
 	return "🔧"
 }
 
-// widgetCookieDisabledValue is the sentinel cookie value that means the user
-// explicitly saved an empty widget selection (disable all widgets on the
-// homepage). This is distinct from the cookie being absent entirely, which
-// means the user has never configured widgets and defaults should apply.
-const widgetCookieDisabledValue = "none"
-
 // parseWidgetCookie reads the search_widgets cookie and returns validated widget types.
 // Returns nil if the cookie is absent (caller should fall back to defaults).
 // Returns a non-nil empty slice if the user explicitly disabled all widgets.
@@ -1327,20 +1326,7 @@ func parseWidgetCookie(r *http.Request) []string {
 	if err != nil || c.Value == "" {
 		return nil
 	}
-	if c.Value == widgetCookieDisabledValue {
-		return []string{}
-	}
-	var result []string
-	for _, wt := range strings.Split(c.Value, ",") {
-		wt = strings.TrimSpace(wt)
-		if wt != "" && knownWidgetTypes[wt] {
-			result = append(result, wt)
-		}
-	}
-	if result == nil {
-		return nil
-	}
-	return result
+	return prefsync.WidgetOrderFromCookie(r, nil, knownWidgetTypes)
 }
 
 func markdownToHTML(source string) template.HTML {

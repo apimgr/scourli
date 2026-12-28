@@ -1836,6 +1836,35 @@ func TestCacheHandlerLivePreviewSanitizesAndRejectsPrivateHosts(t *testing.T) {
 	if got := privateHandler.fetchLivePreview(context.Background(), "http://127.0.0.1/"); got != "" {
 		t.Errorf("private live preview = %q, want empty", got)
 	}
+	httpFetched := false
+	httpHandler := &CacheHandler{liveClient: &http.Client{Transport: safeBrowsingTestTransport(func(*http.Request) (*http.Response, error) {
+		httpFetched = true
+		return nil, fmt.Errorf("unexpected HTTP live preview fetch")
+	})}}
+	if got := httpHandler.fetchLivePreview(context.Background(), "http://8.8.8.8/page"); got != "" || httpFetched {
+		t.Fatalf("HTTP live preview = %q, fetched=%v; want empty and no request", got, httpFetched)
+	}
+}
+
+func TestCacheHandlerLivePreviewRejectsHTTPSDowngradeRedirect(t *testing.T) {
+	requests := 0
+	client := newPublicHTTPSHTTPClient(time.Second)
+	client.Transport = safeBrowsingTestTransport(func(request *http.Request) (*http.Response, error) {
+		requests++
+		if request.URL.Scheme != "https" {
+			t.Errorf("redirect request used scheme %q, want only the initial HTTPS request", request.URL.Scheme)
+		}
+		header := make(http.Header)
+		header.Set("Location", "http://8.8.8.8/redirect")
+		return &http.Response{StatusCode: http.StatusFound, Header: header, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	handler := &CacheHandler{liveClient: client}
+	if got := handler.fetchLivePreview(context.Background(), "https://8.8.8.8/page"); got != "" {
+		t.Fatalf("downgrade redirect live preview = %q, want empty", got)
+	}
+	if requests != 1 {
+		t.Fatalf("live preview issued %d requests, want only the initial HTTPS request", requests)
+	}
 }
 
 // ---------------------------------------------------------------------------

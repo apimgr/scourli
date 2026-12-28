@@ -49,6 +49,23 @@ func TestNewClient(t *testing.T) {
 	}
 }
 
+func TestClientUsesConfiguredAPIVersion(t *testing.T) {
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/server/healthz" {
+			t.Errorf("request path = %q, want /api/v2/server/healthz", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"data":{"status":"healthy"}}`))
+	}))
+	defer testServer.Close()
+
+	client := NewClient(testServer.URL, "", 5)
+	client.APIVersion = "v2"
+	if _, err := client.Health(); err != nil {
+		t.Fatalf("Health() error = %v", err)
+	}
+}
+
 func TestNewClientZeroTimeout(t *testing.T) {
 	client := NewClient("https://api.example.com", "", 0)
 
@@ -357,6 +374,66 @@ func TestHealth(t *testing.T) {
 	}
 	if result.Checks["database"] != "ok" {
 		t.Errorf("result.Checks[database] = %#v, want ok", result.Checks["database"])
+	}
+}
+
+func TestSourceFailures(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got, want := r.URL.Path, searchapi.APIPrefix+"/server/source-details"; got != want {
+			t.Errorf("SourceFailures() path = %q, want %q", got, want)
+		}
+		if got, want := r.Header.Get("Authorization"), "Bearer operator-token"; got != want {
+			t.Errorf("Authorization = %q, want %q", got, want)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"data":[{"source_id":"nvd","kind":"gone","status":404,"url":"https://example.test/feed","reason":"HTTP 404","detected_at":"2026-12-27T12:00:00Z"}]}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, "operator-token", 30)
+	failures, err := client.SourceFailures()
+	if err != nil {
+		t.Fatalf("SourceFailures() error = %v", err)
+	}
+	if len(failures) != 1 {
+		t.Fatalf("SourceFailures() returned %d failures, want 1", len(failures))
+	}
+	failure := failures[0]
+	if failure.SourceID != "nvd" || failure.Kind != "gone" || failure.Status != http.StatusNotFound || failure.Reason != "HTTP 404" {
+		t.Errorf("SourceFailures() returned unexpected failure: %#v", failure)
+	}
+	if got, want := failure.DetectedAt.Format(time.RFC3339), "2026-12-27T12:00:00Z"; got != want {
+		t.Errorf("DetectedAt = %q, want %q", got, want)
+	}
+}
+
+func TestSearchWithOptionsSendsSupportedFilters(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		want := map[string]string{
+			"q": "privacy tools", "category": "news", "page": "3", "limit": "40",
+			"safe_search": "2", "time_range": "custom", "time_from": "2026-12-01",
+			"time_to": "2026-12-27", "region": "ca", "engines": "google,bing", "lang": "fr",
+		}
+		for key, value := range want {
+			if got := query.Get(key); got != value {
+				t.Errorf("query %s = %q, want %q", key, got, value)
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"data":{"query":"privacy tools","results":[]}}`))
+	}))
+	defer server.Close()
+
+	safeSearch := 2
+	client := NewClient(server.URL, "", 30)
+	_, err := client.SearchWithOptions(SearchOptions{
+		Query: "privacy tools", Category: "news", Page: 3, Limit: 40,
+		SafeSearch: &safeSearch, TimeRange: "custom", TimeFrom: "2026-12-01",
+		TimeTo: "2026-12-27", Region: "ca", Engines: []string{"google", "bing"}, Language: "fr",
+	})
+	if err != nil {
+		t.Fatalf("SearchWithOptions() error = %v", err)
 	}
 }
 

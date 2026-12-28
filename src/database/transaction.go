@@ -8,6 +8,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	mysqlDriver "github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
+	mssql "github.com/microsoft/go-mssqldb"
 )
 
 // Query timeouts per AI.md PART 10 "Query Timeouts". Every query must run
@@ -228,8 +232,19 @@ func isColumnExistsError(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "duplicate column") || strings.Contains(msg, "42701") || strings.Contains(msg, "1060") || strings.Contains(msg, "2705")
+	var postgresError *pgconn.PgError
+	if errors.As(err, &postgresError) && postgresError.Code == "42701" {
+		return true
+	}
+	var mysqlError *mysqlDriver.MySQLError
+	if errors.As(err, &mysqlError) && mysqlError.Number == 1060 {
+		return true
+	}
+	var sqlServerError mssql.Error
+	if errors.As(err, &sqlServerError) && sqlServerError.Number == 2705 {
+		return true
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "duplicate column name")
 }
 
 func isIndexExistsError(err error) bool {

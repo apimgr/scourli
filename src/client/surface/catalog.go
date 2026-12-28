@@ -51,6 +51,7 @@ var commands = []Command{
 		{Name: "webhook_url", Label: "client.surface.arguments.webhook_url.label", Placeholder: "client.surface.enter_value", Key: "webhook_url"},
 	}},
 	{Path: []string{"alerts", "get"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "manage_token", Label: "client.surface.arguments.manage_token.label", Placeholder: "client.surface.enter_value", Required: true}}},
+	{Path: []string{"alerts", "list"}, Description: "client.surface.command_description"},
 	{Path: []string{"alerts", "update"}, Description: "client.surface.command_description", Arguments: []Argument{
 		{Name: "manage_token", Label: "client.surface.arguments.manage_token.label", Placeholder: "client.surface.enter_value", Required: true},
 		{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Key: "query"},
@@ -77,12 +78,19 @@ var commands = []Command{
 	{Path: []string{"instant"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"metrics"}, Description: "client.surface.command_description"},
 	{Path: []string{"preferences"}, Description: "client.surface.command_description"},
-	{Path: []string{"preferences", "set"}, Description: "client.surface.command_description", Arguments: []Argument{
-		{Name: "storage", Label: "client.surface.arguments.storage.label", Placeholder: "client.surface.enter_value", Key: "storage"},
-		{Name: "fields", Label: "client.surface.arguments.fields.label", Placeholder: "client.surface.enter_value", Key: "fields"},
-	}},
 	{Path: []string{"related"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true}}},
-	{Path: []string{"search"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true}}},
+	{Path: []string{"search"}, Description: "client.surface.command_description", Arguments: []Argument{
+		{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true},
+		{Name: "category", Label: "search.category", Placeholder: "client.surface.enter_value", Key: "category"},
+		{Name: "language", Label: "search.language", Placeholder: "client.surface.enter_value", Key: "language"},
+		{Name: "region", Label: "search.region", Placeholder: "client.surface.enter_value", Key: "region"},
+		{Name: "engines", Label: "search.engines", Placeholder: "client.surface.enter_value", Key: "engines", Multiple: true},
+		{Name: "safe_search", Label: "search.safe_search", Placeholder: "client.surface.enter_value", Key: "safe_search"},
+		{Name: "time_range", Label: "search.time_range", Placeholder: "client.surface.enter_value", Key: "time_range"},
+		{Name: "time_from", Label: "search.time_from", Placeholder: "client.surface.enter_value", Key: "time_from"},
+		{Name: "time_to", Label: "search.time_to", Placeholder: "client.surface.enter_value", Key: "time_to"},
+	}},
+	{Path: []string{"source-details"}, Description: "client.surface.command_description"},
 	{Path: []string{"status"}, Description: "client.surface.command_description"},
 	{Path: []string{"widget"}, Description: "client.surface.command_description", Arguments: []Argument{
 		{Name: "name", Label: "client.surface.arguments.widget.label", Placeholder: "client.surface.enter_value", Required: true},

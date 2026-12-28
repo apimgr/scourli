@@ -1,11 +1,14 @@
 package app
 
 import (
+	"bufio"
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,6 +26,27 @@ import (
 // torCLIClient is a short-timeout HTTP client used only to reach the
 // server's own loopback-only /server/tor/* control endpoints (AI.md PART 31).
 var torCLIClient = commonhttputil.RetryingClient(&http.Client{Timeout: 10 * time.Second})
+
+func configuredControlPort(cfg *config.ServerConfig) int {
+	if cfg == nil {
+		return 0
+	}
+	if port := cfg.Server.GetHTTPPort(); port > 0 {
+		return port
+	}
+	return cfg.Server.GetHTTPSPort()
+}
+
+func configuredControlScheme(cfg *config.ServerConfig) string {
+	if cfg == nil {
+		return "http"
+	}
+	port := cfg.Server.GetHTTPPort()
+	if cfg.Server.SSL.Enabled || port == 443 || (port == 0 && cfg.Server.GetHTTPSPort() > 0) {
+		return "https"
+	}
+	return "http"
+}
 
 // runningServerPort resolves the running server's bind port using the same
 // PID-file + config mechanism as --status (AI.md PART 31: "identical to how
@@ -43,8 +67,8 @@ func runningServerPort() (int, bool) {
 	}
 
 	port := 64580
-	if cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath()); err == nil && cfg.Server.Port != 0 {
-		port = cfg.Server.Port
+	if cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath()); err == nil {
+		port = configuredControlPort(cfg)
 	}
 	return port, true
 }
@@ -57,7 +81,24 @@ func torInternalRequest(method, path string, body io.Reader) (map[string]any, in
 	if !running {
 		return nil, 0, errors.New(serverCLIText("server_cli.tor.no_running_server"))
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, path)
+	scheme := "http"
+	requestHost := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	client := torCLIClient
+	serverToken := ""
+	if cfg, err := config.LoadServerConfigFromFile(config.GetConfigPath()); err == nil {
+		serverToken = cfg.Server.Token
+		scheme = configuredControlScheme(cfg)
+		if scheme == "https" {
+			client = commonhttputil.RetryingClient(&http.Client{
+				Timeout: 10 * time.Second,
+				Transport: &http.Transport{
+					// AI.md PART 31 requires loopback-only HTTPS without certificate verification.
+					TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12},
+				},
+			})
+		}
+	}
+	url := fmt.Sprintf("%s://%s%s", scheme, requestHost, path)
 	req, err := http.NewRequest(method, url, body)
 	if err != nil {
 		return nil, 0, err
@@ -67,7 +108,10 @@ func torInternalRequest(method, path string, body io.Reader) (map[string]any, in
 	}
 	req.Header.Set("Accept-Language", serverCLILanguage())
 	req.Header.Set("User-Agent", version.ServerUserAgent())
-	resp, err := torCLIClient.Do(req)
+	if serverToken != "" {
+		req.Header.Set("Authorization", "Bearer "+serverToken)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -97,6 +141,16 @@ func runTor(args []string) {
 	for _, arg := range args {
 		if arg == "--yes" {
 			yes = true
+			continue
+		}
+		if value, found := strings.CutPrefix(arg, "--yes="); found {
+			parsed, err := config.ParseBool(value, false)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, serverCLITf("server_cli.tor.error", "error", err))
+				exitFunc(2)
+				return
+			}
+			yes = parsed
 			continue
 		}
 		filtered = append(filtered, arg)
@@ -476,15 +530,21 @@ func confirmTorAction(yes bool, prompt string) bool {
 	if yes {
 		return true
 	}
-	if !torConfirmationAccepted(pgpReadLine(prompt)) {
+	confirmed, err := readBooleanConfirmation(bufio.NewReader(os.Stdin), os.Stdout, prompt, false)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.tor.error", "error", err))
 		fmt.Println(serverCLIText("admin.status.cancelled"))
 		return false
 	}
-	return true
+	if !confirmed {
+		fmt.Println(serverCLIText("admin.status.cancelled"))
+	}
+	return confirmed
 }
 
 func torConfirmationAccepted(answer string) bool {
-	return strings.EqualFold(strings.TrimSpace(answer), "yes")
+	confirmed, err := config.ParseBool(answer, false)
+	return err == nil && confirmed
 }
 
 // printTorStatusJSON renders the `data` object of a /server/tor/status (or

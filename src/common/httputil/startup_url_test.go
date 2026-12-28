@@ -1,11 +1,82 @@
 package httputil
 
 import (
+	"context"
 	"net"
+	"net/http/httptest"
+	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/apimgr/scourli/src/config"
 )
+
+func TestCustomDomainVerifierCachesDNSAndEnforcesLimit(t *testing.T) {
+	verifier := newCustomDomainVerifier()
+	verifier.config = config.CustomDomainsConfig{Enabled: true, Max: 1}
+	now := time.Now()
+	verifier.now = func() time.Time { return now }
+	verifier.public[netip.MustParseAddr("203.0.113.10")] = struct{}{}
+	lookups := 0
+	owned := true
+	verifier.lookup = func(context.Context, string) ([]netip.Addr, error) {
+		lookups++
+		if owned {
+			return []netip.Addr{netip.MustParseAddr("203.0.113.10")}, nil
+		}
+		return []netip.Addr{netip.MustParseAddr("203.0.113.11")}, nil
+	}
+	if !verifier.accepts("one.example.org") {
+		t.Fatal("first matching domain was rejected")
+	}
+	if !verifier.accepts("one.example.org") || lookups != 1 {
+		t.Fatalf("positive DNS result was not cached: lookups=%d", lookups)
+	}
+	if verifier.accepts("two.example.org") || lookups != 2 {
+		t.Fatal("domain over the configured acceptance limit was accepted")
+	}
+	owned = false
+	now = now.Add(customDomainPositiveTTL + time.Second)
+	if verifier.accepts("one.example.org") || lookups != 3 {
+		t.Fatalf("expired positive result was not rechecked: accepted lookup count=%d", lookups)
+	}
+}
+
+func TestValidCustomDomainName(t *testing.T) {
+	for _, test := range []struct {
+		host string
+		want bool
+	}{
+		{host: "search.example.org", want: true},
+		{host: "localhost", want: false},
+		{host: "search.local", want: false},
+		{host: "search.example", want: false},
+		{host: "search.onion", want: false},
+		{host: "192.0.2.10", want: false},
+		{host: "bad..example.org", want: false},
+	} {
+		if got := validCustomDomainName(test.host); got != test.want {
+			t.Errorf("validCustomDomainName(%q) = %t, want %t", test.host, got, test.want)
+		}
+	}
+}
+
+func TestGetHostFromRequestUsesCustomDomainDNSProof(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	previousVerifier := customDomains
+	customDomains = newCustomDomainVerifier()
+	t.Cleanup(func() { customDomains = previousVerifier })
+	customDomains.config = config.CustomDomainsConfig{Enabled: true, Max: 5}
+	customDomains.public[netip.MustParseAddr("203.0.113.20")] = struct{}{}
+	customDomains.lookup = func(context.Context, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+	}
+	request := httptest.NewRequest("GET", "http://alias.example.org/", nil)
+	request.RemoteAddr = "198.51.100.4:1234"
+	if got := GetHostFromRequest(request); got != "alias.example.org" {
+		t.Fatalf("GetHostFromRequest() = %q, want verified custom host", got)
+	}
+}
 
 func TestValidStartupHostname(t *testing.T) {
 	tests := []struct {

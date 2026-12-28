@@ -97,7 +97,8 @@ func parseBSDServiceEnabled(line, key string) (bool, bool) {
 		return false, false
 	}
 	value = strings.Trim(strings.TrimSpace(value), "\"'")
-	return strings.EqualFold(value, "yes"), true
+	enabled, err := config.ParseBool(value, false)
+	return enabled, err == nil
 }
 
 // StartAllServices starts the service on BSD.

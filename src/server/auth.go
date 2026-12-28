@@ -84,7 +84,8 @@ func rejectedCLITokenHash(r *http.Request) (string, bool) {
 }
 
 // RequireOperator wraps an http.HandlerFunc and rejects requests that do not
-// present a valid operator token. Per AI.md PART 10: logs auth attempts to audit log.
+// present a valid operator token. Failed checks go to the audit log; valid
+// checks go to the authentication log.
 func (s *Server) RequireOperator(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		authStarted := time.Now()
@@ -133,26 +134,8 @@ func (s *Server) RequireOperator(next http.HandlerFunc) http.HandlerFunc {
 		if s.metrics != nil {
 			s.metrics.RecordAuthAttempt("operator_token", "success")
 		}
-		// Log successful auth to audit log
-		if s.logManager != nil && s.logManager.Audit() != nil {
-			s.logManager.Audit().Log(logging.AuditEntry{
-				Event:    logging.AuditActionConfigChange,
-				Category: logging.AuditCategorySecurity,
-				Severity: logging.AuditSeverityInfo,
-				Actor: logging.AuditActor{
-					Type:      "operator",
-					IP:        clientIP,
-					UserAgent: r.UserAgent(),
-				},
-				Target: &logging.AuditTarget{
-					Type: "endpoint",
-					ID:   requestLogPath(r),
-				},
-				Result: "success",
-				Details: map[string]any{
-					"method": r.Method,
-				},
-			})
+		if s.logManager != nil && s.logManager.Auth() != nil {
+			s.logManager.Auth().LogAuthSuccess("operator", "operator", clientIP)
 		}
 		next(w, r)
 	}

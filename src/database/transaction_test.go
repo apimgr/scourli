@@ -4,8 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
+
+	mysqlDriver "github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
+	mssql "github.com/microsoft/go-mssqldb"
 )
 
 func TestPART10QueryTimeoutDefaults(t *testing.T) {
@@ -81,11 +86,24 @@ func TestPART10SQLiteBusyClassification(t *testing.T) {
 }
 
 func TestPART10DuplicateColumnClassification(t *testing.T) {
-	if !isColumnExistsError(errors.New("duplicate column name: owner_id")) {
-		t.Fatal("duplicate column error was not recognized")
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "SQLite text", err: errors.New("duplicate column name: owner_id"), want: true},
+		{name: "wrapped PostgreSQL code", err: fmt.Errorf("add column: %w", &pgconn.PgError{Code: "42701"}), want: true},
+		{name: "wrapped MySQL number", err: fmt.Errorf("add column: %w", &mysqlDriver.MySQLError{Number: 1060}), want: true},
+		{name: "wrapped SQL Server number", err: fmt.Errorf("add column: %w", mssql.Error{Number: 2705}), want: true},
+		{name: "untyped remote code text", err: errors.New("SQLSTATE 42701"), want: false},
+		{name: "unrelated already exists", err: errors.New("table already exists"), want: false},
 	}
-	if isColumnExistsError(errors.New("table already exists")) {
-		t.Fatal("unrelated already-exists error was treated as a duplicate column")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := isColumnExistsError(test.err); got != test.want {
+				t.Fatalf("isColumnExistsError(%T) = %t, want %t", test.err, got, test.want)
+			}
+		})
 	}
 }
 

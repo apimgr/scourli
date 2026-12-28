@@ -31,8 +31,10 @@ func HasRestoreResources(ctx context.Context, db *DB) (bool, error) {
 	if reader == nil {
 		return false, fmt.Errorf("server database reader is unavailable")
 	}
-	rows, err := reader.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+	queryCtx, cancel := context.WithTimeout(ctx, TimeoutSimpleQuery)
+	rows, err := reader.QueryContext(queryCtx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
 	if err != nil {
+		cancel()
 		return false, fmt.Errorf("list server database tables: %w", err)
 	}
 	var tables []string
@@ -40,17 +42,21 @@ func HasRestoreResources(ctx context.Context, db *DB) (bool, error) {
 		var name string
 		if err := rows.Scan(&name); err != nil {
 			_ = rows.Close()
+			cancel()
 			return false, fmt.Errorf("read server database table name: %w", err)
 		}
 		tables = append(tables, name)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
+		cancel()
 		return false, fmt.Errorf("iterate server database tables: %w", err)
 	}
 	if err := rows.Close(); err != nil {
+		cancel()
 		return false, fmt.Errorf("close server database table list: %w", err)
 	}
+	cancel()
 	for _, table := range tables {
 		baseName := strings.TrimPrefix(table, "srv_")
 		if _, generated := restoreGeneratedTables[baseName]; generated {
@@ -58,7 +64,10 @@ func HasRestoreResources(ctx context.Context, db *DB) (bool, error) {
 		}
 		quoted := `"` + strings.ReplaceAll(table, `"`, `""`) + `"`
 		var count int64
-		if err := reader.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+quoted).Scan(&count); err != nil {
+		queryCtx, cancel := context.WithTimeout(ctx, TimeoutSimpleQuery)
+		err := reader.QueryRowContext(queryCtx, "SELECT COUNT(*) FROM "+quoted).Scan(&count)
+		cancel()
+		if err != nil {
 			return false, fmt.Errorf("count rows in server database table %q: %w", baseName, err)
 		}
 		if count > 0 {

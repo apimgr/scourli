@@ -107,6 +107,10 @@ build:linux-amd64:
     # job only runs on tag pipelines (see rules: below) so CI_COMMIT_TAG is
     # always set here, but the guard keeps release.env empty on any other trigger
     - if [ -n "$CI_COMMIT_TAG" ]; then echo "RELEASE_VERSION=${VERSION}" > release.env; fi
+    - LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+    - LICENSE="${LICENSE:-GPL-3.0-or-later}"
+    - case "$LICENSE" in *[!A-Za-z0-9.+-]*|'') echo "ERROR: invalid distribution_license" >&2; exit 1 ;; esac
+    - echo "DISTRIBUTION_LICENSE=${LICENSE}" >> release.env
   artifacts:
     paths:
       - ${PROJECT_NAME}-linux-amd64*
@@ -265,7 +269,7 @@ test:
       mkdir -p "$COVDIR/data"
       go test -v -cover ./... -args -test.gocoverdir="$COVDIR/data"
       go tool covdata textfmt -i="$COVDIR/data" -o="$COVDIR/coverage.out"
-      THRESHOLD=60
+      THRESHOLD="$(awk -f scripts/coverage-minimum.awk IDEA.md)"
       PCT=$(go tool cover -func="$COVDIR/coverage.out" | awk '/^total:/ {gsub("%","",$3); print int($3)}')
       if [ "$PCT" -lt "$THRESHOLD" ]; then
         echo "coverage ${PCT}% is below the ${THRESHOLD}% threshold"
@@ -399,7 +403,7 @@ release:
   release:
     tag_name: $CI_COMMIT_TAG
     name: "v$RELEASE_VERSION"
-    description: "Release created by GitLab CI"
+    description: "Source code: MIT. Built binaries: $DISTRIBUTION_LICENSE. See LICENSE.md."
     assets:
       links:
         - name: "${PROJECT_NAME}-linux-amd64"
@@ -504,6 +508,10 @@ build:beta:
     # checksums, and the GitLab Release) never recomputes the timestamp - the
     # release tag always matches the identity embedded in these binaries
     - echo "RELEASE_VERSION=${VERSION}" > release.env
+    - LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+    - LICENSE="${LICENSE:-GPL-3.0-or-later}"
+    - case "$LICENSE" in *[!A-Za-z0-9.+-]*|'') echo "ERROR: invalid distribution_license" >&2; exit 1 ;; esac
+    - echo "DISTRIBUTION_LICENSE=${LICENSE}" >> release.env
   artifacts:
     paths:
       - ${PROJECT_NAME}-*
@@ -557,7 +565,14 @@ build:devel:
     - if [ -d "src/client" ]; then GOOS=freebsd GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags "${CLI_LDFLAGS}" -o ${PROJECT_NAME}-cli-freebsd-amd64 ./src/client; fi
     - if [ -d "src/client" ]; then GOOS=freebsd GOARCH=arm64 go build -buildvcs=false -trimpath -ldflags "${CLI_LDFLAGS}" -o ${PROJECT_NAME}-cli-freebsd-arm64 ./src/client; fi
     # Build Agent if exists
+    - echo "RELEASE_VERSION=${VERSION}" > release.env
+    - LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+    - LICENSE="${LICENSE:-GPL-3.0-or-later}"
+    - case "$LICENSE" in *[!A-Za-z0-9.+-]*|'') echo "ERROR: invalid distribution_license" >&2; exit 1 ;; esac
+    - echo "DISTRIBUTION_LICENSE=${LICENSE}" >> release.env
   artifacts:
+    reports:
+      dotenv: release.env
     paths:
       - ${PROJECT_NAME}-*
     expire_in: 1 day
@@ -666,7 +681,7 @@ release:beta:
   release:
     tag_name: "$RELEASE_VERSION"
     name: "$RELEASE_VERSION"
-    description: "Beta release created by GitLab CI"
+    description: "Source code: MIT. Built binaries: $DISTRIBUTION_LICENSE. See LICENSE.md."
     assets:
       links:
         - name: "${PROJECT_NAME}-linux-amd64"
@@ -766,7 +781,7 @@ release:devel:
   release:
     tag_name: "devel"
     name: "Devel Build ${CI_COMMIT_SHA:0:7}"
-    description: "Devel build: ${CI_COMMIT_SHA:0:7}"
+    description: "Devel build: ${CI_COMMIT_SHA:0:7}. Source code: MIT. Built binaries: $DISTRIBUTION_LICENSE. See LICENSE.md."
     assets:
       links:
         - name: "${PROJECT_NAME}-linux-amd64"
@@ -858,6 +873,10 @@ docker:build:
       fi
       BUILD_EPOCH="$(date -u +%s)"
       BUILD_DATE="$(date -u -d @${BUILD_EPOCH} +"%Y-%m-%dT%H:%M:%SZ")"
+      DISTRIBUTION_LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+      DISTRIBUTION_LICENSE="${DISTRIBUTION_LICENSE:-GPL-3.0-or-later}"
+      case "$DISTRIBUTION_LICENSE" in *[!A-Za-z0-9.+-]*|'') echo "ERROR: invalid distribution_license" >&2; exit 1 ;; esac
+      export DISTRIBUTION_LICENSE
       if [ -f site.txt ]; then OFFICIAL_SITE="$(cat site.txt)"; else OFFICIAL_SITE="${OFFICIAL_SITE:-}"; fi
     - |
       # Build multi-arch with OCI labels and manifest annotations
@@ -875,7 +894,7 @@ docker:build:
         --label "org.opencontainers.image.title=${PROJECT_NAME}" \
         --label "org.opencontainers.image.base.name=${PROJECT_NAME}" \
         --label "org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-        --label "org.opencontainers.image.licenses=MIT" \
+        --label "org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
         --label "org.opencontainers.image.version=${VERSION}" \
         --label "org.opencontainers.image.schema-version=${VERSION}" \
         --label "org.opencontainers.image.created=${BUILD_DATE}" \
@@ -891,7 +910,7 @@ docker:build:
         --annotation "manifest:org.opencontainers.image.title=${PROJECT_NAME}" \
         --annotation "manifest:org.opencontainers.image.base.name=${PROJECT_NAME}" \
         --annotation "manifest:org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-        --annotation "manifest:org.opencontainers.image.licenses=MIT" \
+        --annotation "manifest:org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
         --annotation "manifest:org.opencontainers.image.version=${VERSION}" \
         --annotation "manifest:org.opencontainers.image.schema-version=${VERSION}" \
         --annotation "manifest:org.opencontainers.image.created=${BUILD_DATE}" \
@@ -937,6 +956,10 @@ docker:devel:
       VERSION="${CI_COMMIT_SHA:0:7}"
       BUILD_EPOCH="$(date -u +%s)"
       BUILD_DATE="$(date -u -d @${BUILD_EPOCH} +"%Y-%m-%dT%H:%M:%SZ")"
+      DISTRIBUTION_LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+      DISTRIBUTION_LICENSE="${DISTRIBUTION_LICENSE:-GPL-3.0-or-later}"
+      case "$DISTRIBUTION_LICENSE" in *[!A-Za-z0-9.+-]*|'') echo "ERROR: invalid distribution_license" >&2; exit 1 ;; esac
+      export DISTRIBUTION_LICENSE
       if [ -f site.txt ]; then OFFICIAL_SITE="$(cat site.txt)"; else OFFICIAL_SITE="${OFFICIAL_SITE:-}"; fi
     - |
       docker buildx build \
@@ -953,7 +976,7 @@ docker:devel:
         --label "org.opencontainers.image.title=${PROJECT_NAME}" \
         --label "org.opencontainers.image.base.name=${PROJECT_NAME}" \
         --label "org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-        --label "org.opencontainers.image.licenses=MIT" \
+        --label "org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
         --label "org.opencontainers.image.version=${VERSION}" \
         --label "org.opencontainers.image.schema-version=${VERSION}" \
         --label "org.opencontainers.image.created=${BUILD_DATE}" \
@@ -969,7 +992,7 @@ docker:devel:
         --annotation "manifest:org.opencontainers.image.title=${PROJECT_NAME}" \
         --annotation "manifest:org.opencontainers.image.base.name=${PROJECT_NAME}" \
         --annotation "manifest:org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-        --annotation "manifest:org.opencontainers.image.licenses=MIT" \
+        --annotation "manifest:org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
         --annotation "manifest:org.opencontainers.image.version=${VERSION}" \
         --annotation "manifest:org.opencontainers.image.schema-version=${VERSION}" \
         --annotation "manifest:org.opencontainers.image.created=${BUILD_DATE}" \

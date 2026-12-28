@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
@@ -482,6 +483,50 @@ func TestServerPageConformance(t *testing.T) {
 		router.ServeHTTP(response, request)
 		if !strings.Contains(response.Body.String(), `href="/server/security"`) {
 			t.Fatal("privacy page omitted security contact fallback")
+		}
+	})
+
+	t.Run("privacy page renders built-in and configured third-party disclosures", func(t *testing.T) {
+		previous := s.config.Privacy.ThirdParty.Services
+		defer func() { s.config.Privacy.ThirdParty.Services = previous }()
+		s.config.Privacy.ThirdParty.Services = collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{
+			GoogleSafeBrowsingAPIKey: "test-google-key",
+			PhishTankAPIKey:          "test-phishtank-key",
+		})
+		request := newHTMLPageRequest(http.MethodGet, "/server/privacy", nil)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("GET /server/privacy status = %d, want %d", response.Code, http.StatusOK)
+		}
+		body := response.Body.String()
+		for _, expected := range []string{
+			"Datamuse API", "ABC Thesaurus", "Wiktionary", "npm", "PyPI", "Go Module Proxy",
+			"pkg.go.dev", "crates.io", "RubyGems", "man.cx", "cheat.sh", "IETF Datatracker",
+			"Urban Dictionary", "Wayback Machine", "Archive.today", "Common Crawl", "Requested webpage", "crt.sh", "NVD",
+			"Google Safe Browsing", "PhishTank", `href="https://www.datamuse.com/api/"`,
+		} {
+			if !strings.Contains(body, expected) {
+				t.Errorf("privacy page omitted third-party disclosure %q", expected)
+			}
+		}
+		if !strings.Contains(body, "No provider policy is available") {
+			t.Fatal("privacy page does not explain missing provider policy URLs")
+		}
+
+		torRequest := newHTMLPageRequest(http.MethodGet, "http://scourli-test.onion/server/privacy", nil)
+		torRequest = httputil.WithOverlayURLContext(torRequest, "scourli-test.onion", "", false)
+		torResponse := httptest.NewRecorder()
+		router.ServeHTTP(torResponse, torRequest)
+		if torResponse.Code != http.StatusOK {
+			t.Fatalf("Tor GET /server/privacy status = %d, want %d", torResponse.Code, http.StatusOK)
+		}
+		torBody := torResponse.Body.String()
+		if !strings.Contains(torBody, "Datamuse API") || !strings.Contains(torBody, "https://www.datamuse.com/api/") {
+			t.Fatal("Tor privacy page omitted the provider name or plain-text policy URL")
+		}
+		if strings.Contains(torBody, `href="https://www.datamuse.com/api/"`) {
+			t.Fatal("Tor privacy page linked to a clearnet provider policy")
 		}
 	})
 
@@ -1363,16 +1408,28 @@ func TestTermsPageUsesRequiredFiveSectionDefault(t *testing.T) {
 func TestHelpOverlayAccessSectionsRequirePublishedAddresses(t *testing.T) {
 	s := newTestServer(t)
 	originalTorEnabled := s.config.Server.Tor.Enabled
-	defer func() { s.config.Server.Tor.Enabled = originalTorEnabled }()
+	originalTorExpose := s.config.Server.Tor.Expose
+	originalI2PExpose := s.config.Server.I2P.Expose
+	defer func() {
+		s.config.Server.Tor.Enabled = originalTorEnabled
+		s.config.Server.Tor.Expose = originalTorExpose
+		s.config.Server.I2P.Expose = originalI2PExpose
+	}()
 	render := func(t *testing.T, withAddresses bool) string {
 		t.Helper()
+		s.config.Server.Tor.Enabled = withAddresses
+		s.config.Server.Tor.Expose = withAddresses
+		s.config.Server.I2P.Expose = withAddresses
 		request := newHTMLPageRequest(http.MethodGet, "/server/help", nil)
 		response := httptest.NewRecorder()
 		data := s.newPageData(response, request, "", "help")
 		data.Title = s.getI18nManager().T(data.Lang, "help.page_title")
 		data.Data = map[string]interface{}{"helpPages": s.helpPages(request), "bangs": s.bangManager.GetAll()}
-		s.config.Server.Tor.Enabled = withAddresses
 		if withAddresses {
+			data.TorEnabled = true
+			data.TorRunning = true
+			data.I2PEnabled = true
+			data.I2PRunning = true
 			data.OnionAddress = "exampleonionaddress.onion"
 			data.I2PAddress = "exampleb32address.b32.i2p"
 		}
@@ -1585,6 +1642,7 @@ func TestOwnerTokenCreationUsesOneUseViewCookie(t *testing.T) {
 }
 
 func TestContactPageTypeSpecificForms(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	router := s.setupRoutes()
 
@@ -1727,6 +1785,7 @@ func conformanceCaptchaAnswer(t *testing.T, body string) string {
 }
 
 func TestContactTypeSurvivesReviewEdit(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	s := newTestServer(t)
 	previousCaptcha := s.config.Server.Pages.Contact.Captcha
 	s.config.Server.Pages.Contact.Captcha = "simple"

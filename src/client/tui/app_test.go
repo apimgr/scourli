@@ -512,6 +512,133 @@ func TestModelDoSearchError(t *testing.T) {
 	}
 }
 
+func TestTUIFilterEditorSubmitsValidatedFilters(t *testing.T) {
+	m := searchModeModel(&api.Client{})
+	m.inputFocused = false
+	m.input.SetValue("privacy search")
+
+	next, _, handled := m.handleKey(tea.KeyPressMsg{Code: 'f'})
+	if !handled || !next.filterMode || len(next.filterInputs) != len(tuiSearchFilterFields) {
+		t.Fatalf("filter editor state = handled:%t open:%t fields:%d", handled, next.filterMode, len(next.filterInputs))
+	}
+	m = next
+	for index, value := range []string{
+		"news",
+		"google, bing, google",
+		"strict",
+		"en",
+		"us",
+		"custom",
+		"2026-01-01",
+		"2026-01-31",
+	} {
+		m.filterInputs[index].SetValue(value)
+	}
+	for i := 0; i < len(m.filterInputs)-1; i++ {
+		m, _, handled = m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+		if !handled || m.filterFocus != i+1 {
+			t.Fatalf("Enter moved filter focus to %d, want %d", m.filterFocus, i+1)
+		}
+	}
+	var cmd tea.Cmd
+	m, cmd, handled = m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if !handled || cmd == nil || m.filterMode || !m.searching {
+		t.Fatalf("filter submit state = handled:%t cmd:%t filter:%t searching:%t", handled, cmd != nil, m.filterMode, m.searching)
+	}
+	if m.searchFilters.Category != "news" || strings.Join(m.searchFilters.Engines, ",") != "google,bing" ||
+		m.searchFilters.SafeSearch == nil || *m.searchFilters.SafeSearch != 2 || m.searchFilters.Language != "en" ||
+		m.searchFilters.Region != "us" || m.searchFilters.TimeRange != "custom" ||
+		m.searchFilters.TimeFrom != "2026-01-01" || m.searchFilters.TimeTo != "2026-01-31" {
+		t.Fatalf("submitted filters = %#v", m.searchFilters)
+	}
+}
+
+func TestTUIFilterEditorCancelKeepsActiveFilters(t *testing.T) {
+	active := api.SearchOptions{Category: "images", Language: "fr"}
+	m := searchModeModel(&api.Client{})
+	m.inputFocused = false
+	m.searchFilters = active
+
+	next, _, handled := m.handleKey(tea.KeyPressMsg{Code: 'f'})
+	if !handled || !next.filterMode {
+		t.Fatal("f did not open the filter editor")
+	}
+	next.filterInputs[0].SetValue("news")
+	next, _, handled = next.handleKey(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if !handled || next.filterMode || next.searchFilters.Category != active.Category || next.searchFilters.Language != active.Language {
+		t.Fatalf("cancel changed active filters: %#v", next.searchFilters)
+	}
+}
+
+func TestSearchFiltersRejectInvalidValues(t *testing.T) {
+	inputs := searchFilterInputs(api.SearchOptions{}, 50)
+	inputs[0].SetValue("unknown")
+	if _, err := searchFiltersFromInputs(inputs); err == nil {
+		t.Fatal("unknown category was accepted")
+	}
+	inputs[0].SetValue("news")
+	inputs[2].SetValue("3")
+	if _, err := searchFiltersFromInputs(inputs); err == nil {
+		t.Fatal("invalid safe-search level was accepted")
+	}
+	inputs[2].SetValue("2")
+	inputs[5].SetValue("custom")
+	if _, err := searchFiltersFromInputs(inputs); err == nil {
+		t.Fatal("custom time range without both dates was accepted")
+	}
+	inputs[6].SetValue("2026-02-02")
+	inputs[7].SetValue("2026-02-01")
+	if _, err := searchFiltersFromInputs(inputs); err == nil {
+		t.Fatal("custom time range with reversed dates was accepted")
+	}
+}
+
+func TestModelDoSearchPassesFilterValuesToAPI(t *testing.T) {
+	var got map[string]string
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		got = map[string]string{
+			"q":           query.Get("q"),
+			"category":    query.Get("category"),
+			"engines":     query.Get("engines"),
+			"safe_search": query.Get("safe_search"),
+			"lang":        query.Get("lang"),
+			"region":      query.Get("region"),
+			"time_range":  query.Get("time_range"),
+			"time_from":   query.Get("time_from"),
+			"time_to":     query.Get("time_to"),
+			"page":        query.Get("page"),
+			"limit":       query.Get("limit"),
+		}
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"ok":   true,
+			"data": api.SearchResponse{Results: []api.SearchResult{{Title: "Filtered result", URL: "https://example.test"}}},
+		})
+	}))
+	defer testServer.Close()
+	strict := 2
+	m := searchModeModel(api.NewClient(testServer.URL, "", 30))
+	m.input.SetValue("privacy search")
+	m.searchFilters = api.SearchOptions{
+		Category: "news", Engines: []string{"google", "bing"}, SafeSearch: &strict,
+		Language: "en", Region: "us", TimeRange: "custom", TimeFrom: "2026-01-01", TimeTo: "2026-01-31",
+	}
+	result, ok := m.doSearch().(searchResultMsg)
+	if !ok || result.err != nil || len(result.results) != 1 {
+		t.Fatalf("doSearch() result = %#v", result)
+	}
+	want := map[string]string{
+		"q": "privacy search", "category": "news", "engines": "google,bing", "safe_search": "2",
+		"lang": "en", "region": "us", "time_range": "custom", "time_from": "2026-01-01",
+		"time_to": "2026-01-31", "page": "1", "limit": "20",
+	}
+	for key, expected := range want {
+		if got[key] != expected {
+			t.Errorf("API query %s = %q, want %q", key, got[key], expected)
+		}
+	}
+}
+
 // Tests for model.renderResults
 
 func TestModelRenderResultsWithError(t *testing.T) {

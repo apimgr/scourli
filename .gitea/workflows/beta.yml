@@ -269,6 +269,16 @@ jobs:
             echo; echo "## Breaking changes"; echo "${BREAKING:-None.}"
           } > release-notes.md
 
+      - name: Add distribution license to release notes
+        run: |
+          DISTRIBUTION_LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+          if [[ -z "$DISTRIBUTION_LICENSE" ]]; then DISTRIBUTION_LICENSE="GPL-3.0-or-later"; fi
+          if [[ ! "$DISTRIBUTION_LICENSE" =~ ^[A-Za-z0-9.+-]+$ ]]; then
+            echo "::error::Invalid distribution_license in IDEA.md" >&2
+            exit 2
+          fi
+          printf '\n## License\nSource code: MIT. Built binaries: %s. See LICENSE.md.\n' "$DISTRIBUTION_LICENSE" >> release-notes.md
+
       - name: Guard generated text
         run: |
           if grep -nE '\$\{|\{\{|\{(project_name|project_org|version)\}' release-notes.md; then

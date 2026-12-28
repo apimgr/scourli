@@ -40,7 +40,7 @@ func (h *Handler) ContentNegotiationMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if isJSONProtocolRoute(stripTxtExtension(r.URL.Path)) {
+		if isJSONProtocolRoute(stripTxtExtension(r.URL.Path), h.apiPrefix()) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -116,11 +116,11 @@ func isHEADOnlyRequest(r *http.Request) bool {
 	return swagger.IsHeadOnlyRequest(r)
 }
 
-func isJSONProtocolRoute(path string) bool {
+func isJSONProtocolRoute(path, prefix string) bool {
 	switch path {
-	case APIPrefix + "/server/swagger", "/api/swagger",
-		APIPrefix + "/server/graphql", "/api/graphql",
-		APIPrefix + "/server/mcp", "/api/mcp":
+	case prefix + "/server/swagger", "/api/swagger",
+		prefix + "/server/graphql", "/api/graphql",
+		prefix + "/server/mcp", "/api/mcp":
 		return true
 	default:
 		return false

@@ -167,8 +167,8 @@ func TestTorRegenerateRejectsInvalidConfirmationBoolean(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:12345"
 	response := httptest.NewRecorder()
 	s.handleTorInternalRegenerate(response, request)
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusUnprocessableEntity)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/output"
 	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/health"
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/security"
 	"github.com/go-chi/chi/v5"
@@ -113,11 +114,11 @@ func (s *Server) SecurityPolicy(r *http.Request) interface{} {
 func (s *Server) securityPolicyOverlayAddresses() (string, string) {
 	onion := ""
 	if s.torService != nil && s.torService.IsRunning() {
-		onion = s.torService.GetOnionAddress()
+		onion = health.PublishedHostname(s.config.Server.Tor.Expose, s.torService.GetOnionAddress())
 	}
 	i2pAddress := ""
 	if s.i2pManager != nil {
-		i2pAddress = s.i2pManager.EepsiteAddress()
+		i2pAddress = health.PublishedHostname(s.config.Server.I2P.Expose, s.i2pManager.EepsiteAddress())
 	}
 	return onion, i2pAddress
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/widget"
 )
 
@@ -27,7 +28,7 @@ func (h *Handler) handleWidgets(w http.ResponseWriter, r *http.Request) {
 		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[widgetsResponse]{
 			OK:   true,
 			Data: widgetsResponse{Enabled: true, Widgets: []*widget.Widget{}, Defaults: []string{"clock", "calculator", "quicklinks", "notes"}},
-			Meta: &APIMeta{Version: APIVersion},
+			Meta: &APIMeta{Version: h.apiVersion()},
 		})
 		return
 	}
@@ -52,7 +53,7 @@ func (h *Handler) handleWidgets(w http.ResponseWriter, r *http.Request) {
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[widgetsResponse]{
 		OK:   true,
 		Data: widgetsResponse{Enabled: h.widgetManager.IsEnabled(), Widgets: allWidgets, Defaults: defaults},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -65,7 +66,7 @@ func (h *Handler) handleWidgetData(w http.ResponseWriter, r *http.Request) {
 			Data: widget.WidgetData{
 				Error: "Widget data not available - configure in widget settings",
 			},
-			Meta: &APIMeta{Version: APIVersion},
+			Meta: &APIMeta{Version: h.apiVersion()},
 		})
 		return
 	}
@@ -73,7 +74,7 @@ func (h *Handler) handleWidgetData(w http.ResponseWriter, r *http.Request) {
 	// Extract widget type from path: /api/{api_version}/widgets/{type}
 	widgetID := strings.TrimSpace(routePathParam(r, "widget_id"))
 	if widgetID == "" {
-		path := strings.TrimPrefix(r.URL.Path, APIPrefix+"/widgets/")
+		path := strings.TrimPrefix(r.URL.Path, h.apiPrefix()+"/widgets/")
 		widgetID = strings.TrimSpace(strings.Split(path, "/")[0])
 	}
 	widgetType := widget.WidgetType(widgetID)
@@ -94,6 +95,14 @@ func (h *Handler) handleWidgetData(w http.ResponseWriter, r *http.Request) {
 	for key, values := range r.URL.Query() {
 		if len(values) > 0 {
 			params[key] = values[0]
+		}
+	}
+	for _, key := range []string{"live", "include_chart"} {
+		if value, found := params[key]; found {
+			if _, err := config.ParseBool(value, false); err != nil {
+				h.errorResponse(w, http.StatusUnprocessableEntity, "Invalid boolean parameter", key, r)
+				return
+			}
 		}
 	}
 
@@ -124,6 +133,6 @@ func (h *Handler) handleWidgetData(w http.ResponseWriter, r *http.Request) {
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[widget.WidgetData]{
 		OK:   true,
 		Data: *data,
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }

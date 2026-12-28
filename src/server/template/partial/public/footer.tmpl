@@ -4,12 +4,20 @@
   <div class="container stack">{{operatorHTML "footer" .}}</div>
   {{end}}
 
-  {{/* Onion address row - per AI.md PART 16 "Default Application Footer": only rendered when Tor is enabled, running, and an address is published */}}
-  {{if and .TorEnabled .OnionAddress}}
+  {{/* Overlay address rows appear only when the operator publishes their address. */}}
+  {{if and .TorEnabled .TorRunning .TorExpose .OnionAddress}}
   <p class="footer-onion">
     <a href="{{ path "/server/help" }}#tor-access" aria-label="{{t "about.tor_support_title"}}">🧅</a>
     <code class="onion-address">{{.OnionAddress}}</code>
     <button type="button" class="copy-btn" data-js-copy data-copy="{{.OnionAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}">📋</button>
+  </p>
+  {{end}}
+
+  {{if and .I2PEnabled .I2PRunning .I2PExpose .I2PAddress}}
+  <p class="footer-i2p">
+    <a href="{{ path "/server/help" }}#i2p-access" aria-label="{{t "help.i2p.heading"}}">🔗</a>
+    <code class="i2p-address">{{.I2PAddress}}</code>
+    <button type="button" class="copy-btn" data-js-copy data-copy="{{.I2PAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}">📋</button>
   </p>
   {{end}}
 

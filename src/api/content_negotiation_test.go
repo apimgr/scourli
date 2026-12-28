@@ -167,7 +167,7 @@ func TestContentNegotiationHEADUsesGETRepresentation(t *testing.T) {
 	route.Handler = func(w http.ResponseWriter, _ *http.Request) {
 		body := []byte("{\"ok\":true,\"data\":{\"id\":\"item-7\",\"name\":\"Example\"}}\n")
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		w.Header().Set("Cache-Control", "public, max-age=30")
 		w.Header().Set("ETag", `"head-fixture"`)
 		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
 		w.Header().Add("Set-Cookie", "fixture=one")

@@ -24,7 +24,6 @@ import (
 
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/output"
-	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/mode"
 	"github.com/apimgr/scourli/src/owner"
 	"github.com/apimgr/scourli/src/swagger"
@@ -308,7 +307,7 @@ func (h *Handler) baseMCPTools(r *http.Request) []mcpTool {
 	for _, route := range h.RegisteredRoutes() {
 		path, method, operation := route.Path, route.Method, swagger.OpenAPIOperation(route)
 		if route.OperationID == "" || route.Internal || route.Auth == "service" ||
-			!strings.HasPrefix(path, version.APIPrefix+"/") ||
+			!strings.HasPrefix(path, h.apiPrefix()+"/") ||
 			strings.Contains(path, "/server/preferences/tokens") || strings.Contains(path, "/server/mcp") {
 			continue
 		}

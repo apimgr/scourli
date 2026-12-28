@@ -698,10 +698,36 @@ func GetHostFromRequestFor(r *http.Request, projectName string, devMode bool) st
 		}
 	}
 	domains := config.GetAllDomains()
-	if host, port, ok := parseRequestHost(r.Host); ok && (requestHostAllowed(host, domains) || learnedHostAllowed(host, domains)) {
+	if host, port, ok := parseRequestHost(r.Host); ok && ((len(domains) > 0 && requestHostAllowed(host, domains)) || learnedHostAllowed(host, domains) || IsConfiguredOwnHost(host) || IsOwnInterfaceHost(host) || IsAcceptedCustomDomain(host)) {
 		return formatRequestHost(host, port)
 	}
 	return GetFQDN(projectName, devMode)
+}
+
+// IsRequestHostAccepted reports whether the request's effective host is
+// configured, learned from a trusted proxy, owned by this node, or DNS-verified.
+func IsRequestHostAccepted(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if _, ok := OverlayURLFromRequest(r); ok {
+		return true
+	}
+	if isTrustedProxy(r.RemoteAddr) {
+		for _, header := range []string{"X-Forwarded-Host", "X-Real-Host", "X-Original-Host"} {
+			if host, _, ok := parseRequestHost(firstHeaderValue(r.Header.Values(header))); ok {
+				if _, _, valid := parseRequestHost(formatRequestHost(host, "")); valid {
+					return true
+				}
+			}
+		}
+	}
+	host, _, ok := parseRequestHost(r.Host)
+	if !ok {
+		return false
+	}
+	domains := config.GetAllDomains()
+	return len(domains) > 0 && requestHostAllowed(host, domains) || learnedHostAllowed(host, domains) || IsConfiguredOwnHost(host) || IsOwnInterfaceHost(host) || IsAcceptedCustomDomain(host)
 }
 
 func firstHeaderValue(values []string) string {
@@ -756,6 +782,11 @@ func parseRequestHost(raw string) (string, string, bool) {
 		}
 	}
 	return host, port, true
+}
+
+// ParseRequestHostForOrigin validates and separates a host and optional port.
+func ParseRequestHostForOrigin(raw string) (string, string, bool) {
+	return parseRequestHost(raw)
 }
 
 func validRequestHostname(host string) bool {

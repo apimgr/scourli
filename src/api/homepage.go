@@ -236,6 +236,6 @@ func (h *Handler) handleHomepage(w http.ResponseWriter, r *http.Request) {
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[HomepageResponse]{
 		OK:   true,
 		Data: homepage,
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }

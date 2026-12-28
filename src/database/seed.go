@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // SeedServerDatabaseFromSQLite copies a verified SQLite server.db snapshot
@@ -33,7 +34,10 @@ func restoreServerDatabaseFromSQLite(ctx context.Context, sqlitePath string, des
 	}
 	defer func() { err = errors.Join(err, source.Close()) }()
 	source.SetMaxOpenConns(1)
-	if err := source.PingContext(ctx); err != nil {
+	pingCtx, cancelPing := context.WithTimeout(ctx, TimeoutSimpleQuery)
+	err = source.PingContext(pingCtx)
+	cancelPing()
+	if err != nil {
 		return false, fmt.Errorf("read SQLite backup database: %w", err)
 	}
 	tables, err := sqliteTableNames(ctx, source)
@@ -79,10 +83,11 @@ func restoreServerDatabaseFromSQLite(ctx context.Context, sqlitePath string, des
 }
 
 func sqliteTableNames(ctx context.Context, source *sql.DB) ([]string, error) {
-	rows, err := source.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	rows, cancel, err := querySQLiteBackup(ctx, source, TimeoutSimpleQuery, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("list SQLite backup tables: %w", err)
 	}
+	defer cancel()
 	var names []string
 	for rows.Next() {
 		var name string
@@ -107,25 +112,32 @@ func sqliteTableDependencyOrder(ctx context.Context, source *sql.DB, tables []st
 	}
 	dependencies := make(map[string][]string, len(tables))
 	for _, table := range tables {
-		rows, err := source.QueryContext(ctx, "PRAGMA foreign_key_list("+quoteIdentifier(table)+")")
+		rows, cancel, err := querySQLiteBackup(ctx, source, TimeoutSimpleQuery, "PRAGMA foreign_key_list("+quoteIdentifier(table)+")")
 		if err != nil {
 			return nil, fmt.Errorf("read SQLite foreign keys for %s: %w", table, err)
 		}
-		for rows.Next() {
-			var id, seq int
-			var parent, from, to, onUpdate, onDelete, match string
-			if err := rows.Scan(&id, &seq, &parent, &from, &to, &onUpdate, &onDelete, &match); err != nil {
-				return nil, errorsJoinClose(fmt.Errorf("scan SQLite foreign key for %s: %w", table, err), rows)
+		readErr := func() error {
+			for rows.Next() {
+				var id, seq int
+				var parent, from, to, onUpdate, onDelete, match string
+				if err := rows.Scan(&id, &seq, &parent, &from, &to, &onUpdate, &onDelete, &match); err != nil {
+					return errorsJoinClose(fmt.Errorf("scan SQLite foreign key for %s: %w", table, err), rows)
+				}
+				if tableSet[parent] {
+					dependencies[table] = append(dependencies[table], parent)
+				}
 			}
-			if tableSet[parent] {
-				dependencies[table] = append(dependencies[table], parent)
+			if err := rows.Err(); err != nil {
+				return errorsJoinClose(fmt.Errorf("read SQLite foreign keys for %s: %w", table, err), rows)
 			}
-		}
-		if err := rows.Err(); err != nil {
-			return nil, errorsJoinClose(fmt.Errorf("read SQLite foreign keys for %s: %w", table, err), rows)
-		}
-		if err := rows.Close(); err != nil {
-			return nil, fmt.Errorf("close SQLite foreign keys for %s: %w", table, err)
+			if err := rows.Close(); err != nil {
+				return fmt.Errorf("close SQLite foreign keys for %s: %w", table, err)
+			}
+			return nil
+		}()
+		cancel()
+		if readErr != nil {
+			return nil, readErr
 		}
 	}
 
@@ -174,38 +186,43 @@ func copySQLiteTable(ctx context.Context, source *sql.DB, destination Tx, source
 		placeholders[index] = "?"
 	}
 	selectSQL := "SELECT " + strings.Join(quotedColumns, ",") + " FROM " + quoteIdentifier(sourceTable)
-	rows, err := source.QueryContext(ctx, selectSQL)
+	rows, cancel, err := querySQLiteBackup(ctx, source, TimeoutBulk, selectSQL)
 	if err != nil {
 		return fmt.Errorf("read SQLite backup table %s: %w", sourceTable, err)
 	}
-	insertSQL := "INSERT INTO " + quoteIdentifier(destinationTable) + " (" + strings.Join(quotedColumns, ",") + ") VALUES (" + strings.Join(placeholders, ",") + ")"
-	for rows.Next() {
-		values := make([]any, len(columns))
-		pointers := make([]any, len(columns))
-		for index := range values {
-			pointers[index] = &values[index]
+	readErr := func() error {
+		insertSQL := "INSERT INTO " + quoteIdentifier(destinationTable) + " (" + strings.Join(quotedColumns, ",") + ") VALUES (" + strings.Join(placeholders, ",") + ")"
+		for rows.Next() {
+			values := make([]any, len(columns))
+			pointers := make([]any, len(columns))
+			for index := range values {
+				pointers[index] = &values[index]
+			}
+			if err := rows.Scan(pointers...); err != nil {
+				return errorsJoinClose(fmt.Errorf("scan SQLite backup row from %s: %w", sourceTable, err), rows)
+			}
+			if _, err := destination.ExecContext(ctx, insertSQL, values...); err != nil {
+				return errorsJoinClose(fmt.Errorf("copy SQLite backup row into %s: %w", destinationTable, err), rows)
+			}
 		}
-		if err := rows.Scan(pointers...); err != nil {
-			return errorsJoinClose(fmt.Errorf("scan SQLite backup row from %s: %w", sourceTable, err), rows)
+		if err := rows.Err(); err != nil {
+			return errorsJoinClose(fmt.Errorf("read SQLite backup rows from %s: %w", sourceTable, err), rows)
 		}
-		if _, err := destination.ExecContext(ctx, insertSQL, values...); err != nil {
-			return errorsJoinClose(fmt.Errorf("copy SQLite backup row into %s: %w", destinationTable, err), rows)
+		if err := rows.Close(); err != nil {
+			return fmt.Errorf("close SQLite backup table %s: %w", sourceTable, err)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return errorsJoinClose(fmt.Errorf("read SQLite backup rows from %s: %w", sourceTable, err), rows)
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("close SQLite backup table %s: %w", sourceTable, err)
-	}
-	return nil
+		return nil
+	}()
+	cancel()
+	return readErr
 }
 
 func sqliteTableColumnNames(ctx context.Context, source *sql.DB, table string) ([]string, error) {
-	rows, err := source.QueryContext(ctx, "PRAGMA table_info("+quoteIdentifier(table)+")")
+	rows, cancel, err := querySQLiteBackup(ctx, source, TimeoutSimpleQuery, "PRAGMA table_info("+quoteIdentifier(table)+")")
 	if err != nil {
 		return nil, fmt.Errorf("read SQLite backup columns for %s: %w", table, err)
 	}
+	defer cancel()
 	var columns []string
 	for rows.Next() {
 		var cid, notNull, primaryKey int
@@ -223,6 +240,20 @@ func sqliteTableColumnNames(ctx context.Context, source *sql.DB, table string) (
 		return nil, fmt.Errorf("close SQLite backup column list for %s: %w", table, err)
 	}
 	return columns, nil
+}
+
+func querySQLiteBackup(ctx context.Context, source *sql.DB, timeout time.Duration, query string) (*sql.Rows, context.CancelFunc, error) {
+	queryCtx, cancel := sqliteBackupQueryContext(ctx, timeout)
+	rows, err := source.QueryContext(queryCtx, query)
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return rows, cancel, nil
+}
+
+func sqliteBackupQueryContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, timeout)
 }
 
 func quoteIdentifier(identifier string) string {

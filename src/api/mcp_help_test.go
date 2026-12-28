@@ -11,6 +11,7 @@ import (
 )
 
 func TestHandleMCPHelpReturnsLiveToolsAndRequestURL(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example.test")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.Pages.Help.MCP = "Search the web with `getSearch`."
 	handler := NewHandler(cfg, nil, nil)

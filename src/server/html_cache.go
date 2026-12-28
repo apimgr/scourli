@@ -280,7 +280,7 @@ func isOfflineCachePublicPage(r *http.Request, status int, csrfCookieName string
 	}
 	allowedCookies := map[string]struct{}{
 		csrfCookieName:   {},
-		"search_build":   {},
+		"scourli_build":  {},
 		"theme":          {},
 		"lang":           {},
 		"cookie_consent": {},
@@ -322,7 +322,7 @@ func hasCacheDirective(value, directive string) bool {
 // applyBuildStampCookie refreshes the browser's build marker on HTML responses
 // and purges stale browser storage only for successful top-level navigations.
 func applyBuildStampCookie(header http.Header, r *http.Request, status int, isI2PRequest func(*http.Request) bool) {
-	const cookieName = "search_build"
+	const cookieName = "scourli_build"
 	if !isTopLevelHTMLNavigation(r, status) {
 		return
 	}

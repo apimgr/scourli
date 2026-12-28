@@ -29,6 +29,20 @@ func TestCacheClose(t *testing.T) {
 	c.Close()
 }
 
+func TestSportsFetcherRejectsInvalidLiveBoolean(t *testing.T) {
+	fetcher := NewSportsFetcher(&config.SportsWidgetConfig{})
+	if _, err := fetcher.Fetch(context.Background(), map[string]string{"live": "perhaps"}); err == nil {
+		t.Fatal("Fetch() accepted an invalid live boolean")
+	}
+}
+
+func TestCryptoFetcherRejectsInvalidChartBoolean(t *testing.T) {
+	fetcher := NewCryptoFetcher(&config.CryptoWidgetConfig{})
+	if _, err := fetcher.Fetch(context.Background(), map[string]string{"include_chart": "perhaps"}); err == nil {
+		t.Fatal("Fetch() accepted an invalid include_chart boolean")
+	}
+}
+
 func TestCacheCloseConcurrent(t *testing.T) {
 	c := NewCache()
 	const callers = 16

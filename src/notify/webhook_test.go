@@ -25,6 +25,7 @@ func TestWebhookAppURLUsesConfiguredResolver(t *testing.T) {
 	t.Setenv("DOMAIN", "public.example.com")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.FQDN = "reference-only.example.test"
+	cfg.Server.Port = 80
 	cfg.Server.BaseURL = "/search"
 	cfg.Server.Contact.General.Webhooks = config.WebhookNotifyConfig{
 		"generic":        "https://hooks.example.test/events",

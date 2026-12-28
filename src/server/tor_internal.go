@@ -182,7 +182,7 @@ var errTorConfirmationInvalid = errors.New("confirm must be a valid boolean")
 func parseTorConfirmation(w http.ResponseWriter, value string) bool {
 	confirmed, err := config.ParseBool(value, false)
 	if err != nil {
-		torError(w, http.StatusBadRequest, "VALIDATION_FAILED", errTorConfirmationInvalid)
+		torError(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", errTorConfirmationInvalid)
 		return false
 	}
 	if !confirmed {

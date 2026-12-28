@@ -17,6 +17,7 @@ func TestServerCLIOutputUsesSelectedLocaleAcrossCommandFamilies(t *testing.T) {
 		"server_cli.maintenance.backup_test_password_prompt",
 		"server_cli.pgp.generate_heading",
 		"server_cli.main.shell_help_setup",
+		"server_cli.main.stdout_write_failed",
 		"server_cli.main.failed_create_system_user",
 	} {
 		got := serverCLIText(key)

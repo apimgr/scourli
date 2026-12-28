@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -902,6 +904,77 @@ func TestBackgroundAutodiscoverWithResponse(t *testing.T) {
 	apiClient = api.NewClient(testServer.URL, "", 30)
 
 	backgroundAutodiscover()
+}
+
+func TestBackgroundAutodiscoverRefusesCLIBelowPublishedMinimum(t *testing.T) {
+	originalVersion := Version
+	originalAuditRecorder := auditRecorder
+	originalClient := apiClient
+	t.Cleanup(func() {
+		Version = originalVersion
+		auditRecorder = originalAuditRecorder
+		apiClient = originalClient
+	})
+	Version = "1.0.0"
+	auditEvents := 0
+	auditRecorder = func(event string, fields map[string]string) error {
+		if event != "cli.update_forced" || fields["minimum_version"] != "1.2.0" {
+			t.Errorf("forced update audit = %q, %#v", event, fields)
+		}
+		auditEvents++
+		return nil
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/autodiscover" {
+			t.Errorf("request path = %q, want autodiscover", r.URL.Path)
+		}
+		response := api.AutodiscoverResponse{
+			Name:          "scourli",
+			CLIMinVersion: "1.2.0",
+			CLIVersions:   map[string]api.CLIBinaryInfo{api.CurrentPlatform(): {Version: "1.2.0", SHA256: strings.Repeat("a", 64)}},
+		}
+		if err := json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": response}); err != nil {
+			t.Errorf("encode autodiscover response: %v", err)
+		}
+	}))
+	defer server.Close()
+	apiClient = api.NewClient(server.URL, "", 30)
+
+	err := backgroundAutodiscover()
+	if !errors.Is(err, ErrClientUpdateRequired) {
+		t.Fatalf("backgroundAutodiscover() error = %v, want required update", err)
+	}
+	if !strings.Contains(err.Error(), "server requires 1.2.0") {
+		t.Errorf("forced update error = %q, missing required version", err)
+	}
+	if auditEvents != 1 {
+		t.Errorf("forced update audit events = %d, want 1", auditEvents)
+	}
+}
+
+func TestReadCLIConfirmationUsesSharedBooleanVocabulary(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  bool
+	}{
+		{name: "truthy word", input: "always\n", want: true},
+		{name: "falsey word", input: "none\n", want: false},
+		{name: "invalid answer retries", input: "perhaps\nokay\n", want: true},
+		{name: "empty input uses no default", input: "", want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var output bytes.Buffer
+			got, err := readCLIConfirmation(bufio.NewReader(strings.NewReader(test.input)), &output)
+			if err != nil {
+				t.Fatalf("readCLIConfirmation() error = %v", err)
+			}
+			if got != test.want {
+				t.Errorf("readCLIConfirmation() = %t, want %t", got, test.want)
+			}
+		})
+	}
 }
 
 func TestCompatibilityVerdictUsesLocalizedLabels(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
@@ -63,6 +64,11 @@ type model struct {
 	client        *api.Client
 	titleLines    []string
 	input         textinput.Model
+	searchFilters api.SearchOptions
+	filterInputs  []textinput.Model
+	filterMode    bool
+	filterFocus   int
+	filterErr     error
 	commandInputs []textinput.Model
 	viewport      viewport.Model
 	results       []api.SearchResult
@@ -105,6 +111,21 @@ type searchResultMsg struct {
 type commandResultMsg struct {
 	output string
 	err    error
+}
+
+var tuiSearchFilterFields = []struct {
+	key   string
+	label string
+	hint  string
+}{
+	{key: "category", label: "search.category", hint: "client.tui.filters.category_hint"},
+	{key: "engines", label: "search.engines", hint: "client.tui.filters.engines_hint"},
+	{key: "safe_search", label: "search.safe_search", hint: "client.tui.filters.safe_search_hint"},
+	{key: "language", label: "search.language"},
+	{key: "region", label: "search.region"},
+	{key: "time_range", label: "search.time_range", hint: "client.tui.filters.time_range_hint"},
+	{key: "time_from", label: "search.time_from", hint: "client.tui.filters.custom_range_hint"},
+	{key: "time_to", label: "search.time_to", hint: "client.tui.filters.custom_range_hint"},
 }
 
 // Views returns TUI views in CLI help order.
@@ -159,6 +180,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sizeMode = terminal.SizeFor(msg.Width, msg.Height).Mode
 		m.layout = GetLayoutConfig(m.sizeMode)
 		m.viewport = viewport.New(viewport.WithWidth(msg.Width), viewport.WithHeight(m.contentHeight()))
+		for i := range m.filterInputs {
+			m.filterInputs[i].SetWidth(m.filterInputWidth())
+		}
 		m.viewport.SetContent(m.renderContent())
 		// Per AI.md PART 32 window resize example: debug-mode diagnostics.
 		if m.debug {
@@ -184,6 +208,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.commandMode && m.commandView && m.commandFocus >= 0 && m.commandFocus < len(m.commandInputs) {
 		m.commandInputs[m.commandFocus], cmd = m.commandInputs[m.commandFocus].Update(msg)
 		cmds = append(cmds, cmd)
+	} else if m.filterMode && m.filterFocus >= 0 && m.filterFocus < len(m.filterInputs) {
+		m.filterInputs[m.filterFocus], cmd = m.filterInputs[m.filterFocus].Update(msg)
+		m.filterErr = nil
+		cmds = append(cmds, cmd)
 	} else if !m.commandMode && m.inputFocused {
 		m.input, cmd = m.input.Update(msg)
 		cmds = append(cmds, cmd)
@@ -191,6 +219,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	m.viewport, cmd = m.viewport.Update(msg)
 	cmds = append(cmds, cmd)
+	if m.filterMode {
+		m.viewport.SetContent(m.renderContent())
+	}
 
 	return m, tea.Batch(cmds...)
 }
@@ -209,6 +240,54 @@ func (m model) handleKey(msg tea.KeyMsg) (model, tea.Cmd, bool) {
 		m.showHelp = false
 		m.viewport.SetContent(m.renderContent())
 		return m, nil, true
+	}
+
+	if m.filterMode {
+		switch key {
+		case "?":
+			m.showHelp = true
+			return m, nil, true
+		case "esc":
+			m.filterMode = false
+			m.filterInputs = nil
+			m.filterErr = nil
+			m.viewport.SetContent(m.renderContent())
+			return m, nil, true
+		case "tab", "shift+tab":
+			if key == "shift+tab" {
+				m.filterFocus = (m.filterFocus + len(m.filterInputs) - 1) % len(m.filterInputs)
+			} else {
+				m.filterFocus = (m.filterFocus + 1) % len(m.filterInputs)
+			}
+			m.focusSearchFilterInput()
+			m.viewport.SetContent(m.renderContent())
+			return m, textinput.Blink, true
+		case "enter":
+			if m.filterFocus+1 < len(m.filterInputs) {
+				m.filterFocus++
+				m.focusSearchFilterInput()
+				m.viewport.SetContent(m.renderContent())
+				return m, textinput.Blink, true
+			}
+			if strings.TrimSpace(m.input.Value()) == "" {
+				m.filterErr = fmt.Errorf("%s", surface.Textf("client.surface.required_argument", "value", surface.Text("client.surface.arguments.query.label")))
+				m.viewport.SetContent(m.renderContent())
+				return m, nil, true
+			}
+			filters, err := searchFiltersFromInputs(m.filterInputs)
+			if err != nil {
+				m.filterErr = err
+				m.viewport.SetContent(m.renderContent())
+				return m, nil, true
+			}
+			m.searchFilters = filters
+			m.filterMode = false
+			m.filterInputs = nil
+			m.filterErr = nil
+			m.searching = true
+			return m, m.doSearch, true
+		}
+		return m, nil, false
 	}
 
 	if m.commandMode {
@@ -329,6 +408,14 @@ func (m model) handleKey(msg tea.KeyMsg) (model, tea.Cmd, bool) {
 	}
 	if !m.commandMode {
 		switch key {
+		case "f":
+			m.filterMode = true
+			m.filterFocus = 0
+			m.filterErr = nil
+			m.filterInputs = searchFilterInputs(m.searchFilters, m.filterInputWidth())
+			m.focusSearchFilterInput()
+			m.viewport.SetContent(m.renderContent())
+			return m, textinput.Blink, true
 		case "/":
 			m.inputFocused = true
 			m.input.Focus()
@@ -474,11 +561,155 @@ func (m model) resultWidth() int {
 }
 
 func (m model) doSearch() tea.Msg {
-	resp, err := m.client.Search(m.input.Value(), 1, 20)
+	options := m.searchFilters
+	options.Query = m.input.Value()
+	options.Page = 1
+	options.Limit = 20
+	resp, err := m.client.SearchWithOptions(options)
 	if err != nil {
 		return searchResultMsg{err: err}
 	}
 	return searchResultMsg{results: resp.Results}
+}
+
+func (m model) filterInputWidth() int {
+	width := 50
+	if m.width > 0 {
+		width = m.width - 8
+	}
+	if width > 50 {
+		width = 50
+	}
+	if width < 10 {
+		width = 10
+	}
+	return width
+}
+
+func searchFilterInputs(options api.SearchOptions, width int) []textinput.Model {
+	values := []string{
+		options.Category,
+		strings.Join(options.Engines, ","),
+		safeSearchText(options.SafeSearch),
+		options.Language,
+		options.Region,
+		options.TimeRange,
+		options.TimeFrom,
+		options.TimeTo,
+	}
+	inputs := make([]textinput.Model, len(tuiSearchFilterFields))
+	for i := range inputs {
+		field := textinput.New()
+		field.Placeholder = surface.Text("client.surface.enter_value")
+		field.SetWidth(width)
+		field.SetValue(values[i])
+		inputs[i] = field
+	}
+	return inputs
+}
+
+func safeSearchText(value *int) string {
+	if value == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d", *value)
+}
+
+func (m *model) focusSearchFilterInput() {
+	for i := range m.filterInputs {
+		m.filterInputs[i].Blur()
+	}
+	if m.filterFocus >= 0 && m.filterFocus < len(m.filterInputs) {
+		m.filterInputs[m.filterFocus].Focus()
+	}
+}
+
+func searchFiltersFromInputs(inputs []textinput.Model) (api.SearchOptions, error) {
+	if len(inputs) != len(tuiSearchFilterFields) {
+		return api.SearchOptions{}, fmt.Errorf("%s", surface.Text("client.tui.filters.custom_range_required"))
+	}
+	values := make(map[string]string, len(inputs))
+	for i, field := range tuiSearchFilterFields {
+		values[field.key] = strings.TrimSpace(inputs[i].Value())
+	}
+	filters := api.SearchOptions{
+		Category:  strings.ToLower(values["category"]),
+		Language:  values["language"],
+		Region:    values["region"],
+		TimeRange: strings.ToLower(values["time_range"]),
+		TimeFrom:  values["time_from"],
+		TimeTo:    values["time_to"],
+	}
+	if filters.Category != "" && !validSearchCategory(filters.Category) {
+		return api.SearchOptions{}, invalidSearchFilter("search.category")
+	}
+	if filters.TimeRange != "" && !validSearchTimeRange(filters.TimeRange) {
+		return api.SearchOptions{}, invalidSearchFilter("search.time_range")
+	}
+	if filters.TimeRange == "custom" && (filters.TimeFrom == "" || filters.TimeTo == "") {
+		return api.SearchOptions{}, fmt.Errorf("%s", surface.Text("client.tui.filters.custom_range_required"))
+	}
+	if filters.TimeRange == "custom" {
+		from, fromErr := time.Parse("2006-01-02", filters.TimeFrom)
+		to, toErr := time.Parse("2006-01-02", filters.TimeTo)
+		if fromErr != nil {
+			return api.SearchOptions{}, invalidSearchFilter("search.time_from")
+		}
+		if toErr != nil || from.After(to) {
+			return api.SearchOptions{}, invalidSearchFilter("search.time_to")
+		}
+	}
+	if engines := values["engines"]; engines != "" {
+		seen := make(map[string]struct{})
+		for _, engine := range strings.Split(engines, ",") {
+			engine = strings.ToLower(strings.TrimSpace(engine))
+			if engine == "" {
+				continue
+			}
+			if _, exists := seen[engine]; exists {
+				continue
+			}
+			seen[engine] = struct{}{}
+			filters.Engines = append(filters.Engines, engine)
+		}
+	}
+	if safeSearch := strings.ToLower(values["safe_search"]); safeSearch != "" {
+		var level int
+		switch safeSearch {
+		case "0", "off":
+			level = 0
+		case "1", "moderate":
+			level = 1
+		case "2", "strict":
+			level = 2
+		default:
+			return api.SearchOptions{}, invalidSearchFilter("search.safe_search")
+		}
+		filters.SafeSearch = &level
+	}
+	return filters, nil
+}
+
+func validSearchCategory(category string) bool {
+	switch category {
+	case "general", "images", "videos", "news", "maps", "files", "music", "science", "it", "social":
+		return true
+	default:
+		return false
+	}
+}
+
+func validSearchTimeRange(timeRange string) bool {
+	switch timeRange {
+	case "any", "hour", "day", "week", "month", "year", "custom":
+		return true
+	default:
+		return false
+	}
+}
+
+func invalidSearchFilter(field string) error {
+	return fmt.Errorf("%s", surface.Textf("client.tui.filters.invalid_value", "field", surface.Text(field)))
 }
 
 // renderResults renders the visible slice of results for the current size mode.
@@ -540,9 +771,51 @@ func (m model) renderResults() string {
 	return sb.String()
 }
 
+func (m model) renderSearchFilters() string {
+	var sb strings.Builder
+	sb.WriteString(titleStyle.Render(surface.Text("search.filters")))
+	sb.WriteString("\n\n")
+	for i, field := range tuiSearchFilterFields {
+		label := surface.Text(field.label)
+		if i == m.filterFocus {
+			label = m.symbols.Arrow + " " + label
+		} else {
+			label = "  " + label
+		}
+		if i == m.filterFocus {
+			sb.WriteString(selectedStyle.Render(label))
+		} else {
+			sb.WriteString(resultStyle.Render(label))
+		}
+		sb.WriteByte('\n')
+		if i < len(m.filterInputs) {
+			if m.layout.ShowBorders {
+				sb.WriteString(inputStyle.Render(m.filterInputs[i].View()))
+			} else {
+				sb.WriteString(m.filterInputs[i].View())
+			}
+			sb.WriteByte('\n')
+		}
+		if m.sizeMode >= terminal.SizeModeStandard && field.hint != "" {
+			sb.WriteString(helpStyle.Render("  " + surface.Text(field.hint)))
+			sb.WriteByte('\n')
+		}
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(helpStyle.Render(surface.Text("client.tui.filters.help")))
+	if m.filterErr != nil {
+		sb.WriteString("\n\n")
+		sb.WriteString(errorStyle.Render(surface.Text("client.surface.error_label") + " " + m.filterErr.Error()))
+	}
+	return sb.String()
+}
+
 // renderContent renders the selected command screen or the ordered command menu.
 func (m model) renderContent() string {
 	if !m.commandMode {
+		if m.filterMode {
+			return m.renderSearchFilters()
+		}
 		return m.renderResults()
 	}
 	var sb strings.Builder
@@ -640,6 +913,7 @@ func (m model) renderHelp() string {
 		{"enter", "client.surface.help.open_run"},
 		{"tab / shift+tab", "client.surface.help.focus"},
 		{"esc / b", "client.surface.help.back"},
+		{"f", "client.tui.filters.edit"},
 		{"?", "client.surface.help.help"},
 		{"q / ctrl+c", "client.surface.help.quit"},
 	}

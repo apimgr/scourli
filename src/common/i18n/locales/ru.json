@@ -153,6 +153,8 @@
     "safe_search_moderate": "Умеренный",
     "safe_search_strict": "Строгий",
     "time_range": "Период времени",
+    "time_from": "С даты",
+    "time_to": "По дату",
     "any_time": "Любое время",
     "past_day": "За 24 часа",
     "past_week": "За неделю",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "Переданные данные",
     "third_parties_col_policy": "Политика конфиденциальности",
     "third_parties_view_policy": "Просмотреть политику",
+    "third_parties_policy_unavailable": "Политика провайдера недоступна",
     "your_rights_intro": "У вас есть следующие права в отношении ваших данных:",
     "your_rights_access_label": "Доступ",
     "your_rights_access_desc": "Запросите копию личных данных, которые мы храним о вас.",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "Описание инструментов настроек",
       "homepage_data_e256d0201d3a": "Данные главной страницы",
+"get_homepage_widget_order_0693ff1a9cb8": "Получить порядок виджетов главной страницы",
+"update_homepage_widget_order_2c447b304285": "Обновить порядок виджетов главной страницы",
       "per_service_bearer_token_3505a5adaf93": "Токен Bearer для службы",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "Действительный токен Bearer владельца или связанный токен",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "При наличии действительного токена владельца возвращается конфликт",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "Команды интеграции оболочки",
       "shell_integration_completions_init_help_ad61b17a64f9": "интеграция оболочки: завершения|init|--help",
       "shortcut_9e4ecd40e26f": "ЯРЛЫК",
-      "show_or_update_server_side_preferences_a009961d38cb": "Показать или обновить настройки на стороне сервера",
       "show_server_information_0fecdbe2067d": "Показать информацию о сервере",
       "show_the_server_autodiscover_document_b397e92920a4": "Показать документ автообнаружения сервера",
       "show_the_server_health_report_0df483493416": "Показать отчет о состоянии сервера",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go: {version}",
       "install_this_update_now_y_n_62f4ed875b07": "Установить это обновление сейчас? [д/Н] ",
       "os_arch_os_arch_8f2991a30190": "ОС/архитектура: {os}/{arch}",
-      "preferences_updated_1bc6a40def51": "Настройки обновлены",
       "server_version_version_354645dab422": "Версия сервера: {version}",
       "server_not_configured_ee3249e41749": "Сервер: не настроен",
       "server_address_b705e411d684": "Сервер: {address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "Сервер не настроен; задайте server.primary в cli.yml или запустите мастер настройки.",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "Сервер не настроен; задайте server.primary в cli.yml или запустите {binary} для завершения настройки.",
       "color_output_auto_on_off_ef18fc3a0f59": "цветной вывод: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "требуется поисковый запрос",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "alerts list не принимает аргументы",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "для alerts требуется действие: create, get, list, update, delete или rss",
+      "flag_requires_a_value_b15885eb325f": "для флага требуется значение",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "лимит должен быть от 1 до 250",
+      "page_must_be_a_positive_number_eead0ec17444": "номер страницы должен быть положительным",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "безопасный поиск должен быть равен 0, 1 или 2",
+      "total_count_alerts_0412e81c7a30": "Всего: {count} оповещений",
+      "unsupported_search_option_option_cc34ed8f62ce": "неподдерживаемый параметр поиска: {option}"
+},
+    "tui": {
+      "filters":         {
+          "edit": "Изменить фильтры поиска",
+          "help": "Tab/Shift+Tab: переход между фильтрами; Enter: далее или поиск; Esc: отмена",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "Идентификаторы движков через запятую",
+          "safe_search_hint": "0: выкл.; 1: умеренный; 2: строгий",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "Для своего периода укажите обе даты в формате YYYY-MM-DD.",
+          "invalid_value": "Недопустимое значение для поля {field}.",
+          "custom_range_required": "Для своего периода нужны обе даты."
+        }
     },
     "surface": {
       "title": "Scourli CLI",
@@ -3272,8 +3297,6 @@
         "filter.label": "Фильтр",
         "id.label": "ID",
         "query.label": "Запрос",
-        "storage.label": "Хранилище",
-        "fields.label": "Поля",
         "task.label": "Задача",
         "widget.label": "Виджет",
         "parameters.label": "Параметры"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "неизвестно",
       "service_status_pid": "\n  PID: {pid}",
       "service_status_unavailable": "\nТекущий статус недоступен",
-      "failed_create_system_user": "Не удалось создать системную учетную запись службы"
+      "failed_create_system_user": "Не удалось создать системную учетную запись службы",
+      "stdout_write_failed": "Ошибка: не удалось записать в стандартный вывод: {reason}"
     },
     "help": {
       "full": "{binary} — Метапоисковая система с соблюдением конфиденциальности\n\nИспользование:\n  {binary} [опции] Запустить сервер с необязательными флагами.\n  {binary} [команда] Выполнить команду\n\nФлаги времени выполнения:\n  --mode <mode> Установить режим приложения (производство|разработка|отладка)\n  --data <dir> Установить каталог данных\n  --config <dir> Установить каталог конфигурации\n  --cache <dir> Установить каталог кэша\n  --log <dir> Установить каталог журнала\n  --backup <dir> Установить каталог резервного копирования\n  --pid <file> Установить путь к файлу PID\n  --address <addr> Установить адрес прослушивания\n  --port <port[,https]> Установить порт(ы) прослушивания\n  --baseurl <path> Установить префикс пути URL для обратного прокси-сервера (по умолчанию: /)\n  --color <mode> Установить режим вывода цвета (auto|on|off)\n  --lang <code> Установить язык вывода (по умолчанию: автоматически, из среды LANG)\n  --daemon Daemonize (отсоединиться от терминала, только для Unix)\n  --debug Включить режим отладки (подробное ведение журнала, конечные точки отладки)\n\nИнформация:\n  --help, -h Показать это справочное сообщение\n  --version, -v Показать информацию о версии\n  --status Показать состояние и работоспособность сервера\n\nИнтеграция с оболочкой:\n  Завершения --shell [SHELL] Печать сценария завершения оболочки\n  --shell init [SHELL] Распечатать команду инициализации оболочки для оценки\n  --shell --help Показать справку оболочки\n\nУправление услугами:\n  --service <action> Управление службами (требуются права):\n    --install Установка, включение и запуск системной службы\n    --uninstall Остановить, отключить и удалить системную службу\n    запустить Запустить службу\n    стоп Остановить службу\n    перезапустить Перезапустить службу\n    перезагрузить Перезагрузить конфигурацию (SIGHUP)\n    --disable Остановить и отключить автозапуск службы.\n    --help Показать служебные команды и текущий статус\n\nТехническое обслуживание:--maintenance <action> Команды обслуживания:\n    резервная копия [файл] Создать архив резервной копии\n    тест резервной копии [файл] Проверка резервной копии без ее восстановления\n                           Настройте server.backup.encryption_password в secrets.yml для шифрования.\n    восстановить <file> Восстановление из резервной копии\n                           Введите пароль при появлении запроса, если он зашифрован.\n    обновить псевдоним для --update да\n    mode Переключить режим обслуживания\n    настройка Сбросить конфигурацию к настройкам по умолчанию\n    pgp <action> PGP управление парой ключей (генерация/экспорт/импорт)\n    секретный поворот <name> Поворот секрета установки или шифрования\n    список токенов|отозвать <prefix> Управление токенами API\n    экспорт данных --owner <prefix> [--output FILE]\n                             Экспортировать данные одного владельца (может быть FILE - для стандартного вывода)\n    удаление данных --owner <prefix> [--yes]\n                             Удаление одного владельца и его ресурсов\n    отчет о соответствии Распечатайте сводку о соответствии\n    тест по электронной почте [--to ADDRESS] [--dry-run]\n                           Отправка или предварительный просмотр шаблонов электронной почты\n    список планировщика|показать|запустить|включить|отключить|историю\n                           Проверяйте и контролируйте запланированные задачи\n    --help Показать команды обслуживания\n\nОбновления:\n  --update [подкоманда] Управление обновлениями:\n    check Проверить наличие доступных обновлений\n    да Загрузите и установите обновление (по умолчанию)\n    ветка <name> Установить ветку обновления (стабильная|бета|разработка; псевдонимы: daily,rolling,dev,development)\n\nСкрытый сервис Tor:\n  --maintenance to <subcommand> Управление скрытыми службами Tor (общается с работающим\n                           сервер через конечную точку управления обратной связью):\n    status Просмотр статуса скрытого сервиса Tor\n    проверить проверить конфигурацию Tor\n    перезапустить Перезапустить процесс Tor\n    regenerate Восстановить адрес .onion\n    начало тщеславия <prefix> Начать поиск личного адреса\n    Vanity Apply Применить найденный тщеславный адресimport-keys <path> Импортируйте существующий файл ключей Tor.\n\nПеременные среды:\n  DOMAIN Переопределение общедоступного имени хоста\n  MODE Режим приложения (производство|разработка|отладка)\n  DATABASE_DRIVER Драйвер базы данных\n  DATABASE_URL Строка подключения к базе данных\n  SMTP_HOST, SMTP_PORT SMTP подключение к серверу\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP аутентификация\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP Идентификация и транспорт отправителя\n  I2P_ENABLED Включить или отключить сайт I2P.\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Каталоги конфигурации, данных и журналов\n  DATABASE_DIR, BACKUP_DIR База данных и каталоги резервных копий\n  PORT, LISTEN Порт сервера и адрес прослушивания, проверяются при каждом запуске\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           Название и описание первого запуска\n  DEBUG Включить функции отладки\n  NO_COLOR, TERM Стандартное поведение терминала\n\nПримеры:\n  {binary} Запустить сервер с настройками по умолчанию.\n  {binary} --port 8080 Запуск через порт 8080\n  {binary} --mode разработка Запуск в режиме разработки\n  {binary} --config /etc/scourli --data /var/lib/scourli Пользовательские каталоги\n  {binary} --service --install Установить как системную службу\n  {binary} --service перезагрузка Перезагрузить конфигурацию\n  {binary} --update проверка Проверить наличие обновлений\n\nДля получения дополнительной информации: https://github.com/apimgr/scourli."
@@ -3996,7 +4020,7 @@
       "backup_directory": "Каталог резервных копий",
       "pid_file": "Файл PID",
       "listen_address": "Адрес прослушивания",
-      "listen_ports": "Порт(ы) прослушивания, HTTP или HTTP,HTTPS",
+      "listen_ports": "Порт(ы) прослушивания, HTTP, HTTP,HTTPS / HTTP:HTTPS или 0:HTTPS",
       "enable_i2p": "Включить сайт I2P (по умолчанию в контейнерах приложения включён)",
       "service_management": "Управление службой",
       "maintenance": "Обслуживание",

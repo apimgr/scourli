@@ -54,6 +54,33 @@ func TestPortPairConfigRoundTrip(t *testing.T) {
 	}
 }
 
+func TestHTTPSOnlyPortConfigRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.yml")
+	if err := os.WriteFile(path, []byte("server:\n  port: \"none:8443\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadServerConfigFromFile(path)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if loaded.Server.Port != 0 || loaded.Server.HTTPSPort != 8443 || !loaded.Server.IsDualPortMode() {
+		t.Fatalf("loaded listener ports = (%d, %d), HTTPS-only = %t", loaded.Server.Port, loaded.Server.HTTPSPort, loaded.Server.IsDualPortMode())
+	}
+	if loaded.Server.SSL.Enabled {
+		t.Fatal("HTTPS-only port selection changed ssl.enabled")
+	}
+	if err := loaded.SaveServerConfigToFile(path); err != nil {
+		t.Fatalf("SaveServerConfigToFile() error = %v", err)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(saved), `port: "none:8443"`) {
+		t.Fatalf("valid HTTPS-only port spelling was not preserved: %s", saved)
+	}
+}
+
 func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")

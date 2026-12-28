@@ -153,6 +153,8 @@
     "safe_search_moderate": "معتدل",
     "safe_search_strict": "سخت",
     "time_range": "وقت کی حد",
+    "time_from": "تاریخ سے",
+    "time_to": "تاریخ تک",
     "any_time": "کسی بھی وقت",
     "past_day": "پچھلے 24 گھنٹے",
     "past_week": "پچھلے ہفتے",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "شیئر کردہ ڈیٹا",
     "third_parties_col_policy": "رازداری کی پالیسی",
     "third_parties_view_policy": "پالیسی دیکھیں",
+    "third_parties_policy_unavailable": "فراہم کنندہ کی پالیسی دستیاب نہیں",
     "your_rights_intro": "آپ کو اپنے ڈیٹا کے حوالے سے مندرجہ ذیل حقوق حاصل ہیں:",
     "your_rights_access_label": "رسائی",
     "your_rights_access_desc": "ہمارے پاس موجود آپ کے ذاتی ڈیٹا کی ایک کاپی کی درخواست کریں۔",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "ترجیحات کے ٹولز کی وضاحت",
       "homepage_data_e256d0201d3a": "ہوم پیج کا ڈیٹا",
+"get_homepage_widget_order_0693ff1a9cb8": "ہوم پیج ویجٹس کی ترتیب حاصل کریں",
+"update_homepage_widget_order_2c447b304285": "ہوم پیج ویجٹس کی ترتیب اپ ڈیٹ کریں",
       "per_service_bearer_token_3505a5adaf93": "فی سروس Bearer ٹوکن",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "درست مالک یا منسلک Bearer ٹوکن",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "پہلے سے موجود درست مالک ٹوکن پر تعارض کا جواب ملتا ہے",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "شیل انضمام کے احکامات",
       "shell_integration_completions_init_help_ad61b17a64f9": "شیل انضمام: تکمیلات|init|---مدد",
       "shortcut_9e4ecd40e26f": "شارٹ کٹ",
-      "show_or_update_server_side_preferences_a009961d38cb": "سرور سائیڈ کی ترجیحات دکھائیں یا اپ ڈیٹ کریں۔",
       "show_server_information_0fecdbe2067d": "سرور کی معلومات دکھائیں۔",
       "show_the_server_autodiscover_document_b397e92920a4": "سرور خودکار دریافت دستاویز دکھائیں۔",
       "show_the_server_health_report_0df483493416": "سرور کی صحت کی رپورٹ دکھائیں۔",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go: {version}",
       "install_this_update_now_y_n_62f4ed875b07": "کیا یہ اپ ڈیٹ ابھی نصب کریں؟ [y/N] ",
       "os_arch_os_arch_8f2991a30190": "OS/آرکیٹیکچر: {os}/{arch}",
-      "preferences_updated_1bc6a40def51": "ترجیحات اپ ڈیٹ ہو گئیں",
       "server_version_version_354645dab422": "سرور ورژن: {version}",
       "server_not_configured_ee3249e41749": "سرور: ترتیب نہیں دی گئی",
       "server_address_b705e411d684": "سرور: {address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "کوئی سرور ترتیب نہیں؛ cli.yml میں server.primary مقرر کریں یا سیٹ اپ وزرڈ چلائیں۔",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "کوئی سرور ترتیب نہیں؛ cli.yml میں server.primary مقرر کریں یا سیٹ اپ مکمل کرنے کے لیے {binary} چلائیں۔",
       "color_output_auto_on_off_ef18fc3a0f59": "رنگ آؤٹ پٹ: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "تلاش کا سوال درکار ہے",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "alerts list کوئی آرگومنٹ قبول نہیں کرتا",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "alerts کے لیے ایک عمل درکار ہے: create، get، list، update، delete یا rss",
+      "flag_requires_a_value_b15885eb325f": "فلیگ کے لیے ایک قدر درکار ہے",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "حد 1 اور 250 کے درمیان ہونی چاہیے",
+      "page_must_be_a_positive_number_eead0ec17444": "صفحہ نمبر مثبت ہونا چاہیے",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "محفوظ تلاش 0، 1 یا 2 ہونی چاہیے",
+      "total_count_alerts_0412e81c7a30": "کل: {count} الرٹس",
+      "unsupported_search_option_option_cc34ed8f62ce": "تلاش کا غیر معاون آپشن: {option}"
+},
+    "tui": {
+      "filters":         {
+          "edit": "تلاش کے فلٹرز میں ترمیم کریں",
+          "help": "Tab/Shift+Tab: فلٹر بدلیں؛ Enter: اگلا یا تلاش؛ Esc: منسوخ کریں",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "انجن آئی ڈیز کو کوما سے الگ کریں",
+          "safe_search_hint": "0: بند؛ 1: درمیانہ؛ 2: سخت",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "حسب ضرورت مدت کے لیے دونوں تاریخیں YYYY-MM-DD فارمیٹ میں درج کریں۔",
+          "invalid_value": "{field} کی قدر درست نہیں۔",
+          "custom_range_required": "حسب ضرورت مدت کے لیے دونوں تاریخیں درکار ہیں۔"
+        }
     },
     "surface": {
       "title": "Scourli CLI",
@@ -3272,8 +3297,6 @@
         "filter.label": "فلٹر",
         "id.label": "شناخت",
         "query.label": "سوال",
-        "storage.label": "ذخیرہ",
-        "fields.label": "فیلڈز",
         "task.label": "کام",
         "widget.label": "ویجٹ",
         "parameters.label": "پیرامیٹرز"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "نامعلوم",
       "service_status_pid": "\n  PID: {pid}",
       "service_status_unavailable": "\nموجودہ حالت دستیاب نہیں",
-      "failed_create_system_user": "سسٹم سروس اکاؤنٹ بنانے میں ناکامی"
+      "failed_create_system_user": "سسٹم سروس اکاؤنٹ بنانے میں ناکامی",
+      "stdout_write_failed": "خرابی: معیاری آؤٹ پٹ پر نہیں لکھا جا سکتا: {reason}"
     },
     "help": {
       "full": "{binary} - Privacy-Respecting Metasearch Engine\n\nUsage:\n  {binary} [options]             Start the server with optional flags\n  {binary} [command]             Execute a command\n\nRuntime Flags:\n  --mode <mode>            Set application mode (production|development|debug)\n  --data <dir>             Set data directory\n  --config <dir>           Set config directory\n  --cache <dir>            Set cache directory\n  --log <dir>              Set log directory\n  --backup <dir>           Set backup directory\n  --pid <file>             Set PID file path\n  --address <addr>         Set listen address\n  --port <port[,https]>   Set listen port(s)\n  --baseurl <path>         Set URL path prefix for reverse proxy (default: /)\n  --color <mode>           Set color output mode (auto|on|off)\n  --lang <code>            Set language for output (default: auto, from LANG env)\n  --daemon                 Daemonize (detach from terminal, Unix only)\n  --debug                  Enable debug mode (verbose logging, debug endpoints)\n\nInformation:\n  --help, -h               Show this help message\n  --version, -v            Show version information\n  --status                 Show server status and health\n\nShell Integration:\n  --shell completions [SHELL]  Print shell completions script\n  --shell init [SHELL]         Print shell init command for eval\n  --shell --help               Show shell help\n\nService Management:\n  --service <action>       Service management (requires privileges):\n    --install              Install, enable, and start system service\n    --uninstall            Stop, disable, and remove system service\n    start                  Start the service\n    stop                   Stop the service\n    restart                Restart the service\n    reload                 Reload configuration (SIGHUP)\n    --disable              Stop and disable service autostart\n    --help                 Show service commands and current status\n\nMaintenance:\n  --maintenance <action>   Maintenance commands:\n    backup [file]          Create backup archive\n    backup test [file]     Verify a backup without restoring it\n                           Configure server.backup.encryption_password in secrets.yml for encryption\n    restore <file>         Restore from backup\n                           Enter the password when prompted if encrypted\n    update                 Alias for --update yes\n    mode                   Toggle maintenance mode\n    setup                  Reset configuration to defaults\n    pgp <action>           PGP keypair management (generate/export/import)\n    secret rotate <name>   Rotate an installation or encryption secret\n    token list|revoke <prefix> Manage API tokens\n    data export --owner <prefix> [--output FILE]\n                             Export one owner's data (FILE may be - for stdout)\n    data delete --owner <prefix> [--yes]\n                             Delete one owner and its resources\n    compliance report     Print a compliance summary\n    email test [--to ADDRESS] [--dry-run]\n                           Send or preview email templates\n    scheduler list|show|run|enable|disable|history\n                           Inspect and control scheduled tasks\n    --help                 Show maintenance commands\n\nUpdates:\n  --update [subcommand]    Update management:\n    check                  Check for available updates\n    yes                    Download and install update (default)\n    branch <name>          Set update branch (stable|beta|devel; aliases: daily, rolling, dev, development)\n\nTor Hidden Service:\n  --maintenance tor <subcommand> Tor hidden service management (talks to a running\n                           server over its loopback control endpoint):\n    status                 View Tor hidden service status\n    validate               Validate Tor configuration\n    restart                Restart the Tor process\n    regenerate             Regenerate the .onion address\n    vanity start <prefix>  Start vanity address search\n    vanity apply           Apply the found vanity address\n    import-keys <path>     Import an existing Tor key file\n\nEnvironment Variables:\n  DOMAIN                   Public hostname override\n  MODE                     Application mode (production|development|debug)\n  DATABASE_DRIVER          Database driver\n  DATABASE_URL             Database connection string\n  SMTP_HOST, SMTP_PORT     SMTP server connection\n  SMTP_USERNAME, SMTP_PASSWORD\n                           SMTP authentication\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP sender identity and transport\n  I2P_ENABLED              Enable or disable the I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           Configuration, data, and log directories\n  DATABASE_DIR, BACKUP_DIR Database and backup directories\n  PORT, LISTEN             Server port and listen address, checked at every startup\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           First-run title and description\n  DEBUG                    Enable debug features\n  NO_COLOR, TERM           Standard terminal behavior\n\nExamples:\n  {binary}                                 Start server with defaults\n  {binary} --port 8080                     Start on port 8080\n  {binary} --mode development              Start in dev mode\n  {binary} --config /etc/scourli --data /var/lib/scourli  Custom directories\n  {binary} --service --install             Install as system service\n  {binary} --service reload                Reload configuration\n  {binary} --update check                  Check for updates\n\nFor more information: https://github.com/apimgr/scourli"
@@ -3996,7 +4020,7 @@
       "backup_directory": "بیک اپ ڈائریکٹری",
       "pid_file": "PID فائل",
       "listen_address": "سننے کا پتہ",
-      "listen_ports": "سننے کے پورٹ، HTTP یا HTTP,HTTPS",
+      "listen_ports": "سننے کے پورٹ، HTTP یا HTTP,HTTPS / HTTP:HTTPS یا 0:HTTPS",
       "enable_i2p": "Enable the I2P eepsite (طے شدہ چالو in ایپلیکیشن containers)",
       "service_management": "سروس کا انتظام",
       "maintenance": "دیکھ بھال",

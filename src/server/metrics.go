@@ -569,6 +569,8 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 	info := version.GetVersionInfo()
 	m.appInfo.WithLabelValues(info.Version, info.Commit, info.BuildDate, info.GoVersion).Set(1)
 	m.appStartTimestamp.Set(float64(m.startTime.Unix()))
+	m.ownerTokensActive.WithLabelValues("primary").Set(0)
+	m.ownerTokensActive.WithLabelValues("linked").Set(0)
 
 	// Collect once immediately so the first scrape is never all-zero.
 	m.collectSystemMetrics()
@@ -1125,11 +1127,14 @@ func (m *Metrics) MetricsMiddleware(next http.Handler) http.Handler {
 
 func isHealthOrMetricsPath(path string) bool {
 	switch path {
-	case "/server/healthz", "/server/healthz.txt", "/healthz", "/healthz.txt", version.APIPrefix + "/server/healthz", version.APIPrefix + "/server/healthz.txt", "/api/healthz":
+	case "/server/healthz", "/server/healthz.txt", "/healthz", "/healthz.txt", "/api/healthz":
 		return true
 	}
-	for _, base := range []string{"/server/metrics", version.APIPrefix + "/server/metrics", "/api/metrics", "/metrics"} {
-		if path == base || strings.HasPrefix(path, base+"/") {
+	if strings.HasSuffix(path, "/server/healthz") || strings.HasSuffix(path, "/server/healthz.txt") {
+		return true
+	}
+	for _, base := range []string{"/server/metrics", "/api/metrics", "/metrics"} {
+		if path == base || strings.HasSuffix(path, base) || strings.Contains(path, base+"/") {
 			return true
 		}
 	}

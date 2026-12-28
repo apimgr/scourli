@@ -212,13 +212,19 @@ func BuildBannerInfo(cfg *config.ServerConfig, torAddr string) *BannerInfo {
 			info.HTTPPort = port
 		}
 	} else {
-		info.HTTPAddr = startupListenerDisplayURL(false)
+		if port > 0 {
+			info.HTTPAddr = startupListenerDisplayURL(false)
+			info.HTTPPort = port
+		}
 		info.HTTPSAddr = startupListenerDisplayURL(true)
-		info.HTTPPort = port
 		info.HTTPSPort = httpsPort
 		info.IsHTTPS = true
 	}
-	info.ListenAddr = resolvedListenAddress(host, port)
+	listenPort := port
+	if listenPort == 0 {
+		listenPort = httpsPort
+	}
+	info.ListenAddr = resolvedListenAddress(host, listenPort)
 	info.TorAddr = normalizeOverlayAddress(torAddr)
 	publicIP.mu.RLock()
 	info.GlobalIPv4, info.GlobalIPv6 = publicIP.ip, publicIP.ipv6

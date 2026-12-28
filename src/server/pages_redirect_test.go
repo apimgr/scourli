@@ -230,8 +230,8 @@ func TestConsentRejectsInvalidBooleanValues(t *testing.T) {
 	r.Body = newBody("choice=save&preferences=perhaps&analytics=false")
 	w := httptest.NewRecorder()
 	s.handleConsent(w, r)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("invalid consent boolean status = %d, want %d", w.Code, http.StatusBadRequest)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid consent boolean status = %d, want %d", w.Code, http.StatusUnprocessableEntity)
 	}
 	for _, cookie := range w.Result().Cookies() {
 		if cookie.Name == "cookie_consent" {

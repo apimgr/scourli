@@ -18,6 +18,7 @@ import (
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
+	"github.com/apimgr/scourli/src/health"
 	xhtml "golang.org/x/net/html"
 )
 
@@ -28,10 +29,10 @@ func (s *Server) operatorHTML(r *http.Request, name string) template.HTML {
 	}
 	page.Lang = i18n.RequestLanguage(r)
 	if s.torService != nil && s.torService.IsRunning() {
-		page.OnionAddress = s.torService.GetOnionAddress()
+		page.OnionAddress = health.PublishedHostname(s.config.Server.Tor.Expose, s.torService.GetOnionAddress())
 	}
 	if s.i2pManager != nil && s.i2pManager.IsRunning() {
-		page.I2PAddress = s.i2pManager.EepsiteAddress()
+		page.I2PAddress = health.PublishedHostname(s.config.Server.I2P.Expose, s.i2pManager.EepsiteAddress())
 	}
 	return loadOperatorHTML(name, page.Lang, *page)
 }

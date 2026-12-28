@@ -31,9 +31,9 @@ func (s *Server) httpsRedirectURL(r *http.Request, httpsPort int) (string, bool)
 	if r == nil || r.URL == nil || httpsPort < 1 || httpsPort > 65535 {
 		return "", false
 	}
-	requestHost := httputil.GetHostFromRequest(r)
-	if requestHost == "" && s != nil && s.config != nil {
-		requestHost = s.config.Server.FQDN
+	requestHost := ""
+	if httputil.IsRequestHostAccepted(r) {
+		requestHost = httputil.GetHostFromRequest(r)
 	}
 	host, ok := normalizeHTTPSRedirectHost(requestHost)
 	if !ok && s != nil && s.config != nil {

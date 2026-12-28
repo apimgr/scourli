@@ -253,6 +253,7 @@ func TestNewMailerFromConfigDoesNotUseAbsoluteBaseURLAsOrigin(t *testing.T) {
 	t.Setenv("DOMAIN", "search.example.net")
 	for _, customFrom := range []string{"", "operator@example.net"} {
 		cfg := &config.ServerConfig{}
+		cfg.Server.Port = 80
 		cfg.Server.Notifications.Email.SMTP.Host = "smtp.example.net"
 		cfg.Server.BaseURL = "https://example.net"
 		cfg.Server.Notifications.Email.From.Email = customFrom
@@ -323,6 +324,7 @@ func TestBootstrapMailerDisablesUnreachableSMTP(t *testing.T) {
 	t.Setenv("DOMAIN", "search.example.net")
 	cfg := config.DefaultServerConfig()
 	cfg.Server.FQDN = "search.example.net"
+	cfg.Server.Port = 80
 	cfg.Server.Notifications.Email.SMTP.Host = "127.0.0.1"
 	cfg.Server.Notifications.Email.SMTP.Port = 587
 	cfg.Server.Notifications.Email.SMTP.TLS = "auto"

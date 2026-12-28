@@ -115,7 +115,7 @@ func newHealthRegistry(server *Server) *health.Registry {
 			})
 		}
 		if len(engines) > 0 {
-			registerCheck("engines", true, func() string {
+			registerCheck("engines", false, func() string {
 				okCount := 0
 				failed := false
 				enabledCount := 0

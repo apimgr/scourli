@@ -1478,9 +1478,9 @@ func TestSchedulerTaskFailureNotification(t *testing.T) {
 		Name:     "Fail Test",
 		Schedule: "@every 1h",
 		TaskType: TaskTypeLocal,
-		// No retries
-		MaxRetries: 0,
-		RetryDelay: 1 * time.Millisecond,
+		// RetryDisabled is required because zero MaxRetries selects the default.
+		RetryDisabled: true,
+		RetryDelay:    1 * time.Millisecond,
 		Run: func(ctx context.Context) error {
 			return errors.New("permanent error")
 		},
@@ -1502,7 +1502,72 @@ func TestSchedulerTaskFailureNotification(t *testing.T) {
 		t.Error("Failure notification should have been received")
 	}
 	if notifiedAttempts != 1 {
-		t.Errorf("notification Attempts = %d, want first failed attempt", notifiedAttempts)
+		t.Errorf("notification Attempts = %d, want one terminal attempt", notifiedAttempts)
+	}
+}
+
+func TestSchedulerDoesNotNotifyUntilRetriesAreExhausted(t *testing.T) {
+	s := NewScheduler(nil, "retry-notification-test")
+	var attempts int
+	var notifications int
+	s.SetNotifyFunc(func(*TaskFailureNotification) { notifications++ })
+	if err := s.Register(&Task{
+		ID:         "retry.succeeds",
+		Name:       "Retry succeeds",
+		Schedule:   "@every 1h",
+		TaskType:   TaskTypeLocal,
+		MaxRetries: 1,
+		RetryDelay: time.Millisecond,
+		Run: func(context.Context) error {
+			attempts++
+			if attempts == 1 {
+				return errors.New("temporary failure")
+			}
+			return nil
+		},
+	}); err != nil {
+		t.Fatalf("Register(): %v", err)
+	}
+	if err := s.RunNowAndWait("retry.succeeds"); err != nil {
+		t.Fatalf("RunNowAndWait(): %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("task attempts = %d, want 2", attempts)
+	}
+	if notifications != 0 {
+		t.Fatalf("failure notifications = %d, want none after a successful retry", notifications)
+	}
+	s.Close()
+}
+
+func TestTaskFailureNotificationMarksScheduledRuns(t *testing.T) {
+	for _, scheduled := range []bool{true, false} {
+		name := "manual"
+		if scheduled {
+			name = "scheduled"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := NewScheduler(nil, "notification-origin-test")
+			defer s.StopTaskScheduler()
+			var gotScheduled bool
+			s.SetNotifyFunc(func(notification *TaskFailureNotification) {
+				gotScheduled = notification.Scheduled
+			})
+			task := &Task{
+				ID: "failure", Name: "failure", Schedule: "@every 1h", TaskType: TaskTypeLocal,
+				RetryDisabled: true, Run: func(context.Context) error { return errors.New("failed") },
+			}
+			if err := s.Register(task); err != nil {
+				t.Fatalf("Register(): %v", err)
+			}
+			if !s.beginTask(task) {
+				t.Fatal("beginTask() failed")
+			}
+			s.runTask(task, scheduled)
+			if gotScheduled != scheduled {
+				t.Fatalf("notification Scheduled = %t, want %t", gotScheduled, scheduled)
+			}
+		})
 	}
 }
 

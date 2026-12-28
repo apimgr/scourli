@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"math"
@@ -40,6 +41,7 @@ import (
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/email"
 	"github.com/apimgr/scourli/src/geoip"
+	"github.com/apimgr/scourli/src/health"
 	"github.com/apimgr/scourli/src/logging"
 	"github.com/apimgr/scourli/src/mode"
 	"github.com/apimgr/scourli/src/notify"
@@ -155,6 +157,59 @@ func (m *Middleware) MaxActiveRequests(next http.Handler) http.Handler {
 	})
 }
 
+func (m *Middleware) onionLocationForRequest(r *http.Request, isOverlay bool) string {
+	if m == nil || m.config == nil || !m.config.Server.Tor.Expose || m.torAddress == nil || isOverlay {
+		return ""
+	}
+	if r.Method != http.MethodGet {
+		return ""
+	}
+	if destination := strings.TrimSpace(r.Header.Get("Sec-Fetch-Dest")); destination != "" {
+		if !strings.EqualFold(destination, "document") {
+			return ""
+		}
+	} else if !strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/html") {
+		return ""
+	}
+	onionAddress := health.PublishedHostname(m.config.Server.Tor.Expose, m.torAddress())
+	if onionAddress == "" {
+		return ""
+	}
+	onionRequest := r.Clone(r.Context())
+	onionRequest.Host = onionAddress
+	onionRequest = httputil.WithOverlayURLContext(onionRequest, onionAddress, "", false)
+	return httputil.BuildURL(onionRequest, r.URL.RequestURI())
+}
+
+type onionLocationWriter struct {
+	http.ResponseWriter
+	location    string
+	wroteHeader bool
+}
+
+func (writer *onionLocationWriter) WriteHeader(status int) {
+	if writer.wroteHeader {
+		return
+	}
+	writer.wroteHeader = true
+	contentType := strings.ToLower(writer.Header().Get("Content-Type"))
+	if status >= http.StatusOK && status < http.StatusMultipleChoices && strings.HasPrefix(contentType, "text/html") {
+		writer.Header().Set("Onion-Location", writer.location)
+	}
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+func (writer *onionLocationWriter) Write(body []byte) (int, error) {
+	if !writer.wroteHeader {
+		writer.WriteHeader(http.StatusOK)
+	}
+	return writer.ResponseWriter.Write(body)
+}
+
+func (writer *onionLocationWriter) Unwrap() http.ResponseWriter {
+	return writer.ResponseWriter
+}
+
 func (m *Middleware) SetBlocklistManager(manager *security.BlocklistManager) {
 	m.blocklistManager = manager
 }
@@ -243,6 +298,7 @@ func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 		}
 		headers := m.config.Server.Security.Headers
 		isOnion := isOnionRequest(m.config, r)
+		_, isOverlay := httputil.OverlayURLFromRequest(r)
 
 		// X-Frame-Options prevents clickjacking
 		if headers.XFrameOptions != "" {
@@ -324,7 +380,6 @@ func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 
 		// HSTS — only when SSL is enabled per AI.md PART 11 (max-age 2 years + preload)
 		hsts := m.config.Server.Security.HSTS
-		_, isOverlay := httputil.OverlayURLFromRequest(r)
 		if m.config.Server.SSL.Enabled && hsts.Enabled && !isOverlay {
 			maxAge := hsts.MaxAgeSeconds
 			if maxAge <= 0 {
@@ -343,8 +398,8 @@ func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 		// NEL + Reporting-Endpoints + Report-To per AI.md PART 11
 		nel := m.config.Server.Security.NEL
 		if nel.Enabled {
-			defaultURL := httputil.BuildURL(r, api.APIBasePath()+"/server/reports/default")
-			nelURL := httputil.BuildURL(r, api.APIBasePath()+"/server/reports/nel")
+			defaultURL := httputil.BuildURL(r, api.APIBasePath(m.config)+"/server/reports/default")
+			nelURL := httputil.BuildURL(r, api.APIBasePath(m.config)+"/server/reports/nel")
 			w.Header().Set("Reporting-Endpoints", fmt.Sprintf(`default="%s", nel="%s"`, defaultURL, nelURL))
 			w.Header().Set("Report-To", fmt.Sprintf(
 				`{"group":"default","max_age":%d,"endpoints":[{"url":"%s"}]}, {"group":"nel","max_age":%d,"endpoints":[{"url":"%s"}]}`,
@@ -360,6 +415,10 @@ func (m *Middleware) SecurityHeaders(next http.Handler) http.Handler {
 			))
 		}
 
+		if onionLocation := m.onionLocationForRequest(r, isOverlay); onionLocation != "" {
+			next.ServeHTTP(&onionLocationWriter{ResponseWriter: w, location: onionLocation}, r)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -781,6 +840,18 @@ func mcpOwnOriginAllowed(cfg *config.ServerConfig, r *http.Request, origin *url.
 			return true
 		}
 	}
+	if host, _, ok := httputil.ParseRequestHostForOrigin(r.Host); ok && httputil.IsConfiguredOwnHost(host) {
+		for scheme, ports := range configuredOriginPorts(cfg) {
+			for _, port := range ports {
+				if originMatchesHost(origin, host, scheme, port) {
+					return true
+				}
+			}
+		}
+	}
+	if host, _, ok := httputil.ParseRequestHostForOrigin(r.Host); ok && customDomainOwnOriginAllowed(cfg, r, origin, host, httputil.IsAcceptedCustomDomain(host)) {
+		return true
+	}
 	for _, domain := range config.GetAllDomains() {
 		if domain == "" || strings.HasSuffix(strings.ToLower(domain), ".onion") || strings.HasSuffix(strings.ToLower(domain), ".i2p") {
 			continue
@@ -823,10 +894,39 @@ func mcpOwnOriginAllowed(cfg *config.ServerConfig, r *http.Request, origin *url.
 	return false
 }
 
+func customDomainOwnOriginAllowed(cfg *config.ServerConfig, r *http.Request, origin *url.URL, host string, accepted bool) bool {
+	if cfg == nil || r == nil || origin == nil || !accepted || requestUsedPrivateLocalAddress(r) {
+		return false
+	}
+	for scheme, ports := range configuredOriginPorts(cfg) {
+		for _, port := range ports {
+			if originMatchesHost(origin, host, scheme, port) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func requestUsedPrivateLocalAddress(r *http.Request) bool {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok || local == nil {
+		return false
+	}
+	host, _, err := net.SplitHostPort(local.String())
+	if err != nil {
+		host = local.String()
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified())
+}
+
 func configuredOriginPorts(cfg *config.ServerConfig) map[string][]string {
 	ports := map[string][]string{}
 	if cfg.Server.IsDualPortMode() {
-		ports["http"] = []string{strconv.Itoa(cfg.Server.GetHTTPPort())}
+		if httpPort := cfg.Server.GetHTTPPort(); httpPort > 0 {
+			ports["http"] = []string{strconv.Itoa(httpPort)}
+		}
 		ports["https"] = []string{strconv.Itoa(cfg.Server.GetHTTPSPort())}
 		return ports
 	}
@@ -1110,7 +1210,7 @@ func isBrowserReportPath(path string) bool {
 
 func (m *Middleware) rateClass(r *http.Request, cfg *config.RateLimitConfig) (string, int, int) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
-	for _, suffix := range []string{"/healthz", "/server/healthz", "/api/healthz", api.APIBasePath() + "/health", api.APIBasePath() + "/healthz", api.APIBasePath() + "/server/healthz"} {
+	for _, suffix := range []string{"/healthz", "/server/healthz", "/api/healthz", api.APIBasePath(m.config) + "/health", api.APIBasePath(m.config) + "/healthz", api.APIBasePath(m.config) + "/server/healthz"} {
 		if path == suffix || strings.HasSuffix(path, suffix) {
 			return "health", cfg.Health.Requests, cfg.Health.Window
 		}
@@ -1133,7 +1233,7 @@ func setRateLimitRetryAfter(w http.ResponseWriter, delay time.Duration) {
 }
 
 func writeRateLimitResponse(w http.ResponseWriter, r *http.Request) {
-	if strings.Contains(r.URL.Path, api.APIPrefix+"/server/reports/") {
+	if strings.Contains(r.URL.Path, "/server/reports/") {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
@@ -1764,7 +1864,7 @@ func (m *Middleware) SecFetch(next http.Handler) http.Handler {
 // isHealthPath reports whether the request path is a health-check endpoint.
 // Covers the canonical routes and their aliases per AI.md PART 13.
 func isHealthPath(path string) bool {
-	return path == "/server/healthz" || path == api.APIPrefix+"/server/healthz" ||
+	return path == "/server/healthz" || strings.HasSuffix(path, "/server/healthz") ||
 		path == "/healthz" ||
 		path == "/api/healthz"
 }
@@ -2042,19 +2142,22 @@ func writeRecoveryHTML(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeRecoveryHTMLStatus(w http.ResponseWriter, r *http.Request, status int) {
+	message := i18n.RequestString(r, "errors.server_error")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Build", buildAssetStamp())
 	if acceptsJSONError(r) {
 		respondJSON(w, status, map[string]any{
 			"ok":      false,
 			"error":   "SERVER_ERROR",
-			"message": http.StatusText(status),
+			"message": message,
 		})
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	page := fmt.Sprintf("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d %s</h1><p><a href=\"/\">Home</a></p></main></body></html>\n", status, http.StatusText(status), status, http.StatusText(status))
+	lang, dir := recoveryErrorLanguage(r)
+	escapedMessage := html.EscapeString(message)
+	page := fmt.Sprintf("<!doctype html><html lang=\"%s\" dir=\"%s\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d</h1><p>%s</p></main></body></html>\n", lang, dir, status, escapedMessage, status, escapedMessage)
 	if _, err := io.WriteString(w, page); err != nil {
 		slog.Warn("failed to write recovery response", "error", err)
 	}
@@ -2419,14 +2522,14 @@ func (m *Middleware) MaintenanceMode(handler MaintenanceHandler) func(http.Handl
 			path := r.URL.Path
 
 			// Always allow health checks - canonical: /server/healthz per AI.md PART 13
-			if path == "/server/healthz" || path == api.APIPrefix+"/server/healthz" ||
+			if path == "/server/healthz" || strings.HasSuffix(path, "/server/healthz") ||
 				path == "/healthz" || path == "/api/healthz" {
 				next.ServeHTTP(w, r)
 				return
 			}
 
 			// Always allow API maintenance status endpoint
-			if path == api.APIPrefix+"/maintenance" || path == api.APIPrefix+"/status" {
+			if strings.HasSuffix(path, "/maintenance") || strings.HasSuffix(path, "/status") {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -2556,7 +2659,7 @@ type TargetType int
 const (
 	// TargetUnknown is an unknown/invalid target type
 	TargetUnknown TargetType = iota
-	// TargetPublic covers all public routes: /, /search, /api/v1/*, /alerts/*, etc.
+	// TargetPublic covers all public routes: /, /search, /api/{api_version}/*, /alerts/*, etc.
 	TargetPublic
 	// TargetServerPages covers /server/* operator-info pages (about, privacy, contact, etc.)
 	TargetServerPages

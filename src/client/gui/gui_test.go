@@ -50,8 +50,18 @@ func TestCalculateGUILayoutUsesResponsiveBreakpoints(t *testing.T) {
 
 func TestCalculateGUILayoutScalesMinimumsAndSidebarForDPI(t *testing.T) {
 	layout := calculateGUILayout(1920, 1080, 192)
-	if layout.minWidth != 1600 || layout.minHeight != 1200 || layout.sidebarW != 500 || layout.fontScale != 2 {
+	if layout.minWidthPx != 1600 || layout.minHeightPx != 1200 || layout.sidebarW != 500 || layout.fontScale != 2 {
 		t.Fatalf("calculateGUILayout(HiDPI) = %+v, want scaled minimums/sidebar/fonts", layout)
+	}
+}
+
+func TestLogicalWindowMinimumDoesNotDoubleScale(t *testing.T) {
+	for _, dpi := range []float64{96, 120, 144, 192, 288} {
+		layout := calculateGUILayout(1920, 1080, dpi)
+		width, height := logicalWindowMinimum(layout, dpi)
+		if width != 800 || height != 600 {
+			t.Errorf("logicalWindowMinimum(dpi=%g) = (%d, %d), want (800, 600)", dpi, width, height)
+		}
 	}
 }
 

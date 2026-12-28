@@ -388,8 +388,7 @@ func verifyBackupPGPKeypair(backupPath, password string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("open backed-up server database: %w", err)
 	}
-	var installationSecret string
-	secretErr := db.QueryRowContext(context.Background(), "SELECT value FROM app_secrets WHERE name = ?", database.SecretInstallation).Scan(&installationSecret)
+	installationSecret, secretErr := readBackupInstallationSecret(context.Background(), db)
 	closeErr := db.Close()
 	if secretErr != nil {
 		return false, fmt.Errorf("read installation_secret from backed-up server database: %w", secretErr)
@@ -417,6 +416,16 @@ func verifyBackupPGPKeypair(backupPath, password string) (bool, error) {
 		return false, fmt.Errorf("backed-up PGP public and private key fingerprints do not match")
 	}
 	return true, nil
+}
+
+func readBackupInstallationSecret(ctx context.Context, db *sql.DB) (string, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, database.TimeoutSimpleQuery)
+	defer cancel()
+	var installationSecret string
+	err := db.QueryRowContext(queryCtx,
+		"SELECT value FROM app_secrets WHERE name = ?", database.SecretInstallation,
+	).Scan(&installationSecret)
+	return installationSecret, err
 }
 
 func readBackupArchive(path, password string) ([]byte, error) {

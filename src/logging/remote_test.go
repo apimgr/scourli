@@ -228,6 +228,69 @@ func TestManagerForwardsServerEventsAsynchronously(t *testing.T) {
 	}
 }
 
+func TestRemoteDebugForwardingIsIndependentPerSink(t *testing.T) {
+	for _, testCase := range []struct {
+		name        string
+		lokiDebug   bool
+		syslogDebug bool
+		wantLoki    bool
+		wantSyslog  bool
+	}{
+		{name: "Loki only", lokiDebug: true, wantLoki: true},
+		{name: "syslog only", syslogDebug: true, wantSyslog: true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			var lokiRequests atomic.Int64
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				lokiRequests.Add(1)
+				writer.WriteHeader(http.StatusNoContent)
+			}))
+			defer server.Close()
+			listener, err := net.ListenPacket("udp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			if err := listener.SetReadDeadline(time.Now().Add(100 * time.Millisecond)); err != nil {
+				t.Fatal(err)
+			}
+			dispatcher, err := NewRemoteDispatcher(RemoteOptions{
+				Loki: LokiRemoteOptions{
+					Enabled:       true,
+					ForwardDebug:  testCase.lokiDebug,
+					PushURL:       server.URL + "/loki/api/v1/push",
+					Service:       "scourli",
+					BatchSize:     1,
+					FlushInterval: time.Hour,
+					QueueCapacity: 4,
+				},
+				Syslog: SyslogRemoteOptions{
+					Enabled:      true,
+					ForwardDebug: testCase.syslogDebug,
+					Address:      listener.LocalAddr().String(),
+					Transport:    "udp",
+					AppName:      "scourli",
+					Facility:     "user",
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			dispatcher.Enqueue("debug", "debug", time.Now(), "independent debug event")
+			dispatcher.Close()
+			if got := lokiRequests.Load() > 0; got != testCase.wantLoki {
+				t.Errorf("Loki received debug event = %t, want %t", got, testCase.wantLoki)
+			}
+			buffer := make([]byte, 2048)
+			_, _, readErr := listener.ReadFrom(buffer)
+			gotSyslog := readErr == nil
+			if gotSyslog != testCase.wantSyslog {
+				t.Errorf("syslog received debug event = %t, want %t (read error: %v)", gotSyslog, testCase.wantSyslog, readErr)
+			}
+		})
+	}
+}
+
 func TestFormatRFC5424(t *testing.T) {
 	timestamp := time.Date(2026, 11, 30, 12, 34, 56, 123000000, time.UTC)
 	message, err := formatRFC5424("user", "error", "host.example", "search", timestamp, "event\nwith line")

@@ -62,6 +62,8 @@ type certificateCandidate struct {
 	owner    certOwner
 }
 
+type acmeHTTPChallengeContextKey struct{}
+
 // Manager handles TLS certificate management
 type Manager struct {
 	mu          sync.RWMutex
@@ -76,7 +78,8 @@ type Manager struct {
 	// Normalized ACME challenge type: http-01, tls-alpn-01 or dns-01
 	challenge string
 	// Renewal ownership of the active certificate
-	owner certOwner
+	owner              certOwner
+	customOrderLimiter *certificateOrderLimiter
 	// httpsListenerActive is true when HTTPS is selected by the listener's
 	// port configuration, independently of the ssl.enabled setting.
 	httpsListenerActive bool
@@ -233,16 +236,21 @@ func NewManagerWithSecretAndHost(cfg *config.SSLConfig, dataDir, secretKey, host
 }
 
 func newManagerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
-	return newManagerWithKeysAndHostAndListener(cfg, dataDir, secretKey, encryptionKey, host, false)
+	return newManagerWithKeysAndHostAndListeners(cfg, dataDir, secretKey, encryptionKey, host, false, true)
 }
 
 // NewManagerForHTTPSListenerWithKeysAndHost initializes TLS for a listener
 // whose port configuration requires HTTPS even when ssl.enabled is false.
 func NewManagerForHTTPSListenerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
-	return newManagerWithKeysAndHostAndListener(cfg, dataDir, secretKey, encryptionKey, host, true)
+	return NewManagerForListenersWithKeysAndHost(cfg, dataDir, secretKey, encryptionKey, host, true, true)
 }
 
-func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive bool) *Manager {
+// NewManagerForListenersWithKeysAndHost initializes TLS for the configured listener set.
+func NewManagerForListenersWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
+	return newManagerWithKeysAndHostAndListeners(cfg, dataDir, secretKey, encryptionKey, host, httpsListenerActive, httpListenerActive)
+}
+
+func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
 	fqdn := host
 	if fqdn == "" {
 		fqdn = GetFQDN(config.ProjectName, mode.IsAppModeDev())
@@ -268,6 +276,10 @@ func newManagerWithKeysAndHostAndListener(cfg *config.SSLConfig, dataDir, secret
 	default:
 		slog.Warn("Unknown ACME challenge type, using http-01", "challenge", cfg.LetsEncrypt.Challenge)
 		m.challenge = "http-01"
+	}
+	if !httpListenerActive && m.challenge == "http-01" {
+		m.challenge = "tls-alpn-01"
+		slog.Warn("HTTP-01 is unavailable without an HTTP listener; using TLS-ALPN-01")
 	}
 	if cfg.LetsEncrypt.Enabled && m.challenge == "dns-01" {
 		if _, err := m.configuredDNSProvider(); err != nil {
@@ -414,11 +426,29 @@ func (m *Manager) initLetsEncrypt() error {
 
 	// Create autocert manager. The cache mirrors every issued certificate into
 	// the AI.md PART 15 layout {config_dir}/ssl/letsencrypt/{fqdn}/.
+	cache := specMirrorCache{DirCache: autocert.DirCache(cacheDir), sslDir: m.sslDir}
+	m.customOrderLimiter = newCertificateOrderLimiter(time.Minute, time.Hour, 10)
 	m.certManager = &autocert.Manager{
-		Prompt:     autocert.AcceptTOS,
-		Cache:      specMirrorCache{DirCache: autocert.DirCache(cacheDir), sslDir: m.sslDir},
-		HostPolicy: autocert.HostWhitelist(domains...),
-		Email:      m.config.LetsEncrypt.Email,
+		Prompt: autocert.AcceptTOS,
+		Cache:  cache,
+		HostPolicy: func(ctx context.Context, host string) error {
+			for _, domain := range domains {
+				if strings.EqualFold(strings.TrimSuffix(host, "."), domain) {
+					return nil
+				}
+			}
+			if m.challenge != "dns-01" && commonhttputil.IsAcceptedCustomDomain(host) {
+				if ctx.Value(acmeHTTPChallengeContextKey{}) == true {
+					return nil
+				}
+				if cache.hasValidCertificate(ctx, host, time.Now()) || m.customOrderLimiter.Allow(host, time.Now()) {
+					return nil
+				}
+				return fmt.Errorf("new custom-domain certificate order is rate limited")
+			}
+			return fmt.Errorf("certificate host is not an accepted server domain")
+		},
+		Email: m.config.LetsEncrypt.Email,
 	}
 	// Use staging endpoint for testing
 	if m.config.LetsEncrypt.Staging {
@@ -445,6 +475,61 @@ func (m *Manager) initLetsEncrypt() error {
 	return nil
 }
 
+type certificateOrderLimiter struct {
+	mu          sync.Mutex
+	perHost     time.Duration
+	window      time.Duration
+	maxInWindow int
+	lastByHost  map[string]time.Time
+	orders      []time.Time
+	warned      map[string]time.Time
+}
+
+func newCertificateOrderLimiter(perHost, window time.Duration, maxInWindow int) *certificateOrderLimiter {
+	return &certificateOrderLimiter{
+		perHost: perHost, window: window, maxInWindow: maxInWindow,
+		lastByHost: make(map[string]time.Time), warned: make(map[string]time.Time),
+	}
+}
+
+func (l *certificateOrderLimiter) Allow(host string, now time.Time) bool {
+	if l == nil {
+		return false
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cutoff := now.Add(-l.window)
+	orders := l.orders[:0]
+	for _, order := range l.orders {
+		if order.After(cutoff) {
+			orders = append(orders, order)
+		}
+	}
+	l.orders = orders
+	for domain, orderedAt := range l.lastByHost {
+		if !orderedAt.Add(l.window).After(now) {
+			delete(l.lastByHost, domain)
+		}
+	}
+	for domain, warnedAt := range l.warned {
+		if !warnedAt.Add(l.window).After(now) {
+			delete(l.warned, domain)
+		}
+	}
+	last, hasOrder := l.lastByHost[host]
+	if host == "" || l.maxInWindow < 1 || (hasOrder && now.Sub(last) < l.perHost) || len(l.orders) >= l.maxInWindow {
+		if lastWarned := l.warned[host]; !lastWarned.Add(l.window).After(now) {
+			l.warned[host] = now
+			slog.Warn("custom-domain certificate order rate limit reached", "host", host)
+		}
+		return false
+	}
+	l.lastByHost[host] = now
+	l.orders = append(l.orders, now)
+	return true
+}
+
 // specMirrorCache is an autocert.Cache that keeps autocert's own cache layout
 // and additionally mirrors issued certificates into the AI.md PART 15 tree
 // {config_dir}/ssl/letsencrypt/{fqdn}/{fullchain.pem,privkey.pem}, which is
@@ -452,6 +537,33 @@ func (m *Manager) initLetsEncrypt() error {
 type specMirrorCache struct {
 	autocert.DirCache
 	sslDir string
+}
+
+func (c specMirrorCache) hasValidCertificate(ctx context.Context, host string, now time.Time) bool {
+	for _, key := range []string{host, host + "+rsa"} {
+		data, err := c.DirCache.Get(ctx, key)
+		if err != nil {
+			continue
+		}
+		block, rest := pem.Decode(data)
+		if block == nil || !strings.Contains(block.Type, "PRIVATE") {
+			continue
+		}
+		for len(rest) > 0 {
+			block, rest = pem.Decode(rest)
+			if block == nil {
+				break
+			}
+			if block.Type != "CERTIFICATE" {
+				continue
+			}
+			cert, err := x509.ParseCertificate(block.Bytes)
+			if err == nil && !now.Before(cert.NotBefore) && now.Before(cert.NotAfter) && cert.VerifyHostname(host) == nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Put stores the entry in autocert's cache and mirrors certificate entries into
@@ -919,7 +1031,11 @@ func (m *Manager) GetHTTPChallengeHandler(fallback http.Handler) http.Handler {
 	if m.certManager == nil || m.challenge != "http-01" {
 		return fallback
 	}
-	return m.certManager.HTTPHandler(fallback)
+	handler := m.certManager.HTTPHandler(fallback)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), acmeHTTPChallengeContextKey{}, true)
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // IsEnabled returns whether TLS is enabled

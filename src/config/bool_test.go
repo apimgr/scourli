@@ -47,6 +47,7 @@ func TestParseBool(t *testing.T) {
 		{"invalid value", "maybe", false, false, true},
 		{"invalid number", "2", false, false, true},
 		{"random string", "xyz", false, false, true},
+		{"non-spec checkbox alias", "checked", false, false, true},
 	}
 
 	for _, tt := range tests {
@@ -153,7 +154,8 @@ func TestParseBoolExtendedTruthy(t *testing.T) {
 		"yep", "yup", "yeah",
 		"aye", "si", "oui", "da", "hai",
 		"affirmative", "accept", "allow", "grant",
-		"sure", "totally",
+		"sure", "totally", "always", "okay", "ja", "agree", "approve",
+		"permit", "include", "active", "confirm",
 	}
 
 	for _, val := range truthyValues {
@@ -187,7 +189,8 @@ func TestParseBoolExtendedFalsy(t *testing.T) {
 		"nope", "nah", "nay",
 		"nein", "non", "niet", "iie", "lie",
 		"negative", "reject", "block", "revoke",
-		"deny", "never", "noway",
+		"deny", "never", "noway", "none", "nee", "nix", "disagree",
+		"decline", "cancel", "forbid", "exclude", "inactive",
 	}
 
 	for _, val := range falsyValues {
@@ -220,7 +223,8 @@ func TestIsTruthyExtended(t *testing.T) {
 		"enable", "enabled", "yep", "yup", "yeah",
 		"aye", "si", "oui", "da", "hai",
 		"affirmative", "accept", "allow", "grant",
-		"sure", "totally",
+		"sure", "totally", "always", "okay", "ja", "agree", "approve",
+		"permit", "include", "active", "confirm",
 	}
 
 	for _, val := range truthyValues {
@@ -240,7 +244,8 @@ func TestIsFalsyExtended(t *testing.T) {
 		"disable", "disabled", "nope", "nah", "nay",
 		"nein", "non", "niet", "iie", "lie",
 		"negative", "reject", "block", "revoke",
-		"deny", "never", "noway",
+		"deny", "never", "noway", "none", "nee", "nix", "disagree",
+		"decline", "cancel", "forbid", "exclude", "inactive",
 	}
 
 	for _, val := range falsyValues {

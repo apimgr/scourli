@@ -50,6 +50,16 @@ pipeline {
                 script {
                     def tempBase = sh(script: 'printf "%s" "${TMPDIR:-$HOME/.local/tmp}"', returnStdout: true).trim()
                     env.PROJECT_TMP_DIR = "${tempBase}/${env.PROJECT_ORG}/${env.INTERNAL_NAME}"
+                    env.DISTRIBUTION_LICENSE = sh(
+                        script: "sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]'",
+                        returnStdout: true
+                    ).trim()
+                    if (!env.DISTRIBUTION_LICENSE) {
+                        env.DISTRIBUTION_LICENSE = 'GPL-3.0-or-later'
+                    }
+                    if (!(env.DISTRIBUTION_LICENSE ==~ /^[A-Za-z0-9.+-]+$/)) {
+                        error('Invalid distribution_license in IDEA.md')
+                    }
                     env.GO_CACHE = "${env.PROJECT_TMP_DIR}/go/mod"
                     env.GO_BUILD = "${env.PROJECT_TMP_DIR}/go/build"
                     // Determine build type and version
@@ -666,7 +676,7 @@ pipeline {
                                 -e TMPDIR=${PROJECT_TMP_DIR}/runs \
                         -w /app \
                         casjaysdev/go:latest \
-                        sh -c 'mkdir -p /cov/data && go test -v -cover ./... -args -test.gocoverdir=/cov/data && go tool covdata textfmt -i=/cov/data -o=/cov/coverage.out && PCT=$(go tool cover -func=/cov/coverage.out | awk "/^total:/ {gsub(\"%\",\"\",\$3); print int(\$3)}") && echo "Coverage: ${PCT}% (threshold: 60%)" && [ "$PCT" -ge 60 ]'
+                        sh -c 'mkdir -p /cov/data && go test -v -cover ./... -args -test.gocoverdir=/cov/data && go tool covdata textfmt -i=/cov/data -o=/cov/coverage.out && PCT=$(go tool cover -func=/cov/coverage.out | awk "/^total:/ {gsub(\"%\",\"\",\$3); print int(\$3)}") && THRESHOLD=$(awk -f scripts/coverage-minimum.awk IDEA.md) && echo "Coverage: ${PCT}% (threshold: ${THRESHOLD}%)" && [ "$PCT" -ge "$THRESHOLD" ]'
                 '''
             }
         }
@@ -952,7 +962,7 @@ pipeline {
                             --label "org.opencontainers.image.title=${PROJECT_NAME}" \
                             --label "org.opencontainers.image.base.name=${PROJECT_NAME}" \
                             --label "org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-                            --label "org.opencontainers.image.licenses=MIT" \
+                            --label "org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
                             --label "org.opencontainers.image.version=${VERSION}" \
                             --label "org.opencontainers.image.schema-version=${VERSION}" \
                             --label "org.opencontainers.image.created=${BUILD_DATE}" \
@@ -968,7 +978,7 @@ pipeline {
                             --annotation "manifest:org.opencontainers.image.title=${PROJECT_NAME}" \
                             --annotation "manifest:org.opencontainers.image.base.name=${PROJECT_NAME}" \
                             --annotation "manifest:org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-                            --annotation "manifest:org.opencontainers.image.licenses=MIT" \
+                            --annotation "manifest:org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
                             --annotation "manifest:org.opencontainers.image.version=${VERSION}" \
                             --annotation "manifest:org.opencontainers.image.schema-version=${VERSION}" \
                             --annotation "manifest:org.opencontainers.image.created=${BUILD_DATE}" \
@@ -1027,7 +1037,7 @@ pipeline {
                             --label "org.opencontainers.image.title=${PROJECT_NAME}" \
                             --label "org.opencontainers.image.base.name=${PROJECT_NAME}" \
                             --label "org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-                            --label "org.opencontainers.image.licenses=MIT" \
+                            --label "org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
                             --label "org.opencontainers.image.version=${VERSION}" \
                             --label "org.opencontainers.image.schema-version=${VERSION}" \
                             --label "org.opencontainers.image.created=${BUILD_DATE}" \
@@ -1043,7 +1053,7 @@ pipeline {
                             --annotation "manifest:org.opencontainers.image.title=${PROJECT_NAME}" \
                             --annotation "manifest:org.opencontainers.image.base.name=${PROJECT_NAME}" \
                             --annotation "manifest:org.opencontainers.image.description=${PROJECT_NAME} - Privacy-respecting self-hosted metasearch engine" \
-                            --annotation "manifest:org.opencontainers.image.licenses=MIT" \
+                            --annotation "manifest:org.opencontainers.image.licenses=${DISTRIBUTION_LICENSE}" \
                             --annotation "manifest:org.opencontainers.image.version=${VERSION}" \
                             --annotation "manifest:org.opencontainers.image.schema-version=${VERSION}" \
                             --annotation "manifest:org.opencontainers.image.created=${BUILD_DATE}" \

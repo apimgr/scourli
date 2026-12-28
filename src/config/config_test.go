@@ -150,7 +150,7 @@ func TestPIDFileConfigAcceptsBooleanAndDefaultsInvalidValues(t *testing.T) {
 		value string
 		want  string
 		warn  bool
-	}{{"true", "true", false}, {"false", "false", false}, {"/custom/scourli.pid", "true", true}} {
+	}{{"true", "true", false}, {"false", "false", false}, {"always", "true", false}, {"none", "false", false}, {"/custom/scourli.pid", "true", true}} {
 		cfg := DefaultServerConfig()
 		cfg.Server.PIDFile = test.value
 		warnings := cfg.ValidateAndApplyDefaults()
@@ -522,6 +522,38 @@ func TestConfigReloadMarksPIDFileChangeAsRestartRequired(t *testing.T) {
 	}
 	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "server.pid" {
 		t.Fatalf("restart settings = %#v, want [server.pid]", settings)
+	}
+}
+
+func TestConfigReloadMarksConfigDirChangeAsRestartRequired(t *testing.T) {
+	t.Setenv("CONFIG_DIR", "")
+	t.Setenv("PORT", "")
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	if err := os.WriteFile(configPath, []byte("config:\n  dir: /initial-config\nserver:\n  port: 64580\n"), 0o600); err != nil {
+		t.Fatalf("write initial config: %v", err)
+	}
+	cfg, err := LoadServerConfigFromFile(configPath)
+	if err != nil {
+		t.Fatalf("load initial config: %v", err)
+	}
+	if cfg.Config.Dir != "/initial-config" {
+		t.Fatalf("initial config.dir = %q, want /initial-config", cfg.Config.Dir)
+	}
+	cfg.SetPath(configPath)
+	if err := os.WriteFile(configPath, []byte("config:\n  dir: /changed-config\nserver:\n  port: 64580\n"), 0o600); err != nil {
+		t.Fatalf("write changed config: %v", err)
+	}
+	if err := cfg.Reload(); err != nil {
+		t.Fatalf("reload config: %v", err)
+	}
+	if cfg.Config.Dir != "/initial-config" {
+		t.Fatalf("config.dir = %q, want original value /initial-config until restart", cfg.Config.Dir)
+	}
+	if !cfg.PendingRestart() {
+		t.Fatal("config.dir change did not mark restart as required")
+	}
+	if settings := cfg.RestartSettings(); len(settings) != 1 || settings[0] != "config.dir" {
+		t.Fatalf("restart settings = %#v, want [config.dir]", settings)
 	}
 }
 
@@ -1288,6 +1320,26 @@ func TestConfigValidateAndApplyDefaults(t *testing.T) {
 	warnings := cfg.ValidateAndApplyDefaults()
 	// Default config should validate without critical errors
 	_ = warnings
+}
+
+func TestCustomDomainLimitRejectsNegativeAndAllowsUnlimited(t *testing.T) {
+	cfg := DefaultServerConfig()
+	cfg.Web.CustomDomains.Max = -1
+	warnings := cfg.ValidateAndApplyDefaults()
+	if cfg.Web.CustomDomains.Max != 50 {
+		t.Fatalf("negative custom domain limit = %d, want default 50", cfg.Web.CustomDomains.Max)
+	}
+	found := false
+	for _, warning := range warnings {
+		found = found || warning.Field == "web.custom_domains.max"
+	}
+	if !found {
+		t.Fatal("negative custom domain limit produced no validation warning")
+	}
+	cfg.Web.CustomDomains.Max = 0
+	if warnings := cfg.ValidateAndApplyDefaults(); cfg.Web.CustomDomains.Max != 0 || len(warnings) != 0 {
+		t.Fatalf("zero custom domain limit = %d with warnings %v, want unlimited and no warning", cfg.Web.CustomDomains.Max, warnings)
+	}
 }
 
 func TestBackupRetentionValidationDefaultsAndWarnings(t *testing.T) {
@@ -2111,7 +2163,7 @@ func TestServerConfigIsDualPortMode(t *testing.T) {
 	}{
 		{"both ports set", 8080, 8443, true},
 		{"only HTTP port", 8080, 0, false},
-		{"only HTTPS port", 0, 8443, false},
+		{"HTTPS-only listener", 0, 8443, true},
 		{"neither port set", 0, 0, false},
 	}
 
@@ -2139,6 +2191,45 @@ func TestServerConfigGetHTTPPort(t *testing.T) {
 	got = cfg.GetHTTPPort()
 	if got < 64000 || got > 64999 {
 		t.Errorf("GetHTTPPort() with zero = %d, want in range 64000-64999", got)
+	}
+	cfg = ServerSettings{HTTPSPort: 8443}
+	if got = cfg.GetHTTPPort(); got != 0 {
+		t.Errorf("GetHTTPPort() in HTTPS-only mode = %d, want 0", got)
+	}
+}
+
+func TestParsePortValue(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     string
+		httpPort  int
+		httpsPort int
+		valid     bool
+	}{
+		{name: "single HTTP", input: "8080", httpPort: 8080, valid: true},
+		{name: "comma pair", input: "8080,8443", httpPort: 8080, httpsPort: 8443, valid: true},
+		{name: "colon pair", input: "8080:8443", httpPort: 8080, httpsPort: 8443, valid: true},
+		{name: "zero HTTP port", input: "0:8443", httpsPort: 8443, valid: true},
+		{name: "falsey HTTP word", input: "none:8443", httpsPort: 8443, valid: true},
+		{name: "extended falsey HTTP word", input: "inactive:8443", httpsPort: 8443, valid: true},
+		{name: "single zero rejected", input: "0"},
+		{name: "single falsey word rejected", input: "none"},
+		{name: "empty HTTP half rejected", input: ":8443"},
+		{name: "truthy HTTP word rejected", input: "always:8443"},
+		{name: "zero HTTPS rejected", input: "0:0"},
+		{name: "mixed separators rejected", input: "8080,8443:9443"},
+		{name: "port out of range rejected", input: "8080:65536"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			httpPort, httpsPort, err := ParsePortValue(test.input)
+			if (err == nil) != test.valid {
+				t.Fatalf("ParsePortValue(%q) error = %v, valid = %t", test.input, err, test.valid)
+			}
+			if test.valid && (httpPort != test.httpPort || httpsPort != test.httpsPort) {
+				t.Fatalf("ParsePortValue(%q) = (%d, %d), want (%d, %d)", test.input, httpPort, httpsPort, test.httpPort, test.httpsPort)
+			}
+		})
 	}
 }
 
@@ -3227,5 +3318,32 @@ func TestConfigDropInPathsRejectsSymlinkedDirectory(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o755 {
 		t.Fatalf("outside directory permissions = %o, want unchanged 755", info.Mode().Perm())
+	}
+}
+
+func TestValidateAPIVersionAndCSPReportPrefix(t *testing.T) {
+	cfg := DefaultServerConfig()
+	cfg.Server.APIVersion = "v2"
+	cfg.ValidateAndApplyDefaults()
+	if cfg.Server.APIVersion != "v2" {
+		t.Fatalf("server.api_version = %q, want v2", cfg.Server.APIVersion)
+	}
+	if !strings.HasSuffix(cfg.Server.Security.Headers.ContentSecurityPolicy, "report-uri /api/v2/server/reports/csp") {
+		t.Fatalf("CSP report URI does not follow server.api_version: %q", cfg.Server.Security.Headers.ContentSecurityPolicy)
+	}
+
+	cfg.Server.APIVersion = "v2/unsafe"
+	warnings := cfg.ValidateAndApplyDefaults()
+	if cfg.Server.APIVersion != version.APIVersion {
+		t.Fatalf("invalid server.api_version = %q, want %q", cfg.Server.APIVersion, version.APIVersion)
+	}
+	found := false
+	for _, warning := range warnings {
+		if warning.Field == "server.api_version" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("invalid server.api_version did not produce a validation warning")
 	}
 }

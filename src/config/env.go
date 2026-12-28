@@ -22,7 +22,7 @@ type EnvConfig struct {
 	// NO_COLOR and TERM are checked directly where needed (not stored here)
 	// Domain is the FQDN override (highest priority for hostname resolution).
 	Domain string
-	// Mode is production (default) or development.
+	// Mode is production (default), development, or debug.
 	Mode string
 	// Port is the server port.
 	Port string

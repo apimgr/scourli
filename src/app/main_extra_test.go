@@ -142,6 +142,17 @@ func TestBuildListenURLs(t *testing.T) {
 		}
 	})
 
+	t.Run("HTTPS-only port does not advertise HTTP", func(t *testing.T) {
+		t.Setenv("DOMAIN", "search.example.com")
+		cfg := newMinimalConfig("127.0.0.1", 0)
+		cfg.Server.HTTPSPort = 8443
+		cfg.Server.SSL.Enabled = true
+		urls := buildListenURLs(cfg)
+		if len(urls) != 1 || urls[0] != "https://search.example.com:8443/" {
+			t.Fatalf("buildListenURLs() = %v, want only the HTTPS listener", urls)
+		}
+	})
+
 	t.Run("tor onion address added when tor enabled and address set", func(t *testing.T) {
 		t.Setenv("DOMAIN", "search.example.com")
 		cfg := newMinimalConfig("127.0.0.1", 8080)
@@ -203,6 +214,18 @@ func TestLocalUpdateReadinessURL(t *testing.T) {
 	})
 	t.Run("wildcard TLS listener uses loopback", func(t *testing.T) {
 		cfg := newMinimalConfig("::", 8443)
+		cfg.Server.SSL.Enabled = true
+		got, err := localUpdateReadinessURL(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "https://127.0.0.1:8443/readyz" {
+			t.Errorf("localUpdateReadinessURL() = %q", got)
+		}
+	})
+	t.Run("HTTPS-only listener uses its HTTPS port", func(t *testing.T) {
+		cfg := newMinimalConfig("::", 0)
+		cfg.Server.HTTPSPort = 8443
 		cfg.Server.SSL.Enabled = true
 		got, err := localUpdateReadinessURL(cfg)
 		if err != nil {
@@ -328,20 +351,20 @@ func TestPrintCompletions(t *testing.T) {
 	}{
 		{
 			shell:    "bash",
-			mustHave: []string{"COMPREPLY", "--service", "--maintenance", "--update", "tor", "production", "development", "debug"},
+			mustHave: []string{"COMPREPLY", "--service", "--maintenance", "--update", "--baseurl", "--color", "--lang", "auto on off", "en", "tor", "production", "development", "debug"},
 		},
 		{
 			shell:    "zsh",
-			mustHave: []string{"_arguments", "--service", "--update", "scheduler", "email", "tor", "production development debug"},
+			mustHave: []string{"_arguments", "--service", "--update", "--baseurl", "--color", "--lang", "auto on off", "en", "scheduler", "email", "tor", "production development debug"},
 		},
 		{
 			// fish uses -l <name> (no leading --) for long option names
 			shell:    "fish",
-			mustHave: []string{"complete", "-l service", "-l update", "scheduler", "email", "tor", "production development debug"},
+			mustHave: []string{"complete", "-l service", "-l update", "-l baseurl", "-l color", "-l lang", "auto on off", "en", "scheduler", "email", "tor", "production development debug"},
 		},
 		{
 			shell:    "powershell",
-			mustHave: []string{"Register-ArgumentCompleter", "--service", "--update", "--maintenance tor", "production", "development", "debug"},
+			mustHave: []string{"Register-ArgumentCompleter", "--service", "--update", "--baseurl", "--color", "--lang", "Name='auto'", "Name='on'", "Name='off'", "en", "--maintenance tor", "production", "development", "debug"},
 		},
 	}
 	for _, tt := range tests {
@@ -486,6 +509,42 @@ func TestPrintShellInit(t *testing.T) {
 	}
 }
 
+func TestShellOutputWriteFailureUsesIOExitCode(t *testing.T) {
+	tests := []struct {
+		name string
+		print func()
+	}{
+		{name: "completions", print: func() { printCompletions("scourli", "bash") }},
+		{name: "init", print: func() { printShellInit("scourli", "bash") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			closedStdout, err := os.Open(os.DevNull)
+			if err != nil {
+				t.Fatalf("open null device: %v", err)
+			}
+			if err := closedStdout.Close(); err != nil {
+				t.Fatalf("close null device: %v", err)
+			}
+			oldStdout, oldExit := os.Stdout, exitFunc
+			os.Stdout = closedStdout
+			exitCode := 0
+			exitFunc = func(code int) { exitCode = code }
+			t.Cleanup(func() {
+				os.Stdout, exitFunc = oldStdout, oldExit
+			})
+
+			stderr := captureStderr(t, tt.print)
+			if exitCode != 74 {
+				t.Errorf("exit code = %d, want 74; stderr = %q", exitCode, stderr)
+			}
+			if !strings.HasPrefix(stderr, "Error: cannot write to standard output: ") || strings.Count(stderr, "\n") != 1 {
+				t.Errorf("stderr = %q, want one standard-output write error line", stderr)
+			}
+		})
+	}
+}
+
 // ============================================================
 // printShellHelp
 // ============================================================
@@ -495,7 +554,7 @@ func TestPrintShellHelp(t *testing.T) {
 		printShellHelp("scourli")
 	})
 
-	mustContain := []string{"bash", "zsh", "fish", "powershell", "completions", "init"}
+	mustContain := []string{"bash", "zsh", "fish", "powershell", "completions", "init", "Exit Codes", "74 I/O error"}
 	for _, kw := range mustContain {
 		if !strings.Contains(out, kw) {
 			t.Errorf("printShellHelp() output missing %q", kw)

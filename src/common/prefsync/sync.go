@@ -2,6 +2,7 @@ package prefsync
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -10,9 +11,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/config"
 )
 
 const CookieMaxAge = 31536000
+
+const (
+	WidgetCookieName          = "search_widgets"
+	WidgetCookieDisabledValue = "none"
+)
 
 var (
 	keyPattern             = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -26,16 +33,17 @@ var controlFields = map[string]bool{
 }
 
 var preferenceEnums = map[string]map[string]bool{
-	"category":           {"general": true, "images": true, "videos": true, "news": true, "maps": true, "files": true, "music": true, "science": true, "it": true, "social": true},
-	"safe_search":        {"0": true, "1": true, "2": true},
-	"results_per_page":   {"10": true, "20": true, "30": true, "50": true, "100": true},
-	"units":              {"metric": true, "imperial": true},
-	"weather_units":      {"auto": true, "metric": true, "imperial": true},
-	"new_tab":            {"0": true, "1": true},
-	"keyboard_shortcuts": {"0": true, "1": true},
-	"save_history":       {"0": true, "1": true},
-	"font_size":          {"small": true, "medium": true, "large": true},
-	"results_density":    {"compact": true, "comfortable": true, "spacious": true},
+	"category":         {"general": true, "images": true, "videos": true, "news": true, "maps": true, "files": true, "music": true, "science": true, "it": true, "social": true},
+	"safe_search":      {"0": true, "1": true, "2": true},
+	"results_per_page": {"10": true, "20": true, "30": true, "50": true, "100": true},
+	"units":            {"metric": true, "imperial": true},
+	"weather_units":    {"auto": true, "metric": true, "imperial": true},
+	"font_size":        {"small": true, "medium": true, "large": true},
+	"results_density":  {"compact": true, "comfortable": true, "spacious": true},
+}
+
+var booleanPreferences = map[string]bool{
+	"new_tab": true, "keyboard_shortcuts": true, "save_history": true,
 }
 
 type PreferenceSyncState struct {
@@ -71,6 +79,26 @@ func Current(r *http.Request, projectName, defaultLang string, supported []strin
 		}
 	}
 	return state
+}
+
+// HasPreferenceConsent reports whether the request carries an explicit
+// acceptance of the non-essential preference cookie category.
+func HasPreferenceConsent(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	cookie, err := r.Cookie("cookie_consent")
+	if err != nil || cookie.Value == "" {
+		return false
+	}
+	raw, err := url.PathUnescape(cookie.Value)
+	if err != nil {
+		raw = cookie.Value
+	}
+	var consent struct {
+		Preferences bool `json:"preferences"`
+	}
+	return json.Unmarshal([]byte(raw), &consent) == nil && consent.Preferences
 }
 
 func Export(r *http.Request, projectName, defaultLang string, supported []string) (PreferenceSyncState, string, string) {
@@ -197,7 +225,7 @@ func Import(r *http.Request, projectName, defaultLang string, supported []string
 func Apply(w http.ResponseWriter, r *http.Request, projectName string, result ImportResult) {
 	secure := strings.HasPrefix(strings.ToLower(httputil.BuildURL(r, "/")), "https://")
 	set := func(name, value string) {
-		http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: CookieMaxAge, SameSite: http.SameSiteLaxMode, Secure: secure})
+		http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: CookieMaxAge, SameSite: http.SameSiteLaxMode, Secure: secure, HttpOnly: true})
 	}
 	for _, name := range result.Applied {
 		switch name {
@@ -212,6 +240,79 @@ func Apply(w http.ResponseWriter, r *http.Request, projectName string, result Im
 			}
 		}
 	}
+}
+
+// NormalizeWidgetOrder filters unknown and duplicate widget names while
+// preserving the first occurrence of each supported name.
+func NormalizeWidgetOrder(submitted []string, known map[string]bool) []string {
+	ordered := make([]string, 0, len(submitted))
+	seen := make(map[string]bool, len(submitted))
+	for _, name := range submitted {
+		name = strings.TrimSpace(name)
+		if name == "" || !known[name] || seen[name] {
+			continue
+		}
+		seen[name] = true
+		ordered = append(ordered, name)
+	}
+	return ordered
+}
+
+// MoveWidgetOrder moves one enabled widget by one position when the direction
+// is valid and the requested move stays within the current list.
+func MoveWidgetOrder(widgets []string, name, direction string) ([]string, bool) {
+	if direction != "up" && direction != "down" {
+		return nil, false
+	}
+	ordered := append([]string(nil), widgets...)
+	for index, candidate := range ordered {
+		if candidate != name {
+			continue
+		}
+		next := index - 1
+		if direction == "down" {
+			next = index + 1
+		}
+		if next < 0 || next >= len(ordered) {
+			return nil, false
+		}
+		ordered[index], ordered[next] = ordered[next], ordered[index]
+		return ordered, true
+	}
+	return nil, false
+}
+
+// WidgetOrderFromCookie returns the validated saved order or a copy of the
+// supplied defaults when no usable cookie exists.
+func WidgetOrderFromCookie(r *http.Request, defaults []string, known map[string]bool) []string {
+	cookie, err := r.Cookie(WidgetCookieName)
+	if err != nil || cookie.Value == "" {
+		return append([]string(nil), defaults...)
+	}
+	if cookie.Value == WidgetCookieDisabledValue {
+		return []string{}
+	}
+	return NormalizeWidgetOrder(strings.Split(cookie.Value, ","), known)
+}
+
+// SetWidgetOrderCookie writes an ordered widget selection. An explicit empty
+// selection uses a sentinel so it remains distinct from an unset cookie.
+func SetWidgetOrderCookie(w http.ResponseWriter, r *http.Request, submitted []string, known map[string]bool) []string {
+	ordered := NormalizeWidgetOrder(submitted, known)
+	value := strings.Join(ordered, ",")
+	if value == "" {
+		value = WidgetCookieDisabledValue
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     WidgetCookieName,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   CookieMaxAge,
+		SameSite: http.SameSiteLaxMode,
+		HttpOnly: true,
+		Secure:   strings.HasPrefix(strings.ToLower(httputil.BuildURL(r, "/")), "https://"),
+	})
+	return ordered
 }
 
 func validTheme(value string) bool { return value == "dark" || value == "light" || value == "auto" }
@@ -231,6 +332,10 @@ func validPref(key, value string) bool {
 			return false
 		}
 		_, err := base64.RawURLEncoding.DecodeString(value)
+		return err == nil
+	}
+	if booleanPreferences[key] {
+		_, err := config.ParseBool(value, false)
 		return err == nil
 	}
 	if options, ok := preferenceEnums[key]; ok {

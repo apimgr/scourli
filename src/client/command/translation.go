@@ -27,8 +27,6 @@ func localizedCLIText(source string) string {
 	switch source {
 	case "Error:":
 		return i18n.T(lang, "common.error") + ":"
-	case "Preferences updated":
-		return i18n.T(lang, "common.saved")
 	}
 	key := cliTranslationKey(source)
 	translated := i18n.T(lang, key)

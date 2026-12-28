@@ -126,7 +126,7 @@
               <td>{{.Name}}</td>
               <td>{{.Purpose}}</td>
               <td>{{.DataSent}}</td>
-              <td>{{if .PolicyURL}}<a href="{{.PolicyURL}}" target="_blank" rel="noopener">{{t "privacy.third_parties_view_policy"}}</a>{{end}}</td>
+              <td>{{if .PolicyURL}}{{if eq $.OverlayURL.Kind "tor"}}{{.PolicyURL}}{{else}}<a href="{{.PolicyURL}}" target="_blank" rel="noopener">{{t "privacy.third_parties_view_policy"}}</a>{{end}}{{else}}{{t "privacy.third_parties_policy_unavailable"}}{{end}}</td>
             </tr>
             {{end}}
           </tbody>

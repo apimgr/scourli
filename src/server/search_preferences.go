@@ -3,9 +3,11 @@ package server
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/model"
 )
 
@@ -52,10 +54,10 @@ func parseSearchPreferences(raw string) searchPreferences {
 			if resultsPerPage, ok := payload["results_per_page"].(float64); ok {
 				prefs.ResultsPerPage = normalizeResultsPerPage(int(resultsPerPage))
 			}
-			if newTab, ok := payload["new_tab"].(bool); ok {
+			if newTab, ok := parsePreferenceBoolean(payload["new_tab"], prefs.NewTab); ok {
 				prefs.NewTab = newTab
 			}
-			if keyboardShortcuts, ok := payload["keyboard_shortcuts"].(bool); ok {
+			if keyboardShortcuts, ok := parsePreferenceBoolean(payload["keyboard_shortcuts"], prefs.KeyboardShortcuts); ok {
 				prefs.KeyboardShortcuts = keyboardShortcuts
 			}
 			return prefs
@@ -88,13 +90,72 @@ func parseSearchPreferences(raw string) searchPreferences {
 				prefs.ResultsPerPage = normalizeResultsPerPage(parsed)
 			}
 		case "n":
-			prefs.NewTab = value == "1"
+			if parsed, err := config.ParseBool(value, prefs.NewTab); err == nil {
+				prefs.NewTab = parsed
+			}
 		case "k":
-			prefs.KeyboardShortcuts = value != "0"
+			if parsed, err := config.ParseBool(value, prefs.KeyboardShortcuts); err == nil {
+				prefs.KeyboardShortcuts = parsed
+			}
 		}
 	}
 
 	return prefs
+}
+
+func validateSearchPreferenceBooleans(raw string) error {
+	raw = strings.TrimSpace(raw)
+	if decoded, err := base64.RawURLEncoding.DecodeString(raw); err == nil && len(decoded) > 0 {
+		raw = strings.TrimSpace(string(decoded))
+	}
+	if strings.HasPrefix(raw, "{") {
+		var payload map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			return nil
+		}
+		for _, key := range []string{"new_tab", "keyboard_shortcuts"} {
+			encoded, found := payload[key]
+			if !found {
+				continue
+			}
+			var booleanValue bool
+			if json.Unmarshal(encoded, &booleanValue) == nil {
+				continue
+			}
+			var stringValue string
+			if json.Unmarshal(encoded, &stringValue) != nil {
+				return fmt.Errorf("invalid boolean preference %q", key)
+			}
+			if _, err := config.ParseBool(stringValue, false); err != nil {
+				return fmt.Errorf("invalid boolean preference %q", key)
+			}
+		}
+		return nil
+	}
+	for _, part := range strings.Split(raw, ";") {
+		key, value, found := strings.Cut(strings.TrimSpace(part), "=")
+		if !found || (strings.TrimSpace(key) != "n" && strings.TrimSpace(key) != "k") {
+			continue
+		}
+		if _, err := config.ParseBool(strings.TrimSpace(value), false); err != nil {
+			return fmt.Errorf("invalid boolean preference %q", strings.TrimSpace(key))
+		}
+	}
+	return nil
+}
+
+func parsePreferenceBoolean(value any, defaultValue bool) (bool, bool) {
+	var raw string
+	switch typed := value.(type) {
+	case bool:
+		raw = strconv.FormatBool(typed)
+	case string:
+		raw = typed
+	default:
+		return defaultValue, false
+	}
+	parsed, err := config.ParseBool(raw, defaultValue)
+	return parsed, err == nil
 }
 
 func normalizeThemePreference(value string) string {

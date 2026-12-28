@@ -592,6 +592,26 @@ func TestSpecHandlerAlwaysExcludesInternalDebugRoutes(t *testing.T) {
 	}
 }
 
+func TestSpecHandlerUsesConfiguredAPIVersion(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Server.APIVersion = "v2"
+	response := httptest.NewRecorder()
+	SpecHandler(cfg)(response, httptest.NewRequest(http.MethodGet, "/api/v2/server/swagger", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	var spec OpenAPISpec
+	if err := json.NewDecoder(response.Body).Decode(&spec); err != nil {
+		t.Fatalf("decode OpenAPI spec: %v", err)
+	}
+	if _, exists := spec.Paths["/api/v2/search"]; !exists {
+		t.Fatal("configured OpenAPI spec is missing /api/v2/search")
+	}
+	if _, exists := spec.Paths["/api/v1/search"]; exists {
+		t.Fatal("configured OpenAPI spec still exposes /api/v1/search")
+	}
+}
+
 func TestGenerateSpecSearchEndpoint(t *testing.T) {
 	cfg := &config.ServerConfig{}
 	spec := GenerateSpec(cfg, "http://localhost:8080", testRoutes())
@@ -771,6 +791,7 @@ func TestHandlerServesJSON(t *testing.T) {
 }
 
 func TestSpecHandlerRedactsInternalRequestHost(t *testing.T) {
+	t.Setenv("DOMAIN", "public.example.com")
 	handler := SpecHandler(&config.ServerConfig{})
 	req := httptest.NewRequest(http.MethodGet, "http://192.168.1.7/api/swagger", nil)
 	rec := httptest.NewRecorder()
@@ -782,8 +803,8 @@ func TestSpecHandlerRedactsInternalRequestHost(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&spec); err != nil {
 		t.Fatal(err)
 	}
-	if len(spec.Servers) != 1 || strings.Contains(spec.Servers[0].URL, "192.168.1.7") || !strings.Contains(spec.Servers[0].URL, "redacted.invalid") {
-		t.Fatalf("OpenAPI server URL = %#v, want private host redacted", spec.Servers)
+	if len(spec.Servers) != 1 || spec.Servers[0].URL != "http://public.example.com" {
+		t.Fatalf("OpenAPI server URL = %#v, want configured public host", spec.Servers)
 	}
 }
 
@@ -912,6 +933,7 @@ func TestBuildBaseURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DOMAIN", "example.com")
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			// Loopback is always a trusted proxy — X-Forwarded-* headers are honored.
 			req.RemoteAddr = "127.0.0.1:1234"
@@ -1082,6 +1104,7 @@ func TestGetSwaggerThemeCSSTableDriven(t *testing.T) {
 
 // TestBuildBaseURLWithTLS tests buildBaseURL when TLS is enabled
 func TestBuildBaseURLWithTLS(t *testing.T) {
+	t.Setenv("DOMAIN", "secure.example.com")
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Host = "secure.example.com"
 	// Simulate TLS by setting TLS field to non-nil
@@ -1646,6 +1669,7 @@ func TestGenerateComponentsHealthResponseSchema(t *testing.T) {
 
 // TestHandlerHTTPSViaForwardedProto tests handler with HTTPS via proxy
 func TestHandlerHTTPSViaForwardedProto(t *testing.T) {
+	t.Setenv("DOMAIN", "api.example.com")
 	cfg := &config.ServerConfig{}
 	handler := SpecHandler(cfg)
 

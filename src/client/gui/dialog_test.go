@@ -44,7 +44,6 @@ func TestCommandChangesServerData(t *testing.T) {
 		{"alerts", "create"},
 		{"alerts", "update"},
 		{"alerts", "delete"},
-		{"preferences", "set"},
 	} {
 		if !commandChangesServerData(surface.Command{Path: path}) {
 			t.Errorf("command %q is not marked as data-changing", path)

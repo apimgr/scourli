@@ -209,9 +209,10 @@ type CLIBinaryDownloadConfig struct {
 
 // WebConfig contains top-level web.* settings in the merged configuration.
 type WebConfig struct {
-	Headers WebHeadersConfig `yaml:"headers"`
-	UI      WebUIConfig      `yaml:"ui"`
-	CSP     struct {
+	CustomDomains CustomDomainsConfig `yaml:"custom_domains"`
+	Headers       WebHeadersConfig    `yaml:"headers"`
+	UI            WebUIConfig         `yaml:"ui"`
+	CSP           struct {
 		FrameSrcExtra string `yaml:"frame_src_extra"`
 	} `yaml:"csp"`
 	Robots        WebRobotsConfig     `yaml:"robots"`
@@ -220,6 +221,12 @@ type WebConfig struct {
 	Security      WebSecurityConfig   `yaml:"security"`
 	Announcements AnnouncementsConfig `yaml:"announcements"`
 	CORS          string              `yaml:"cors"`
+}
+
+// CustomDomainsConfig controls automatic DNS-only host acceptance.
+type CustomDomainsConfig struct {
+	Enabled bool `yaml:"enabled"`
+	Max     int  `yaml:"max"`
 }
 
 // WebHeadersConfig contains the supported privacy and security header settings.
@@ -418,6 +425,7 @@ func (c *ServerConfig) ClearPendingRestart() {
 // entries with a trailing dot cover their whole section (ssl.*, db.*).
 // Per AI.md PART 12 "Server Restart Notification".
 var restartRequiredSettings = []string{
+	"config.dir",
 	"server.port",
 	"server.address",
 	"server.daemonize",
@@ -524,6 +532,7 @@ func (c *ServerConfig) Reload() error {
 		oldServer := c.Server
 		oldData := c.Data
 		oldCLI := c.CLI
+		oldConfigDir := c.Config.Dir
 		portChanged := newCfg.Server.Port != oldServer.Port
 		addressChanged := newCfg.Server.Address != oldServer.Address
 		pidFileChanged := newCfg.Server.PIDFile != oldServer.PIDFile
@@ -551,6 +560,10 @@ func (c *ServerConfig) Reload() error {
 
 		// Restore startup-only settings if changed (require restart).
 		var needsRestart []string
+		if c.Config.Dir != oldConfigDir && requiresRestart("config.dir") {
+			needsRestart = append(needsRestart, "config.dir")
+			c.Config.Dir = oldConfigDir
+		}
 		if portChanged {
 			if requiresRestart("server.port") {
 				needsRestart = append(needsRestart, "server.port")
@@ -1068,20 +1081,49 @@ type LogFileConfig struct {
 	Filename string `yaml:"filename,omitempty"`
 	Format   string `yaml:"format"`
 	Custom   string `yaml:"custom,omitempty"`
-	Rotate   string `yaml:"rotate,omitempty"`
-	Keep     string `yaml:"keep,omitempty"`
 }
 
 type AccessLogConfig struct {
 	LogFileConfig   `yaml:",inline"`
-	LogHealthChecks bool `yaml:"-"`
+	Rotate          string `yaml:"rotate,omitempty"`
+	LogHealthChecks bool   `yaml:"-"`
 }
 
 type AuditLogConfig struct {
-	LogFileConfig `yaml:",inline"`
-	Group         string `yaml:"group"`
-	Enabled       bool   `yaml:"enabled"`
-	Compress      bool   `yaml:"compress"`
+	LogFileConfig    `yaml:",inline"`
+	Rotate           string       `yaml:"rotate,omitempty"`
+	Keep             string       `yaml:"keep,omitempty"`
+	Group            string       `yaml:"group"`
+	Enabled          bool         `yaml:"enabled"`
+	Compress         OptionalBool `yaml:"compress"`
+	IncludeUserAgent bool         `yaml:"include_user_agent"`
+}
+
+// OptionalBool distinguishes an omitted or empty inherited setting from an
+// explicit false override in YAML configuration.
+type OptionalBool struct {
+	Set   bool
+	Value bool
+}
+
+func (value *OptionalBool) UnmarshalYAML(node *yaml.Node) error {
+	if node == nil || node.Tag == "!!null" || strings.TrimSpace(node.Value) == "" {
+		*value = OptionalBool{}
+		return nil
+	}
+	parsed, err := ParseBool(node.Value, false)
+	if err != nil {
+		return fmt.Errorf("invalid optional boolean %q: %w", node.Value, err)
+	}
+	*value = OptionalBool{Set: true, Value: parsed}
+	return nil
+}
+
+func (value OptionalBool) MarshalYAML() (any, error) {
+	if !value.Set {
+		return "", nil
+	}
+	return value.Value, nil
 }
 
 type DebugLogConfig struct {
@@ -1099,14 +1141,14 @@ type LogsConfig struct {
 		Rotate string `yaml:"rotate"`
 		Keep   string `yaml:"keep"`
 	} `yaml:"defaults"`
-	Access       AccessLogConfig  `yaml:"access"`
-	Server       LogFileConfig    `yaml:"server"`
-	Error        LogFileConfig    `yaml:"error"`
-	Audit        AuditLogConfig   `yaml:"audit"`
-	Security     LogFileConfig    `yaml:"security"`
-	Debug        DebugLogConfig   `yaml:"debug"`
-	Remote       RemoteLogsConfig `yaml:"remote"`
-	IncludeDebug bool             `yaml:"include_debug,omitempty"`
+	Compress bool             `yaml:"compress"`
+	Access   AccessLogConfig  `yaml:"access"`
+	Server   LogFileConfig    `yaml:"server"`
+	Error    LogFileConfig    `yaml:"error"`
+	Audit    AuditLogConfig   `yaml:"audit"`
+	Security LogFileConfig    `yaml:"security"`
+	Debug    DebugLogConfig   `yaml:"debug"`
+	Remote   RemoteLogsConfig `yaml:"remote"`
 }
 
 type RemoteLogsConfig struct {
@@ -1139,12 +1181,13 @@ type RemoteLokiLabels struct {
 }
 
 type RemoteSyslogConfig struct {
-	Enabled   bool                  `yaml:"enabled"`
-	Address   string                `yaml:"address"`
-	Transport string                `yaml:"transport"`
-	AppName   string                `yaml:"app_name"`
-	Facility  string                `yaml:"facility"`
-	TLS       RemoteSyslogTLSConfig `yaml:"tls"`
+	Enabled      bool                  `yaml:"enabled"`
+	ForwardDebug bool                  `yaml:"forward_debug"`
+	Address      string                `yaml:"address"`
+	Transport    string                `yaml:"transport"`
+	AppName      string                `yaml:"app_name"`
+	Facility     string                `yaml:"facility"`
+	TLS          RemoteSyslogTLSConfig `yaml:"tls"`
 }
 
 type RemoteSyslogTLSConfig struct {
@@ -1161,7 +1204,7 @@ type I2PConfig struct {
 	// Explicit value. When omitted, application containers enable the eepsite
 	// and other environments leave it disabled.
 	Enabled bool `yaml:"enabled"`
-	// Expose controls whether the public autodiscover response advertises this address.
+	// Expose controls publication of the I2P address on public surfaces.
 	Expose bool `yaml:"expose"`
 	// Path to the i2pd binary (auto-detected if empty). Model A when found.
 	Binary string `yaml:"binary"`
@@ -1200,7 +1243,7 @@ type TorConfig struct {
 	Enabled bool `yaml:"enabled"`
 	// Set at runtime when Tor starts
 	OnionAddress string `yaml:"-"`
-	// Expose controls whether the public autodiscover response advertises this address.
+	// Expose controls publication of the Tor address on public surfaces.
 	Expose bool `yaml:"expose"`
 
 	// Contact email for .onion responses (security.txt, contact pages, error pages)
@@ -2777,6 +2820,7 @@ func DefaultServerConfig() *ServerConfig {
 			Feed:    FeedConfig{MaxItems: 50},
 		},
 		Web: WebConfig{
+			CustomDomains: CustomDomainsConfig{Enabled: true, Max: 50},
 			Headers: WebHeadersConfig{
 				ServerTimingInDebugOnly:          true,
 				ClearSiteDataOnTokenRevocation:   true,
@@ -2878,10 +2922,10 @@ func DefaultServerConfig() *ServerConfig {
 					Rotate: "weekly,50MB",
 					Keep:   "none",
 				},
-				Access:   AccessLogConfig{LogFileConfig: LogFileConfig{Filename: "access.log", Format: "apache", Rotate: "monthly"}},
+				Access:   AccessLogConfig{LogFileConfig: LogFileConfig{Filename: "access.log", Format: "apache"}, Rotate: "monthly"},
 				Server:   LogFileConfig{Filename: "server.log", Format: "text"},
 				Error:    LogFileConfig{Filename: "error.log", Format: "text"},
-				Audit:    AuditLogConfig{LogFileConfig: LogFileConfig{Filename: "audit.log", Format: "json", Rotate: "daily"}, Enabled: true},
+				Audit:    AuditLogConfig{LogFileConfig: LogFileConfig{Filename: "audit.log", Format: "json"}, Rotate: "daily", Enabled: true, IncludeUserAgent: true},
 				Security: LogFileConfig{Filename: "security.log", Format: "fail2ban"},
 				Debug:    DebugLogConfig{LogFileConfig: LogFileConfig{Filename: "debug.log", Format: "text"}},
 				Remote: RemoteLogsConfig{
@@ -4122,7 +4166,7 @@ func normalizeConfigBooleanNodes(node *yaml.Node, defaults reflect.Value, path s
 func runtimeConfigOverridePaths(env *EnvConfig) map[string]struct{} {
 	paths := make(map[string]struct{})
 	if env != nil {
-		if port, _, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && port > 0 {
+		if port, httpsPort, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && (port > 0 || httpsPort > 0) {
 			paths["server.port"] = struct{}{}
 		}
 		if strings.TrimSpace(env.Listen) != "" {
@@ -4160,7 +4204,7 @@ func applyRuntimeOverridesToConfigNode(node *yaml.Node, env *EnvConfig) {
 	if node == nil || env == nil {
 		return
 	}
-	if port, httpsPort, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && port > 0 {
+	if port, httpsPort, err := ParsePortValue(strings.TrimSpace(env.Port)); env.Port != "" && err == nil && (port > 0 || httpsPort > 0) {
 		if httpsPort > 0 {
 			replaceConfigPath(node, "server.port", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: fmt.Sprintf("%d,%d", port, httpsPort)})
 		} else {
@@ -6122,7 +6166,7 @@ func (c *ServerConfig) ApplyRuntimeEnv(env *EnvConfig) {
 		c.runtimeOverrides["server.fqdn"] = true
 	}
 
-	// MODE — production (default) or development
+	// MODE — production (default), development, or debug
 	if env.Mode != "" {
 		c.Server.Mode = env.GetApplicationMode()
 		c.runtimeOverrides["server.mode"] = true
@@ -6242,13 +6286,16 @@ func ResolvePort(port int) int {
 	return port
 }
 
-// IsDualPortMode returns true if both HTTP and HTTPS ports are configured
+// IsDualPortMode returns true when an HTTPS listener is configured.
 func (c *ServerSettings) IsDualPortMode() bool {
-	return c.Port > 0 && c.HTTPSPort > 0
+	return c.HTTPSPort > 0
 }
 
 // GetHTTPPort returns the HTTP port, resolving random if needed
 func (c *ServerSettings) GetHTTPPort() int {
+	if c.IsDualPortMode() && c.Port == 0 {
+		return 0
+	}
 	return ResolvePort(c.Port)
 }
 
@@ -6260,22 +6307,45 @@ func (c *ServerSettings) GetHTTPSPort() int {
 	return ResolvePort(c.HTTPSPort)
 }
 
-// ParsePortValue accepts a single listen port or an HTTP,HTTPS pair.
+// ParsePortValue accepts a single listen port or an HTTP,HTTPS pair separated by comma or colon.
 func ParsePortValue(value string) (int, int, error) {
-	parts := strings.Split(strings.TrimSpace(value), ",")
+	value = strings.TrimSpace(value)
+	if strings.Contains(value, ",") && strings.Contains(value, ":") {
+		return 0, 0, fmt.Errorf("expected one port or an HTTP,HTTPS pair")
+	}
+	separator := ","
+	if strings.Contains(value, ":") {
+		separator = ":"
+	}
+	parts := strings.Split(value, separator)
 	if len(parts) == 0 || len(parts) > 2 {
 		return 0, 0, fmt.Errorf("expected one port or an HTTP,HTTPS pair")
 	}
 	first, err := strconv.Atoi(strings.TrimSpace(parts[0]))
-	if err != nil || first < 0 || first > 65535 {
-		return 0, 0, fmt.Errorf("HTTP port must be between 0 and 65535")
-	}
 	if len(parts) == 1 {
+		if err != nil || first < 1 || first > 65535 {
+			return 0, 0, fmt.Errorf("single port must be between 1 and 65535")
+		}
 		return first, 0, nil
 	}
+	firstValue := strings.TrimSpace(parts[0])
+	if firstValue == "" {
+		return 0, 0, fmt.Errorf("HTTP port or falsey value is required")
+	}
+	if firstValue == "0" {
+		first = 0
+	} else if err != nil {
+		parsed, parseErr := ParseBool(firstValue, false)
+		if parseErr != nil || parsed {
+			return 0, 0, fmt.Errorf("HTTP port must be a port or a falsey boolean")
+		}
+		first = 0
+	} else if first < 1 || first > 65535 {
+		return 0, 0, fmt.Errorf("HTTP port must be between 1 and 65535")
+	}
 	second, err := strconv.Atoi(strings.TrimSpace(parts[1]))
-	if err != nil || first == 0 || second < 1 || second > 65535 {
-		return 0, 0, fmt.Errorf("dual ports must be between 1 and 65535")
+	if err != nil || second < 1 || second > 65535 {
+		return 0, 0, fmt.Errorf("HTTPS port must be between 1 and 65535")
 	}
 	return first, second, nil
 }
@@ -6367,7 +6437,7 @@ func PeekServerPort(path string) (int, int, bool, error) {
 		return 0, 0, false, nil
 	}
 	httpPort, httpsPort, err := ParsePortValue(portNode.Value)
-	if err != nil || httpPort == 0 {
+	if err != nil || (httpPort == 0 && httpsPort == 0) {
 		return 0, 0, false, fmt.Errorf("invalid early server.port")
 	}
 	return httpPort, httpsPort, true, nil
@@ -6511,10 +6581,11 @@ func normalizeDualPortNode(document *yaml.Node, winners map[string]string) (bool
 	if strings.TrimSpace(port.Value) == "" {
 		port.Value = "0"
 		port.Tag = "!!int"
+		port.Style = 0
 		return true, nil
 	}
 	httpPort, httpsPort, err := ParsePortValue(port.Value)
-	if err != nil || httpPort == 0 {
+	if err != nil || (httpPort == 0 && httpsPort == 0) {
 		return normalizeInvalidPortNode(server, port, winners)
 	}
 	if httpsPort == 0 {
@@ -6524,11 +6595,12 @@ func normalizeDualPortNode(document *yaml.Node, winners map[string]string) (bool
 	}
 	port.Value = strconv.Itoa(httpPort)
 	port.Tag = "!!int"
+	port.Style = 0
 	for i := 0; i+1 < len(server.Content); i += 2 {
 		if server.Content[i].Value == "https_port" {
 			server.Content[i+1].Value = strconv.Itoa(httpsPort)
 			server.Content[i+1].Tag = "!!int"
-			return false, nil
+			return true, nil
 		}
 	}
 	server.Content = append(server.Content,
@@ -6543,7 +6615,7 @@ func normalizeInvalidPortNode(server, port *yaml.Node, winners map[string]string
 	if source == "" {
 		source = "configuration"
 	}
-	if envPort, _, envErr := ParsePortValue(strings.TrimSpace(os.Getenv("PORT"))); envErr == nil && envPort > 0 {
+	if envPort, envHTTPSPort, envErr := ParsePortValue(strings.TrimSpace(os.Getenv("PORT"))); envErr == nil && (envPort > 0 || envHTTPSPort > 0) {
 		slog.Warn("invalid configured port; valid PORT override takes precedence", "setting", "server.port", "value", port.Value, "override", envPort, "source", source, "line", port.Line)
 	} else {
 		slog.Warn("invalid port, using random port", "setting", "server.port", "value", port.Value, "default", defaultPort, "source", source, "line", port.Line)
@@ -6551,6 +6623,7 @@ func normalizeInvalidPortNode(server, port *yaml.Node, winners map[string]string
 	port.Kind = yaml.ScalarNode
 	port.Tag = "!!int"
 	port.Value = strconv.Itoa(defaultPort)
+	port.Style = 0
 	for i := 0; i+1 < len(server.Content); i += 2 {
 		if server.Content[i].Value == "https_port" {
 			server.Content = append(server.Content[:i], server.Content[i+2:]...)
@@ -6580,6 +6653,7 @@ func serializeDualPortNode(document *yaml.Node, httpPort, httpsPort int) {
 	}
 	port.Value = fmt.Sprintf("%d,%d", httpPort, httpsPort)
 	port.Tag = "!!str"
+	port.Style = 0
 	for i := 0; i+1 < len(server.Content); i += 2 {
 		if server.Content[i].Value == "https_port" {
 			server.Content = append(server.Content[:i], server.Content[i+2:]...)
@@ -6812,11 +6886,36 @@ type ValidationWarning struct {
 // ValidateAndApplyDefaults validates configuration and applies defaults
 // Per AI.md PART 12: ServerConfig validation should warn and use defaults, NOT error
 // Returns list of warnings (errors are logged but defaults are applied)
+func replaceCSPAPIPrefix(policy, apiPrefix string) string {
+	marker := "report-uri "
+	index := strings.LastIndex(policy, marker)
+	if index < 0 {
+		return policy
+	}
+	start := index + len(marker)
+	suffix := "/server/reports/csp"
+	if !strings.HasPrefix(policy[start:], "/api/") || !strings.HasSuffix(policy[start:], suffix) {
+		return policy
+	}
+	return policy[:start] + apiPrefix + suffix
+}
+
 func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	var warnings []ValidationWarning
+	apiVersion := strings.TrimSpace(c.Server.APIVersion)
+	if !version.IsValidAPIVersion(apiVersion) {
+		warnings = append(warnings, ValidationWarning{Field: "server.api_version", Message: "Invalid API version prefix; using v1", Default: version.APIVersion})
+		apiVersion = version.APIVersion
+	}
+	c.Server.APIVersion = apiVersion
+	c.Server.Security.Headers.ContentSecurityPolicy = replaceCSPAPIPrefix(c.Server.Security.Headers.ContentSecurityPolicy, "/api/"+apiVersion)
+	if c.Web.CustomDomains.Max < 0 {
+		warnings = append(warnings, ValidationWarning{Field: "web.custom_domains.max", Message: "Invalid custom domain limit; using default 50", Default: 50})
+		c.Web.CustomDomains.Max = 50
+	}
 	if !validAuditFilename(c.Server.Logs.Audit.Filename) {
 		warnings = append(warnings, ValidationWarning{Field: "server.logs.audit.filename", Message: "Invalid audit filename; using audit.log", Default: "audit.log"})
 		c.Server.Logs.Audit.Filename = "audit.log"
@@ -6886,8 +6985,8 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		})
 		c.Server.Pages.Help.Content = ""
 	}
-	pidFileValue := strings.ToLower(strings.TrimSpace(c.Server.PIDFile))
-	if pidFileValue != "true" && pidFileValue != "false" {
+	pidFileEnabled, pidFileErr := ParseBool(c.Server.PIDFile, true)
+	if pidFileErr != nil {
 		warnings = append(warnings, ValidationWarning{
 			Field:   "server.pidfile",
 			Message: "Invalid PID file setting, using default",
@@ -6895,7 +6994,7 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		})
 		c.Server.PIDFile = "true"
 	} else {
-		c.Server.PIDFile = pidFileValue
+		c.Server.PIDFile = strconv.FormatBool(pidFileEnabled)
 	}
 	additionalTrustedProxies := make([]string, 0, len(c.Server.TrustedProxies.Additional))
 	for index, entry := range c.Server.TrustedProxies.Additional {
@@ -7048,7 +7147,8 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 	}
 
 	// Port validation
-	if c.Server.Port <= 0 || c.Server.Port > 65535 {
+	httpsOnlyPort := c.Server.Port == 0 && c.Server.HTTPSPort >= 1 && c.Server.HTTPSPort <= 65535
+	if (c.Server.Port <= 0 && !httpsOnlyPort) || c.Server.Port > 65535 {
 		defaultPort := GetRandomPort()
 		warnings = append(warnings, ValidationWarning{
 			Field:   "server.port",
@@ -7066,6 +7166,15 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 			Default: 0,
 		})
 		c.Server.HTTPSPort = 0
+	}
+	if c.Server.Port == 0 && c.Server.HTTPSPort == 0 {
+		defaultPort := GetRandomPort()
+		warnings = append(warnings, ValidationWarning{
+			Field:   "server.port",
+			Message: "HTTPS port is invalid and no HTTP listener is configured, using default",
+			Default: defaultPort,
+		})
+		c.Server.Port = defaultPort
 	}
 
 	// Mode validation

@@ -1,9 +1,6 @@
 // IDEA FEATURE: Video previews
 function setupVideoPreviews() {
-  const previewPreferenceDisabled = () => document.cookie.split(';').some((cookie) => {
-    const [name, ...parts] = cookie.trim().split('=');
-    return name === 'search_pref_video_previews' && decodeURIComponent(parts.join('=')) === '0';
-  });
+  const previewPreferenceDisabled = () => document.documentElement.dataset.videoPreviews === 'false';
   const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
   const maxPreviewSeconds = 10;
   let activePreview;

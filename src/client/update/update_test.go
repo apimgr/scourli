@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +35,73 @@ func TestDownloadAndInstallRejectsInvalidChecksum(t *testing.T) {
 	_, err := DownloadAndInstall(context.Background(), server.Client(), server.URL, "", "scourli-cli-linux-amd64", strings.Repeat("0", 64))
 	if err == nil || !errors.Is(err, ErrInvalidArtifact) || !strings.Contains(err.Error(), "SHA-256 mismatch") {
 		t.Fatalf("DownloadAndInstall() error = %v, want checksum mismatch", err)
+	}
+}
+
+func TestDownloadAndInstallUsesConfiguredAPIVersion(t *testing.T) {
+	currentPath := filepath.Join(t.TempDir(), "scourli-cli")
+	if err := os.WriteFile(currentPath, []byte("existing binary"), 0750); err != nil {
+		t.Fatalf("write current binary: %v", err)
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/cli/binaries/scourli-cli-linux-amd64" {
+			t.Errorf("request path = %q, want /api/v2/cli/binaries/scourli-cli-linux-amd64", r.URL.Path)
+		}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	digest := sha256.Sum256([]byte("expected binary"))
+	_, err := downloadAndInstallForVersion(context.Background(), server.Client(), server.URL, "", "scourli-cli-linux-amd64", hex.EncodeToString(digest[:]), currentPath, "v2")
+	if err == nil {
+		t.Fatal("downloadAndInstallForVersion() unexpectedly succeeded")
+	}
+}
+
+func TestDownloadAndInstallVerifiesAndAtomicallyReplacesInstalledBinary(t *testing.T) {
+	cacheDir := t.TempDir()
+	config.SetCacheDirOverride(cacheDir)
+	t.Cleanup(func() { config.SetCacheDirOverride("") })
+	installDir := t.TempDir()
+	currentPath := filepath.Join(installDir, "scourli-cli")
+	if err := os.WriteFile(currentPath, []byte("old binary"), 0750); err != nil {
+		t.Fatalf("write current binary fixture: %v", err)
+	}
+	newBinary := []byte("new verified binary")
+	digest := sha256.Sum256(newBinary)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/cli/binaries/scourli-cli-linux-amd64" {
+			t.Errorf("request path = %q", r.URL.Path)
+		}
+		if _, err := w.Write(newBinary); err != nil {
+			t.Errorf("write test binary response: %v", err)
+		}
+	}))
+	defer server.Close()
+
+	installedPath, err := downloadAndInstall(context.Background(), server.Client(), server.URL, "", "scourli-cli-linux-amd64", hex.EncodeToString(digest[:]), currentPath)
+	if err != nil {
+		t.Fatalf("downloadAndInstall() error = %v", err)
+	}
+	if installedPath != currentPath {
+		t.Fatalf("installed path = %q, want %q", installedPath, currentPath)
+	}
+	installed, err := os.ReadFile(currentPath)
+	if err != nil {
+		t.Fatalf("read installed binary: %v", err)
+	}
+	if !bytes.Equal(installed, newBinary) {
+		t.Fatalf("installed binary = %q, want verified contents %q", installed, newBinary)
+	}
+	info, err := os.Stat(currentPath)
+	if err != nil {
+		t.Fatalf("stat installed binary: %v", err)
+	}
+	if info.Mode().Perm() != 0750 {
+		t.Errorf("installed mode = %04o, want preserved 0750", info.Mode().Perm())
+	}
+	if _, err := os.Lstat(filepath.Join(installDir, ".scourli-cli.new")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("replacement staging file remains: %v", err)
 	}
 }
 

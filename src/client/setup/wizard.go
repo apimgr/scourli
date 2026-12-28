@@ -19,6 +19,7 @@ import (
 	"github.com/apimgr/scourli/src/client/gui"
 	"github.com/apimgr/scourli/src/client/surface"
 	"github.com/apimgr/scourli/src/common/display"
+	"github.com/apimgr/scourli/src/config"
 )
 
 // ErrNoTerminal is returned when the wizard is required but the process has no
@@ -160,11 +161,11 @@ func runWizard(in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	saveConfig, err := promptChoice(reader, out, surface.Text("client.setup.save_config_prompt"), "yes", []string{"yes", "no"})
+	saveConfig, err := promptBoolean(reader, out, surface.Text("client.setup.save_config_prompt"), true)
 	if err != nil {
 		return err
 	}
-	setDefault, err := promptChoice(reader, out, surface.Text("client.setup.default_server_prompt"), "no", []string{"yes", "no"})
+	setDefault, err := promptBoolean(reader, out, surface.Text("client.setup.default_server_prompt"), false)
 	if err != nil {
 		return err
 	}
@@ -177,11 +178,11 @@ func runWizard(in io.Reader, out io.Writer) error {
 					if _, writeErr := fmt.Fprintln(out, surface.Textf("client.setup.auth_failed", "error", authErr)); writeErr != nil {
 						return writeErr
 					}
-					retry, promptErr := promptChoice(reader, out, surface.Text("client.setup.retry_server_token"), "yes", []string{"yes", "no"})
+					retry, promptErr := promptBoolean(reader, out, surface.Text("client.setup.retry_server_token"), true)
 					if promptErr != nil {
 						return promptErr
 					}
-					if retry == "no" {
+					if !retry {
 						return fmt.Errorf("%s", surface.Text("client.setup.invalid_token_cancelled"))
 					}
 					serverAddr, err = promptServer(reader, out)
@@ -206,11 +207,11 @@ func runWizard(in io.Reader, out io.Writer) error {
 			if _, err := fmt.Fprintln(out, surface.Textf("client.setup.connection_failed", "error", err)); err != nil {
 				return err
 			}
-			retry, promptErr := promptChoice(reader, out, surface.Text("client.setup.retry_server"), "yes", []string{"yes", "no"})
+			retry, promptErr := promptBoolean(reader, out, surface.Text("client.setup.retry_server"), true)
 			if promptErr != nil {
 				return promptErr
 			}
-			if retry == "no" {
+			if !retry {
 				return fmt.Errorf("%s", surface.Text("client.setup.server_unreachable_cancelled"))
 			}
 			serverAddr, err = promptServer(reader, out)
@@ -223,10 +224,10 @@ func runWizard(in io.Reader, out io.Writer) error {
 			}
 		}
 	}
-	if err := clicfg.SaveServerConfiguration(serverAddr, tokenVal, saveConfig == "yes", setDefault == "yes"); err != nil {
+	if err := clicfg.SaveServerConfiguration(serverAddr, tokenVal, saveConfig, setDefault); err != nil {
 		return fmt.Errorf("%s: %w", surface.Text("client.setup.persist_failed"), err)
 	}
-	if saveConfig == "yes" {
+	if saveConfig {
 		configPath, err := clicfg.ConfigFilePath()
 		if err != nil {
 			return fmt.Errorf("%s: %w", surface.Text("client.setup.resolve_config_failed"), err)
@@ -296,28 +297,24 @@ func promptServer(reader *bufio.Reader, out io.Writer) (string, error) {
 	}
 }
 
-// promptChoice asks a question restricted to a set of allowed answers.
-func promptChoice(reader *bufio.Reader, out io.Writer, question, def string, allowed []string) (string, error) {
-	label := surface.Textf("client.setup.choice_label", "question", question, "choices", strings.Join(allowed, "/"))
+// promptBoolean asks for a boolean using the shared configuration vocabulary.
+func promptBoolean(reader *bufio.Reader, out io.Writer, question string, defaultValue bool) (bool, error) {
+	defaultLabel := "no"
+	if defaultValue {
+		defaultLabel = "yes"
+	}
+	label := surface.Textf("client.setup.choice_label", "question", question, "choices", "yes/no")
 	for {
-		answer, err := prompt(reader, out, label, def)
+		answer, err := prompt(reader, out, label, defaultLabel)
 		if err != nil {
-			return "", err
+			return false, err
 		}
-		answer = strings.ToLower(answer)
-		switch answer {
-		case "y":
-			answer = "yes"
-		case "n":
-			answer = "no"
+		value, parseErr := config.ParseBool(answer, defaultValue)
+		if parseErr == nil {
+			return value, nil
 		}
-		for _, a := range allowed {
-			if answer == a {
-				return answer, nil
-			}
-		}
-		if _, err := fmt.Fprintln(out, surface.Textf("client.setup.choose_one", "choices", strings.Join(allowed, ", "))); err != nil {
-			return "", err
+		if _, err := fmt.Fprintln(out, surface.Textf("client.setup.choose_one", "choices", "yes, no")); err != nil {
+			return false, err
 		}
 	}
 }

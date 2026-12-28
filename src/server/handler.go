@@ -19,7 +19,19 @@ import "net/http"
 // a running service reaches the same handler through Start.
 func (s *Server) Handler() http.Handler {
 	s.handlerOnce.Do(func() {
+		s.handlerMu.Lock()
 		s.handler = s.overlayURLContext(s.setupRoutes())
+		s.handlerMu.Unlock()
 	})
+	s.handlerMu.RLock()
+	defer s.handlerMu.RUnlock()
 	return s.handler
+}
+
+func (s *Server) rebuildHTTPHandler() http.Handler {
+	handler := s.overlayURLContext(s.setupRoutes())
+	s.handlerMu.Lock()
+	s.handler = handler
+	s.handlerMu.Unlock()
+	return s.databaseSyncMiddleware(handler)
 }

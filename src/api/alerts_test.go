@@ -287,8 +287,8 @@ func TestHandleCreateAlertRejectsInvalidBooleanValue(t *testing.T) {
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.handleCreateAlert(response, request)
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid boolean status = %d, want %d: %s", response.Code, http.StatusBadRequest, response.Body.String())
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid boolean status = %d, want %d: %s", response.Code, http.StatusUnprocessableEntity, response.Body.String())
 	}
 }
 
@@ -300,8 +300,8 @@ func TestHandleAlertPatchRejectsInvalidBooleanValue(t *testing.T) {
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.handleAlertByToken(response, request)
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid pause boolean status = %d, want %d: %s", response.Code, http.StatusBadRequest, response.Body.String())
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid pause boolean status = %d, want %d: %s", response.Code, http.StatusUnprocessableEntity, response.Body.String())
 	}
 }
 

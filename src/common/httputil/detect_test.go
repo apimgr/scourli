@@ -351,6 +351,7 @@ func TestGetProtoFromRequest(t *testing.T) {
 }
 
 func TestProxyURLHeadersRejectMalformedValues(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	req := httptest.NewRequest(http.MethodGet, "http://placeholder/", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header.Set("X-Forwarded-Proto", "javascript")
@@ -414,6 +415,21 @@ func TestGetHostFromRequestFallsBackToStaticFQDN(t *testing.T) {
 	request.Header.Set("X-Forwarded-Host", "attacker.example.net")
 	if got, want := GetHostFromRequest(request), "static.example.com"; got != want {
 		t.Fatalf("GetHostFromRequest() = %q, want static FQDN %q", got, want)
+	}
+}
+
+func TestGetHostFromRequestRejectsUnverifiedHostWithoutDomain(t *testing.T) {
+	t.Setenv("DOMAIN", "")
+	ConfigureCustomDomains(config.CustomDomainsConfig{Enabled: false})
+	t.Cleanup(func() { ConfigureCustomDomains(config.CustomDomainsConfig{}) })
+	originalHostname := fqdnOSHostname
+	fqdnOSHostname = func() (string, error) { return "node.example.net", nil }
+	t.Cleanup(func() { fqdnOSHostname = originalHostname })
+
+	request := httptest.NewRequest(http.MethodGet, "http://attacker.example.org/", nil)
+	request.RemoteAddr = "198.51.100.9:1234"
+	if got := GetHostFromRequest(request); got != "node.example.net" {
+		t.Fatalf("GetHostFromRequest() = %q, want node.example.net", got)
 	}
 }
 
@@ -527,13 +543,15 @@ func TestBuildAbsoluteURLUsesResolvedHost(t *testing.T) {
 func TestBuildURLBracketsIPv6Host(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	request := httptest.NewRequest(http.MethodGet, "http://placeholder/", nil)
-	request.Host = "[2001:db8::1]"
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("X-Forwarded-Host", "[2001:db8::1]")
 	if got, want := BuildURL(request, "/resource"), "http://[2001:db8::1]/resource"; got != want {
 		t.Fatalf("BuildURL() = %q, want %q", got, want)
 	}
 }
 
 func TestGetPortFromRequest(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	tests := []struct {
 		name           string
 		forwardedPort  string
@@ -631,6 +649,7 @@ func TestGetBaseURLFromRequest(t *testing.T) {
 func TestBuildFullURL(t *testing.T) {
 	tests := []struct {
 		name            string
+		domain          string
 		forwardedProto  string
 		forwardedHost   string
 		forwardedPort   string
@@ -663,6 +682,7 @@ func TestBuildFullURL(t *testing.T) {
 		},
 		{
 			name:            "base path prepended to path",
+			domain:          "host",
 			requestHost:     "host",
 			forwardedPrefix: "/app",
 			path:            "/results",
@@ -686,6 +706,7 @@ func TestBuildFullURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DOMAIN", tt.domain)
 			// Reset config base URL so no stored state bleeds between sub-tests
 			config.SetBaseURLOverride("/")
 			req := httptest.NewRequest("GET", "/", nil)

@@ -309,10 +309,12 @@ func (f *SportsFetcher) HealthSourceNames() []string {
 func (f *SportsFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
 	team := strings.TrimSpace(params["team"])
 	league := strings.TrimSpace(params["league"])
-	liveOnly := strings.ToLower(params["live"]) == "true"
+	liveOnly, err := config.ParseBool(params["live"], false)
+	if err != nil {
+		return nil, fmt.Errorf("invalid live filter: %w", err)
+	}
 
 	var data *SportsData
-	var err error
 
 	// Determine query type and fetch appropriate data
 	if liveOnly {

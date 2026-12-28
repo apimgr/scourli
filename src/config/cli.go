@@ -125,17 +125,18 @@ func parseProcessOptions(arguments []string) (ProcessOptions, error) {
 	options := ProcessOptions{Color: "auto", RawArgs: append([]string{}, arguments...)}
 	flags := flag.NewFlagSet("scourli", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	flags.BoolVar(&options.Version, "version", false, "Show version information")
-	flags.BoolVar(&options.Version, "v", false, "Show version information")
-	flags.BoolVar(&options.Help, "help", false, "Show help message")
-	flags.BoolVar(&options.Help, "h", false, "Show help message")
-	flags.BoolVar(&options.Status, "status", false, "Show server status")
-	flags.BoolVar(&options.Daemon, "daemon", false, "Daemonize")
-	flags.BoolVar(&options.Debug, "debug", false, "Enable debug mode")
+	flags.Var(NewBooleanFlag("--version", &options.Version, false, false), "version", "Show version information")
+	flags.Var(NewBooleanFlag("--version", &options.Version, false, false), "v", "Show version information")
+	flags.Var(NewBooleanFlag("--help", &options.Help, false, false), "help", "Show help message")
+	flags.Var(NewBooleanFlag("--help", &options.Help, false, false), "h", "Show help message")
+	flags.Var(NewBooleanFlag("--status", &options.Status, false, false), "status", "Show server status")
+	flags.Var(NewBooleanFlag("--daemon", &options.Daemon, false, false), "daemon", "Daemonize")
+	debugFlag := NewBooleanFlag("DEBUG", &options.Debug, false, true)
+	flags.Var(debugFlag, "debug", "Enable debug mode")
 	flags.StringVar(&options.Service, "service", "", "Service management action")
 	flags.StringVar(&options.Maintenance, "maintenance", "", "Maintenance action")
-	flags.BoolVar(&options.BackupIncludeSSL, "include-ssl", false, "Include SSL files in backup")
-	flags.BoolVar(&options.BackupIncludeData, "include-data", false, "Include data files in backup")
+	flags.Var(NewBooleanFlag("--include-ssl", &options.BackupIncludeSSL, false, false), "include-ssl", "Include SSL files in backup")
+	flags.Var(NewBooleanFlag("--include-data", &options.BackupIncludeData, false, false), "include-data", "Include data files in backup")
 	flags.StringVar(&options.Update, "update", "", "Update action")
 	flags.StringVar(&options.Shell, "shell", "", "Shell integration action")
 	flags.StringVar(&options.Mode, "mode", "", "Application mode")
@@ -154,12 +155,7 @@ func parseProcessOptions(arguments []string) (ProcessOptions, error) {
 		return ProcessOptions{}, err
 	}
 	options.Args = append([]string(nil), flags.Args()...)
-	flags.Visit(func(parsed *flag.Flag) {
-		switch parsed.Name {
-		case "debug":
-			options.DebugSet = true
-		}
-	})
+	options.DebugSet = debugFlag.WasSet()
 	return options, nil
 }
 

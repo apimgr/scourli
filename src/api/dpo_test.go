@@ -8,6 +8,7 @@ import (
 )
 
 func TestHandleServerDPOFallbackAndEmptyAddress(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	h := newTestHandler()
 	h.config.Server.Contact.Admin.Email = "admin@example.test"
 	h.config.Server.Contact.General.Email = "general@example.test"

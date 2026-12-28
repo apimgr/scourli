@@ -8,6 +8,16 @@ ifeq ($(PROJECT_ORG),)
 PROJECT_ORG := $(shell project_remote=$$(git remote get-url origin 2>/dev/null | sed -E 's#^git@([^:]+):#https://\1/#; s#^ssh://git@([^/]+)/#https://\1/#; s#\.git$$##'); project_org=$$(printf '%s\n' "$$project_remote" | sed -E 's#^https?://[^/]+/([^/]+)/[^/]+$$#\1#'); if [ -n "$$project_org" ]; then printf '%s\n' "$$project_org"; else basename "$$(dirname "$$(pwd)")"; fi)
 endif
 INTERNAL_NAME := $(shell sed -n 's/^internal_name:[[:space:]]*//p' IDEA.md 2>/dev/null | head -n1 | tr -d '[:space:]')
+
+# Built binaries and images use IDEA.md distribution_license, defaulting to GPL-3.0-or-later.
+DISTRIBUTION_LICENSE := $(shell sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md 2>/dev/null | head -n1 | tr -d '[:space:]')
+ifeq ($(DISTRIBUTION_LICENSE),)
+DISTRIBUTION_LICENSE := GPL-3.0-or-later
+endif
+COVERAGE_MINIMUM := $(shell awk -f scripts/coverage-minimum.awk IDEA.md)
+ifeq ($(COVERAGE_MINIMUM),)
+$(error Failed to resolve coverage_minimum from IDEA.md)
+endif
 ifeq ($(INTERNAL_NAME),)
 INTERNAL_NAME := $(PROJECT_NAME)
 endif
@@ -174,6 +184,7 @@ docker:
 		--label "org.opencontainers.image.created=$(BUILD_DATE)" \
 		--label "org.opencontainers.image.version=$(VERSION)" \
 		--label "org.opencontainers.image.schema-version=$(VERSION)" \
+		--label "org.opencontainers.image.licenses=$(DISTRIBUTION_LICENSE)" \
 		--label "org.opencontainers.image.revision=$(COMMIT_ID)" \
 		--label "org.opencontainers.image.url=$(PLATFORM_REPO_URL)" \
 		--label "org.opencontainers.image.source=$(PLATFORM_REPO_URL)" \
@@ -186,7 +197,7 @@ docker:
 		--annotation "manifest:org.opencontainers.image.title=$(PROJECT_NAME)" \
 		--annotation "manifest:org.opencontainers.image.base.name=$(PROJECT_NAME)" \
 		--annotation "manifest:org.opencontainers.image.description=$(PROJECT_NAME) - Privacy-respecting self-hosted metasearch engine" \
-		--annotation "manifest:org.opencontainers.image.licenses=MIT" \
+		--annotation "manifest:org.opencontainers.image.licenses=$(DISTRIBUTION_LICENSE)" \
 		--annotation "manifest:org.opencontainers.image.created=$(BUILD_DATE)" \
 		--annotation "manifest:org.opencontainers.image.version=$(VERSION)" \
 		--annotation "manifest:org.opencontainers.image.schema-version=$(VERSION)" \
@@ -210,6 +221,7 @@ test:
 	@mkdir -p $(GO_CACHE) $(GO_BUILD) $(PROJECT_TMP_DIR)/runs
 	@$(GO_DOCKER) sh -c ' \
 		set -e; \
+		bash scripts/verify-licenses.sh; \
 		bash scripts/check-generated.sh; \
 		go vet ./...; \
 		staticcheck ./...; \
@@ -222,8 +234,8 @@ test:
 		TMPDIR=$$COVDIR go test -v -cover ./... -args -test.gocoverdir=$$COVDIR/data; \
 		go tool covdata textfmt -i=$$COVDIR/data -o=$$COVDIR/coverage.out; \
 		COVERAGE=$$(go tool cover -func=$$COVDIR/coverage.out | grep "^total:" | awk "{print \$$3}" | sed "s/%//"); \
-		echo "Coverage: $$COVERAGE%"; \
-		if [ $$(echo "$$COVERAGE < 60" | bc -l) -eq 1 ]; then echo "ERROR: coverage is below 60%"; exit 1; fi'
+		echo "Coverage: $$COVERAGE% (threshold: $(COVERAGE_MINIMUM)%)"; \
+		if [ $$(echo "$$COVERAGE < $(COVERAGE_MINIMUM)" | bc -l) -eq 1 ]; then echo "ERROR: coverage is below $(COVERAGE_MINIMUM)%"; exit 1; fi'
 	@./tests/run_tests.sh
 
 # =============================================================================

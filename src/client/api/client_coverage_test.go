@@ -880,7 +880,7 @@ func TestGetPreferences(t *testing.T) {
 		if accept := r.Header.Get("Accept"); accept != "application/json" {
 			t.Errorf("Accept = %q, want application/json", accept)
 		}
-		prefs := Preferences{Storage: "local", Fields: []string{"theme", "language"}}
+		prefs := Preferences{Theme: "light", Lang: "fr", Prefs: map[string]string{"units": "metric"}}
 		w.Write(apiOKResp(t, prefs))
 	}))
 	defer server.Close()
@@ -890,11 +890,11 @@ func TestGetPreferences(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPreferences() error = %v", err)
 	}
-	if prefs.Storage != "local" {
-		t.Errorf("prefs.Storage = %q, want 'local'", prefs.Storage)
+	if prefs.Theme != "light" || prefs.Lang != "fr" {
+		t.Errorf("prefs state = (%q, %q), want (light, fr)", prefs.Theme, prefs.Lang)
 	}
-	if len(prefs.Fields) != 2 {
-		t.Errorf("len(prefs.Fields) = %d, want 2", len(prefs.Fields))
+	if prefs.Prefs["units"] != "metric" {
+		t.Errorf("prefs.Prefs[units] = %q, want metric", prefs.Prefs["units"])
 	}
 }
 
@@ -940,53 +940,6 @@ func TestGetPreferencesInvalidDataJSON(t *testing.T) {
 	}
 }
 
-// Tests for SetPreferences
-
-func TestSetPreferences(t *testing.T) {
-	tests := []struct {
-		name  string
-		prefs *Preferences
-	}{
-		{"with fields", &Preferences{Storage: "local", Fields: []string{"theme"}}},
-		{"empty preferences", &Preferences{}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != version.APIPrefix+"/server/preferences" {
-					t.Errorf("path = %q, want %q", r.URL.Path, version.APIPrefix+"/server/preferences")
-				}
-				if r.Method != http.MethodPut {
-					t.Errorf("method = %q, want PUT", r.Method)
-				}
-				w.WriteHeader(http.StatusNoContent)
-			}))
-			defer server.Close()
-
-			client := NewClient(server.URL, "", 30)
-			err := client.SetPreferences(tt.prefs)
-			if err != nil {
-				t.Fatalf("SetPreferences() error = %v", err)
-			}
-		})
-	}
-}
-
-func TestSetPreferencesServerError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("server error"))
-	}))
-	defer server.Close()
-
-	client := NewClient(server.URL, "", 30)
-	err := client.SetPreferences(&Preferences{Storage: "local"})
-	if err == nil {
-		t.Error("SetPreferences() should return error for 500")
-	}
-}
-
 // Tests for CreateAlert
 
 func TestCreateAlert(t *testing.T) {
@@ -1022,6 +975,29 @@ func TestCreateAlert(t *testing.T) {
 	}
 	if result.OwnerToken != "own_0123456789abcdefghijklmnopqrstuv" {
 		t.Errorf("result.OwnerToken = %q, want issued owner token", result.OwnerToken)
+	}
+}
+
+func TestListAlertsRequiresConfiguredOperatorToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != version.APIPrefix+"/alerts" || r.Method != http.MethodGet {
+			t.Errorf("request = %s %q, want GET %q", r.Method, r.URL.Path, version.APIPrefix+"/alerts")
+		}
+		if got, want := r.Header.Get("Authorization"), "Bearer operator-token"; got != want {
+			t.Errorf("Authorization = %q, want %q", got, want)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"data":{"alerts":[{"id":"alert-1","query":"golang release","category":"general","frequency":"daily","status":"active","created_at":"2026-12-27T12:00:00Z"}]}}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, "operator-token", 30)
+	alerts, err := client.ListAlerts()
+	if err != nil {
+		t.Fatalf("ListAlerts() error = %v", err)
+	}
+	if len(alerts) != 1 || alerts[0].ID != "alert-1" || alerts[0].Query != "golang release" || alerts[0].Status != "active" {
+		t.Fatalf("ListAlerts() = %#v, want one active alert", alerts)
 	}
 }
 

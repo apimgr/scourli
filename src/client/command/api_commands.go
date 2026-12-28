@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +33,7 @@ func registerAPICommands() {
 	rootCmd.addCommand("preferences", newPreferencesCommand())
 	rootCmd.addCommand("alerts", newAlertsCommand())
 	rootCmd.addCommand("metrics", newMetricsCommand())
+	rootCmd.addCommand("source-details", newSourceDetailsCommand())
 }
 
 func init() {
@@ -68,21 +70,126 @@ func stringListView(header string, items []string) view {
 
 func newSearchCommand() *command {
 	return &command{
-		Use:   "search [query]",
+		Use:   "search [query] [filter=value ...]",
 		Short: "Search the index",
-		Long: `Search the index and print the results.
+		Long: `Search the index and print the results. Filters use key=value syntax.
 
 Examples:
   ` + getBinaryName() + ` search golang generics
+  ` + getBinaryName() + ` search "privacy tools" category=news region=us time_range=week engines=google,bing
   ` + getBinaryName() + ` search golang --output json --limit 25`,
 		run: func(args []string) error {
-			query, err := requireArg(args, "a search query")
+			options, err := parseSearchArguments(args)
 			if err != nil {
 				return err
 			}
-			return runSearch(query)
+			return runSearchWithOptions(options)
 		},
 	}
+}
+
+func parseSearchArguments(args []string) (api.SearchOptions, error) {
+	options := api.SearchOptions{Page: page, Limit: limit}
+	var queryParts []string
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		if arg == "--page" || arg == "--limit" || arg == "--output" {
+			if index+1 >= len(args) {
+				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("{flag} requires a value", "flag", arg))
+			}
+			key := strings.TrimPrefix(arg, "--")
+			index++
+			if err := applySearchOption(&options, key, args[index]); err != nil {
+				return api.SearchOptions{}, err
+			}
+			continue
+		}
+		if strings.HasPrefix(arg, "--page=") || strings.HasPrefix(arg, "--limit=") || strings.HasPrefix(arg, "--output=") {
+			key, value, _ := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+			if err := applySearchOption(&options, key, value); err != nil {
+				return api.SearchOptions{}, err
+			}
+			continue
+		}
+		key, value, found := strings.Cut(arg, "=")
+		if !found {
+			queryParts = append(queryParts, arg)
+			continue
+		}
+		switch key {
+		case "query":
+			queryParts = append(queryParts, value)
+		case "category":
+			options.Category = value
+		case "engines":
+			for _, engine := range strings.Split(value, ",") {
+				if engine = strings.TrimSpace(engine); engine != "" {
+					options.Engines = append(options.Engines, engine)
+				}
+			}
+		case "safe_search":
+			level, err := strconv.Atoi(value)
+			if err != nil || level < 0 || level > 2 {
+				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("safe_search must be 0, 1, or 2"))
+			}
+			options.SafeSearch = &level
+		case "time_range":
+			options.TimeRange = value
+		case "time_from":
+			options.TimeFrom = value
+		case "time_to":
+			options.TimeTo = value
+		case "language", "lang":
+			options.Language = value
+		case "region":
+			options.Region = value
+		case "page":
+			if err := applySearchOption(&options, key, value); err != nil {
+				return api.SearchOptions{}, err
+			}
+		case "limit":
+			if err := applySearchOption(&options, key, value); err != nil {
+				return api.SearchOptions{}, err
+			}
+		case "output":
+			if !supportedOutputFormat(value) {
+				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--output must be table, json, or plain"))
+			}
+			output = value
+		default:
+			queryParts = append(queryParts, arg)
+		}
+	}
+	options.Query = strings.TrimSpace(strings.Join(queryParts, " "))
+	if options.Query == "" {
+		return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("a search query is required"))
+	}
+	return options, nil
+}
+
+func applySearchOption(options *api.SearchOptions, key, value string) error {
+	switch key {
+	case "page":
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 {
+			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("page must be a positive number"))
+		}
+		options.Page = parsed
+	case "limit":
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 250 {
+			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("limit must be between 1 and 250"))
+		}
+		options.Limit = parsed
+	case "output":
+		if !supportedOutputFormat(value) {
+			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--output must be table, json, or plain"))
+		}
+		output = value
+	default:
+		return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unsupported search option {option}", "option", key))
+	}
+	return nil
 }
 
 func newHealthCommand() *command {
@@ -499,17 +606,10 @@ func newAutocompleteCommand() *command {
 
 func newPreferencesCommand() *command {
 	return &command{
-		Use:   "preferences [set key=value ...]",
-		Short: "Show or update server-side preferences",
-		Long: `Show the server-side search preferences, or update them.
-
-Examples:
-  ` + getBinaryName() + ` preferences
-  ` + getBinaryName() + ` preferences set storage=cookie fields=safe_search,language`,
+		Use:   "preferences",
+		Short: "Show current guest preferences",
+		Long:  "Show the current guest preference state returned by the server.",
 		run: func(args []string) error {
-			if len(args) > 0 && args[0] == "set" {
-				return runPreferencesSet(args[1:])
-			}
 			if len(args) > 0 {
 				return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unknown preferences action {action}", "action", strconv.Quote(args[0])))
 			}
@@ -519,8 +619,16 @@ Examples:
 					return err
 				}
 				rows := [][]string{
-					{"storage", prefs.Storage},
-					{"fields", strings.Join(prefs.Fields, ",")},
+					{"theme", prefs.Theme},
+					{"lang", prefs.Lang},
+				}
+				keys := make([]string, 0, len(prefs.Prefs))
+				for key := range prefs.Prefs {
+					keys = append(keys, key)
+				}
+				sort.Strings(keys)
+				for _, key := range keys {
+					rows = append(rows, []string{"prefs." + key, prefs.Prefs[key]})
 				}
 				plain := make([]string, 0, len(rows))
 				for _, r := range rows {
@@ -537,56 +645,30 @@ Examples:
 	}
 }
 
-// runPreferencesSet applies key=value pairs to the server-side preferences.
-func runPreferencesSet(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("at least one key=value pair is required"))
-	}
-	prefs := &api.Preferences{}
-	for _, arg := range args {
-		key, value, found := strings.Cut(arg, "=")
-		if !found {
-			return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("preference {argument} must be key=value", "argument", strconv.Quote(arg)))
-		}
-		switch key {
-		case "storage":
-			prefs.Storage = value
-		case "fields":
-			prefs.Fields = strings.Split(value, ",")
-		default:
-			return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unknown preference key {key}", "key", strconv.Quote(key)))
-		}
-	}
-	return withClient(func(c *api.Client) error {
-		if err := c.SetPreferences(prefs); err != nil {
-			return err
-		}
-		fmt.Println(localizedCLIText("Preferences updated"))
-		return nil
-	})
-}
-
 func newAlertsCommand() *command {
 	return &command{
-		Use:   "alerts [create|get|update|delete|rss]",
+		Use:   "alerts [create|get|list|update|delete|rss]",
 		Short: "Manage saved search alerts",
 		Long: `Create, inspect, update and delete saved search alerts.
 
 Examples:
   ` + getBinaryName() + ` alerts create query="golang release" email=me@example.com frequency=daily
   ` + getBinaryName() + ` alerts get {manage_token}
+  ` + getBinaryName() + ` alerts list
   ` + getBinaryName() + ` alerts rss {rss_token}
   ` + getBinaryName() + ` alerts update {manage_token} frequency=weekly
   ` + getBinaryName() + ` alerts delete {manage_token}`,
 		run: func(args []string) error {
 			if len(args) == 0 {
-				return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("alerts requires an action (create, get, update, delete, rss)"))
+				return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("alerts requires an action (create, get, list, update, delete, rss)"))
 			}
 			switch args[0] {
 			case "create":
 				return runAlertCreate(args[1:])
 			case "get":
 				return runAlertGet(args[1:])
+			case "list":
+				return runAlertList(args[1:])
 			case "update":
 				return runAlertUpdate(args[1:])
 			case "delete":
@@ -598,6 +680,41 @@ Examples:
 			}
 		},
 	}
+}
+
+func runAlertList(args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("alerts list accepts no arguments"))
+	}
+	return withClient(func(c *api.Client) error {
+		alerts, err := c.ListAlerts()
+		if err != nil {
+			return err
+		}
+		rows := make([][]string, 0, len(alerts))
+		plain := make([]string, 0, len(alerts))
+		for _, alert := range alerts {
+			row := []string{
+				alert.ID,
+				alert.Status,
+				alert.Query,
+				alert.Category,
+				string(alert.Frequency),
+				alert.Email,
+				strings.Join(alert.Engines, ","),
+				formatClientDateTime(alert.CreatedAt.Format(time.RFC3339)),
+			}
+			rows = append(rows, row)
+			plain = append(plain, strings.Join(row, "\t"))
+		}
+		return render(getOutputFormat(), view{
+			Data:    alerts,
+			Headers: []string{"ID", "STATUS", "QUERY", "CATEGORY", "FREQUENCY", "EMAIL", "ENGINES", "CREATED"},
+			Rows:    rows,
+			Plain:   plain,
+			Footer:  localizedCLITextf("Total: {count} alerts", "count", len(alerts)),
+		})
+	})
 }
 
 // alertFields collects key=value pairs shared by alert create and update.
@@ -827,6 +944,43 @@ Requires a token with metrics access.`,
 				}
 				_, werr := os.Stdout.WriteString(body)
 				return werr
+			})
+		},
+	}
+}
+
+func newSourceDetailsCommand() *command {
+	return &command{
+		Use:   "source-details",
+		Short: "Show remote data source failures",
+		Long: `Show sanitized remote data source failures reported by the server.
+Requires the operator bearer token configured for this server.`,
+		run: func(args []string) error {
+			return withClient(func(c *api.Client) error {
+				failures, err := c.SourceFailures()
+				if err != nil {
+					return err
+				}
+				rows := make([][]string, 0, len(failures))
+				plain := make([]string, 0, len(failures))
+				for _, failure := range failures {
+					row := []string{
+						failure.SourceID,
+						failure.Kind,
+						strconv.Itoa(failure.Status),
+						failure.URL,
+						failure.Reason,
+						formatClientDateTime(failure.DetectedAt.Format(time.RFC3339)),
+					}
+					rows = append(rows, row)
+					plain = append(plain, strings.Join(row, "\t"))
+				}
+				return render(getOutputFormat(), view{
+					Data:    failures,
+					Headers: []string{"SOURCE", "KIND", "STATUS", "URL", "REASON", "DETECTED"},
+					Rows:    rows,
+					Plain:   plain,
+				})
 			})
 		},
 	}

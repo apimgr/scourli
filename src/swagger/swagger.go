@@ -381,11 +381,18 @@ func assignOperationIDs(paths map[string]PathItem) {
 	}
 }
 
+func apiBasePathForConfig(cfg *config.ServerConfig) string {
+	if cfg == nil {
+		return version.APIPrefix
+	}
+	return "/api/" + version.NormalizeAPIVersion(cfg.Server.APIVersion)
+}
+
 // SpecHandler serves the generated OpenAPI 3.0 document as JSON.
 // Per AI.md PART 14 "Root-Level Endpoints": mounted at
 // /api/{api_version}/server/swagger and at the /api/swagger alias (same
 // handler, never a redirect). JSON only — no YAML, no .json path suffix.
-func SpecHandler(_ *config.ServerConfig) http.HandlerFunc {
+func SpecHandler(cfg *config.ServerConfig) http.HandlerFunc {
 	var spec OpenAPISpec
 	prepareErr := json.Unmarshal(generatedOpenAPISpec, &spec)
 	preparedSpec, marshalErr := json.Marshal(spec)
@@ -400,7 +407,11 @@ func SpecHandler(_ *config.ServerConfig) http.HandlerFunc {
 			return
 		}
 		var spec OpenAPISpec
-		if err := json.Unmarshal(preparedSpec, &spec); err != nil {
+		configuredSpec := preparedSpec
+		if configuredPrefix := apiBasePathForConfig(cfg); configuredPrefix != version.APIPrefix {
+			configuredSpec = []byte(strings.ReplaceAll(string(preparedSpec), version.APIPrefix, configuredPrefix))
+		}
+		if err := json.Unmarshal(configuredSpec, &spec); err != nil {
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 			return
@@ -422,8 +433,13 @@ func SpecHandler(_ *config.ServerConfig) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Add("Vary", "Cookie, Accept-Language")
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		if r.Header.Get("Authorization") != "" || len(r.Cookies()) != 0 {
+			w.Header().Set("Cache-Control", "private, no-store")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=30")
+		}
 		if err := json.NewEncoder(w).Encode(output.SanitizeJSON(spec, mode.IsAppModeProd())); err != nil {
+			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 		}
 	}
@@ -432,11 +448,11 @@ func SpecHandler(_ *config.ServerConfig) http.HandlerFunc {
 // UIHandler serves the themed Swagger UI.
 // Per AI.md PART 14: mounted at /server/docs/swagger and fetches the spec
 // from /api/swagger.
-func UIHandler(_ *config.ServerConfig) http.HandlerFunc {
+func UIHandler(cfg *config.ServerConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		lang, dir := i18n.DetectRequestLocale(r)
 		theme := getTheme(r)
-		specURL := html.EscapeString(buildBaseURL(r) + version.APIPrefix + "/server/swagger")
+		specURL := html.EscapeString(buildBaseURL(r) + apiBasePathForConfig(cfg) + "/server/swagger")
 		title := html.EscapeString(i18n.RequestString(r, "swagger.ui.title"))
 		specLink := html.EscapeString(i18n.RequestString(r, "swagger.ui.spec_link"))
 		javascriptRequired := html.EscapeString(i18n.RequestString(r, "swagger.ui.javascript_required"))

@@ -59,7 +59,7 @@ jobs:
           bash scripts/check-generated.sh
           go test -cover ./... -args -test.gocoverdir="$COVDIR/data"
           go tool covdata textfmt -i="$COVDIR/data" -o="$COVDIR/coverage.out"
-          THRESHOLD=60
+          THRESHOLD="$(awk -f scripts/coverage-minimum.awk IDEA.md)"
           PCT=$(go tool cover -func="$COVDIR/coverage.out" | awk '/^total:/ {gsub("%","",$3); print int($3)}')
           if [ "$PCT" -lt "$THRESHOLD" ]; then
             echo "::error::coverage $PCT% < threshold $THRESHOLD%"

@@ -50,6 +50,12 @@ func TestConsentFromRequest(t *testing.T) {
 			analyt: true,
 		},
 		{
+			name:   "shared boolean vocabulary",
+			cookie: &http.Cookie{Name: "cookie_consent", Value: url.PathEscape(`{"essential":"none","preferences":"always","analytics":"okay","timestamp":1704067200}`)},
+			analyt: true,
+			prefs:  true,
+		},
+		{
 			// Decline: analytics must never be unlocked.
 			name:   "decline",
 			cookie: &http.Cookie{Name: "cookie_consent", Value: url.PathEscape(`{"essential":true,"preferences":false,"analytics":false,"timestamp":1704067200}`)},

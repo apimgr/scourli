@@ -58,3 +58,40 @@ func TestScheduledFailureEmailRepeatTracker(t *testing.T) {
 		t.Fatal("success reset did not allow a new failure email")
 	}
 }
+
+func TestScheduledDatasetFailureThreshold(t *testing.T) {
+	var tracker scheduledDatasetFailureTracker
+	for want := 1; want <= 3; want++ {
+		got, shouldEmail := tracker.shouldEmail("geoip_update")
+		if got != want || shouldEmail != (want == 3) {
+			t.Fatalf("failure %d: count/email = %d/%t, want %d/%t", want, got, shouldEmail, want, want == 3)
+		}
+	}
+	tracker.reset("geoip_update")
+	if got, shouldEmail := tracker.shouldEmail("geoip_update"); got != 1 || shouldEmail {
+		t.Fatalf("failure count after success reset = %d, want 1", got)
+	}
+	if got, shouldEmail := tracker.shouldEmail("blocklist_update"); got != 1 || shouldEmail {
+		t.Fatalf("separate task failure count = %d, want 1", got)
+	}
+}
+
+func TestScheduledFailureDetailsAreTaskScoped(t *testing.T) {
+	server := &Server{}
+	backupDetails := scheduledTaskFailureDetails{BackupFilename: "daily.tar.gz", BackupError: "verification failed"}
+	sslDetails := scheduledTaskFailureDetails{SSLDomain: "search.example", SSLError: "renewal failed", SSLDaysLeft: 4}
+	server.setScheduledFailureDetails("backup_daily", backupDetails)
+	server.setScheduledFailureDetails("ssl_renewal", sslDetails)
+
+	gotBackup, ok := server.takeScheduledFailureDetails("backup_daily")
+	if !ok || gotBackup != backupDetails {
+		t.Fatalf("backup failure details = (%+v, %t), want (%+v, true)", gotBackup, ok, backupDetails)
+	}
+	if _, ok := server.takeScheduledFailureDetails("backup_daily"); ok {
+		t.Fatal("backup failure details were not consumed")
+	}
+	gotSSL, ok := server.takeScheduledFailureDetails("ssl_renewal")
+	if !ok || gotSSL != sslDetails {
+		t.Fatalf("SSL failure details = (%+v, %t), want (%+v, true)", gotSSL, ok, sslDetails)
+	}
+}

@@ -153,6 +153,8 @@
     "safe_search_moderate": "中程度",
     "safe_search_strict": "厳格",
     "time_range": "期間",
+    "time_from": "開始日",
+    "time_to": "終了日",
     "any_time": "すべての期間",
     "past_day": "24時間以内",
     "past_week": "1週間以内",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "共有するデータ",
     "third_parties_col_policy": "プライバシーポリシー",
     "third_parties_view_policy": "ポリシーを見る",
+    "third_parties_policy_unavailable": "プロバイダーのポリシーはありません",
     "your_rights_intro": "お客様には、データに関して次の権利があります。",
     "your_rights_access_label": "アクセス",
     "your_rights_access_desc": "当社が保有するお客様の個人データのコピーを請求します。",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "設定ツールを説明",
       "homepage_data_e256d0201d3a": "ホームページのデータ",
+"get_homepage_widget_order_0693ff1a9cb8": "ホームページのウィジェット順序を取得",
+"update_homepage_widget_order_2c447b304285": "ホームページのウィジェット順序を更新",
       "per_service_bearer_token_3505a5adaf93": "サービスごとの Bearer トークン",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "有効な所有者またはリンク済み Bearer トークン",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "有効な所有者トークンがすでにある場合は競合応答を返します",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "シェル統合コマンド",
       "shell_integration_completions_init_help_ad61b17a64f9": "シェル統合: 完了|初期化|--ヘルプ",
       "shortcut_9e4ecd40e26f": "ショートカット",
-      "show_or_update_server_side_preferences_a009961d38cb": "サーバー側の設定を表示または更新する",
       "show_server_information_0fecdbe2067d": "サーバー情報を表示する",
       "show_the_server_autodiscover_document_b397e92920a4": "サーバー自動検出ドキュメントを表示する",
       "show_the_server_health_report_0df483493416": "サーバーの健全性レポートを表示する",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go: {version}",
       "install_this_update_now_y_n_62f4ed875b07": "この更新を今すぐインストールしますか？ [y/N] ",
       "os_arch_os_arch_8f2991a30190": "OS/アーキテクチャ: {os}/{arch}",
-      "preferences_updated_1bc6a40def51": "設定を更新しました",
       "server_version_version_354645dab422": "サーバーバージョン: {version}",
       "server_not_configured_ee3249e41749": "サーバー: 未設定",
       "server_address_b705e411d684": "サーバー: {address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "サーバーが設定されていません。cli.yml で server.primary を設定するか、セットアップウィザードを実行してください。",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "サーバーが設定されていません。cli.yml で server.primary を設定するか、{binary} を実行してセットアップを完了してください。",
       "color_output_auto_on_off_ef18fc3a0f59": "カラー出力: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "検索クエリが必要です",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "alerts list は引数を受け取りません",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "alerts には create、get、list、update、delete、rss のいずれかが必要です",
+      "flag_requires_a_value_b15885eb325f": "フラグには値が必要です",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "上限は1から250の範囲で指定してください",
+      "page_must_be_a_positive_number_eead0ec17444": "ページ番号は正の数にしてください",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "セーフサーチは0、1、2のいずれかです",
+      "total_count_alerts_0412e81c7a30": "合計: {count} 件のアラート",
+      "unsupported_search_option_option_cc34ed8f62ce": "検索オプション {option} はサポートされていません"
+},
+    "tui": {
+      "filters":         {
+          "edit": "検索フィルターを編集",
+          "help": "Tab/Shift+Tab: フィルターを移動; Enter: 次へ/検索; Esc: キャンセル",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "エンジン ID はカンマで区切ってください",
+          "safe_search_hint": "0: オフ; 1: 中程度; 2: 厳格",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "期間を指定する場合は、YYYY-MM-DD 形式で両方の日付を入力してください。",
+          "invalid_value": "{field} の値が無効です。",
+          "custom_range_required": "期間の指定には開始日と終了日の両方が必要です。"
+        }
     },
     "surface": {
       "title": "Scourli CLI",
@@ -3272,8 +3297,6 @@
         "filter.label": "フィルター",
         "id.label": "ID",
         "query.label": "クエリ",
-        "storage.label": "保存先",
-        "fields.label": "項目",
         "task.label": "タスク",
         "widget.label": "ウィジェット",
         "parameters.label": "パラメーター"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "不明",
       "service_status_pid": "\n  PID: {pid}",
       "service_status_unavailable": "\n現在の状態は利用できません",
-      "failed_create_system_user": "システムサービスアカウントの作成に失敗しました"
+      "failed_create_system_user": "システムサービスアカウントの作成に失敗しました",
+      "stdout_write_failed": "エラー: 標準出力に書き込めません: {reason}"
     },
     "help": {
       "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/scourli --data /var/lib/scourli カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/scourli"
@@ -3996,7 +4020,7 @@
       "backup_directory": "バックアップディレクトリ",
       "pid_file": "PIDファイル",
       "listen_address": "待受アドレス",
-      "listen_ports": "待受ポート、HTTPまたはHTTP,HTTPS",
+      "listen_ports": "待受ポート、HTTP、HTTP:HTTPS、またはHTTPS専用の0:HTTPS",
       "enable_i2p": "I2P eepsiteを有効化 (アプリケーションコンテナでは既定で有効)",
       "service_management": "サービス管理",
       "maintenance": "メンテナンス",

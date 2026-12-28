@@ -518,6 +518,9 @@ func GetBackupDir() string {
 	if dir := getConfigDirKey("backup"); dir != "" {
 		return dir
 	}
+	if dir := recordedDefaultBackupDir(); dir != "" {
+		return dir
+	}
 	if IsRunningInContainer() {
 		return "/data/backups/" + ProjectName
 	}
@@ -530,6 +533,26 @@ func GetBackupDir() string {
 		return filepath.Join(GetDataDir(), "backup")
 	}
 	return userBackupDir()
+}
+
+// BackupDirUsesDefault reports whether no operator backup path override is set.
+func BackupDirUsesDefault() bool {
+	if dir, ok := getOverride("backup"); ok && dir != "" {
+		return false
+	}
+	return directoryFromEnv("BACKUP_DIR") == "" && getConfigDirKey("backup") == ""
+}
+
+func recordedDefaultBackupDir() string {
+	state, err := os.ReadFile(filepath.Join(GetDataDir(), "backup.state"))
+	if err != nil {
+		return ""
+	}
+	dir := strings.TrimSpace(string(state))
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return ""
+	}
+	return dir
 }
 
 func systemBackupDir() string {

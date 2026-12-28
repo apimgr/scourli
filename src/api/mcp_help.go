@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/apimgr/scourli/src/common/httputil"
-	"github.com/apimgr/scourli/src/common/version"
 )
 
 type MCPHelpTool struct {
@@ -44,7 +43,7 @@ func (h *Handler) MCPHelpInfo(r *http.Request) MCPHelpInfo {
 
 	return MCPHelpInfo{
 		Enabled:                     true,
-		URL:                         httputil.BuildURL(r, version.APIPrefix+"/server/mcp"),
+		URL:                         httputil.BuildURL(r, h.apiPrefix()+"/server/mcp"),
 		Aliases:                     []string{httputil.BuildURL(r, "/api/mcp"), httputil.BuildURL(r, "/mcp")},
 		ProtocolVersion:             mcpVersions[0],
 		ProtocolVersions:            append([]string(nil), mcpVersions...),
@@ -76,6 +75,6 @@ func (h *Handler) handleMCPHelp(w http.ResponseWriter, r *http.Request) {
 			Tools:   info.Tools,
 			Project: info.ProjectMarkdown,
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }

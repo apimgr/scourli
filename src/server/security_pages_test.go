@@ -12,7 +12,7 @@ import (
 )
 
 func TestSecurityOverviewUsesTypedContactsAndNullUnavailablePGP(t *testing.T) {
-	t.Setenv("DOMAIN", "")
+	t.Setenv("DOMAIN", "search.example.test")
 	s := newTestServer(t)
 	s.config.Server.BaseURL = "/prefix"
 	s.config.Server.Pages.Contact.Enabled = true

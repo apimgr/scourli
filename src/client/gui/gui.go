@@ -50,7 +50,7 @@ type dialogRequest struct {
 
 func commandChangesServerData(command surface.Command) bool {
 	switch strings.Join(command.Path, " ") {
-	case "alerts create", "alerts update", "alerts delete", "preferences set":
+	case "alerts create", "alerts update", "alerts delete":
 		return true
 	default:
 		return false
@@ -338,13 +338,14 @@ func createGUIWindow(title string, width, height int) (*gogpu.App, guiLayout) {
 		initialScale = 1
 	}
 	initialLayout := calculateGUILayout(int(float64(width)*initialScale), int(float64(height)*initialScale), initialScale*96)
-	if width < initialLayout.minWidth {
-		width = initialLayout.minWidth
+	minWidth, minHeight := logicalWindowMinimum(initialLayout, initialScale*96)
+	if width < minWidth {
+		width = minWidth
 	}
-	if height < initialLayout.minHeight {
-		height = initialLayout.minHeight
+	if height < minHeight {
+		height = minHeight
 	}
-	window := gogpu.NewApp(gogpu.DefaultConfig().WithTitle(title).WithSize(width, height).WithMinSize(initialLayout.minWidth, initialLayout.minHeight))
+	window := gogpu.NewApp(gogpu.DefaultConfig().WithTitle(title).WithSize(width, height).WithMinSize(minWidth, minHeight))
 	return window, initialLayout
 }
 
@@ -359,7 +360,7 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 	var activeDialog *dialog.Widget
 	var lastLayout guiLayout
 	window.OnDraw(func(dc *gogpu.Context) {
-		w, h := dc.Width(), dc.Height()
+		w, h := dc.FramebufferWidth(), dc.FramebufferHeight()
 		if w <= 0 || h <= 0 {
 			return
 		}
@@ -369,7 +370,8 @@ func runWindow(window *gogpu.App, root *primitives.BoxWidget, status state.Signa
 		}
 		layout := calculateGUILayout(w, h, scale*96)
 		if layout != lastLayout {
-			window.SetMinSize(layout.minWidth, layout.minHeight)
+			minWidth, minHeight := logicalWindowMinimum(layout, scale*96)
+			window.SetMinSize(minWidth, minHeight)
 			fontScale.SetScale(layout.fontScale)
 			if workspaceDirection != nil {
 				workspaceDirection.Set(layout.workspaceDirection())

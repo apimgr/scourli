@@ -51,7 +51,7 @@ type alertUpdateRequest struct {
 func parseAlertRequestBoolean(h *Handler, w http.ResponseWriter, r *http.Request, field, value string) (bool, bool) {
 	parsed, err := config.ParseBool(value, false)
 	if err != nil {
-		h.writeError(w, r, "VALIDATION_FAILED", "Invalid boolean field: "+field, http.StatusBadRequest)
+		h.writeError(w, r, "VALIDATION_FAILED", "Invalid boolean field: "+field, http.StatusUnprocessableEntity)
 		return false, false
 	}
 	return parsed, true
@@ -132,7 +132,7 @@ func (h *Handler) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleListAlerts handles GET /api/v1/alerts (operator token required).
+// handleListAlerts handles GET /api/{api_version}/alerts (operator token required).
 func (h *Handler) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	alerts, err := h.currentAlertManager().ListAll(r.Context())
 	if err != nil {
@@ -145,7 +145,7 @@ func (h *Handler) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleCreateAlert handles POST /api/v1/alerts (anonymous — rate limited by middleware).
+// handleCreateAlert handles POST /api/{api_version}/alerts (anonymous — rate limited by middleware).
 func (h *Handler) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 	var req alertCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -245,7 +245,7 @@ func (h *Handler) handleAlertByToken(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimSpace(routePathParam(r, "token"))
 	if token == "" {
-		path := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, APIPrefix+"/alerts/"))
+		path := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, h.apiPrefix()+"/alerts/"))
 		token = strings.TrimSuffix(path, "/rss")
 	}
 	switch {

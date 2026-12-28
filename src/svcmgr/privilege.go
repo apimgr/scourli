@@ -1,6 +1,7 @@
 package svcmgr
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -301,17 +302,25 @@ func handleEscalation() error {
 	}
 	// Interactive prompt for privilege escalation — intentional stdout I/O.
 	// Per AI.md PART 30: user-facing text comes from the i18n catalog.
-	fmt.Print(i18n.TDefault("service.escalation_prompt"))
-	var answer string
-	if _, err := fmt.Scanln(&answer); err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("read privilege escalation choice: %w", err)
+	reader := bufio.NewReader(os.Stdin)
+	for {
+		fmt.Print(i18n.TDefault("service.escalation_prompt"))
+		answer, readErr := reader.ReadString('\n')
+		accepted, parseErr := config.ParseBool(answer, false)
+		if parseErr == nil {
+			if !accepted {
+				slog.Info("Installing as user service (operator declined system install)")
+				return nil
+			}
+			return escalationResult(execElevated())
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return nil
+			}
+			return fmt.Errorf("read privilege escalation choice: %w", readErr)
+		}
 	}
-	answer = strings.TrimSpace(answer)
-	if strings.EqualFold(answer, "n") || strings.EqualFold(answer, "no") {
-		slog.Info("Installing as user service (operator declined system install)")
-		return nil
-	}
-	return escalationResult(execElevated())
 }
 
 func escalationResult(err error) error {

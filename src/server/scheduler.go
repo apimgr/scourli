@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/apimgr/scourli/src/api"
 	"log/slog"
 	"net"
 	"net/http"
@@ -42,6 +43,66 @@ type scheduledFailureEmailTracker struct {
 }
 
 var scheduledFailureEmails scheduledFailureEmailTracker
+
+type scheduledDatasetFailureTracker struct {
+	mu          sync.Mutex
+	consecutive map[string]int
+}
+
+var scheduledDatasetFailures scheduledDatasetFailureTracker
+
+func (t *scheduledDatasetFailureTracker) recordFailure(taskID string) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.consecutive == nil {
+		t.consecutive = make(map[string]int)
+	}
+	t.consecutive[taskID]++
+	return t.consecutive[taskID]
+}
+
+func (t *scheduledDatasetFailureTracker) shouldEmail(taskID string) (int, bool) {
+	consecutive := t.recordFailure(taskID)
+	return consecutive, consecutive >= 3
+}
+
+func (t *scheduledDatasetFailureTracker) reset(taskID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.consecutive, taskID)
+}
+
+type scheduledTaskFailureDetails struct {
+	BackupType     string
+	BackupFilename string
+	BackupError    string
+	SSLDomain      string
+	SSLError       string
+	SSLDaysLeft    int
+}
+
+func (s *Server) setScheduledFailureDetails(taskID string, details scheduledTaskFailureDetails) {
+	s.scheduledFailureDetailsMu.Lock()
+	defer s.scheduledFailureDetailsMu.Unlock()
+	if s.scheduledFailureDetails == nil {
+		s.scheduledFailureDetails = make(map[string]scheduledTaskFailureDetails)
+	}
+	s.scheduledFailureDetails[taskID] = details
+}
+
+func (s *Server) takeScheduledFailureDetails(taskID string) (scheduledTaskFailureDetails, bool) {
+	s.scheduledFailureDetailsMu.Lock()
+	defer s.scheduledFailureDetailsMu.Unlock()
+	details, ok := s.scheduledFailureDetails[taskID]
+	delete(s.scheduledFailureDetails, taskID)
+	return details, ok
+}
+
+func (s *Server) clearScheduledFailureDetails(taskID string) {
+	s.scheduledFailureDetailsMu.Lock()
+	defer s.scheduledFailureDetailsMu.Unlock()
+	delete(s.scheduledFailureDetails, taskID)
+}
 
 func (t *scheduledFailureEmailTracker) allow(taskID string, now time.Time) bool {
 	t.mu.Lock()
@@ -287,12 +348,16 @@ func (s *Server) initScheduler(db *database.DB, start bool) {
 		}
 		if execution.Status == scheduler.StatusSuccess {
 			scheduledFailureEmails.reset(execution.TaskID)
+			s.clearScheduledFailureDetails(execution.TaskID)
+			if execution.Scheduled {
+				scheduledDatasetFailures.reset(execution.TaskID)
+			}
 			return
 		}
 		if execution.Status != scheduler.StatusFailed {
 			return
 		}
-		// Backup failures already write the more specific backup.failed event.
+		// Backup failure details are dispatched by the terminal failure callback.
 		if execution.TaskID == string(scheduler.TaskBackupDaily) || execution.TaskID == string(scheduler.TaskBackupHourly) {
 			return
 		}
@@ -432,13 +497,9 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 
 			if err := s.tlsManager.RenewCertificateDNS01(ctx); err != nil {
 				slog.Error("SSL certificate renewal failed", "err", err)
-				nextRetry := time.Now().Add(24 * time.Hour)
-				if s.scheduler != nil {
-					if info, infoErr := s.scheduler.GetTask(scheduler.TaskSSLRenewal); infoErr == nil {
-						nextRetry = info.NextRun
-					}
-				}
-				s.sendSSLRenewalFailedNotification(before.Subject, err.Error(), daysLeft, nextRetry)
+				s.setScheduledFailureDetails(string(scheduler.TaskSSLRenewal), scheduledTaskFailureDetails{
+					SSLDomain: before.Subject, SSLError: err.Error(), SSLDaysLeft: daysLeft,
+				})
 				return err
 			}
 
@@ -499,8 +560,8 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 			if s.geoipLookup == nil {
 				return nil
 			}
-			if err := s.geoipLookup.UpdateDatabases(); err != nil {
-				slog.Error("GeoIP database update failed", "err", err)
+			if err := s.geoipLookup.UpdateDatabases(ctx); err != nil {
+				slog.Warn("GeoIP database update failed", "err", err)
 				return err
 			}
 			warmSecurityMetadataCache(ctx, s.cacheBackend, nil, s.geoipLookup)
@@ -516,7 +577,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 				return nil
 			}
 			if err := s.blocklistManager.RefreshBlocklists(ctx); err != nil {
-				slog.Error("blocklist update failed", "err", err)
+				slog.Warn("blocklist update failed", "err", err)
 				return err
 			}
 			warmSecurityMetadataCache(ctx, s.cacheBackend, s.blocklistManager, nil)
@@ -533,7 +594,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 			}
 			var updateErrors []error
 			if err := s.cveManager.UpdateCVEData(ctx); err != nil {
-				slog.Error("CVE update failed", "err", err)
+				slog.Warn("CVE update failed", "err", err)
 				updateErrors = append(updateErrors, err)
 			} else {
 				slog.Info("CVE update complete", "entries", s.cveManager.Count())
@@ -545,7 +606,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 					source = "ghcr.io/aquasecurity/trivy-db:2"
 				}
 				if err := s.cveManager.UpdateTrivyDB(ctx, source); err != nil {
-					slog.Error("Trivy database update failed", "err", err)
+					slog.Warn("Trivy database update failed", "err", err)
 					updateErrors = append(updateErrors, err)
 				}
 			}
@@ -939,6 +1000,11 @@ func (s *Server) cleanupSecurityData(ctx context.Context) error {
 	if deleted > 0 {
 		slog.Info("expired closed security reports removed", "count", deleted)
 	}
+	if removed, err := cleanupAuditMirror(ctx, s.dbManager.ServerDB(), s.config, time.Now().UTC()); err != nil {
+		return fmt.Errorf("clean up audit mirror retention: %w", err)
+	} else if removed > 0 {
+		slog.Info("expired audit mirror rows removed", "count", removed)
+	}
 	if retired, err := security.CleanupExpiredPreviousEncryptionKey(ctx, s.dbManager.ServerDB(), s.config.Server.Security.EncryptionKey, time.Now().UTC()); err != nil {
 		return fmt.Errorf("retire previous encryption key: %w", err)
 	} else if retired {
@@ -1112,7 +1178,7 @@ func (s *Server) checkSelfHealth(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("parse self health check base URL: %w", err)
 	}
-	path := strings.TrimRight(base.Path, "/") + version.APIPrefix + "/server/healthz"
+	path := strings.TrimRight(base.Path, "/") + api.APIBasePath(s.config) + "/server/healthz"
 	endpoint := (&url.URL{Scheme: scheme, Host: address, Path: path}).String()
 	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -1182,21 +1248,41 @@ func (e *TaskNotFoundError) Error() string {
 // handleTaskFailureNotification handles task failure notifications
 // Per AI.md PART 18: Failed tasks trigger notifications (if configured)
 func (s *Server) handleTaskFailureNotification(notification *scheduler.TaskFailureNotification) {
-	// Log the failure
+	if notification.Scheduled && isDatasetUpdateTask(notification.TaskID) {
+		consecutive, shouldEmail := scheduledDatasetFailures.shouldEmail(notification.TaskID)
+		if !shouldEmail {
+			slog.Warn("scheduled dataset update failed; failure email suppressed",
+				"task_id", notification.TaskID,
+				"consecutive_failures", consecutive,
+				"error", notification.Error)
+			return
+		}
+	}
+
 	slog.Error("task failure notification",
 		"task_name", notification.TaskName,
 		"task_id", notification.TaskID,
 		"attempts", notification.Attempts,
 		"error", notification.Error)
 
-	// Per AI.md PART 17 "scheduler_error" Suppression: backup_failed and
-	// ssl_renewal_failed each send their own dedicated failure email for the
-	// same task execution (backup_failed here at the BackupDaily/BackupHourly
-	// handlers via performScheduledBackup; the SSL renewal failure email is
-	// sent inline from the SSLRenewal task handler), so the generic
-	// scheduler_error notification is suppressed for those task IDs.
+	// Dedicated backup and SSL failure events suppress the generic scheduler
+	// error and are dispatched only after the scheduler exhausts retries.
 	switch scheduler.TaskID(notification.TaskID) {
-	case scheduler.TaskBackupDaily, scheduler.TaskBackupHourly, scheduler.TaskSSLRenewal:
+	case scheduler.TaskBackupDaily, scheduler.TaskBackupHourly:
+		if details, ok := s.takeScheduledFailureDetails(notification.TaskID); ok {
+			s.sendBackupFailedNotification(details.BackupType, details.BackupFilename, errors.New(details.BackupError))
+		}
+		return
+	case scheduler.TaskSSLRenewal:
+		if details, ok := s.takeScheduledFailureDetails(notification.TaskID); ok {
+			nextRetry := time.Now().Add(24 * time.Hour)
+			if s.scheduler != nil {
+				if info, err := s.scheduler.GetTask(scheduler.TaskSSLRenewal); err == nil {
+					nextRetry = info.NextRun
+				}
+			}
+			s.sendSSLRenewalFailedNotification(details.SSLDomain, details.SSLError, details.SSLDaysLeft, nextRetry)
+		}
 		return
 	}
 	s.dispatchNotification(notify.Event{Role: "admin", Name: "scheduler.task_failed", Subject: "Scheduled task failed", Body: "Task " + notification.TaskName + " failed after " + fmt.Sprint(notification.Attempts) + " attempt(s).", Severity: "error"})
@@ -1223,6 +1309,15 @@ func (s *Server) handleTaskFailureNotification(notification *scheduler.TaskFailu
 	// via the audit log and email notification above.
 }
 
+func isDatasetUpdateTask(taskID string) bool {
+	switch scheduler.TaskID(taskID) {
+	case scheduler.TaskGeoIPUpdate, scheduler.TaskBlocklistUpdate, scheduler.TaskCVEUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
 // performScheduledBackup performs a scheduled backup with verification
 // Per AI.md PART 22: Backup verification is NON-NEGOTIABLE
 // - File exists
@@ -1232,14 +1327,24 @@ func (s *Server) handleTaskFailureNotification(notification *scheduler.TaskFailu
 // - Decrypt test (if encrypted)
 // Only delete old backups if new backup passes ALL verification checks.
 func (s *Server) performScheduledBackup(ctx context.Context, backupType string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	slog.Info("starting scheduled backup", "type", backupType)
 
 	// Create backup manager
 	mgr := backup.NewManager()
+	mgr.SetContext(ctx)
+	taskID := string(scheduler.TaskBackupDaily)
+	if backupType == "hourly" {
+		taskID = string(scheduler.TaskBackupHourly)
+	}
 	backupFailure := func(filename string, err error, event string) error {
 		slog.Error("scheduled backup failed", "type", backupType, "err", err)
-		s.logAuditEvent(event, fmt.Sprintf("%s backup failed: %v", backupType, err))
-		s.sendBackupFailedNotification(backupType, filename, err)
+		s.logAuditEventContext(ctx, event, fmt.Sprintf("%s backup failed: %v", backupType, err))
+		s.setScheduledFailureDetails(taskID, scheduledTaskFailureDetails{
+			BackupType: backupType, BackupFilename: filename, BackupError: err.Error(),
+		})
 		return err
 	}
 	if err := mgr.PrepareScheduledBackup(); err != nil {
@@ -1276,8 +1381,12 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 		return backupFailure("", fmt.Errorf("disk space check failed: %w", err), "backup.failed")
 	} else if !ok {
 		slog.Error("skipping scheduled backup, insufficient disk space", "type", backupType, "free_bytes", free, "used_percent", usedPct)
-		s.logAuditEvent("backup.skipped_disk_full", fmt.Sprintf("%s backup skipped: free=%d bytes, used=%.1f%%", backupType, free, usedPct))
-		return fmt.Errorf("insufficient disk space for backup: free=%d bytes, used=%.1f%%", free, usedPct)
+		s.logAuditEventContext(ctx, "backup.skipped_disk_full", fmt.Sprintf("%s backup skipped: free=%d bytes, used=%.1f%%", backupType, free, usedPct))
+		err := fmt.Errorf("insufficient disk space for backup: free=%d bytes, used=%.1f%%", free, usedPct)
+		s.setScheduledFailureDetails(taskID, scheduledTaskFailureDetails{
+			BackupType: backupType, BackupFilename: "", BackupError: err.Error(),
+		})
+		return err
 	}
 
 	// Per AI.md PART 22: Check compliance mode
@@ -1290,8 +1399,12 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 		if backupPassword == "" {
 			// Per AI.md PART 22: Scheduled backups skip with audit log warning
 			slog.Warn("compliance mode enabled but server.backup.encryption_password not set, backup skipped")
-			s.logAuditEvent("backup.skipped", "Compliance mode requires backup encryption but password not set")
-			return fmt.Errorf("compliance mode requires backup encryption; set server.backup.encryption_password in secrets.yml")
+			s.logAuditEventContext(ctx, "backup.skipped", "Compliance mode requires backup encryption but password not set")
+			err := fmt.Errorf("compliance mode requires backup encryption; set server.backup.encryption_password in secrets.yml")
+			s.setScheduledFailureDetails(taskID, scheduledTaskFailureDetails{
+				BackupType: backupType, BackupError: err.Error(),
+			})
+			return err
 		}
 		// Compliance mode forces encryption
 		encryptionEnabled = true
@@ -1334,12 +1447,12 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 		}
 		if incrementalVerify != nil && incrementalVerify.AllPassed {
 			slog.Info("incremental backup created and verified", "type", backupType, "path", incrementalPath)
-			s.logAuditEvent("backup.daily_updated", fmt.Sprintf("%s incremental backup updated: %s", backupType, incrementalPath))
+			s.logAuditEventContext(ctx, "backup.daily_updated", fmt.Sprintf("%s incremental backup updated: %s", backupType, incrementalPath))
 			s.sendBackupCompletedNotification(incrementalPath)
 		}
 		if fullVerify != nil && fullVerify.AllPassed {
 			slog.Info("backup created and verified", "type", backupType, "path", fullPath)
-			s.logAuditEvent("backup.created", fmt.Sprintf("%s backup created: %s (verified: file=%v, size=%v, checksum=%v, manifest=%v)", backupType, fullPath, fullVerify.FileExists, fullVerify.SizeValid, fullVerify.ChecksumValid, fullVerify.ManifestValid))
+			s.logAuditEventContext(ctx, "backup.created", fmt.Sprintf("%s backup created: %s (verified: file=%v, size=%v, checksum=%v, manifest=%v)", backupType, fullPath, fullVerify.FileExists, fullVerify.SizeValid, fullVerify.ChecksumValid, fullVerify.ManifestValid))
 			s.sendBackupCompletedNotification(fullPath)
 		}
 	} else {
@@ -1365,7 +1478,7 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 		}
 		if incrementalVerify != nil && incrementalVerify.AllPassed {
 			slog.Info("incremental backup created and verified", "type", backupType, "path", incrementalPath)
-			s.logAuditEvent("backup.created", fmt.Sprintf("%s incremental backup created and verified: %s", backupType, incrementalPath))
+			s.logAuditEventContext(ctx, "backup.created", fmt.Sprintf("%s incremental backup created and verified: %s", backupType, incrementalPath))
 			s.sendBackupCompletedNotification(incrementalPath)
 		}
 	}
@@ -1384,7 +1497,7 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 	if err := mgr.ApplyRetention(policy); err != nil {
 		slog.Warn("retention policy failed", "err", err)
 	} else {
-		s.logAuditEvent("backup.retention_cleanup", "Applied retention policy")
+		s.logAuditEventContext(ctx, "backup.retention_cleanup", "Applied retention policy")
 	}
 
 	slog.Info("backup complete", "type", backupType)
@@ -1394,19 +1507,22 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 // logAuditEvent logs an audit event (simplified version for scheduler)
 // Per AI.md PART 22: Audit logging for backup events
 func (s *Server) logAuditEvent(event, details string) {
-	if s.dbManager == nil || s.dbManager.ServerDB() == nil {
+	s.logAuditEventContext(context.Background(), event, details)
+}
+
+func (s *Server) logAuditEventContext(_ context.Context, event, details string) {
+	if s.logManager == nil || s.logManager.Audit() == nil {
 		return
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	query := `INSERT INTO ` + database.ServerTableName(s.dbManager.ServerDB(), "audit_log") + ` (event, details, ip_address, user_agent, created_at)
-		VALUES (?, ?, 'scheduler', 'internal', CURRENT_TIMESTAMP)`
-
-	if _, err := s.dbManager.ServerDB().Exec(ctx, query, event, details); err != nil {
-		slog.Error("failed to log audit event", "event", event, "err", err)
+	severity := logging.AuditSeverityInfo
+	outcome := "success"
+	if strings.Contains(event, "failed") {
+		severity = logging.AuditSeverityError
+		outcome = "failure"
 	}
+	s.logManager.Audit().LogEvent(logging.AuditAction(event), logging.AuditCategoryData, severity,
+		logging.AuditActor{Type: "system", Username: "system"}, nil, outcome,
+		map[string]interface{}{"message": details}, "")
 }
 
 // sendBackupCompletedNotification notifies admins that a backup finished and

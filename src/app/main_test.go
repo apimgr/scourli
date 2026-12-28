@@ -802,6 +802,25 @@ func TestEarlyPortConfigAcceptsDualPortFlag(t *testing.T) {
 	}
 }
 
+func TestEarlyPortConfigPreservesHTTPSOnlyFlag(t *testing.T) {
+	t.Setenv("PORT", "")
+	t.Setenv("LISTEN", "")
+	originalPort, originalAddress := flagPort, flagAddress
+	flagPort, flagAddress = "none:8443", ""
+	t.Cleanup(func() { flagPort, flagAddress = originalPort, originalAddress })
+
+	cfg, err := earlyPortConfig()
+	if err != nil {
+		t.Fatalf("earlyPortConfig() error = %v", err)
+	}
+	if cfg.Server.Port != 0 || cfg.Server.HTTPSPort != 8443 {
+		t.Fatalf("earlyPortConfig() ports = (%d, %d), want (0, 8443)", cfg.Server.Port, cfg.Server.HTTPSPort)
+	}
+	if flagPort != "0,8443" {
+		t.Fatalf("normalized --port = %q, want 0,8443", flagPort)
+	}
+}
+
 func TestEarlyPortConfigRandomizesZeroFlag(t *testing.T) {
 	t.Setenv("PORT", "")
 	t.Setenv("LISTEN", "127.0.0.1")

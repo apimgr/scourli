@@ -166,3 +166,22 @@ func TestIsDev(t *testing.T) {
 		})
 	}
 }
+
+func TestAPIVersionValidationAndNormalization(t *testing.T) {
+	for _, value := range []string{"v1", "v2", "v10"} {
+		if !IsValidAPIVersion(value) {
+			t.Errorf("IsValidAPIVersion(%q) = false, want true", value)
+		}
+		if got := NormalizeAPIVersion(value); got != value {
+			t.Errorf("NormalizeAPIVersion(%q) = %q, want input", value, got)
+		}
+	}
+	for _, value := range []string{"", "v0", "v01", "v2/extra", "../v2"} {
+		if IsValidAPIVersion(value) {
+			t.Errorf("IsValidAPIVersion(%q) = true, want false", value)
+		}
+		if got := NormalizeAPIVersion(value); got != APIVersion {
+			t.Errorf("NormalizeAPIVersion(%q) = %q, want %q", value, got, APIVersion)
+		}
+	}
+}

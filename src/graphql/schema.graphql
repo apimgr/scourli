@@ -483,6 +483,8 @@ type Query {
   securityThanks: [SecurityThanksResultItem]
   "Terms of service content"
   termsOfService: TermsOfServiceResult
+  "Get homepage widget order"
+  widgetOrder: WidgetOrderResult
   "List widgets"
   widgets(category: String): WidgetsResult
 }
@@ -576,6 +578,11 @@ type TermsOfServiceResultSectionsItem {
   content: String
   id: String
   title: String
+}
+
+type WidgetOrderResult {
+  consentRequired: Boolean
+  widgets: [String]
 }
 
 type WidgetsResult {

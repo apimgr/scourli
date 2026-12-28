@@ -153,6 +153,8 @@
     "safe_search_moderate": "中等",
     "safe_search_strict": "严格",
     "time_range": "时间范围",
+    "time_from": "开始日期",
+    "time_to": "结束日期",
     "any_time": "不限",
     "past_day": "过去24小时",
     "past_week": "过去一周",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "共享的数据",
     "third_parties_col_policy": "隐私政策",
     "third_parties_view_policy": "查看政策",
+    "third_parties_policy_unavailable": "服务提供方未提供可用政策",
     "your_rights_intro": "您对自己的数据拥有以下权利：",
     "your_rights_access_label": "访问",
     "your_rights_access_desc": "请求获取我们持有的关于您的个人数据副本。",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "描述偏好设置工具",
       "homepage_data_e256d0201d3a": "主页数据",
+"get_homepage_widget_order_0693ff1a9cb8": "获取主页小组件顺序",
+"update_homepage_widget_order_2c447b304285": "更新主页小组件顺序",
       "per_service_bearer_token_3505a5adaf93": "每个服务的 Bearer 令牌",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "有效的所有者或关联 Bearer 令牌",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "若已有有效所有者令牌，则返回冲突响应",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "Shell 集成命令",
       "shell_integration_completions_init_help_ad61b17a64f9": "shell 集成：completions|init|--help",
       "shortcut_9e4ecd40e26f": "捷径",
-      "show_or_update_server_side_preferences_a009961d38cb": "显示或更新服务器端首选项",
       "show_server_information_0fecdbe2067d": "显示服务器信息",
       "show_the_server_autodiscover_document_b397e92920a4": "显示服务器自动发现文档",
       "show_the_server_health_report_0df483493416": "显示服务器健康报告",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go：{version}",
       "install_this_update_now_y_n_62f4ed875b07": "现在安装此更新？[y/N] ",
       "os_arch_os_arch_8f2991a30190": "操作系统/架构：{os}/{arch}",
-      "preferences_updated_1bc6a40def51": "偏好设置已更新",
       "server_version_version_354645dab422": "服务器版本：{version}",
       "server_not_configured_ee3249e41749": "服务器：未配置",
       "server_address_b705e411d684": "服务器：{address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "未配置服务器；请在 cli.yml 中设置 server.primary，或运行设置向导。",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "未配置服务器；请在 cli.yml 中设置 server.primary，或运行 {binary} 完成设置。",
       "color_output_auto_on_off_ef18fc3a0f59": "颜色输出: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "需要搜索查询",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "alerts list 不接受参数",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "alerts 需要一个操作：create、get、list、update、delete 或 rss",
+      "flag_requires_a_value_b15885eb325f": "标志需要一个值",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "限制必须介于 1 到 250 之间",
+      "page_must_be_a_positive_number_eead0ec17444": "页码必须为正数",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "安全搜索必须为 0、1 或 2",
+      "total_count_alerts_0412e81c7a30": "总计：{count} 条提醒",
+      "unsupported_search_option_option_cc34ed8f62ce": "不支持搜索选项 {option}"
+},
+    "tui": {
+      "filters":         {
+          "edit": "编辑搜索筛选条件",
+          "help": "Tab/Shift+Tab：切换筛选项；Enter：下一项或搜索；Esc：取消",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "多个引擎 ID 请用逗号分隔",
+          "safe_search_hint": "0：关闭；1：中等；2：严格",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "自定义时间范围需按 YYYY-MM-DD 格式填写起止日期。",
+          "invalid_value": "{field} 的值无效。",
+          "custom_range_required": "自定义时间范围需要填写起止日期。"
+        }
     },
     "surface": {
       "title": "Scourli CLI",
@@ -3272,8 +3297,6 @@
         "filter.label": "筛选条件",
         "id.label": "ID",
         "query.label": "查询",
-        "storage.label": "存储",
-        "fields.label": "字段",
         "task.label": "任务",
         "widget.label": "小组件",
         "parameters.label": "参数"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "未知",
       "service_status_pid": "\n  PID：{pid}",
       "service_status_unavailable": "\n当前状态不可用",
-      "failed_create_system_user": "创建系统服务帐户失败"
+      "failed_create_system_user": "创建系统服务帐户失败",
+      "stdout_write_failed": "错误：无法写入标准输出：{reason}"
     },
     "help": {
       "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/scourli --data /var/lib/scourli 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/scourli"
@@ -3998,7 +4022,7 @@
       "backup_directory": "备份目录",
       "pid_file": "PID 文件",
       "listen_address": "监听地址",
-      "listen_ports": "监听端口，HTTP 或 HTTP,HTTPS",
+      "listen_ports": "监听端口，HTTP、HTTP,HTTPS / HTTP:HTTPS，或 0:HTTPS",
       "enable_i2p": "启用 I2P 站点（应用容器中默认启用）",
       "service_management": "服务管理",
       "maintenance": "维护",

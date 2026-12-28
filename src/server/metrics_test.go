@@ -49,7 +49,12 @@ func TestMetricsHandlerServesOwnRegistry(t *testing.T) {
 		t.Fatalf("metrics handler status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"scourli_http_requests_total", "scourli_searches_total"} {
+	for _, want := range []string{
+		"scourli_http_requests_total",
+		"scourli_searches_total",
+		`scourli_owner_tokens_active{kind="primary"} 0`,
+		`scourli_owner_tokens_active{kind="linked"} 0`,
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics output is missing %q — the handler is not gathering from the instance registry", want)
 		}

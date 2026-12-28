@@ -2999,6 +2999,20 @@ func newPublicHTTPClient(timeout time.Duration) *http.Client {
 	})
 }
 
+func newPublicHTTPSHTTPClient(timeout time.Duration) *http.Client {
+	client := newPublicHTTPClient(timeout)
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return fmt.Errorf("too many redirects")
+		}
+		if request.URL.Scheme != "https" || request.URL.User != nil {
+			return fmt.Errorf("redirect uses a disallowed URL")
+		}
+		return validatePublicDirectoryHost(request.Context(), request.URL.Hostname())
+	}
+	return client
+}
+
 func (h *DirectoryHandler) Type() AnswerType {
 	return AnswerTypeDirectory
 }

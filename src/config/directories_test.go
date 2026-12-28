@@ -43,6 +43,37 @@ func TestSetAndGetDataDirOverride(t *testing.T) {
 	}
 }
 
+func TestGetBackupDirUsesRecordedDefaultPath(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	SetDataDirOverride(dataDir)
+	SetConfigDirOverride(filepath.Join(root, "config"))
+	SetBackupDirOverride("")
+	t.Setenv("BACKUP_DIR", "")
+	defer func() {
+		SetDataDirOverride("")
+		SetConfigDirOverride("")
+		SetBackupDirOverride("")
+	}()
+	recorded := filepath.Join(root, "previous-primary")
+	if err := os.WriteFile(filepath.Join(dataDir, "backup.state"), []byte(recorded+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !BackupDirUsesDefault() {
+		t.Fatal("BackupDirUsesDefault() = false without an operator override")
+	}
+	if got := GetBackupDir(); got != recorded {
+		t.Fatalf("GetBackupDir() = %q, want recorded default %q", got, recorded)
+	}
+	t.Setenv("BACKUP_DIR", filepath.Join(root, "operator-backup"))
+	if BackupDirUsesDefault() {
+		t.Fatal("BackupDirUsesDefault() = true with BACKUP_DIR set")
+	}
+}
+
 func TestSetAndGetLogDirOverride(t *testing.T) {
 	SetLogDirOverride("/test/logs")
 	defer SetLogDirOverride("")

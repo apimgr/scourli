@@ -11,6 +11,15 @@ type OverlayState struct {
 	Provider string
 }
 
+// PublishedHostname hides an overlay address unless the operator enabled its
+// public exposure policy.
+func PublishedHostname(expose bool, hostname string) string {
+	if !expose {
+		return ""
+	}
+	return hostname
+}
+
 // TorState maps provider lifecycle facts to the four public status values.
 func TorState(enabled, starting, running bool, hostname string) OverlayState {
 	switch {

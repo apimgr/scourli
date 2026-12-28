@@ -33,10 +33,7 @@ func cliLeafHelpOrder(t *testing.T) []string {
 			t.Errorf("root command %q has no implementation", name)
 			continue
 		}
-		actions := cliActionsFromUsage(name, command.Use)
-		if name == "preferences" {
-			leaves = append(leaves, name)
-		}
+		actions := cliActionsFromUsage(command.Use)
 		if len(actions) == 0 {
 			leaves = append(leaves, name)
 			continue
@@ -48,12 +45,7 @@ func cliLeafHelpOrder(t *testing.T) []string {
 	return leaves
 }
 
-func cliActionsFromUsage(name, usage string) []string {
-	if name == "preferences" {
-		if strings.Contains(usage, "set") {
-			return []string{"set"}
-		}
-	}
+func cliActionsFromUsage(usage string) []string {
 	open, close := "[", "]"
 	start := strings.Index(usage, open)
 	if start < 0 {

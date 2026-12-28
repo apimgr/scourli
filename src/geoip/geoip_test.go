@@ -1,6 +1,7 @@
 package geoip
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -23,6 +24,16 @@ type geoIPRejectTransport struct{}
 
 func (geoIPRejectTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	return nil, fmt.Errorf("unexpected outbound GeoIP request to %s", request.URL.Host)
+}
+
+type geoIPContextTransport struct {
+	started chan struct{}
+}
+
+func (transport geoIPContextTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	close(transport.started)
+	<-request.Context().Done()
+	return nil, request.Context().Err()
 }
 
 type geoIPDownloadTransport struct {
@@ -236,7 +247,7 @@ func TestUpdateDatabasesKeepsFreshnessPerSuccessfulSource(t *testing.T) {
 		fail: map[string]bool{asnFile: true},
 	}
 	lookup.httpClient = &http.Client{Transport: transport}
-	if err := lookup.UpdateDatabases(); err == nil {
+	if err := lookup.UpdateDatabases(context.Background()); err == nil {
 		t.Fatal("UpdateDatabases succeeded despite the ASN source failure")
 	}
 	if got := lookup.DatabaseHealth(); got["country"] != "ok" || got["asn"] != "degraded" {
@@ -250,6 +261,35 @@ func TestUpdateDatabasesKeepsFreshnessPerSuccessfulSource(t *testing.T) {
 		t.Fatalf("successful country source marker = %s, error=%v", countryStamp, err)
 	}
 	lookup.Close()
+}
+
+func TestUpdateDatabasesCancelsDownloadWithTaskContext(t *testing.T) {
+	dir := t.TempDir()
+	started := make(chan struct{})
+	lookup := NewLookup(&GeoIPConfig{Dir: dir, Country: true})
+	lookup.httpClient = &http.Client{Transport: geoIPContextTransport{started: started}}
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- lookup.UpdateDatabases(ctx) }()
+
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		cancel()
+		t.Fatal("GeoIP updater did not start its request")
+	}
+	cancel()
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("UpdateDatabases() error = %v, want context.Canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("GeoIP download did not stop after its run context was canceled")
+	}
+	if _, err := os.Stat(filepath.Join(dir, countryFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("canceled download left a published database: %v", err)
+	}
 }
 
 func TestInstallValidatedDatabasePreservesPreviousFileOnInvalidStage(t *testing.T) {
@@ -456,7 +496,7 @@ func TestLookupLoadDatabasesNilConfig(t *testing.T) {
 
 func TestLookupUpdateDatabasesNilConfig(t *testing.T) {
 	l := &Lookup{}
-	if err := l.UpdateDatabases(); err == nil {
+	if err := l.UpdateDatabases(context.Background()); err == nil {
 		t.Error("UpdateDatabases with nil config should error")
 	}
 }
@@ -1122,7 +1162,7 @@ func TestDownloadDatabaseSuccess(t *testing.T) {
 
 	l := NewLookup(nil)
 	l.httpClient = srv.Client()
-	if err := l.downloadDatabase(srv.URL+"/latest/user-country.mmdb", destPath); err != nil {
+	if err := l.downloadDatabase(context.Background(), srv.URL+"/latest/user-country.mmdb", destPath); err != nil {
 		t.Fatalf("downloadDatabase returned error: %v", err)
 	}
 
@@ -1156,7 +1196,7 @@ func TestUpdateDatabasesInvalidMMDBKeepsLiveDatabaseDegraded(t *testing.T) {
 	transport := &geoIPDownloadTransport{data: []byte("invalid update")}
 	lookup.httpClient = &http.Client{Transport: transport}
 
-	if err := lookup.UpdateDatabases(); err == nil {
+	if err := lookup.UpdateDatabases(context.Background()); err == nil {
 		t.Fatal("UpdateDatabases succeeded despite invalid MMDB")
 	}
 	if transport.downloads != 1 {
@@ -1191,7 +1231,7 @@ func TestUpdateDatabasesGoneSourceKeepsLastGoodDatabaseAndReportsError(t *testin
 		t.Fatalf("load existing database: %v", err)
 	}
 	lookup.httpClient = &http.Client{Transport: geoIPStatusTransport(http.StatusGone)}
-	if err := lookup.UpdateDatabases(); err == nil {
+	if err := lookup.UpdateDatabases(context.Background()); err == nil {
 		t.Fatal("UpdateDatabases succeeded after HTTP 410")
 	}
 	if got := lookup.DatabaseHealth()["country"]; got != "error" {
@@ -1225,7 +1265,7 @@ func TestUpdateDatabasesConfigurationFailureKeepsLastGoodDatabaseAndReportsError
 				t.Fatalf("load existing database: %v", err)
 			}
 			lookup.httpClient = &http.Client{Transport: geoIPStatusTransport(status)}
-			if err := lookup.UpdateDatabases(); err == nil {
+			if err := lookup.UpdateDatabases(context.Background()); err == nil {
 				t.Fatalf("UpdateDatabases succeeded after HTTP %d", status)
 			}
 			if got := lookup.DatabaseHealth()["country"]; got != "error" {
@@ -1266,7 +1306,7 @@ func TestLoadDatabasesInstallsValidatedFileAndRetriesOnUpdate(t *testing.T) {
 		t.Fatalf("valid unverified database was not installed: %v", err)
 	}
 
-	if err := lookup.UpdateDatabases(); err != nil {
+	if err := lookup.UpdateDatabases(context.Background()); err != nil {
 		t.Fatalf("scheduled update should download and validate the database: %v", err)
 	}
 	if transport.downloads != 2 {
@@ -1291,7 +1331,7 @@ func TestDownloadDatabaseHTTPError(t *testing.T) {
 
 	l := NewLookup(nil)
 	l.httpClient = srv.Client()
-	err := l.downloadDatabase(srv.URL+"/latest/user-country.mmdb", destPath)
+	err := l.downloadDatabase(context.Background(), srv.URL+"/latest/user-country.mmdb", destPath)
 	if err == nil {
 		t.Error("downloadDatabase should fail on 404 response")
 	}
@@ -1308,7 +1348,7 @@ func TestDownloadDatabaseNetworkError(t *testing.T) {
 	closedURL := closedServer.URL
 	closedServer.Close()
 	l.httpClient = &http.Client{Timeout: time.Second}
-	err := l.downloadDatabase(closedURL+"/latest/user-country.mmdb", filepath.Join(t.TempDir(), "should-not-exist.mmdb"))
+	err := l.downloadDatabase(context.Background(), closedURL+"/latest/user-country.mmdb", filepath.Join(t.TempDir(), "should-not-exist.mmdb"))
 	if err == nil {
 		t.Error("downloadDatabase should fail on unreachable URL")
 	}
@@ -1327,7 +1367,7 @@ func TestDownloadDatabaseUnwritableDest(t *testing.T) {
 	l := NewLookup(nil)
 	l.httpClient = srv.Client()
 	// Path to a non-existent directory — os.Create will fail
-	err := l.downloadDatabase(srv.URL+"/latest/test.mmdb", filepath.Join(t.TempDir(), "missing", "file.mmdb"))
+	err := l.downloadDatabase(context.Background(), srv.URL+"/latest/test.mmdb", filepath.Join(t.TempDir(), "missing", "file.mmdb"))
 	if err == nil {
 		t.Error("downloadDatabase should fail when dest dir does not exist")
 	}
@@ -1540,7 +1580,7 @@ func TestUpdateDatabasesDownloadFails(t *testing.T) {
 	// UpdateDatabases always downloads; reject these requests locally so the test
 	// exercises the update failure without contacting the release host.
 	l.httpClient = &http.Client{Transport: geoIPRejectTransport{}}
-	err = l.UpdateDatabases()
+	err = l.UpdateDatabases(context.Background())
 	if err == nil {
 		t.Fatal("UpdateDatabases should fail when all download requests are rejected")
 	}
@@ -1576,7 +1616,7 @@ func TestUpdateDatabasesWithMockServer(t *testing.T) {
 	// Directly test downloadDatabase with our mock (UpdateDatabases uses
 	// hardcoded URLs, so we exercise downloadDatabase success path directly)
 	destPath := filepath.Join(dir, countryFile)
-	if err := l.downloadDatabase(srv.URL, destPath); err != nil {
+	if err := l.downloadDatabase(context.Background(), srv.URL, destPath); err != nil {
 		t.Fatalf("downloadDatabase via mock server: %v", err)
 	}
 	if _, err := os.Stat(destPath); err != nil {
@@ -1588,7 +1628,7 @@ func TestUpdateDatabasesWithMockServer(t *testing.T) {
 // error when called on a zero-value Lookup (config is nil).
 func TestUpdateDatabasesNilConfigError(t *testing.T) {
 	l := &Lookup{}
-	if err := l.UpdateDatabases(); err == nil {
+	if err := l.UpdateDatabases(context.Background()); err == nil {
 		t.Error("UpdateDatabases with nil config should return error")
 	}
 }
@@ -1617,7 +1657,7 @@ func TestUpdateDatabasesAllBranchesWithFailure(t *testing.T) {
 	defer l.Close()
 
 	// UpdateDatabases will attempt downloads, which fail locally without network access.
-	_ = l.UpdateDatabases()
+	_ = l.UpdateDatabases(context.Background())
 }
 
 // TestLoadDatabaseCallsLoadDatabases verifies the LoadDatabase shim delegates
@@ -1853,7 +1893,7 @@ func TestDownloadDatabaseServerCloseMidStream(t *testing.T) {
 	l := NewLookup(nil)
 	l.httpClient = srv.Client()
 	// This may succeed or fail depending on TCP behavior — we just verify no panic
-	_ = l.downloadDatabase(srv.URL, destPath)
+	_ = l.downloadDatabase(context.Background(), srv.URL, destPath)
 }
 
 // TestLoadDatabasesMissingDirCreation verifies that LoadDatabases creates the

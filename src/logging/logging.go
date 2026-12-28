@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bufio"
+	"compress/gzip"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,6 +22,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
 )
@@ -28,6 +30,7 @@ import (
 // Testable variables for error path testing
 var (
 	osHostname      = os.Hostname
+	auditFileSync   = func(file *os.File) error { return file.Sync() }
 	consoleOutputMu sync.Mutex
 )
 
@@ -55,16 +58,80 @@ const (
 
 // Manager manages all log types
 type Manager struct {
-	logDir   string
-	remote   *RemoteDispatcher
-	access   *AccessLogger
-	server   *ServerLogger
-	errorLog *ErrorLogger
-	app      *AppLogger
-	auth     *AuthLogger
-	security *SecurityLogger
-	audit    *AuditLogger
-	debug    *DebugLogger
+	logDir        string
+	remote        *RemoteDispatcher
+	access        *AccessLogger
+	server        *ServerLogger
+	errorLog      *ErrorLogger
+	app           *AppLogger
+	auth          *AuthLogger
+	security      *SecurityLogger
+	audit         *AuditLogger
+	debug         *DebugLogger
+	rotationMu    sync.Mutex
+	rotationRunMu sync.Mutex
+	rotation      []RotationPolicy
+	lastRotation  map[string]string
+	watcherStop   chan struct{}
+	watcherDone   chan struct{}
+}
+
+// RotationPolicy applies retention and gzip compression to one rotated log.
+type RotationPolicy struct {
+	Kind     string
+	Path     string
+	Rotate   string
+	Keep     string
+	Compress bool
+	Audit    bool
+}
+
+// ConfigureRotation installs policies for every local log file.
+func (m *Manager) ConfigureRotation(policies []RotationPolicy) error {
+	for _, policy := range policies {
+		if strings.TrimSpace(policy.Path) == "" {
+			return errors.New("log rotation policy path is empty")
+		}
+		if _, _, err := logRotationDue(policy.Path, policy.Rotate, time.Now().UTC(), ""); err != nil {
+			return fmt.Errorf("invalid rotation for %s: %w", filepath.Base(policy.Path), err)
+		}
+		if _, err := AuditRetentionPolicyFromKeep(policy.Keep); err != nil {
+			return fmt.Errorf("invalid retention for %s: %w", filepath.Base(policy.Path), err)
+		}
+	}
+	for _, policy := range policies {
+		if _, err := rotationSize(policy.Rotate); err != nil {
+			return fmt.Errorf("invalid rotation for %s: %w", filepath.Base(policy.Path), err)
+		}
+	}
+	m.rotationMu.Lock()
+	m.rotation = append([]RotationPolicy(nil), policies...)
+	if m.lastRotation == nil {
+		m.lastRotation = make(map[string]string)
+	}
+	hasSizeTrigger := false
+	for _, policy := range m.rotation {
+		size, err := rotationSize(policy.Rotate)
+		if err == nil && size > 0 {
+			hasSizeTrigger = true
+			break
+		}
+	}
+	var stop, done chan struct{}
+	if hasSizeTrigger && m.watcherStop == nil {
+		m.watcherStop = make(chan struct{})
+		m.watcherDone = make(chan struct{})
+		go m.watchRotationSizes(m.watcherStop, m.watcherDone)
+	} else if !hasSizeTrigger && m.watcherStop != nil {
+		stop, done = m.watcherStop, m.watcherDone
+		m.watcherStop, m.watcherDone = nil, nil
+	}
+	m.rotationMu.Unlock()
+	if stop != nil {
+		close(stop)
+		<-done
+	}
+	return nil
 }
 
 // NewManager creates a new logging manager
@@ -116,7 +183,7 @@ func (m *Manager) ConfigureRemote(options RemoteOptions) error {
 	m.errorLog.remote = dispatcher
 	m.security.remote = dispatcher
 	m.audit.remote = dispatcher
-	if options.ForwardDebug {
+	if options.Loki.ForwardDebug || options.Syslog.ForwardDebug {
 		m.debug.remote = dispatcher
 	}
 	return nil
@@ -182,6 +249,7 @@ func (m *Manager) Debug() *DebugLogger {
 
 // Close closes all loggers
 func (m *Manager) Close() error {
+	m.stopRotationSizeWatcher()
 	var errs []error
 	if err := m.access.Close(); err != nil {
 		errs = append(errs, err)
@@ -218,7 +286,43 @@ func (m *Manager) Close() error {
 
 // RotateAll rotates all log files
 func (m *Manager) RotateAll() error {
+	m.rotationRunMu.Lock()
+	defer m.rotationRunMu.Unlock()
 	var errs []error
+	m.rotationMu.Lock()
+	policies := append([]RotationPolicy(nil), m.rotation...)
+	lastRotation := make(map[string]string, len(m.lastRotation))
+	for path, period := range m.lastRotation {
+		lastRotation[path] = period
+	}
+	m.rotationMu.Unlock()
+	if len(policies) > 0 {
+		now := time.Now().UTC()
+		for _, policy := range policies {
+			due, period, err := logRotationDue(policy.Path, policy.Rotate, now, lastRotation[policy.Path])
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if due {
+				if err := m.rotateLog(policy.Kind); err != nil {
+					errs = append(errs, err)
+				} else if period != "" {
+					lastRotation[policy.Path] = period
+					m.rotationMu.Lock()
+					m.lastRotation[policy.Path] = period
+					m.rotationMu.Unlock()
+				}
+			}
+			if err := applyRotationPolicy(policy); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if len(errs) > 0 {
+			return fmt.Errorf("errors rotating logs: %v", errs)
+		}
+		return nil
+	}
 	if err := m.access.Rotate(); err != nil {
 		errs = append(errs, err)
 	}
@@ -243,8 +347,324 @@ func (m *Manager) RotateAll() error {
 	if err := m.debug.Rotate(); err != nil {
 		errs = append(errs, err)
 	}
+	for _, policy := range m.rotation {
+		if err := applyRotationPolicy(policy); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if len(errs) > 0 {
 		return fmt.Errorf("errors rotating logs: %v", errs)
+	}
+	return nil
+}
+
+func (m *Manager) watchRotationSizes(stop <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			if err := m.rotateSizeDue(); err != nil {
+				reportLoggingError("size-triggered rotation", err)
+			}
+		}
+	}
+}
+
+func (m *Manager) stopRotationSizeWatcher() {
+	m.rotationMu.Lock()
+	stop, done := m.watcherStop, m.watcherDone
+	m.watcherStop, m.watcherDone = nil, nil
+	m.rotationMu.Unlock()
+	if stop != nil {
+		close(stop)
+		<-done
+	}
+}
+
+func (m *Manager) rotateSizeDue() error {
+	m.rotationRunMu.Lock()
+	defer m.rotationRunMu.Unlock()
+	m.rotationMu.Lock()
+	policies := append([]RotationPolicy(nil), m.rotation...)
+	m.rotationMu.Unlock()
+	var errs []error
+	for _, policy := range policies {
+		threshold, err := rotationSize(policy.Rotate)
+		if err != nil || threshold == 0 {
+			continue
+		}
+		info, err := os.Stat(policy.Path)
+		if errors.Is(err, os.ErrNotExist) || err == nil && info.Size() < threshold {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("stat %s for size rotation: %w", filepath.Base(policy.Path), err))
+			continue
+		}
+		_, period, _ := logRotationDue(policy.Path, policy.Rotate, time.Now().UTC(), "")
+		if err := m.rotateLog(policy.Kind); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if period != "" {
+			m.rotationMu.Lock()
+			m.lastRotation[policy.Path] = period
+			m.rotationMu.Unlock()
+		}
+		if err := applyRotationPolicy(policy); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("errors rotating oversized logs: %v", errs)
+	}
+	return nil
+}
+
+func rotationSize(value string) (int64, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" || value == "never" {
+		return 0, nil
+	}
+	parts := strings.Split(value, ",")
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "daily" || part == "weekly" || part == "monthly" || part == "yearly" {
+			continue
+		}
+		return parseLogRotationSize(part)
+	}
+	return 0, nil
+}
+
+func (m *Manager) rotateLog(kind string) error {
+	switch kind {
+	case "access":
+		return m.access.Rotate()
+	case "server":
+		return m.server.Rotate()
+	case "error":
+		return m.errorLog.Rotate()
+	case "app":
+		return m.app.Rotate()
+	case "auth":
+		return m.auth.Rotate()
+	case "security":
+		return m.security.Rotate()
+	case "audit":
+		return m.audit.Rotate()
+	case "debug":
+		return m.debug.Rotate()
+	default:
+		return fmt.Errorf("unknown log rotation kind %q", kind)
+	}
+}
+
+func logRotationDue(path, value string, now time.Time, lastPeriod string) (bool, string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return false, "", errors.New("log rotation value is empty")
+	}
+	if value == "never" {
+		return false, "", nil
+	}
+	parts := strings.Split(value, ",")
+	if len(parts) > 2 {
+		return false, "", fmt.Errorf("invalid log rotation value %q", value)
+	}
+	period := ""
+	size := int64(0)
+	periodSet := false
+	sizeSet := false
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		switch part {
+		case "daily":
+			if periodSet {
+				return false, "", fmt.Errorf("invalid log rotation value %q", value)
+			}
+			periodSet = true
+			period = now.Format("2006-01-02")
+		case "weekly":
+			if periodSet {
+				return false, "", fmt.Errorf("invalid log rotation value %q", value)
+			}
+			periodSet = true
+			year, week := now.ISOWeek()
+			period = fmt.Sprintf("%04d-W%02d", year, week)
+		case "monthly":
+			if periodSet {
+				return false, "", fmt.Errorf("invalid log rotation value %q", value)
+			}
+			periodSet = true
+			period = now.Format("2006-01")
+		case "yearly":
+			if periodSet {
+				return false, "", fmt.Errorf("invalid log rotation value %q", value)
+			}
+			periodSet = true
+			period = now.Format("2006")
+		default:
+			if sizeSet {
+				return false, "", fmt.Errorf("invalid log rotation value %q", value)
+			}
+			sizeSet = true
+			parsed, err := parseLogRotationSize(part)
+			if err != nil {
+				return false, "", fmt.Errorf("invalid log rotation value %q: %w", value, err)
+			}
+			size = parsed
+		}
+	}
+	if len(parts) > 1 && (!periodSet || !sizeSet) {
+		return false, "", fmt.Errorf("invalid log rotation value %q", value)
+	}
+	if period != "" && period != lastPeriod {
+		return true, period, nil
+	}
+	if size > 0 {
+		info, err := os.Stat(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return false, period, fmt.Errorf("stat log %s for size rotation: %w", filepath.Base(path), err)
+		}
+		if err == nil && info.Size() >= size {
+			return true, period, nil
+		}
+	}
+	return false, period, nil
+}
+
+func parseLogRotationSize(value string) (int64, error) {
+	value = strings.ToUpper(strings.TrimSpace(value))
+	unit := int64(0)
+	switch {
+	case strings.HasSuffix(value, "MB"):
+		unit = 1024 * 1024
+		value = strings.TrimSuffix(value, "MB")
+	case strings.HasSuffix(value, "GB"):
+		unit = 1024 * 1024 * 1024
+		value = strings.TrimSuffix(value, "GB")
+	default:
+		return 0, errors.New("size must use MB or GB")
+	}
+	amount, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || amount < 1 || amount > int64(^uint64(0)>>1)/unit {
+		return 0, errors.New("size is outside the supported range")
+	}
+	return amount * unit, nil
+}
+
+func applyRotationPolicy(policy RotationPolicy) error {
+	matches, err := filepath.Glob(policy.Path + ".*")
+	if err != nil {
+		return fmt.Errorf("list rotated %s logs: %w", filepath.Base(policy.Path), err)
+	}
+	archives := make([]os.FileInfo, 0, len(matches))
+	paths := make(map[string]os.FileInfo, len(matches))
+	for _, path := range matches {
+		info, statErr := os.Stat(path)
+		if statErr == nil && !info.IsDir() {
+			paths[path] = info
+			archives = append(archives, info)
+		}
+	}
+	if policy.Compress && !strings.EqualFold(strings.TrimSpace(policy.Keep), "none") && strings.TrimSpace(policy.Keep) != "" {
+		for path := range paths {
+			if strings.HasSuffix(path, ".gz") {
+				continue
+			}
+			if err := gzipLog(path); err != nil {
+				return err
+			}
+			delete(paths, path)
+			compressedPath := path + ".gz"
+			if info, statErr := os.Stat(compressedPath); statErr == nil {
+				paths[compressedPath] = info
+			}
+		}
+	}
+	archives = archives[:0]
+	for _, info := range paths {
+		archives = append(archives, info)
+	}
+	retention, err := AuditRetentionPolicyFromKeep(policy.Keep)
+	if err != nil {
+		return err
+	}
+	if retention.MaxAge < 0 {
+		return nil
+	}
+	if retention.MaxFiles > 0 {
+		sort.SliceStable(archives, func(left, right int) bool { return archives[left].ModTime().After(archives[right].ModTime()) })
+		for index := retention.MaxFiles; index < len(archives); index++ {
+			if err := os.Remove(filepath.Join(filepath.Dir(policy.Path), archives[index].Name())); err != nil {
+				return fmt.Errorf("remove expired rotated log %s: %w", archives[index].Name(), err)
+			}
+		}
+		return nil
+	}
+	if retention.MaxAge == 0 {
+		for path := range paths {
+			if err := os.Remove(path); err != nil {
+				return fmt.Errorf("remove rotated log %s: %w", filepath.Base(path), err)
+			}
+		}
+		return nil
+	}
+	cutoff := time.Now().UTC().Add(-retention.MaxAge)
+	for path, info := range paths {
+		remove := info.ModTime().Before(cutoff)
+		if policy.Audit {
+			remove = rotatedBefore(path, policy.Path, info, cutoff)
+		}
+		if remove {
+			if err := os.Remove(path); err != nil {
+				return fmt.Errorf("remove expired rotated log %s: %w", filepath.Base(path), err)
+			}
+		}
+	}
+	return nil
+}
+
+func gzipLog(path string) error {
+	source, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open rotated log %s for compression: %w", filepath.Base(path), err)
+	}
+	info, err := source.Stat()
+	if err != nil {
+		_ = source.Close()
+		return err
+	}
+	temporary := path + ".gz.tmp"
+	target, err := os.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
+	if err != nil {
+		_ = source.Close()
+		return fmt.Errorf("create compressed log %s: %w", filepath.Base(temporary), err)
+	}
+	compressor := gzip.NewWriter(target)
+	compressor.ModTime = info.ModTime()
+	_, copyErr := io.Copy(compressor, source)
+	closeSourceErr := source.Close()
+	closeCompressorErr := compressor.Close()
+	closeTargetErr := target.Close()
+	if copyErr != nil || closeSourceErr != nil || closeCompressorErr != nil || closeTargetErr != nil {
+		_ = os.Remove(temporary)
+		return errors.Join(copyErr, closeSourceErr, closeCompressorErr, closeTargetErr)
+	}
+	if err := os.Rename(temporary, path+".gz"); err != nil {
+		_ = os.Remove(temporary)
+		return fmt.Errorf("install compressed log %s: %w", filepath.Base(path), err)
+	}
+	if err := os.Chtimes(path+".gz", info.ModTime(), info.ModTime()); err != nil {
+		return fmt.Errorf("preserve rotated log time for %s: %w", filepath.Base(path), err)
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("remove uncompressed rotated log %s: %w", filepath.Base(path), err)
 	}
 	return nil
 }
@@ -1943,7 +2363,7 @@ const (
 
 // AuditActor represents who performed the action per AI.md PART 11
 type AuditActor struct {
-	// Actor type is owner, operator, visitor, anonymous, or system.
+	// Actor type is owner, operator, anonymous, or system.
 	Type string `json:"type"`
 	// Actor's user ID
 	ID string `json:"id,omitempty"`
@@ -1976,14 +2396,17 @@ type AuditLogger struct {
 	entropy               io.Reader
 	retention             AuditRetentionPolicy
 	retentionConfigured   bool
+	includeUserAgent      bool
+	enabled               bool
+	mirrorSink            func(AuditEntry) error
 	pendingIntegrityIssue *AuditIntegrityIssue
 	integrityReported     bool
 }
 
 // AuditEntry represents an audit log entry per AI.md PART 11 Audit Log Format.
-// Uses ULID format IDs: audit_01HQXYZ123ABC
+// IDs are raw 26-character ULIDs.
 type AuditEntry struct {
-	// ULID format: audit_01HQXYZ...
+	// Raw 26-character ULID.
 	ID string `json:"id"`
 	// ISO 8601 timestamp with milliseconds, UTC
 	Time time.Time `json:"time"`
@@ -2040,11 +2463,13 @@ func (entry AuditEntry) MarshalJSON() ([]byte, error) {
 func NewAuditLogger(path string) *AuditLogger {
 	stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	l := &AuditLogger{
-		path:       path,
-		anchorPath: filepath.Join(filepath.Dir(path), stem+".anchor"),
-		lastHash:   strings.Repeat("0", sha256.Size*2),
-		entropy:    rand.Reader,
-		retention:  DefaultAuditRetentionPolicy(),
+		path:             path,
+		anchorPath:       filepath.Join(filepath.Dir(path), stem+".anchor"),
+		lastHash:         strings.Repeat("0", sha256.Size*2),
+		entropy:          rand.Reader,
+		retention:        DefaultAuditRetentionPolicy(),
+		includeUserAgent: true,
+		enabled:          true,
 	}
 	reportLoggingError("open audit log", l.openFile())
 	l.reportPendingIntegrityIssue()
@@ -2079,11 +2504,58 @@ func (l *AuditLogger) openFile() error {
 	return nil
 }
 
-// generateAuditID generates a ULID-based audit ID per AI.md PART 25
-// Format: audit_01HQXYZ123ABC
+// generateAuditID generates a raw ULID audit ID per AI.md PART 11.
 func (l *AuditLogger) generateAuditID() string {
 	id := ulid.MustNew(ulid.Timestamp(time.Now()), l.entropy)
-	return "audit_" + id.String()
+	return id.String()
+}
+
+func validAuditID(value string) bool {
+	if len(value) != 26 || value[0] > '7' {
+		return false
+	}
+	for index := range value {
+		if !strings.ContainsRune("0123456789ABCDEFGHJKMNPQRSTVWXYZ", rune(value[index])) {
+			return false
+		}
+	}
+	return true
+}
+
+func sanitizeAuditUserAgent(value string) string {
+	var sanitized strings.Builder
+	for _, character := range value {
+		if unicode.IsControl(character) {
+			continue
+		}
+		if sanitized.Len()+utf8.RuneLen(character) > 256 {
+			break
+		}
+		sanitized.WriteRune(character)
+	}
+	return sanitized.String()
+}
+
+// SetIncludeUserAgent applies the audit configuration to request actor metadata.
+func (l *AuditLogger) SetIncludeUserAgent(enabled bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.includeUserAgent = enabled
+}
+
+// SetEnabled applies log.audit.enabled without changing the hash-chain state.
+func (l *AuditLogger) SetEnabled(enabled bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.enabled = enabled
+}
+
+// SetMirrorSink registers the best-effort database mirror used after the
+// authoritative audit file append has been synchronized.
+func (l *AuditLogger) SetMirrorSink(sink func(AuditEntry) error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.mirrorSink = sink
 }
 
 // Log logs an audit event per AI.md PART 11
@@ -2099,10 +2571,13 @@ func (l *AuditLogger) LogQuiet(entry AuditEntry) {
 
 func (l *AuditLogger) log(entry AuditEntry, printConsole bool) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
+	if !l.enabled {
+		l.mu.Unlock()
+		return
+	}
 
 	// Generate ULID if not set
-	if entry.ID == "" {
+	if !validAuditID(entry.ID) {
 		entry.ID = l.generateAuditID()
 	}
 	if entry.Time.IsZero() {
@@ -2111,15 +2586,22 @@ func (l *AuditLogger) log(entry AuditEntry, printConsole bool) {
 		entry.Time = entry.Time.UTC().Truncate(time.Millisecond)
 	}
 	entry.Actor = normalizeAuditActor(entry.Actor)
+	if !l.includeUserAgent || entry.Actor.Type == "system" {
+		entry.Actor.UserAgent = ""
+	} else {
+		entry.Actor.UserAgent = sanitizeAuditUserAgent(entry.Actor.UserAgent)
+	}
 	entry.Prev = l.lastHash
 
 	// JSON format for audit logs (easy to parse and analyze)
 	data, marshalErr := json.Marshal(entry)
 	if marshalErr != nil {
+		l.mu.Unlock()
 		reportLoggingError("marshal audit entry", marshalErr)
 		return
 	}
 
+	shouldMirror := false
 	if l.file != nil {
 		line := append(data, '\n')
 		if _, err := l.file.Write(line); err != nil {
@@ -2127,9 +2609,21 @@ func (l *AuditLogger) log(entry AuditEntry, printConsole bool) {
 		} else {
 			hash := sha256.Sum256(data)
 			l.lastHash = hex.EncodeToString(hash[:])
+			if err := auditFileSync(l.file); err != nil {
+				reportLoggingError("sync audit log", err)
+			} else {
+				shouldMirror = true
+			}
 		}
 	}
 	l.remote.Enqueue("audit", string(entry.Severity), entry.Time, string(data))
+	mirrorSink := l.mirrorSink
+	l.mu.Unlock()
+	if shouldMirror && mirrorSink != nil {
+		if err := mirrorSink(entry); err != nil {
+			reportLoggingError("audit.mirror_failed", err)
+		}
+	}
 
 	if !printConsole {
 		return
@@ -2150,18 +2644,15 @@ func normalizeAuditActor(actor AuditActor) AuditActor {
 		actor.Type = "operator"
 	case "user":
 		actor.Type = "owner"
+	case "visitor":
+		actor.Type = "anonymous"
 	}
 	if actor.Type == "" {
 		if actor.Username != "" {
 			actor.Type = "operator"
-		} else if actor.IP != "" {
-			actor.Type = "visitor"
 		} else {
-			actor.Type = "system"
+			actor.Type = "anonymous"
 		}
-	}
-	if actor.ID == "" && actor.Username != "" && actor.Type != "system" && actor.Type != "anonymous" {
-		actor.ID = actor.Username
 	}
 	if actor.Type == "system" || actor.Type == "anonymous" {
 		actor.ID = ""
@@ -2246,6 +2737,10 @@ func (l *AuditLogger) LogBackupRestore(user, ip, filename string, success bool) 
 // Rotate rotates the audit log file
 func (l *AuditLogger) Rotate() error {
 	l.mu.Lock()
+	if !l.enabled {
+		l.mu.Unlock()
+		return nil
+	}
 
 	if l.file == nil {
 		l.mu.Unlock()
@@ -2269,20 +2764,17 @@ func (l *AuditLogger) Rotate() error {
 		return fmt.Errorf("close audit log before rotation: %w", err)
 	}
 
-	// Per AI.md PART 11 Audit Log Configuration, rotated audit logs are named
-	// audit.log.2025-01-15 (hyphenated ISO date), not a compact stamp.
-	timestamp := time.Now().Format("2006-01-02")
-	rotatedPath := fmt.Sprintf("%s.%s", l.path, timestamp)
-
-	if _, err := os.Stat(rotatedPath); err == nil {
-		rotatedPath = fmt.Sprintf("%s.%s", l.path, time.Now().Format("2006-01-02-150405"))
+	rotatedPath, err := nextAuditRotationPath(l.path, time.Now().UTC())
+	if err != nil {
+		l.mu.Unlock()
+		return fmt.Errorf("choose audit rotation filename: %w", err)
 	}
 
 	if err := os.Rename(l.path, rotatedPath); err != nil {
 		l.mu.Unlock()
 		return fmt.Errorf("rotate audit log: %w", err)
 	}
-	err := l.openFile()
+	err = l.openFile()
 	retention := l.retention
 	l.mu.Unlock()
 	if err == nil && l.retentionConfigured {
@@ -2290,6 +2782,21 @@ func (l *AuditLogger) Rotate() error {
 	}
 	l.reportPendingIntegrityIssue()
 	return err
+}
+
+func nextAuditRotationPath(path string, rotatedAt time.Time) (string, error) {
+	base := fmt.Sprintf("%s.%s", path, rotatedAt.UTC().Format("2006-01-02"))
+	for suffix := 0; ; suffix++ {
+		candidate := base
+		if suffix > 0 {
+			candidate = fmt.Sprintf("%s.%d", base, suffix)
+		}
+		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate, nil
+		} else if err != nil {
+			return "", err
+		}
+	}
 }
 
 // AuditIntegrityIssue identifies a broken JSONL chain without exposing entry content.
@@ -3083,8 +3590,8 @@ func (l *AuditLogger) LogSchedulerTaskManualRun(actor, ip, taskName string, succ
 // Audit Log Retention and Cleanup per AI.md PART 11
 // ============================================================
 
-// AuditRetentionPolicy defines the retention policy for rotated audit logs per
-// AI.md PART 11 "Audit Log Retention" (keep: none | Nd | forever).
+// AuditRetentionPolicy defines age- or count-based retention for rotated audit
+// logs per AI.md PART 11 "Audit Log Retention".
 // Retention only ever deletes ROTATED files - the live audit.log is append-only
 // and is never rewritten or truncated (AI.md PART 11 Audit Log Integrity:
 // "Application can only append, never modify or delete entries",
@@ -3093,7 +3600,8 @@ type AuditRetentionPolicy struct {
 	// MaxAge is how long a rotated audit log is kept.
 	// Zero is `keep: none` - rotated logs are deleted immediately.
 	// Negative is `keep: forever` - rotated logs are never deleted.
-	MaxAge time.Duration
+	MaxAge   time.Duration
+	MaxFiles int
 }
 
 // DefaultAuditRetentionPolicy returns the default retention policy.
@@ -3112,6 +3620,12 @@ func AuditRetentionPolicyFromKeep(value string) (AuditRetentionPolicy, error) {
 	case "forever":
 		return AuditRetentionPolicy{MaxAge: -1}, nil
 	}
+	if amount, err := strconv.Atoi(value); err == nil {
+		if amount > 0 {
+			return AuditRetentionPolicy{MaxFiles: amount}, nil
+		}
+		return AuditRetentionPolicy{}, fmt.Errorf("invalid audit log retention %q", value)
+	}
 	if len(value) < 2 {
 		return AuditRetentionPolicy{}, fmt.Errorf("invalid audit log retention %q", value)
 	}
@@ -3121,6 +3635,8 @@ func AuditRetentionPolicyFromKeep(value string) (AuditRetentionPolicy, error) {
 	}
 	var unit time.Duration
 	switch value[len(value)-1] {
+	case 'w':
+		unit = 7 * 24 * time.Hour
 	case 'd':
 		unit = 24 * time.Hour
 	case 'm':
@@ -3128,8 +3644,6 @@ func AuditRetentionPolicyFromKeep(value string) (AuditRetentionPolicy, error) {
 		if amount == 12 {
 			unit = (365 * 24 * time.Hour) / 12
 		}
-	case 'y':
-		unit = 365 * 24 * time.Hour
 	default:
 		return AuditRetentionPolicy{}, fmt.Errorf("invalid audit log retention unit in %q", value)
 	}
@@ -3151,7 +3665,7 @@ func (l *AuditLogger) SetRetention(policy AuditRetentionPolicy) error {
 // retention policy and returns the number of files removed.
 // Per AI.md PART 11 Audit Log Integrity, the live audit.log is append-only: it is
 // never rewritten, truncated, or pruned entry-by-entry. Only rotated files
-// (audit.log.2025-01-15, optionally .gz) are ever removed.
+// (audit.log.2025-01-15[.N], optionally .gz) are ever removed.
 func (l *AuditLogger) CleanupAuditLogs(policy AuditRetentionPolicy) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -3170,21 +3684,41 @@ func (l *AuditLogger) CleanupAuditLogs(policy AuditRetentionPolicy) (int, error)
 		return 0, fmt.Errorf("failed to list rotated audit logs: %w", err)
 	}
 
-	cutoff := time.Now().Add(-policy.MaxAge)
-	removed := 0
-
+	type rotatedFile struct {
+		path string
+		info os.FileInfo
+	}
+	files := make([]rotatedFile, 0, len(matches))
 	for _, path := range matches {
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() {
+		if err == nil && !info.IsDir() {
+			files = append(files, rotatedFile{path: path, info: info})
+		}
+	}
+	if policy.MaxFiles > 0 {
+		sort.SliceStable(files, func(left, right int) bool {
+			if files[left].info.ModTime().Equal(files[right].info.ModTime()) {
+				return files[left].path > files[right].path
+			}
+			return files[left].info.ModTime().After(files[right].info.ModTime())
+		})
+	}
+	cutoff := time.Now().UTC().Add(-policy.MaxAge)
+	removed := 0
+
+	for index, file := range files {
+		remove := policy.MaxFiles == 0 && policy.MaxAge == 0
+		if policy.MaxFiles > 0 {
+			remove = index >= policy.MaxFiles
+		}
+		if policy.MaxAge > 0 {
+			remove = rotatedBefore(file.path, l.path, file.info, cutoff)
+		}
+		if !remove {
 			continue
 		}
-		// keep: none deletes every rotated file; keep: Nd deletes only those
-		// whose rotation timestamp is older than the cutoff.
-		if policy.MaxAge > 0 && !rotatedBefore(path, l.path, info, cutoff) {
-			continue
-		}
-		if err := os.Remove(path); err != nil {
-			return removed, fmt.Errorf("failed to remove rotated audit log %s: %w", path, err)
+		if err := os.Remove(file.path); err != nil {
+			return removed, fmt.Errorf("failed to remove rotated audit log %s: %w", file.path, err)
 		}
 		removed++
 	}
@@ -3192,16 +3726,19 @@ func (l *AuditLogger) CleanupAuditLogs(policy AuditRetentionPolicy) (int, error)
 	return removed, nil
 }
 
-// rotatedBefore reports whether a rotated audit log predates cutoff. The date
-// encoded in the filename by Rotate (basePath + ".2006-01-02") is authoritative;
-// files whose suffix is not a parseable date fall back to their modification time.
+// rotatedBefore reports whether a rotated audit log predates cutoff. The UTC
+// date in the filename is authoritative; unrecognized suffixes use file time.
 func rotatedBefore(path, basePath string, info os.FileInfo, cutoff time.Time) bool {
 	suffix := strings.TrimPrefix(path, basePath+".")
 	suffix = strings.TrimSuffix(suffix, ".gz")
-	for _, layout := range []string{"2006-01-02", "2006-01-02-150405"} {
-		if ts, err := time.Parse(layout, suffix); err == nil {
-			return ts.Before(cutoff)
+	dateSuffix := suffix
+	if date, number, ok := strings.Cut(suffix, "."); ok {
+		if parsed, err := strconv.Atoi(number); err == nil && parsed > 0 {
+			dateSuffix = date
 		}
+	}
+	if ts, err := time.Parse("2006-01-02", dateSuffix); err == nil {
+		return ts.Before(cutoff)
 	}
 	return info.ModTime().Before(cutoff)
 }

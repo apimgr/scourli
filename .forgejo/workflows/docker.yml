@@ -65,6 +65,13 @@ jobs:
           OFFICIAL_SITE_SECRET: ${{ secrets.OFFICIAL_SITE }}
         run: |
           echo "COMMIT_ID=$(git rev-parse --short=7 HEAD)" >> "$FORGEJO_ENV"
+          DISTRIBUTION_LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+          if [[ -z "$DISTRIBUTION_LICENSE" ]]; then DISTRIBUTION_LICENSE="GPL-3.0-or-later"; fi
+          if [[ ! "$DISTRIBUTION_LICENSE" =~ ^[A-Za-z0-9.+-]+$ ]]; then
+            echo "ERROR: invalid distribution_license in IDEA.md" >&2
+            exit 2
+          fi
+          echo "DISTRIBUTION_LICENSE=${DISTRIBUTION_LICENSE}" >> "$FORGEJO_ENV"
           echo "YYMM=$(date +"%y%m")" >> "$FORGEJO_ENV"
           if [[ "${{ forgejo.ref }}" == refs/tags/*-beta ]]; then
             VERSION="$FORGEJO_REF_NAME"
@@ -125,7 +132,7 @@ jobs:
             org.opencontainers.image.source=${{ forgejo.server_url }}/${{ forgejo.repository }}
             org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/src/branch/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=${{ env.DISTRIBUTION_LICENSE }}
             com.github.containers.toolbox=false
 
       - name: Build and push production image
@@ -160,7 +167,7 @@ jobs:
             org.opencontainers.image.source=${{ forgejo.server_url }}/${{ forgejo.repository }}
             org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/src/branch/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=${{ env.DISTRIBUTION_LICENSE }}
             com.github.containers.toolbox=false
 
       - name: Verify production image runtime and Tor health
@@ -205,6 +212,13 @@ jobs:
           OFFICIAL_SITE_SECRET: ${{ secrets.OFFICIAL_SITE }}
         run: |
           echo "COMMIT_ID=$(git rev-parse --short=7 HEAD)" >> "$FORGEJO_ENV"
+          DISTRIBUTION_LICENSE="$(sed -n 's/^distribution_license:[[:space:]]*//p' IDEA.md | head -n1 | tr -d '[:space:]')"
+          if [[ -z "$DISTRIBUTION_LICENSE" ]]; then DISTRIBUTION_LICENSE="GPL-3.0-or-later"; fi
+          if [[ ! "$DISTRIBUTION_LICENSE" =~ ^[A-Za-z0-9.+-]+$ ]]; then
+            echo "ERROR: invalid distribution_license in IDEA.md" >&2
+            exit 2
+          fi
+          echo "DISTRIBUTION_LICENSE=${DISTRIBUTION_LICENSE}" >> "$FORGEJO_ENV"
           echo "YYMM=$(date +"%y%m")" >> "$FORGEJO_ENV"
           if [[ "${{ forgejo.ref }}" == refs/tags/*-beta ]]; then
             VERSION="$FORGEJO_REF_NAME"
@@ -265,7 +279,7 @@ jobs:
             org.opencontainers.image.source=${{ forgejo.server_url }}/${{ forgejo.repository }}
             org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/src/branch/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=${{ env.DISTRIBUTION_LICENSE }}
             com.github.containers.toolbox=false
 
       - name: Build and push devel image
@@ -300,7 +314,7 @@ jobs:
             org.opencontainers.image.source=${{ forgejo.server_url }}/${{ forgejo.repository }}
             org.opencontainers.image.documentation=${{ vars.DOCS_URL || format('{0}/{1}/src/branch/main/docs', github.server_url, github.repository) }}
             org.opencontainers.image.vcs-type=Git
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=${{ env.DISTRIBUTION_LICENSE }}
             com.github.containers.toolbox=false
 
       - name: Verify devel image runtime and Tor health

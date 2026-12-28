@@ -237,6 +237,22 @@ func TestHandleWidgetDataWithFetcher(t *testing.T) {
 	}
 }
 
+func TestHandleWidgetDataRejectsInvalidBooleanQuery(t *testing.T) {
+	handler := newHandlerWithWidgets()
+	handler.widgetManager.RegisterFetcher(&mockWidgetFetcher{
+		widgetType: widget.WidgetClock,
+		data:       &widget.WidgetData{Type: widget.WidgetClock},
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/widgets/clock?live=perhaps", nil)
+	w := httptest.NewRecorder()
+
+	handler.handleWidgetData(w, req)
+
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("handleWidgetData(invalid boolean) status = %d, want %d", w.Code, http.StatusUnprocessableEntity)
+	}
+}
+
 // TestHandleWidgetDataFetcherError covers the fetcher error path — the manager
 // converts fetch errors to WidgetData.Error and returns 200.
 func TestHandleWidgetDataFetcherError(t *testing.T) {

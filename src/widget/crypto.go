@@ -91,6 +91,10 @@ func (f *CryptoFetcher) HealthSourceNames() []string {
 
 // Fetch fetches crypto prices
 func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*WidgetData, error) {
+	includeChart, err := config.ParseBool(params["include_chart"], false)
+	if err != nil {
+		return nil, fmt.Errorf("invalid include_chart filter: %w", err)
+	}
 	// Get coins from params or config
 	coinsStr := params["coins"]
 	var coins []string
@@ -223,7 +227,7 @@ func (f *CryptoFetcher) Fetch(ctx context.Context, params map[string]string) (*W
 				MarketCap: marketCap,
 				Volume24h: volume,
 			}
-			if params["include_chart"] == "true" {
+			if includeChart {
 				coinData.Chart = f.fetchPriceChart(ctx, coinID, currency)
 			}
 			cryptoData.Coins = append(cryptoData.Coins, coinData)

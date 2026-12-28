@@ -31,6 +31,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/mod/semver"
+
 	"github.com/apimgr/scourli/src/alert"
 	"github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/common/closeutil"
@@ -66,15 +68,29 @@ import (
 // APIVersion is the current API version. Derived from version.APIVersion.
 const APIVersion = version.APIVersion
 
-// APIPrefix is the versioned API base path (e.g. "/api/v1"). Derived from version.APIPrefix.
+// APIPrefix is the versioned API base path (/api/{api_version}). Derived from version.APIPrefix.
 const APIPrefix = version.APIPrefix
 
 var errOwnerTokenCannotAuthorizeOperator = errors.New("owner token cannot authorize operator route")
 
-// APIBasePath returns the versioned API base path (e.g. "/api/v1").
-// Always use this or APIPrefix in code — never hardcode "v1" directly.
-func APIBasePath() string {
+// APIBasePath returns the versioned API base path (/api/{api_version}).
+// Always use this or h.apiPrefix() in code — never hardcode "v1" directly.
+func APIBasePath(cfg ...*config.ServerConfig) string {
+	if len(cfg) > 0 && cfg[0] != nil {
+		return "/api/" + version.NormalizeAPIVersion(cfg[0].Server.APIVersion)
+	}
 	return version.APIPrefix
+}
+
+func (h *Handler) apiVersion() string {
+	if h != nil && h.config != nil {
+		return version.NormalizeAPIVersion(h.config.Server.APIVersion)
+	}
+	return version.APIVersion
+}
+
+func (h *Handler) apiPrefix() string {
+	return "/api/" + h.apiVersion()
 }
 
 // HealthMetrics supplies live server counters for the public health response.
@@ -201,6 +217,7 @@ type Handler struct {
 	alertManager          *alert.Manager
 	ownerManager          *owner.Manager
 	managerMu             sync.RWMutex
+	cliMinVersionWarn     sync.Once
 	strictMu              sync.Mutex
 	strictAttempts        map[string][]time.Time
 	mcpOriginAllowed      func(*http.Request, *url.URL) bool
@@ -353,6 +370,13 @@ func NewHandler(cfg *config.ServerConfig, registry *engine.Registry, aggregator 
 				return http.ErrUseLastResponse
 			},
 		}),
+	}
+}
+
+// UpdateConfig refreshes the live server settings used by API routes and responses.
+func (h *Handler) UpdateConfig(cfg *config.ServerConfig) {
+	if h != nil {
+		h.config = cfg
 	}
 }
 
@@ -918,7 +942,8 @@ func (h *Handler) buildHealthResponse() HealthResponse {
 				hostname = h.torService.GetOnionAddress()
 			}
 		}
-		torState = health.TorState(true, torStarting, actualRunning, hostname)
+		torState = health.TorState(true, torStarting, actualRunning,
+			health.PublishedHostname(h.config.Server.Tor.Expose, hostname))
 		torEnabled, torRunning, torStatus, torHostname = torState.Enabled, torState.Running, torState.Status, torState.Hostname
 		if torStatus == "unavailable" {
 			torCheck = "degraded"
@@ -940,7 +965,7 @@ func (h *Handler) buildHealthResponse() HealthResponse {
 	if h.config.I2PEnabled() && h.i2pManager != nil {
 		lifecycle := h.i2pManager.LifecycleState()
 		provider := h.i2pManager.ProviderName()
-		hostname := h.i2pManager.EepsiteAddress()
+		hostname := health.PublishedHostname(h.config.Server.I2P.Expose, h.i2pManager.EepsiteAddress())
 		i2pState := health.I2PState(lifecycle, provider, hostname)
 		i2pInfo = I2PInfo{Enabled: i2pState.Enabled, Running: i2pState.Running, Status: i2pState.Status, State: i2pState.State, Hostname: i2pState.Hostname, Provider: i2pState.Provider}
 		if i2pInfo.Enabled && i2pInfo.Status == "unavailable" {
@@ -1092,13 +1117,21 @@ func (h *Handler) handleAutodiscover(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	cliVersions := h.cliBinaryVersions()
+	cliMinVersion := strings.TrimSpace(serverConfig.Update.CLIMinVersion)
+	if cliMinVersion != "" && !validCLIMinVersion(cliMinVersion, cliVersions) {
+		h.cliMinVersionWarn.Do(func() {
+			slog.Warn("invalid update.cli_min_version; omitting from autodiscover", "minimum_version", cliMinVersion)
+		})
+		cliMinVersion = ""
+	}
 	resp := AutodiscoverResponse{
 		Name:          config.ProjectName,
 		Version:       config.Version,
-		API:           AutodiscoverAPIInfo{CurrentVersion: APIVersion},
+		API:           AutodiscoverAPIInfo{CurrentVersion: h.apiVersion()},
 		URLs:          urls,
-		CLIVersions:   h.cliBinaryVersions(),
-		CLIMinVersion: serverConfig.Update.CLIMinVersion,
+		CLIVersions:   cliVersions,
+		CLIMinVersion: cliMinVersion,
 	}
 	if serverConfig.Tor.Expose && h.torService != nil {
 		resp.Onion = h.torService.GetOnionAddress()
@@ -1111,6 +1144,68 @@ func (h *Handler) handleAutodiscover(w http.ResponseWriter, r *http.Request) {
 		OK:   true,
 		Data: resp,
 	})
+}
+
+func validCLIMinVersion(minimum string, published map[string]CLIBinaryInfo) bool {
+	minimumFormat := cliVersionFormat(minimum)
+	if minimumFormat == "" || len(published) == 0 {
+		return false
+	}
+	for _, artifact := range published {
+		if cliVersionFormat(artifact.Version) != minimumFormat {
+			return false
+		}
+	}
+	return true
+}
+
+func cliVersionFormat(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) == 7 {
+		for _, character := range value {
+			if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
+				return ""
+			}
+		}
+		return "devel"
+	}
+	if strings.HasSuffix(value, "-beta") {
+		base := strings.TrimSuffix(value, "-beta")
+		if len(base) == 14 {
+			if _, err := time.Parse("20060102150405", base); err == nil {
+				return "beta-timestamp"
+			}
+		}
+		base = strings.TrimPrefix(strings.TrimPrefix(base, "v"), "V")
+		if strictCLISemVer(base) {
+			return "beta-semver"
+		}
+		return ""
+	}
+	value = strings.TrimPrefix(strings.TrimPrefix(value, "v"), "V")
+	if strictCLISemVer(value) {
+		return "stable"
+	}
+	return ""
+}
+
+func strictCLISemVer(value string) bool {
+	parts := strings.Split(value, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || len(part) > 1 && part[0] == '0' {
+			return false
+		}
+		for _, character := range part {
+			if character < '0' || character > '9' {
+				return false
+			}
+		}
+	}
+	version := "v" + value
+	return semver.IsValid(version) && semver.Prerelease(version) == "" && semver.Build(version) == ""
 }
 
 func (h *Handler) cliBinaryDirectory() string {
@@ -1438,7 +1533,7 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 			Pages: results.TotalPages,
 		},
 		Meta: &APIMeta{
-			Version:     APIVersion,
+			Version:     h.apiVersion(),
 			ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 		},
 	})
@@ -1503,7 +1598,7 @@ func (h *Handler) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[*[]string]{
 			OK:   true,
 			Data: &emptySuggestions,
-			Meta: &APIMeta{Version: APIVersion},
+			Meta: &APIMeta{Version: h.apiVersion()},
 		})
 		return
 	}
@@ -1533,7 +1628,7 @@ func (h *Handler) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[[]string]{
 		OK:   true,
 		Data: suggestions,
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -1724,8 +1819,9 @@ func (h *Handler) handleEngines(w http.ResponseWriter, r *http.Request) {
 	if request.Limit > 0 && request.Limit < len(engines) {
 		engines = engines[:request.Limit]
 	}
+	setPublicAPIResponseCacheControl(w, r)
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[[]EngineInfo]{
-		OK: true, Data: engines, Meta: &APIMeta{Version: APIVersion},
+		OK: true, Data: engines, Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -1752,7 +1848,7 @@ func (h *Handler) EngineInventory() []EngineInfo {
 func (h *Handler) handleEngineByID(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(routePathParam(r, "engine_id"))
 	if id == "" {
-		id = strings.TrimSpace(strings.TrimPrefix(r.URL.Path, APIPrefix+"/engines/"))
+		id = strings.TrimSpace(strings.TrimPrefix(r.URL.Path, h.apiPrefix()+"/engines/"))
 		id = strings.TrimSuffix(id, "/")
 	}
 
@@ -1775,6 +1871,7 @@ func (h *Handler) handleEngineByID(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	setPublicAPIResponseCacheControl(w, r)
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[EngineInfo]{
 		OK: true,
 		Data: EngineInfo{
@@ -1785,7 +1882,7 @@ func (h *Handler) handleEngineByID(w http.ResponseWriter, r *http.Request) {
 			Categories: categories,
 			Health:     engineHealth(engine),
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -1802,10 +1899,11 @@ func engineHealth(engine search.Engine) *search.EngineHealth {
 func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request) {
 	categories := AvailableCategories()
 
+	setPublicAPIResponseCacheControl(w, r)
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[[]CategoryInfo]{
 		OK:   true,
 		Data: categories,
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -1844,7 +1942,7 @@ func (h *Handler) jsonResponse(w http.ResponseWriter, status int, data interface
 	}
 	setJSONCacheControl(w, status)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("X-API-Version", APIVersion)
+	w.Header().Set("X-API-Version", h.apiVersion())
 	w.WriteHeader(status)
 	if _, err := w.Write(body.Bytes()); err != nil {
 		slog.Debug("failed to write API response", "error", err)
@@ -1871,14 +1969,26 @@ func apiErrorDebugContext(r *http.Request, status int, code string) map[string]a
 }
 
 func setJSONCacheControl(w http.ResponseWriter, status int) {
-	if w.Header().Get("Cache-Control") != "" {
-		return
-	}
 	if status >= http.StatusBadRequest {
+		if strings.Contains(strings.ToLower(w.Header().Get("Cache-Control")), "no-store") {
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	if w.Header().Get("Cache-Control") != "" {
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+}
+
+func setPublicAPIResponseCacheControl(w http.ResponseWriter, r *http.Request) {
+	if r == nil || (r.Method != http.MethodGet && r.Method != http.MethodHead) ||
+		r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" ||
+		len(w.Header().Values("Set-Cookie")) > 0 || w.Header().Get("Cache-Control") != "" {
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=30")
 }
 
 // textResponse sends plain text response per AI.md PART 14
@@ -1886,7 +1996,7 @@ func setJSONCacheControl(w http.ResponseWriter, status int) {
 func (h *Handler) textResponse(w http.ResponseWriter, status int, text string) {
 	setJSONCacheControl(w, status)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("X-API-Version", APIVersion)
+	w.Header().Set("X-API-Version", h.apiVersion())
 	w.WriteHeader(status)
 	// Per AI.md PART 14: All text responses must end with single newline
 	text = strings.TrimRight(text, "\n") + "\n"
@@ -1925,7 +2035,7 @@ func (h *Handler) errorResponseWithDebug(w http.ResponseWriter, status int, mess
 			"method", r.Method,
 			"ip", httputil.GetClientIP(r),
 		}
-		if detail != "" && !queryBearingErrorRoute(h.errorLogPath(r)) {
+		if detail != "" && !queryBearingErrorRoute(h.errorLogPath(r), h.apiPrefix()) {
 			attributes = append(attributes, "internal", detail)
 		}
 		slog.Error(message, attributes...)
@@ -1956,15 +2066,14 @@ func (h *Handler) errorResponseWithDebug(w http.ResponseWriter, status int, mess
 		Debug:   debugContext,
 		Meta: &APIMeta{
 			RequestID: requestID,
-			Version:   APIVersion,
+			Version:   h.apiVersion(),
 		},
 	}
 	apiResponse.debugContextProvided = debugContext != nil
 	h.jsonResponse(w, status, apiResponse)
 }
 
-func queryBearingErrorRoute(route string) bool {
-	prefix := APIBasePath()
+func queryBearingErrorRoute(route, prefix string) bool {
 	switch route {
 	case prefix + "/search", prefix + "/autocomplete", prefix + "/instant", prefix + "/search/related":
 		return true
@@ -2192,6 +2301,7 @@ func (h *Handler) handleBangs(w http.ResponseWriter, r *http.Request) {
 		bangs = filtered
 	}
 
+	setPublicAPIResponseCacheControl(w, r)
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[bangListResponse]{
 		OK: true,
 		Data: bangListResponse{
@@ -2203,7 +2313,7 @@ func (h *Handler) handleBangs(w http.ResponseWriter, r *http.Request) {
 				"music", "science", "translate", "privacy", "misc",
 			},
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -2284,7 +2394,7 @@ func (h *Handler) handleInstantAnswer(w http.ResponseWriter, r *http.Request) {
 				Found: false,
 			},
 			Meta: &APIMeta{
-				Version:     APIVersion,
+				Version:     h.apiVersion(),
 				ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 			},
 		})
@@ -2327,7 +2437,7 @@ func (h *Handler) handleInstantAnswer(w http.ResponseWriter, r *http.Request) {
 				Found: false,
 			},
 			Meta: &APIMeta{
-				Version:     APIVersion,
+				Version:     h.apiVersion(),
 				ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 			},
 		})
@@ -2346,7 +2456,7 @@ func (h *Handler) handleInstantAnswer(w http.ResponseWriter, r *http.Request) {
 			Found:   true,
 		},
 		Meta: &APIMeta{
-			Version:     APIVersion,
+			Version:     h.apiVersion(),
 			ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 		},
 	})
@@ -2367,7 +2477,7 @@ type DirectAnswerResponse struct {
 	Found       bool                   `json:"found"`
 }
 
-// handleDirectAnswer handles /api/v1/direct/{type}/{term} requests
+// handleDirectAnswer handles /api/{api_version}/direct/{type}/{term} requests.
 func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
@@ -2380,7 +2490,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 	answerTypeValue := strings.TrimSpace(routePathParam(r, "type"))
 	termValue := strings.TrimSpace(routePathParam(r, "term"))
 	if answerTypeValue == "" || termValue == "" {
-		path := strings.TrimPrefix(r.URL.Path, APIPrefix+"/direct/")
+		path := strings.TrimPrefix(r.URL.Path, h.apiPrefix()+"/direct/")
 		parts := strings.SplitN(path, "/", 2)
 		if len(parts) == 2 {
 			answerTypeValue = strings.TrimSpace(parts[0])
@@ -2388,7 +2498,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if answerTypeValue == "" || termValue == "" {
-		h.errorResponse(w, http.StatusBadRequest, "Invalid request", "URL format: /api/v1/direct/{type}/{term}", r)
+		h.errorResponse(w, http.StatusBadRequest, "Invalid request", "URL format: "+h.apiPrefix()+"/direct/{type}/{term}", r)
 		return
 	}
 
@@ -2410,7 +2520,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 				Error: "Direct answers not available",
 			},
 			Meta: &APIMeta{
-				Version:     APIVersion,
+				Version:     h.apiVersion(),
 				ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 			},
 		})
@@ -2436,7 +2546,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 				Found: false,
 			},
 			Meta: &APIMeta{
-				Version:     APIVersion,
+				Version:     h.apiVersion(),
 				ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 			},
 		})
@@ -2465,7 +2575,7 @@ func (h *Handler) handleDirectAnswer(w http.ResponseWriter, r *http.Request) {
 			Found:       answer.Error == "",
 		},
 		Meta: &APIMeta{
-			Version:     APIVersion,
+			Version:     h.apiVersion(),
 			ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 		},
 	})
@@ -2509,7 +2619,7 @@ func (h *Handler) handleRelatedSearches(w http.ResponseWriter, r *http.Request) 
 				Count:       0,
 			},
 			Meta: &APIMeta{
-				Version:     APIVersion,
+				Version:     h.apiVersion(),
 				ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 			},
 		})
@@ -2543,7 +2653,7 @@ func (h *Handler) handleRelatedSearches(w http.ResponseWriter, r *http.Request) 
 			Count:       len(suggestions),
 		},
 		Meta: &APIMeta{
-			Version:     APIVersion,
+			Version:     h.apiVersion(),
 			ProcessTime: float64(time.Since(start).Microseconds()) / 1000,
 		},
 	})
@@ -2592,10 +2702,10 @@ func (h *Handler) expandBrandingPageVariables(body string) string {
 		"{build_datetime}":  version.HealthBuildDate(),
 	}
 	if h.torService != nil {
-		values["{onion_address}"] = h.torService.GetOnionAddress()
+		values["{onion_address}"] = health.PublishedHostname(h.config.Server.Tor.Expose, h.torService.GetOnionAddress())
 	}
 	if h.i2pManager != nil {
-		values["{i2p_address}"] = h.i2pManager.EepsiteAddressFromDisk()
+		values["{i2p_address}"] = health.PublishedHostname(h.config.Server.I2P.Expose, h.i2pManager.EepsiteAddressFromDisk())
 	}
 	for placeholder, value := range values {
 		body = strings.ReplaceAll(body, placeholder, value)
@@ -2668,7 +2778,7 @@ func (h *Handler) handleServerDPO(w http.ResponseWriter, r *http.Request) {
 			Email:      email,
 			PrivacyURL: httputil.BuildURL(r, "/server/privacy"),
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -2679,7 +2789,7 @@ type PageSection struct {
 	Content string `json:"content"`
 }
 
-// handleServerAbout handles GET /api/v1/server/about
+// handleServerAbout handles GET /api/{api_version}/server/about.
 // Per AI.md PART 16: Returns about page info as JSON
 func (h *Handler) handleServerAbout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -2724,11 +2834,11 @@ func (h *Handler) handleServerAbout(w http.ResponseWriter, r *http.Request) {
 			Format:   format,
 			Metadata: metadata,
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
-// handleServerPrivacy handles GET /api/v1/server/privacy
+// handleServerPrivacy handles GET /api/{api_version}/server/privacy.
 // Per AI.md PART 16: Returns privacy policy as JSON
 func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -2782,8 +2892,8 @@ func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 		sharing = []sharingItem{}
 	}
 	userOptedOut := false
-	if cookie, err := r.Cookie("ccpa_opt_out"); err == nil && cookie.Value == "true" {
-		userOptedOut = true
+	if cookie, err := r.Cookie("ccpa_opt_out"); err == nil {
+		userOptedOut, _ = config.ParseBool(cookie.Value, false)
 	}
 	data := output.AllowFields(map[string]any{
 		"summary": output.AllowFields(map[string]any{
@@ -2819,7 +2929,7 @@ func (h *Handler) handleServerPrivacy(w http.ResponseWriter, r *http.Request) {
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[any]{
 		OK:   true,
 		Data: data,
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -2830,7 +2940,7 @@ func (h *Handler) privacyExtensionContent(r *http.Request) string {
 	return h.privacyExtension(r)
 }
 
-// handleServerHelp handles GET /api/v1/server/help
+// handleServerHelp handles GET /api/{api_version}/server/help.
 // Per AI.md PART 16: Returns help documentation as JSON
 func (h *Handler) handleServerHelp(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -2891,8 +3001,8 @@ func (h *Handler) handleServerHelp(w http.ResponseWriter, r *http.Request) {
 			ID:    "api_documentation",
 			Title: i18n.RequestString(r, "help.toc.api_docs"),
 			Content: i18n.RequestString(r, "about.api_docs_description") + " " + strings.Join([]string{
-				"`" + APIPrefix + "/search`", "`" + APIPrefix + "/instant`", "`" + APIPrefix + "/direct/{type}/{term}`",
-				"`" + APIPrefix + "/server/help`", "`" + APIPrefix + "/server/about`", "`/api/graphql`", "`/api/swagger`",
+				"`" + h.apiPrefix() + "/search`", "`" + h.apiPrefix() + "/instant`", "`" + h.apiPrefix() + "/direct/{type}/{term}`",
+				"`" + h.apiPrefix() + "/server/help`", "`" + h.apiPrefix() + "/server/about`", "`/api/graphql`", "`/api/swagger`",
 			}, ", ") + ".",
 		},
 	}
@@ -2917,11 +3027,11 @@ func (h *Handler) handleServerHelp(w http.ResponseWriter, r *http.Request) {
 			Format:  "markdown",
 			Pages:   helpPageLinks(r),
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
-// handleServerTerms handles GET /api/v1/server/terms
+// handleServerTerms handles GET /api/{api_version}/server/terms.
 // Per AI.md PART 16: Returns terms of service as JSON
 func (h *Handler) handleServerTerms(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -2948,11 +3058,11 @@ func (h *Handler) handleServerTerms(w http.ResponseWriter, r *http.Request) {
 			Content: content,
 			Format:  format,
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
-// handleServerContact handles GET|POST /api/v1/server/contact per AI.md PART 1.
+// handleServerContact handles GET|POST /api/{api_version}/server/contact per AI.md PART 1.
 // GET: returns contact form availability and config.
 // POST: submits a contact message (JSON body); same validation as web form.
 func (h *Handler) handleServerContact(w http.ResponseWriter, r *http.Request) {
@@ -3107,9 +3217,9 @@ func (h *Handler) handleServerContact(w http.ResponseWriter, r *http.Request) {
 	} {
 		parsed, parseErr := config.ParseBool(field.value, false)
 		if parseErr != nil {
-			h.jsonResponse(w, http.StatusBadRequest, &APIResponse{
+			h.jsonResponse(w, http.StatusUnprocessableEntity, &APIResponse{
 				OK: false, Error: "VALIDATION_FAILED",
-				Message: i18n.RequestString(r, apiErrorTranslationKey(http.StatusBadRequest, "VALIDATION_FAILED")),
+				Message: i18n.RequestString(r, apiErrorTranslationKey(http.StatusUnprocessableEntity, "VALIDATION_FAILED")),
 				Details: map[string]interface{}{"field": field.name, "rule": "boolean"},
 			})
 			return
@@ -3542,13 +3652,13 @@ func (h *Handler) handleServerSecurity(w http.ResponseWriter, r *http.Request) {
 		}
 		data = output.AllowFields(values, "contacts", "expires", "pgp", "policy_url", "thanks_url", "report_url")
 	}
-	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: APIVersion}})
+	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
 func (h *Handler) handleSourceDetails(w http.ResponseWriter, r *http.Request) {
 	h.requireOperator(func(w http.ResponseWriter, r *http.Request) {
 		h.jsonResponse(w, http.StatusOK, &APIResponse{
-			OK: true, Data: sourcehealth.FailureDetails(), Meta: &APIMeta{Version: APIVersion},
+			OK: true, Data: sourcehealth.FailureDetails(), Meta: &APIMeta{Version: h.apiVersion()},
 		})
 	})(w, r)
 }
@@ -3562,7 +3672,7 @@ func (h *Handler) handleServerSecurityPolicy(w http.ResponseWriter, r *http.Requ
 	if policy, ok := data.(map[string]string); ok {
 		data = output.AllowFields(map[string]any{"policy": policy["policy"]}, "policy")
 	}
-	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: APIVersion}})
+	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
 func (h *Handler) handleServerSecurityThanks(w http.ResponseWriter, r *http.Request) {
@@ -3575,7 +3685,7 @@ func (h *Handler) handleServerSecurityThanks(w http.ResponseWriter, r *http.Requ
 		h.errorResponse(w, http.StatusInternalServerError, "Security acknowledgments unavailable", "Security acknowledgment data could not be loaded", r)
 		return
 	}
-	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: APIVersion}})
+	h.jsonResponse(w, http.StatusOK, &APIResponse{OK: true, Data: data, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
 func (h *Handler) handleAuthCheck(w http.ResponseWriter, r *http.Request) {
@@ -3624,7 +3734,7 @@ func (h *Handler) handleAuthCheck(w http.ResponseWriter, r *http.Request) {
 		h.jsonResponse(w, http.StatusUnauthorized, response)
 		return
 	}
-	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[authCheckResponse]{OK: true, Data: authCheckResponse{Kind: kind}, Meta: &APIMeta{Version: APIVersion}})
+	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[authCheckResponse]{OK: true, Data: authCheckResponse{Kind: kind}, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
 func bearerToken(r *http.Request) string {
@@ -3636,15 +3746,11 @@ func bearerToken(r *http.Request) string {
 	return strings.TrimSpace(header[len(prefix):])
 }
 
-// handlePreferences handles GET|POST /api/v1/server/preferences per AI.md PART 1.
-// Preferences are stored client-side (localStorage/cookies). The API endpoint
-// provides the schema and acknowledges client-submitted preference saves.
+// handlePreferences reads the request's guest preference cookies and applies
+// consent-gated preference writes per AI.md PART 16.
 func (h *Handler) PreferenceSchema() map[string]interface{} {
-	return map[string]interface{}{"storage": "client-side", "fields": []string{"theme", "language", "safe_search", "per_page", "default_category", "engines"}}
-}
-
-func (h *Handler) SavePreferences() map[string]string {
-	return map[string]string{"status": "saved"}
+	manager := h.syncI18nManager()
+	return map[string]interface{}{"theme": "dark", "lang": manager.DefaultLanguage(), "prefs": map[string]string{}}
 }
 
 func (h *Handler) handlePreferences(w http.ResponseWriter, r *http.Request) {
@@ -3652,7 +3758,7 @@ func (h *Handler) handlePreferences(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		manager := h.syncI18nManager()
 		state := prefsync.Current(r, "search", manager.DetectLanguage(r), manager.SupportedLanguageCodes())
-		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[prefsync.PreferenceSyncState]{OK: true, Data: state, Meta: &APIMeta{Version: APIVersion}})
+		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[prefsync.PreferenceSyncState]{OK: true, Data: state, Meta: &APIMeta{Version: h.apiVersion()}})
 		return
 	}
 
@@ -3694,15 +3800,47 @@ func (h *Handler) handlePreferences(w http.ResponseWriter, r *http.Request) {
 		manager := h.syncI18nManager()
 		result := prefsync.Import(clone, "search", manager.DetectLanguage(r), manager.SupportedLanguageCodes())
 		if len(result.Applied) == 0 {
-			h.errorResponse(w, http.StatusBadRequest, "VALIDATION_FAILED", "no valid preferences were supplied", r)
+			h.errorResponse(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "no valid preferences were supplied", r)
 			return
 		}
-		prefsync.Apply(w, r, "search", result)
-		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored}, Meta: &APIMeta{Version: APIVersion}})
+		result, consentRequired := h.applyPreferenceImport(w, r, manager, result)
+		h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored, ConsentRequired: consentRequired}, Meta: &APIMeta{Version: h.apiVersion()}})
 		return
 	}
 
 	h.errorResponse(w, http.StatusMethodNotAllowed, "Method not allowed", r.Method, r)
+}
+
+func (h *Handler) applyPreferenceImport(w http.ResponseWriter, r *http.Request, manager *i18n.Manager, result prefsync.ImportResult) (prefsync.ImportResult, bool) {
+	blocked := len(result.Applied) > 0 && !preferenceCookiesAllowed(r, h.config)
+	if blocked {
+		result.Ignored = append(result.Ignored, result.Applied...)
+		result.Applied = []string{}
+		result.PreferenceSyncState = currentPreferenceState(r, manager)
+		sort.Strings(result.Ignored)
+		return result, true
+	}
+	if len(result.Applied) > 0 && !isHEADOnlyRequest(r) {
+		prefsync.Apply(w, r, "search", result)
+	}
+	return result, false
+}
+
+func currentPreferenceState(r *http.Request, manager *i18n.Manager) prefsync.PreferenceSyncState {
+	languageRequest := r.Clone(r.Context())
+	requestURL := *r.URL
+	query := requestURL.Query()
+	query.Del("lang")
+	requestURL.RawQuery = query.Encode()
+	languageRequest.URL = &requestURL
+	return prefsync.Current(r, "search", manager.DetectLanguage(languageRequest), manager.SupportedLanguageCodes())
+}
+
+func preferenceCookiesAllowed(r *http.Request, cfg *config.ServerConfig) bool {
+	if !prefsync.HasPreferenceConsent(r) || strings.TrimSpace(r.Header.Get("Sec-GPC")) == "1" {
+		return false
+	}
+	return cfg == nil || !cfg.Web.Headers.HonorDNT || strings.TrimSpace(r.Header.Get("DNT")) != "1"
 }
 
 // syncI18nManager returns an i18n manager sufficient for language-code
@@ -3718,7 +3856,7 @@ func (h *Handler) syncI18nManager() *i18n.Manager {
 	return i18n.NewManager("en", i18n.DefaultSupportedLanguages())
 }
 
-// handleServerPreferencesExport handles GET /api/v1/server/preferences/sync
+// handleServerPreferencesExport handles GET /api/{api_version}/server/preferences/sync.
 // per AI.md "Cross-device preference sync": reads the current theme/lang
 // cookies and returns the full import URL plus a base64url short code for
 // the same state. Stateless - nothing is written or looked up server-side.
@@ -3735,7 +3873,7 @@ func (h *Handler) handleServerPreferencesExport(w http.ResponseWriter, r *http.R
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncExportResponse]{
 		OK:   true,
 		Data: preferenceSyncExportResponse{Theme: state.Theme, Lang: state.Lang, Prefs: state.Prefs, URL: fullURL, Code: shortCode},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
@@ -3761,11 +3899,11 @@ func (h *Handler) handlePreferencesTools(w http.ResponseWriter, r *http.Request)
 				"opensearch":   "browser-local",
 			},
 		},
-		Meta: &APIMeta{Version: APIVersion},
+		Meta: &APIMeta{Version: h.apiVersion()},
 	})
 }
 
-// handleServerPreferencesImport handles GET /api/v1/server/preferences/sync/import
+// handleServerPreferencesImport handles GET /api/{api_version}/server/preferences/sync/import.
 // per AI.md "Cross-device preference sync": accepts theme/lang as a plain
 // query string, or a pasted base64url short code (in the "code" param,
 // optionally still carrying a "https://.../import?" prefix which is
@@ -3799,10 +3937,8 @@ func (h *Handler) handleServerPreferencesImport(w http.ResponseWriter, r *http.R
 	clone.URL = &urlCopy
 	manager := h.syncI18nManager()
 	result := prefsync.Import(clone, "search", manager.DetectLanguage(clone), manager.SupportedLanguageCodes())
-	if !isHEADOnlyRequest(r) {
-		prefsync.Apply(w, r, "search", result)
-	}
-	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored}, Meta: &APIMeta{Version: APIVersion}})
+	result, consentRequired := h.applyPreferenceImport(w, r, manager, result)
+	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored, ConsentRequired: consentRequired}, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
 // requireOperator wraps a handler and rejects requests without a valid operator

@@ -29,15 +29,15 @@ func (s *Server) routeDefinitions() []apiroute.Route {
 			add(http.MethodGet, "/healthz.txt", "getHealthzTxt", "Server health", "none", false, false, false, s.handleHealthz),
 		)
 	}
-	reportName := add(http.MethodPost, version.APIPrefix+"/server/reports/{name}", "postServerReportsName", "Receive browser reports", "none", true, false, false, s.handleBrowserReport)
+	reportName := add(http.MethodPost, api.APIBasePath(s.config)+"/server/reports/{name}", "postServerReportsName", "Receive browser reports", "none", true, false, false, s.handleBrowserReport)
 	reportName.PathParams = reportNamePath{}
 	routes = append(routes, reportName)
 
 	dependencies := s.graphqlDependencies()
 	queryHandler := graphqlpkg.QueryHandlerWithRenderer(s.config, dependencies, s.renderGraphQLDocs)
-	for _, path := range []string{"/api/graphql", api.APIPrefix + "/server/graphql"} {
+	for _, path := range []string{"/api/graphql", api.APIBasePath(s.config) + "/server/graphql"} {
 		id := "ApiGraphql"
-		if path == api.APIPrefix+"/server/graphql" {
+		if path == api.APIBasePath(s.config)+"/server/graphql" {
 			id = "ApiV1ServerGraphql"
 		}
 		getRoute := add(http.MethodGet, path, "get"+id, "Execute a GraphQL query", "none", true, false, false, queryHandler)
@@ -50,7 +50,7 @@ func (s *Server) routeDefinitions() []apiroute.Route {
 	}
 
 	if s.config != nil && s.config.Server.Metrics.Enabled {
-		for _, prefix := range metricsRoutePrefixes(s.config.Server.Metrics.Root.Enabled) {
+		for _, prefix := range metricsRoutePrefixes(s.config.Server.Metrics.Root.Enabled, api.APIBasePath(s.config)) {
 			baseRoute := add(http.MethodGet, prefix, routeOperationID(http.MethodGet, prefix), "Serve Prometheus metrics data", "service", false, true, false, s.metricsHandler(metricsServicePrometheus))
 			servicePath := prefix + "/{service}"
 			serviceRoute := add(http.MethodGet, servicePath, routeOperationID(http.MethodGet, servicePath), "Serve metrics service data", "service", false, true, false, s.metricsServicePathHandler)
@@ -177,8 +177,12 @@ func (s *Server) graphqlDependencies() graphqlpkg.Dependencies {
 	}
 }
 
-func metricsRoutePrefixes(rootEnabled bool) []string {
-	prefixes := []string{"/server/metrics", version.APIPrefix + "/server/metrics", "/api/metrics"}
+func metricsRoutePrefixes(rootEnabled bool, configuredPrefix ...string) []string {
+	apiPrefix := version.APIPrefix
+	if len(configuredPrefix) > 0 && configuredPrefix[0] != "" {
+		apiPrefix = configuredPrefix[0]
+	}
+	prefixes := []string{"/server/metrics", apiPrefix + "/server/metrics", "/api/metrics"}
 	if rootEnabled {
 		prefixes = append(prefixes, "/metrics")
 	}

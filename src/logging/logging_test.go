@@ -2,10 +2,13 @@ package logging
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestLogSecurityIDInvalidHashesSuppliedID(t *testing.T) {
@@ -714,17 +718,14 @@ func TestAuditLoggerGenerateID(t *testing.T) {
 	closeLoggerOnCleanup(t, logger.Close)
 
 	id := logger.generateAuditID()
-	if !strings.HasPrefix(id, "audit_") {
-		t.Errorf("Audit ID %q should have prefix 'audit_'", id)
-	}
-	if len(id) < 10 {
-		t.Errorf("Audit ID %q seems too short", id)
+	if !validAuditID(id) {
+		t.Errorf("Audit ID %q is not a raw 26-character ULID", id)
 	}
 }
 
 func TestAuditEntryStruct(t *testing.T) {
 	entry := AuditEntry{
-		ID:       "audit_test123",
+		ID:       "01ARZ3NDEKTSV4RRFFQ69G5FAV",
 		Time:     time.Now(),
 		Event:    AuditActionConfigChange,
 		Category: AuditCategoryConfig,
@@ -736,11 +737,119 @@ func TestAuditEntryStruct(t *testing.T) {
 		Result: "success",
 	}
 
-	if entry.ID != "audit_test123" {
+	if entry.ID != "01ARZ3NDEKTSV4RRFFQ69G5FAV" {
 		t.Error("Entry ID should be set")
 	}
 	if entry.Event != AuditActionConfigChange {
 		t.Error("Entry Event should be set")
+	}
+}
+
+func TestAuditLoggerSanitizesAndControlsUserAgent(t *testing.T) {
+	tests := []struct {
+		name        string
+		enabled     bool
+		actorType   string
+		userAgent   string
+		wantPresent bool
+	}{
+		{name: "enabled and sanitized", enabled: true, actorType: "operator", userAgent: "agent\n" + strings.Repeat("é", 200), wantPresent: true},
+		{name: "disabled", enabled: false, actorType: "operator", userAgent: "agent/1.0"},
+		{name: "system actor", enabled: true, actorType: "system", userAgent: "agent/1.0"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "audit.log")
+			logger := NewAuditLogger(path)
+			logger.SetIncludeUserAgent(test.enabled)
+			logger.Log(AuditEntry{
+				Event: AuditActionConfigChange, Category: AuditCategoryConfig,
+				Severity: AuditSeverityInfo,
+				Actor:    AuditActor{Type: test.actorType, UserAgent: test.userAgent},
+				Result:   "success",
+			})
+			closeLoggerOnCleanup(t, logger.Close)
+			contents, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var entry AuditEntry
+			if err := json.Unmarshal(bytes.TrimSpace(contents), &entry); err != nil {
+				t.Fatalf("decode audit entry: %v", err)
+			}
+			if present := entry.Actor.UserAgent != ""; present != test.wantPresent {
+				t.Fatalf("actor.user_agent present = %t, want %t", present, test.wantPresent)
+			}
+			if test.wantPresent {
+				if len(entry.Actor.UserAgent) > 256 || strings.ContainsAny(entry.Actor.UserAgent, "\r\n\t") {
+					t.Errorf("actor.user_agent was not sanitized: len=%d value=%q", len(entry.Actor.UserAgent), entry.Actor.UserAgent)
+				}
+				if !utf8.ValidString(entry.Actor.UserAgent) {
+					t.Errorf("actor.user_agent is not valid UTF-8: %q", entry.Actor.UserAgent)
+				}
+			}
+		})
+	}
+}
+
+func TestAuditLoggerReplacesInvalidIDsAndNormalizesAnonymousActors(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	logger := NewAuditLogger(path)
+	logger.Log(AuditEntry{
+		ID: "audit_not-a-ulid", Event: AuditActionConfigChange,
+		Category: AuditCategoryConfig, Severity: AuditSeverityInfo,
+		Actor: AuditActor{IP: "192.0.2.1"}, Result: "success",
+	})
+	closeLoggerOnCleanup(t, logger.Close)
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry AuditEntry
+	if err := json.Unmarshal(bytes.TrimSpace(contents), &entry); err != nil {
+		t.Fatalf("decode audit entry: %v", err)
+	}
+	if !validAuditID(entry.ID) {
+		t.Errorf("emitted ID %q is not a raw ULID", entry.ID)
+	}
+	if entry.Actor.Type != "anonymous" {
+		t.Errorf("actor type = %q, want anonymous", entry.Actor.Type)
+	}
+	if got := normalizeAuditActor(AuditActor{Type: "visitor"}).Type; got != "anonymous" {
+		t.Errorf("legacy visitor actor type = %q, want anonymous", got)
+	}
+	actor := normalizeAuditActor(AuditActor{Type: "operator", Username: "operator-name"})
+	if actor.ID != "" {
+		t.Errorf("actor ID = %q, want empty when only a username is available", actor.ID)
+	}
+}
+
+func TestAuditRotationPathUsesUTCDateAndNumericCollisionSuffix(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	rotatedAt := time.Date(2025, time.December, 31, 23, 30, 0, 0, time.FixedZone("west", -5*60*60))
+	basePath := path + ".2026-01-01"
+	if err := os.WriteFile(basePath, []byte("existing"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := nextAuditRotationPath(path, rotatedAt)
+	if err != nil {
+		t.Fatalf("nextAuditRotationPath() error = %v", err)
+	}
+	if got != basePath+".1" {
+		t.Fatalf("nextAuditRotationPath() = %q, want %q", got, basePath+".1")
+	}
+	info, err := os.Stat(basePath + ".1")
+	if err != nil {
+		if !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		info, err = os.Stat(basePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !rotatedBefore(basePath+".1", path, info, time.Date(2026, time.January, 2, 0, 0, 0, 0, time.UTC)) {
+		t.Fatal("numeric collision suffix was not recognized as the UTC rotation date")
 	}
 }
 
@@ -1597,7 +1706,7 @@ func TestAuditLoggerLogWithPresetIDAndTime(t *testing.T) {
 
 	presetTime := time.Date(2024, 1, 15, 10, 30, 0, 0, time.UTC)
 	entry := AuditEntry{
-		ID:       "audit_PRESET123456",
+		ID:       "01ARZ3NDEKTSV4RRFFQ69G5FAV",
 		Time:     presetTime,
 		Event:    AuditActionConfigChange,
 		Category: AuditCategoryConfig,
@@ -1612,7 +1721,7 @@ func TestAuditLoggerLogWithPresetIDAndTime(t *testing.T) {
 		t.Fatalf("Failed to read log file: %v", err)
 	}
 	logContent := string(content)
-	if !strings.Contains(logContent, "audit_PRESET123456") {
+	if !strings.Contains(logContent, "01ARZ3NDEKTSV4RRFFQ69G5FAV") {
 		t.Error("Log should contain preset ID")
 	}
 	if !strings.Contains(logContent, "2024-01-15") {
@@ -2176,7 +2285,7 @@ func TestAuditTargetStruct(t *testing.T) {
 
 func TestAuditEntryWithAllFields(t *testing.T) {
 	entry := AuditEntry{
-		ID:       "audit_test",
+		ID:       "01ARZ3NDEKTSV4RRFFQ69G5FAV",
 		Time:     time.Now(),
 		Event:    AuditActionConfigChange,
 		Category: AuditCategoryConfig,
@@ -2623,13 +2732,15 @@ func TestDefaultAuditRetentionPolicy(t *testing.T) {
 
 func TestAuditRetentionPolicyFromKeep(t *testing.T) {
 	tests := []struct {
-		value string
-		want  time.Duration
+		value     string
+		want      time.Duration
+		wantFiles int
 	}{
 		{value: "none", want: 0},
+		{value: "3", wantFiles: 3},
 		{value: "30d", want: 30 * 24 * time.Hour},
+		{value: "2w", want: 14 * 24 * time.Hour},
 		{value: "12m", want: 365 * 24 * time.Hour},
-		{value: "6y", want: 6 * 365 * 24 * time.Hour},
 		{value: "forever", want: -1},
 	}
 	for _, test := range tests {
@@ -2638,13 +2749,187 @@ func TestAuditRetentionPolicyFromKeep(t *testing.T) {
 			t.Errorf("AuditRetentionPolicyFromKeep(%q): %v", test.value, err)
 			continue
 		}
-		if policy.MaxAge != test.want {
-			t.Errorf("AuditRetentionPolicyFromKeep(%q) = %s, want %s", test.value, policy.MaxAge, test.want)
+		if policy.MaxAge != test.want || policy.MaxFiles != test.wantFiles {
+			t.Errorf("AuditRetentionPolicyFromKeep(%q) = (%s, %d), want (%s, %d)", test.value, policy.MaxAge, policy.MaxFiles, test.want, test.wantFiles)
 		}
 	}
-	if _, err := AuditRetentionPolicyFromKeep("tomorrow"); err == nil {
-		t.Error("AuditRetentionPolicyFromKeep accepted an unsupported value")
+	for _, invalid := range []string{"tomorrow", "6y", "0", "0w"} {
+		if _, err := AuditRetentionPolicyFromKeep(invalid); err == nil {
+			t.Errorf("AuditRetentionPolicyFromKeep accepted unsupported value %q", invalid)
+		}
 	}
+}
+
+func TestAuditLoggerSyncsAppendsAndHonorsEnabledSetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	logger := NewAuditLogger(path)
+	t.Cleanup(func() { _ = logger.Close() })
+	previousSync := auditFileSync
+	syncCalls := 0
+	var mirrored []AuditEntry
+	auditFileSync = func(*os.File) error {
+		syncCalls++
+		return nil
+	}
+	t.Cleanup(func() { auditFileSync = previousSync })
+	logger.SetMirrorSink(func(entry AuditEntry) error {
+		mirrored = append(mirrored, entry)
+		return nil
+	})
+	logger.LogConfigChange("operator", "", "first", "enabled")
+	logger.SetEnabled(false)
+	logger.LogConfigChange("operator", "", "disabled", "omitted")
+	logger.SetEnabled(true)
+	logger.LogConfigChange("operator", "", "second", "enabled")
+	if syncCalls != 2 {
+		t.Fatalf("audit fsync calls = %d, want two successful appends", syncCalls)
+	}
+	if len(mirrored) != 2 || mirrored[0].Target.Name != "first" || mirrored[1].Target.Name != "second" || mirrored[0].ID == "" || mirrored[1].ID == "" {
+		t.Fatalf("audit mirror entries = %#v, want only the two synchronized entries", mirrored)
+	}
+	if _, issue, err := VerifyAuditLog(path); err != nil || issue != nil {
+		t.Fatalf("VerifyAuditLog after disabled interval = (%#v, %v)", issue, err)
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(contents), `"target":{"type":"disabled"`) || strings.Count(string(contents), "\n") != 2 {
+		t.Fatalf("audit file should include only enabled events: %s", contents)
+	}
+}
+
+func TestApplyRotationPolicyCompressesAndRetainsArchives(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.log")
+	first := path + ".2026-12-25"
+	second := path + ".2026-12-26"
+	for _, archive := range []string{first, second} {
+		if err := os.WriteFile(archive, []byte(filepath.Base(archive)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chtimes(first, time.Now().Add(-48*time.Hour), time.Now().Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyRotationPolicy(RotationPolicy{Path: path, Keep: "1", Compress: true}); err != nil {
+		t.Fatalf("applyRotationPolicy: %v", err)
+	}
+	if _, err := os.Stat(first); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("old archive remains after count retention: %v", err)
+	}
+	compressedArchives, err := filepath.Glob(path + ".*.gz")
+	if err != nil || len(compressedArchives) != 1 {
+		t.Fatalf("compressed archives = %v, err=%v; want one retained archive", compressedArchives, err)
+	}
+	file, err := os.Open(compressedArchives[0])
+	if err != nil {
+		t.Fatalf("open compressed archive: %v", err)
+	}
+	reader, err := gzip.NewReader(file)
+	if err != nil {
+		_ = file.Close()
+		t.Fatalf("open gzip stream: %v", err)
+	}
+	contents, readErr := io.ReadAll(reader)
+	closeErr := reader.Close()
+	fileCloseErr := file.Close()
+	if readErr != nil || closeErr != nil || fileCloseErr != nil {
+		t.Fatalf("read compressed archive: %v", errors.Join(readErr, closeErr, fileCloseErr))
+	}
+	if string(contents) != filepath.Base(first) && string(contents) != filepath.Base(second) {
+		t.Fatalf("decompressed archive = %q; want one original archive", contents)
+	}
+}
+
+func TestApplyRotationPolicyKeepNoneDeletesRotatedFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.log")
+	archive := path + ".2026-12-26"
+	if err := os.WriteFile(archive, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyRotationPolicy(RotationPolicy{Path: path, Keep: "none", Compress: true}); err != nil {
+		t.Fatalf("applyRotationPolicy: %v", err)
+	}
+	if _, err := os.Stat(archive); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("rotated file remains under keep none: %v", err)
+	}
+}
+
+func TestCompressedRotationKeepsSourceAgeForRetention(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.log")
+	archive := path + ".2026-12-20"
+	oldTime := time.Now().Add(-48 * time.Hour)
+	if err := os.WriteFile(archive, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(archive, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyRotationPolicy(RotationPolicy{Path: path, Keep: "1d", Compress: true}); err != nil {
+		t.Fatalf("applyRotationPolicy: %v", err)
+	}
+	if _, err := os.Stat(archive + ".gz"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expired compressed archive remains: %v", err)
+	}
+}
+
+func TestLogRotationDueUsesUTCPeriodsAndSizeThresholds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.log")
+	now := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
+	due, period, err := logRotationDue(path, "weekly", now, "")
+	if err != nil || !due || period != "2026-W02" {
+		t.Fatalf("first weekly trigger = (%v, %q, %v)", due, period, err)
+	}
+	due, period, err = logRotationDue(path, "weekly", now.Add(24*time.Hour), period)
+	if err != nil || due || period != "2026-W02" {
+		t.Fatalf("same-week trigger = (%v, %q, %v), want no rotation", due, period, err)
+	}
+	due, period, err = logRotationDue(path, "daily", now.Add(24*time.Hour), "2026-01-05")
+	if err != nil || !due || period != "2026-01-06" {
+		t.Fatalf("daily boundary trigger = (%v, %q, %v)", due, period, err)
+	}
+	if err := os.WriteFile(path, make([]byte, 50*1024*1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	due, _, err = logRotationDue(path, "weekly,50MB", now, "2026-W02")
+	if err != nil || !due {
+		t.Fatalf("size trigger = (%v, %v), want rotation", due, err)
+	}
+	if _, _, err := logRotationDue(path, "daily,weekly", now, ""); err == nil {
+		t.Fatal("accepted two time triggers")
+	}
+}
+
+func TestManagerRotatesWhenConfiguredSizeThresholdIsReached(t *testing.T) {
+	logDir := t.TempDir()
+	manager := NewManager(logDir)
+	t.Cleanup(func() { _ = manager.Close() })
+	manager.Server().SetStdout(false)
+	if err := manager.ConfigureRotation([]RotationPolicy{{
+		Kind: "server", Path: filepath.Join(logDir, "server.log"), Rotate: "weekly,1MB", Keep: "forever",
+	}}); err != nil {
+		t.Fatalf("ConfigureRotation: %v", err)
+	}
+	manager.Server().Info(strings.Repeat("x", 1024*1024))
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		archives, err := filepath.Glob(filepath.Join(logDir, "server.log.*"))
+		if err != nil {
+			t.Fatalf("list rotated logs: %v", err)
+		}
+		if len(archives) > 0 {
+			if err := manager.RotateAll(); err != nil {
+				t.Fatalf("scheduled RotateAll after size trigger: %v", err)
+			}
+			archives, err = filepath.Glob(filepath.Join(logDir, "server.log.*"))
+			if err != nil || len(archives) != 1 {
+				t.Fatalf("combined time/size policy made an extra rotation: archives=%v err=%v", archives, err)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("size-triggered rotation did not occur within three seconds")
 }
 
 // ============================================================
@@ -3035,9 +3320,38 @@ func TestCleanupAuditLogsKeepDaysRetainsRecent(t *testing.T) {
 		t.Errorf("CleanupAuditLogs() removed = %d, want 0", removed)
 	}
 
-	rotated := path + "." + time.Now().Format("2006-01-02")
+	rotated := path + "." + time.Now().UTC().Format("2006-01-02")
 	if _, err := os.Stat(rotated); err != nil {
 		t.Errorf("recent rotated log must be kept: %v", err)
+	}
+}
+
+func TestCleanupAuditLogsKeepsMostRecentCount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	logger := NewAuditLogger(path)
+	closeLoggerOnCleanup(t, logger.Close)
+	older := path + ".2026-01-01"
+	newer := path + ".2026-01-02"
+	for _, file := range []struct {
+		path string
+		when time.Time
+	}{{older, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}, {newer, time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}} {
+		if err := os.WriteFile(file.path, []byte("rotated"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(file.path, file.when, file.when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removed, err := logger.CleanupAuditLogs(AuditRetentionPolicy{MaxFiles: 1})
+	if err != nil || removed != 1 {
+		t.Fatalf("CleanupAuditLogs(count=1) = (%d, %v), want (1, nil)", removed, err)
+	}
+	if _, err := os.Stat(older); !os.IsNotExist(err) {
+		t.Errorf("older rotated file remains or stat failed: %v", err)
+	}
+	if _, err := os.Stat(newer); err != nil {
+		t.Errorf("newer rotated file was not retained: %v", err)
 	}
 }
 

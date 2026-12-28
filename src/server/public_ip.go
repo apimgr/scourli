@@ -94,6 +94,7 @@ func (s *Server) refreshPublicIP(ctx context.Context) error {
 	cachedIPv4, cachedIPv6 := publicIP.ip, publicIP.ipv6
 	publicIP.mu.Unlock()
 	sslresolver.SetDiscoveredPublicIPs(cachedIPv4, cachedIPv6)
+	commonhttputil.SetCustomDomainPublicIPs(cachedIPv4, cachedIPv6)
 	if previousIPv4 != cachedIPv4 || previousIPv6 != cachedIPv6 {
 		slog.Info("Refreshed public IP addresses")
 	}

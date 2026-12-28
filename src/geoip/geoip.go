@@ -1,6 +1,7 @@
 package geoip
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -198,7 +199,7 @@ func (l *Lookup) LoadDatabases() error {
 		}
 		path := filepath.Join(l.dbDir, db.file)
 		if _, err := os.Stat(path); os.IsNotExist(err) {
-			if downloadErr := l.downloadDatabase(db.url, path); downloadErr != nil {
+			if downloadErr := l.downloadDatabase(context.Background(), db.url, path); downloadErr != nil {
 				l.degraded[geoIPDatabaseID(db.name)] = true
 				var gone *geoIPSourceGoneError
 				if errors.As(downloadErr, &gone) {
@@ -269,12 +270,12 @@ func (l *Lookup) removeLegacyFiles() error {
 }
 
 // downloadDatabase downloads and validates an MMDB database before publication.
-func (l *Lookup) downloadDatabase(url, destPath string, sourceFile ...string) error {
+func (l *Lookup) downloadDatabase(ctx context.Context, url, destPath string, sourceFile ...string) error {
 	client := l.httpClient
 	if client == nil {
 		client = commonhttputil.RetryingClient(&http.Client{Timeout: 5 * time.Minute})
 	}
-	request, err := http.NewRequest(http.MethodGet, url, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return fmt.Errorf("create GeoIP download request: %w", err)
 	}
@@ -381,9 +382,12 @@ func validateGeoIPDatabase(path, filename string) error {
 }
 
 // UpdateDatabases updates all databases
-func (l *Lookup) UpdateDatabases() error {
+func (l *Lookup) UpdateDatabases(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	if l.config == nil {
 		return fmt.Errorf("config not set")
@@ -409,6 +413,10 @@ func (l *Lookup) UpdateDatabases() error {
 	}
 
 	for _, db := range databases {
+		if err := ctx.Err(); err != nil {
+			updateErrors = append(updateErrors, err.Error())
+			break
+		}
 		if !db.enabled {
 			continue
 		}
@@ -430,7 +438,13 @@ func (l *Lookup) UpdateDatabases() error {
 			updateErrors = append(updateErrors, fmt.Sprintf("%s staging file prepare: %v", db.name, err))
 			continue
 		}
-		if err := l.downloadDatabase(db.url, stagePath, db.file); err != nil {
+		if err := l.downloadDatabase(ctx, db.url, stagePath, db.file); err != nil {
+			if ctx.Err() != nil {
+				if removeErr := os.Remove(stagePath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+					slog.Warn("failed to remove temporary GeoIP update file", "path", stagePath, "error", removeErr)
+				}
+				return ctx.Err()
+			}
 			l.degraded[geoIPDatabaseID(db.name)] = true
 			var gone *geoIPSourceGoneError
 			if errors.As(err, &gone) {

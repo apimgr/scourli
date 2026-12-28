@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,7 @@ import (
 var testLanguages = []string{"en", "fr", "de"}
 
 func TestImportDirectValuesWinAndRemainAdditive(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	req := httptest.NewRequest(http.MethodGet, "/server/preferences/sync/import?code=theme%3Dlight%26lang%3Dfr%26search_pref_units%3Dmetric&theme=dark&cookie_consent=no&search_owner_token=secret&search_pref_video_previews=0", nil)
 	req.AddCookie(&http.Cookie{Name: "search_pref_category", Value: "news"})
 	result := Import(req, "search", "en", testLanguages)
@@ -32,12 +34,86 @@ func TestImportDirectValuesWinAndRemainAdditive(t *testing.T) {
 		t.Fatalf("set cookies=%v", w.Result().Cookies())
 	}
 	for _, cookie := range w.Result().Cookies() {
-		if !cookie.Secure || cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != CookieMaxAge {
+		if !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != CookieMaxAge {
 			t.Errorf("cookie attributes: %#v", cookie)
 		}
 	}
 	if !strings.Contains(strings.Join(w.Header().Values("Set-Cookie"), ";"), "search_pref_units") {
 		t.Fatal("app preference cookie not set")
+	}
+}
+
+func TestHasPreferenceConsent(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  bool
+	}{
+		{name: "missing"},
+		{name: "malformed", value: "not-json"},
+		{name: "declined", value: `%7B%22preferences%22%3Afalse%7D`},
+		{name: "accepted", value: `%7B%22preferences%22%3Atrue%7D`, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if test.value != "" {
+				req.AddCookie(&http.Cookie{Name: "cookie_consent", Value: test.value})
+			}
+			if got := HasPreferenceConsent(req); got != test.want {
+				t.Fatalf("HasPreferenceConsent() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestWidgetOrderHelpers(t *testing.T) {
+	known := map[string]bool{"clock": true, "weather": true, "news": true}
+	ordered := NormalizeWidgetOrder([]string{" weather ", "clock", "weather", "unknown"}, known)
+	if want := []string{"weather", "clock"}; !reflect.DeepEqual(ordered, want) {
+		t.Fatalf("NormalizeWidgetOrder() = %v, want %v", ordered, want)
+	}
+
+	moved, ok := MoveWidgetOrder(ordered, "clock", "up")
+	if !ok || !reflect.DeepEqual(moved, []string{"clock", "weather"}) {
+		t.Fatalf("MoveWidgetOrder() = %v, %t; want [clock weather], true", moved, ok)
+	}
+	if _, ok := MoveWidgetOrder(ordered, "weather", "up"); ok {
+		t.Fatal("MoveWidgetOrder() accepted an out-of-range move")
+	}
+	if _, ok := MoveWidgetOrder(ordered, "clock", "sideways"); ok {
+		t.Fatal("MoveWidgetOrder() accepted an invalid direction")
+	}
+}
+
+func TestWidgetOrderCookieRoundTrip(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example")
+	known := map[string]bool{"clock": true, "weather": true}
+	req := httptest.NewRequest(http.MethodGet, "https://search.example/", nil)
+	w := httptest.NewRecorder()
+	got := SetWidgetOrderCookie(w, req, []string{"weather", "clock", "unknown"}, known)
+	if !reflect.DeepEqual(got, []string{"weather", "clock"}) {
+		t.Fatalf("SetWidgetOrderCookie() = %v", got)
+	}
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != WidgetCookieName || cookies[0].Value != "weather,clock" || !cookies[0].Secure || !cookies[0].HttpOnly {
+		t.Fatalf("widget cookie = %#v", cookies)
+	}
+	req.AddCookie(cookies[0])
+	if got := WidgetOrderFromCookie(req, []string{"clock"}, known); !reflect.DeepEqual(got, []string{"weather", "clock"}) {
+		t.Fatalf("WidgetOrderFromCookie() = %v", got)
+	}
+
+	emptyRequest := httptest.NewRequest(http.MethodGet, "/", nil)
+	emptyWriter := httptest.NewRecorder()
+	SetWidgetOrderCookie(emptyWriter, emptyRequest, nil, known)
+	emptyCookie := emptyWriter.Result().Cookies()[0]
+	if emptyCookie.Value != WidgetCookieDisabledValue {
+		t.Fatalf("empty widget cookie = %q", emptyCookie.Value)
+	}
+	emptyRequest.AddCookie(emptyCookie)
+	if got := WidgetOrderFromCookie(emptyRequest, []string{"clock"}, known); got == nil || len(got) != 0 {
+		t.Fatalf("disabled widget cookie order = %v, want empty list", got)
 	}
 }
 
@@ -75,7 +151,24 @@ func TestImportControlFieldsAreNotReportedAsPreferences(t *testing.T) {
 	}
 }
 
+func TestBooleanPreferenceSyncUsesSharedBooleanVocabulary(t *testing.T) {
+	for _, value := range []string{"always", "okay", "yes", "1", "true"} {
+		if !validPref("new_tab", value) {
+			t.Errorf("validPref(new_tab, %q) = false, want true", value)
+		}
+	}
+	for _, value := range []string{"never", "none", "nix", "no", "0", "false"} {
+		if !validPref("save_history", value) {
+			t.Errorf("validPref(save_history, %q) = false, want true", value)
+		}
+	}
+	if validPref("new_tab", "maybe") {
+		t.Error("validPref(new_tab, maybe) = true, want false")
+	}
+}
+
 func TestExportCanonicalIncludesOnlyPreferences(t *testing.T) {
+	t.Setenv("DOMAIN", "search.example")
 	req := httptest.NewRequest(http.MethodGet, "https://search.example/server/preferences/sync", nil)
 	req.AddCookie(&http.Cookie{Name: "theme", Value: "light"})
 	req.AddCookie(&http.Cookie{Name: "lang", Value: "de"})
@@ -117,6 +210,7 @@ func TestExportOmitsURLWhenRequestOriginIsUnresolved(t *testing.T) {
 }
 
 func TestEnginePreferenceCookieCanBeExportedAndImported(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	value := "AQIDBA"
 	request := httptest.NewRequest(http.MethodGet, "/server/preferences/sync", nil)
 	request.AddCookie(&http.Cookie{Name: "search_pref_engines", Value: value})

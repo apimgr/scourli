@@ -77,7 +77,7 @@ func TestAddAndMountGETProvidesBodylessHEADWithMatchingRepresentationHeaders(t *
 				headOnlyObserved = true
 			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			w.Header().Set("Cache-Control", "public, max-age=60")
+			w.Header().Set("Cache-Control", "public, max-age=30")
 			w.Header().Add("Set-Cookie", "preference=dark")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{"ok":true,"data":[]}`))

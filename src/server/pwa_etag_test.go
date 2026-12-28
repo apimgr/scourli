@@ -274,7 +274,7 @@ func TestHTMLOfflineCacheHeaderOnlyMarksPublicInformationalPages(t *testing.T) {
 	}{
 		{name: "public about page", path: "/server/about", wantCache: true},
 		{name: "csrf cookie is permitted", path: "/server/about", cookie: &http.Cookie{Name: "csrf_token", Value: "csrf"}, wantCache: true},
-		{name: "build marker is permitted", path: "/server/about", cookie: &http.Cookie{Name: "search_build", Value: "build"}, wantCache: true},
+		{name: "build marker is permitted", path: "/server/about", cookie: &http.Cookie{Name: "scourli_build", Value: "build"}, wantCache: true},
 		{name: "language cookie uses a variant cache key", path: "/server/about", cookie: &http.Cookie{Name: "lang", Value: "fr"}, wantCache: true},
 		{name: "theme cookie uses a variant cache key", path: "/server/about", cookie: &http.Cookie{Name: "theme", Value: "light"}, wantCache: true},
 		{name: "font preference varies body", path: "/server/about", cookie: &http.Cookie{Name: "search_pref_font_size", Value: "large"}},
@@ -381,7 +381,7 @@ func TestHTMLBuildStampCookiePurgesOnlyTopLevelStaleNavigation(t *testing.T) {
 			}))
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.Header.Set("Accept", "text/html")
-			r.AddCookie(&http.Cookie{Name: "search_build", Value: "old-build"})
+			r.AddCookie(&http.Cookie{Name: "scourli_build", Value: "old-build"})
 			if tc.destination != "" {
 				r.Header.Set("Sec-Fetch-Dest", tc.destination)
 				r.Header.Set("Sec-Fetch-Mode", tc.mode)
@@ -393,7 +393,7 @@ func TestHTMLBuildStampCookiePurgesOnlyTopLevelStaleNavigation(t *testing.T) {
 			}
 			cookies := w.Result().Cookies()
 			if tc.wantCookie {
-				if len(cookies) == 0 || cookies[0].Name != "search_build" || cookies[0].Value != buildAssetStamp() || !cookies[0].Secure {
+				if len(cookies) == 0 || cookies[0].Name != "scourli_build" || cookies[0].Value != buildAssetStamp() || !cookies[0].Secure {
 					t.Errorf("build stamp cookie = %#v, want secure current-build cookie", cookies)
 				}
 			} else if len(cookies) != 0 {

@@ -323,11 +323,23 @@ type preferenceSyncExportResponse struct {
 }
 
 type preferenceSyncImportResponse struct {
-	Theme   string            `json:"theme"`
-	Lang    string            `json:"lang"`
-	Prefs   map[string]string `json:"prefs"`
-	Applied []string          `json:"applied"`
-	Ignored []string          `json:"ignored"`
+	Theme           string            `json:"theme"`
+	Lang            string            `json:"lang"`
+	Prefs           map[string]string `json:"prefs"`
+	Applied         []string          `json:"applied"`
+	Ignored         []string          `json:"ignored"`
+	ConsentRequired bool              `json:"consent_required,omitempty"`
+}
+
+type widgetOrderRequest struct {
+	Widgets   []string `json:"widgets,omitempty"`
+	Widget    string   `json:"widget,omitempty"`
+	Direction string   `json:"direction,omitempty"`
+}
+
+type widgetOrderResponse struct {
+	Widgets         []string `json:"widgets"`
+	ConsentRequired bool     `json:"consent_required,omitempty"`
 }
 
 type routeAPIResponse[T any] struct {

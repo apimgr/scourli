@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -182,8 +183,8 @@ func TestHandlerPOST(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Errorf("Status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=60" {
-		t.Errorf("Cache-Control = %q, want public, max-age=60", got)
+	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Errorf("Cache-Control = %q, want private, no-store for POST health query", got)
 	}
 
 	contentType := rec.Header().Get("Content-Type")
@@ -220,6 +221,40 @@ func TestGraphQLExecutionErrorsIncludeMachineCode(t *testing.T) {
 	}
 }
 
+func TestGraphQLGETCachePolicy(t *testing.T) {
+	if err := InitSchema(); err != nil {
+		t.Fatal(err)
+	}
+	handler := QueryHandlerWithRenderer(&config.ServerConfig{}, testGraphQLDependencies(), nil)
+	for _, test := range []struct {
+		name       string
+		query      string
+		authorize  string
+		cookie     bool
+		wantPolicy string
+	}{
+		{name: "public read", query: `{ apiV1Root { name } }`, wantPolicy: "public, max-age=30"},
+		{name: "health carries per-request values", query: `{ health { status } }`, wantPolicy: "private, no-store"},
+		{name: "authorization", query: `{ apiV1Root { name } }`, authorize: "Bearer test", wantPolicy: "private, no-store"},
+		{name: "cookie", query: `{ apiV1Root { name } }`, cookie: true, wantPolicy: "private, no-store"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/api/v1/server/graphql?query="+url.QueryEscape(test.query), nil)
+			if test.authorize != "" {
+				request.Header.Set("Authorization", test.authorize)
+			}
+			if test.cookie {
+				request.AddCookie(&http.Cookie{Name: "owner_token", Value: "test"})
+			}
+			response := httptest.NewRecorder()
+			handler(response, request)
+			if got := response.Header().Get("Cache-Control"); got != test.wantPolicy {
+				t.Errorf("Cache-Control = %q, want %q", got, test.wantPolicy)
+			}
+		})
+	}
+}
+
 func TestQueryHandlerPOSTFormEncodedReadOnlyQueryRendersPage(t *testing.T) {
 	if err := InitSchema(); err != nil {
 		t.Fatal(err)
@@ -235,8 +270,8 @@ func TestQueryHandlerPOSTFormEncodedReadOnlyQueryRendersPage(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("form query status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=60" {
-		t.Errorf("form query Cache-Control = %q, want public, max-age=60", got)
+	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Errorf("form query Cache-Control = %q, want private, no-store", got)
 	}
 	for _, value := range []string{`<form action="/api/v1/server/graphql">`, `&#34;data&#34;`, `&#34;status&#34;`, `&#34;version&#34;`} {
 		if !strings.Contains(rec.Body.String(), value) {
@@ -476,6 +511,7 @@ func TestBuildBaseURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DOMAIN", "example.com")
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			// Loopback is always a trusted proxy — X-Forwarded-* headers are honored.
 			req.RemoteAddr = "127.0.0.1:1234"
@@ -745,6 +781,7 @@ func TestGraphQLQueryWithVariablesAndOperationName(t *testing.T) {
 // Tests for buildBaseURL with TLS
 
 func TestBuildBaseURLWithTLS(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Host = "example.com:8443"
 	// Simulate TLS connection
@@ -1677,6 +1714,7 @@ func TestServeGraphiQLLanguageAttributes(t *testing.T) {
 // Test buildBaseURL constructs correct URL format
 
 func TestBuildBaseURLFormat(t *testing.T) {
+	t.Setenv("DOMAIN", "example.com")
 	req := httptest.NewRequest(http.MethodGet, "/some/path", nil)
 	req.Host = "example.com:8080"
 

@@ -20,6 +20,7 @@ import (
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/urlutil"
+	"github.com/apimgr/scourli/src/common/version"
 )
 
 // Sentinel errors used by callers (see cmd.ExitCodeForError) to select the
@@ -126,8 +127,9 @@ var Version = "dev"
 // Client is the API client for the Scourli server.
 // The single-server client follows AI.md's single-instance deployment model; it has no cluster failover.
 type Client struct {
-	BaseURL string
-	Token   string
+	BaseURL    string
+	Token      string
+	APIVersion string
 	// Per AI.md PART 32: --user flag for user/org context
 	UserContext   string
 	HTTPClient    *http.Client
@@ -158,12 +160,20 @@ func NewClient(baseURL, token string, timeout int) *Client {
 // NewClientWithRetry creates an API client using the configured retry policy.
 func NewClientWithRetry(baseURL, token string, timeout, retries int, retryDelay time.Duration) *Client {
 	return &Client{
-		BaseURL: baseURL,
-		Token:   token,
+		BaseURL:    baseURL,
+		Token:      token,
+		APIVersion: searchapi.APIVersion,
 		HTTPClient: commonhttputil.RetryingClientWithPolicy(&http.Client{
 			Timeout: time.Duration(timeout) * time.Second,
 		}, retries, retryDelay, 0),
 	}
+}
+
+func (c *Client) apiPrefix() string {
+	if c != nil && strings.TrimSpace(c.APIVersion) != "" {
+		return "/api/" + version.NormalizeAPIVersion(c.APIVersion)
+	}
+	return searchapi.APIPrefix
 }
 
 // NormalizeServerURL validates and normalizes a CLI server address.
@@ -216,6 +226,21 @@ type SearchResponse struct {
 	Engines    []string         `json:"engines_used"`
 }
 
+// SearchOptions contains the query and filters accepted by the search API.
+type SearchOptions struct {
+	Query      string
+	Category   string
+	Page       int
+	Limit      int
+	SafeSearch *int
+	TimeRange  string
+	TimeFrom   string
+	TimeTo     string
+	Region     string
+	Engines    []string
+	Language   string
+}
+
 // apiResponse wraps API responses with ok and data fields
 type apiResponse struct {
 	OK      bool            `json:"ok"`
@@ -241,6 +266,16 @@ type HealthResponse struct {
 	RestartReason  []string               `json:"restart_reason,omitempty"`
 }
 
+// SourceFailure is an operator-visible remote data source failure.
+type SourceFailure struct {
+	SourceID   string    `json:"source_id"`
+	Kind       string    `json:"kind"`
+	Status     int       `json:"status,omitempty"`
+	URL        string    `json:"url,omitempty"`
+	Reason     string    `json:"reason"`
+	DetectedAt time.Time `json:"detected_at"`
+}
+
 type HealthProject struct {
 	Name        string `json:"name"`
 	Tagline     string `json:"tagline"`
@@ -260,7 +295,7 @@ type HealthStats struct {
 	ActiveConnections int   `json:"active_connections"`
 }
 
-// EngineStatus represents engine status information from /api/v1/engines
+// EngineStatus represents engine status information from /api/{api_version}/engines
 type EngineStatus struct {
 	ID          string                 `json:"id"`
 	Name        string                 `json:"name"`
@@ -272,7 +307,7 @@ type EngineStatus struct {
 	Health      map[string]interface{} `json:"health,omitempty"`
 }
 
-// Category represents a search category from /api/v1/categories
+// Category represents a search category from /api/{api_version}/categories
 type Category struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -280,7 +315,7 @@ type Category struct {
 	Icon        string `json:"icon"`
 }
 
-// Bang represents a bang search shortcut from /api/v1/bangs
+// Bang represents a bang search shortcut from /api/{api_version}/bangs
 type Bang struct {
 	Shortcut    string   `json:"shortcut"`
 	Name        string   `json:"name"`
@@ -290,7 +325,7 @@ type Bang struct {
 	Aliases     []string `json:"aliases,omitempty"`
 }
 
-// Widget represents a widget definition from /api/v1/widgets
+// Widget represents a widget definition from /api/{api_version}/widgets
 type Widget struct {
 	Type        string `json:"type"`
 	Name        string `json:"name"`
@@ -300,7 +335,7 @@ type Widget struct {
 	Order       int    `json:"order"`
 }
 
-// WidgetData represents data returned by a specific widget from /api/v1/widgets/{name}
+// WidgetData represents data returned by a specific widget from /api/{api_version}/widgets/{name}
 type WidgetData struct {
 	Type      string          `json:"type"`
 	Data      json.RawMessage `json:"data,omitempty"`
@@ -308,7 +343,7 @@ type WidgetData struct {
 	Error     string          `json:"error,omitempty"`
 }
 
-// InstantAnswer represents an instant answer response from /api/v1/instant
+// InstantAnswer represents an instant answer response from /api/{api_version}/instant
 type InstantAnswer struct {
 	Query   string                 `json:"query"`
 	Type    string                 `json:"type,omitempty"`
@@ -319,7 +354,7 @@ type InstantAnswer struct {
 	Found   bool                   `json:"found"`
 }
 
-// DirectAnswer represents a direct answer response from /api/v1/direct/{slug}
+// DirectAnswer represents a direct answer response from /api/{api_version}/direct/{slug}
 type DirectAnswer struct {
 	Type        string                 `json:"type"`
 	Term        string                 `json:"term"`
@@ -332,13 +367,27 @@ type DirectAnswer struct {
 	Found       bool                   `json:"found"`
 }
 
-// Preferences represents the user preferences schema from /api/v1/server/preferences
+// Preferences represents the current guest preference state from the API.
 type Preferences struct {
-	Storage string   `json:"storage,omitempty"`
-	Fields  []string `json:"fields,omitempty"`
+	Theme string            `json:"theme"`
+	Lang  string            `json:"lang"`
+	Prefs map[string]string `json:"prefs"`
 }
 
-// Alert represents a search alert with management metadata from /api/v1/alerts
+// WidgetOrder represents this device's ordered homepage widget selection.
+type WidgetOrder struct {
+	Widgets         []string `json:"widgets"`
+	ConsentRequired bool     `json:"consent_required,omitempty"`
+}
+
+// WidgetOrderUpdate describes a complete order or a directional move.
+type WidgetOrderUpdate struct {
+	Widgets   []string `json:"widgets,omitempty"`
+	Widget    string   `json:"widget,omitempty"`
+	Direction string   `json:"direction,omitempty"`
+}
+
+// Alert represents a search alert with management metadata from /api/{api_version}/alerts
 type Alert struct {
 	// Core alert data nested under "alert" key in the API response
 	AlertData   map[string]interface{} `json:"alert,omitempty"`
@@ -349,7 +398,29 @@ type Alert struct {
 	RSSURL      string                 `json:"rss_url,omitempty"`
 }
 
-// CreateAlertRequest represents a request to create a search alert via POST /api/v1/alerts
+// AlertSummary is one alert returned by the operator-only collection endpoint.
+type AlertSummary struct {
+	ID             string     `json:"id"`
+	Email          string     `json:"email,omitempty"`
+	Query          string     `json:"query"`
+	Category       string     `json:"category"`
+	Language       string     `json:"language"`
+	Region         string     `json:"region"`
+	Engines        []string   `json:"engines"`
+	SafeSearch     int        `json:"safe_search"`
+	Frequency      string     `json:"frequency"`
+	DeliverEmail   bool       `json:"deliver_email"`
+	DeliverRSS     bool       `json:"deliver_rss"`
+	DeliverWebhook bool       `json:"deliver_webhook"`
+	WebhookURL     string     `json:"webhook_url,omitempty"`
+	Status         string     `json:"status"`
+	LastCheckedAt  *time.Time `json:"last_checked_at,omitempty"`
+	LastSentAt     *time.Time `json:"last_sent_at,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	PausedAt       *time.Time `json:"paused_at,omitempty"`
+}
+
+// CreateAlertRequest represents a request to create a search alert via POST /api/{api_version}/alerts
 type CreateAlertRequest struct {
 	Query          string   `json:"query"`
 	Category       string   `json:"category"`
@@ -365,7 +436,7 @@ type CreateAlertRequest struct {
 	WebhookURL     string   `json:"webhook_url,omitempty"`
 }
 
-// UpdateAlertRequest represents a request to update a search alert via PATCH /api/v1/alerts/{token}
+// UpdateAlertRequest represents a request to update a search alert via PATCH /api/{api_version}/alerts/{token}
 type UpdateAlertRequest struct {
 	Query          string   `json:"query"`
 	Category       string   `json:"category"`
@@ -382,9 +453,43 @@ type UpdateAlertRequest struct {
 
 // Search performs a search query
 func (c *Client) Search(query string, page, perPage int) (*SearchResponse, error) {
-	searchURL := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/search", nil, map[string]string{
-		"q": query, "page": strconv.Itoa(page), "limit": strconv.Itoa(perPage),
-	})
+	return c.SearchWithOptions(SearchOptions{Query: query, Page: page, Limit: perPage})
+}
+
+// SearchWithOptions performs a search with all supported filters.
+func (c *Client) SearchWithOptions(options SearchOptions) (*SearchResponse, error) {
+	params := map[string]string{"q": options.Query}
+	if options.Category != "" {
+		params["category"] = options.Category
+	}
+	if options.Page > 0 {
+		params["page"] = strconv.Itoa(options.Page)
+	}
+	if options.Limit > 0 {
+		params["limit"] = strconv.Itoa(options.Limit)
+	}
+	if options.SafeSearch != nil {
+		params["safe_search"] = strconv.Itoa(*options.SafeSearch)
+	}
+	if options.TimeRange != "" {
+		params["time_range"] = options.TimeRange
+	}
+	if options.TimeFrom != "" {
+		params["time_from"] = options.TimeFrom
+	}
+	if options.TimeTo != "" {
+		params["time_to"] = options.TimeTo
+	}
+	if options.Region != "" {
+		params["region"] = options.Region
+	}
+	if len(options.Engines) > 0 {
+		params["engines"] = strings.Join(options.Engines, ",")
+	}
+	if options.Language != "" {
+		params["lang"] = options.Language
+	}
+	searchURL := urlutil.BuildAPIURL("", c.apiPrefix()+"/search", nil, params)
 	resp, err := c.get(searchURL)
 	if err != nil {
 		return nil, err
@@ -410,7 +515,7 @@ func (c *Client) Search(query string, page, perPage int) (*SearchResponse, error
 
 // Health checks server health using the canonical /server/healthz endpoint per AI.md PART 13
 func (c *Client) Health() (*HealthResponse, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/server/healthz")
+	resp, err := c.get(c.apiPrefix() + "/server/healthz")
 	if err != nil {
 		return nil, err
 	}
@@ -440,6 +545,28 @@ func (c *Client) Health() (*HealthResponse, error) {
 	return &result, nil
 }
 
+// SourceFailures returns the sanitized source failure details for operators.
+func (c *Client) SourceFailures() ([]SourceFailure, error) {
+	resp, err := c.get(c.apiPrefix() + "/server/source-details")
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+
+	var envelope apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	if !envelope.OK {
+		return nil, apiDiagnostic("client.api.server_error", nil)
+	}
+	var failures []SourceFailure
+	if err := json.Unmarshal(envelope.Data, &failures); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return failures, nil
+}
+
 // GetVersion returns server version info
 func (c *Client) GetVersion() (string, error) {
 	health, err := c.Health()
@@ -450,7 +577,7 @@ func (c *Client) GetVersion() (string, error) {
 }
 
 func (c *Client) CheckAuth() (string, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/server/auth/check")
+	resp, err := c.get(c.apiPrefix() + "/server/auth/check")
 	if err != nil {
 		return "", err
 	}
@@ -475,9 +602,9 @@ func (c *Client) CheckAuth() (string, error) {
 	return result.Data.Kind, nil
 }
 
-// GetRelatedSearches returns related search suggestions from GET /api/v1/search/related
+// GetRelatedSearches returns related search suggestions from GET /api/{api_version}/search/related
 func (c *Client) GetRelatedSearches(query string) ([]string, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/search/related", nil, map[string]string{"q": query})
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/search/related", nil, map[string]string{"q": query})
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -498,9 +625,9 @@ func (c *Client) GetRelatedSearches(query string) ([]string, error) {
 	return relatedData.Suggestions, nil
 }
 
-// GetAutocomplete returns autocomplete suggestions from GET /api/v1/autocomplete
+// GetAutocomplete returns autocomplete suggestions from GET /api/{api_version}/autocomplete
 func (c *Client) GetAutocomplete(query string) ([]string, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/autocomplete", nil, map[string]string{"q": query})
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/autocomplete", nil, map[string]string{"q": query})
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -519,9 +646,9 @@ func (c *Client) GetAutocomplete(query string) ([]string, error) {
 	return suggestions, nil
 }
 
-// GetEngines returns all search engine statuses from GET /api/v1/engines
+// GetEngines returns all search engine statuses from GET /api/{api_version}/engines
 func (c *Client) GetEngines() ([]EngineStatus, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/engines")
+	resp, err := c.get(c.apiPrefix() + "/engines")
 	if err != nil {
 		return nil, err
 	}
@@ -539,9 +666,9 @@ func (c *Client) GetEngines() ([]EngineStatus, error) {
 	return engines, nil
 }
 
-// GetEngineByID returns status information for a specific engine from GET /api/v1/engines/{id}
+// GetEngineByID returns status information for a specific engine from GET /api/{api_version}/engines/{id}
 func (c *Client) GetEngineByID(id string) (*EngineStatus, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/engines/{id}", map[string]string{"id": id}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/engines/{id}", map[string]string{"id": id}, nil)
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -560,9 +687,9 @@ func (c *Client) GetEngineByID(id string) (*EngineStatus, error) {
 	return &engine, nil
 }
 
-// GetCategories returns all search categories from GET /api/v1/categories
+// GetCategories returns all search categories from GET /api/{api_version}/categories
 func (c *Client) GetCategories() ([]Category, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/categories")
+	resp, err := c.get(c.apiPrefix() + "/categories")
 	if err != nil {
 		return nil, err
 	}
@@ -580,9 +707,9 @@ func (c *Client) GetCategories() ([]Category, error) {
 	return categories, nil
 }
 
-// GetBangs returns available bang shortcuts from GET /api/v1/bangs
+// GetBangs returns available bang shortcuts from GET /api/{api_version}/bangs
 func (c *Client) GetBangs() ([]Bang, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/bangs")
+	resp, err := c.get(c.apiPrefix() + "/bangs")
 	if err != nil {
 		return nil, err
 	}
@@ -602,9 +729,9 @@ func (c *Client) GetBangs() ([]Bang, error) {
 	return bangsData.Bangs, nil
 }
 
-// GetWidgets returns available widget definitions from GET /api/v1/widgets
+// GetWidgets returns available widget definitions from GET /api/{api_version}/widgets
 func (c *Client) GetWidgets() ([]Widget, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/widgets")
+	resp, err := c.get(c.apiPrefix() + "/widgets")
 	if err != nil {
 		return nil, err
 	}
@@ -624,9 +751,9 @@ func (c *Client) GetWidgets() ([]Widget, error) {
 	return widgetsData.Widgets, nil
 }
 
-// GetWidgetData fetches data for a specific widget from GET /api/v1/widgets/{name}
+// GetWidgetData fetches data for a specific widget from GET /api/{api_version}/widgets/{name}
 func (c *Client) GetWidgetData(name string, params url.Values) (*WidgetData, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/widgets/{name}", map[string]string{"name": name}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/widgets/{name}", map[string]string{"name": name}, nil)
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
@@ -649,9 +776,9 @@ func (c *Client) GetWidgetData(name string, params url.Values) (*WidgetData, err
 	return &result, nil
 }
 
-// GetInstantAnswer fetches an instant answer for a query from GET /api/v1/instant
+// GetInstantAnswer fetches an instant answer for a query from GET /api/{api_version}/instant
 func (c *Client) GetInstantAnswer(query string) (*InstantAnswer, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/instant", nil, map[string]string{"q": query})
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/instant", nil, map[string]string{"q": query})
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -670,9 +797,9 @@ func (c *Client) GetInstantAnswer(query string) (*InstantAnswer, error) {
 	return &result, nil
 }
 
-// GetDirectAnswer fetches a direct answer for a slug from GET /api/v1/direct/{slug}
+// GetDirectAnswer fetches a direct answer for a slug from GET /api/{api_version}/direct/{slug}
 func (c *Client) GetDirectAnswer(slug string) (*DirectAnswer, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/direct/{slug}", map[string]string{"slug": slug}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/direct/{slug}", map[string]string{"slug": slug}, nil)
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -691,9 +818,9 @@ func (c *Client) GetDirectAnswer(slug string) (*DirectAnswer, error) {
 	return &result, nil
 }
 
-// GetPreferences returns the user preferences schema from GET /api/v1/server/preferences
+// GetPreferences returns the current guest preference state.
 func (c *Client) GetPreferences() (*Preferences, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/server/preferences")
+	resp, err := c.get(c.apiPrefix() + "/server/preferences")
 	if err != nil {
 		return nil, err
 	}
@@ -711,19 +838,48 @@ func (c *Client) GetPreferences() (*Preferences, error) {
 	return &result, nil
 }
 
-// SetPreferences saves user preferences via PUT /api/v1/server/preferences
-func (c *Client) SetPreferences(prefs *Preferences) error {
-	resp, err := c.doRequest("PUT", searchapi.APIPrefix+"/server/preferences", prefs)
+// GetWidgetOrder returns this device's effective homepage widget order.
+func (c *Client) GetWidgetOrder() (*WidgetOrder, error) {
+	resp, err := c.get(c.apiPrefix() + "/server/preferences/widgets")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer closeutil.Close(resp.Body)
-	return nil
+
+	var apiResp apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	var result WidgetOrder
+	if err := json.Unmarshal(apiResp.Data, &result); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return &result, nil
 }
 
-// CreateAlert creates a new search alert via POST /api/v1/alerts
+// UpdateWidgetOrder submits an order change. Cookie consent is still enforced
+// by the server, which reports consent_required when it blocks the write.
+func (c *Client) UpdateWidgetOrder(update WidgetOrderUpdate) (*WidgetOrder, error) {
+	resp, err := c.doRequest(http.MethodPost, c.apiPrefix()+"/server/preferences/widgets", update)
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+
+	var apiResp apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	var result WidgetOrder
+	if err := json.Unmarshal(apiResp.Data, &result); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return &result, nil
+}
+
+// CreateAlert creates a new search alert via POST /api/{api_version}/alerts
 func (c *Client) CreateAlert(req *CreateAlertRequest) (*Alert, error) {
-	resp, err := c.doRequest("POST", searchapi.APIPrefix+"/alerts", req)
+	resp, err := c.doRequest("POST", c.apiPrefix()+"/alerts", req)
 	if err != nil {
 		return nil, err
 	}
@@ -741,9 +897,33 @@ func (c *Client) CreateAlert(req *CreateAlertRequest) (*Alert, error) {
 	return &result, nil
 }
 
-// GetAlert retrieves a search alert by manage token via GET /api/v1/alerts/{manageToken}
+// ListAlerts returns all search alerts using operator authentication.
+func (c *Client) ListAlerts() ([]AlertSummary, error) {
+	resp, err := c.get(c.apiPrefix() + "/alerts")
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+
+	var envelope apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	if !envelope.OK {
+		return nil, apiDiagnostic("client.api.server_error", nil)
+	}
+	var response struct {
+		Alerts []AlertSummary `json:"alerts"`
+	}
+	if err := json.Unmarshal(envelope.Data, &response); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return response.Alerts, nil
+}
+
+// GetAlert retrieves a search alert by manage token via GET /api/{api_version}/alerts/{manageToken}
 func (c *Client) GetAlert(manageToken string) (*Alert, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
 	resp, err := c.get(path)
 	if err != nil {
 		return nil, err
@@ -764,7 +944,7 @@ func (c *Client) GetAlert(manageToken string) (*Alert, error) {
 
 // GetAlertRSS retrieves a private alert feed by its RSS token.
 func (c *Client) GetAlertRSS(rssToken string) ([]byte, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}/rss", map[string]string{"token": rssToken}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/alerts/{token}/rss", map[string]string{"token": rssToken}, nil)
 	resp, err := c.doRequestWithAccept("GET", path, nil, "application/rss+xml")
 	if err != nil {
 		return nil, err
@@ -778,9 +958,9 @@ func (c *Client) GetAlertRSS(rssToken string) ([]byte, error) {
 	return feed, nil
 }
 
-// UpdateAlert updates a search alert by manage token via PATCH /api/v1/alerts/{manageToken}
+// UpdateAlert updates a search alert by manage token via PATCH /api/{api_version}/alerts/{manageToken}
 func (c *Client) UpdateAlert(manageToken string, req *UpdateAlertRequest) (*Alert, error) {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
 	resp, err := c.doRequest("PATCH", path, req)
 	if err != nil {
 		return nil, err
@@ -799,9 +979,9 @@ func (c *Client) UpdateAlert(manageToken string, req *UpdateAlertRequest) (*Aler
 	return &result, nil
 }
 
-// DeleteAlert deletes a search alert by manage token via DELETE /api/v1/alerts/{manageToken}
+// DeleteAlert deletes a search alert by manage token via DELETE /api/{api_version}/alerts/{manageToken}
 func (c *Client) DeleteAlert(manageToken string) error {
-	path := urlutil.BuildAPIURL("", searchapi.APIPrefix+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
+	path := urlutil.BuildAPIURL("", c.apiPrefix()+"/alerts/{token}", map[string]string{"token": manageToken}, nil)
 	resp, err := c.doRequest("DELETE", path, nil)
 	if err != nil {
 		return err
@@ -812,7 +992,7 @@ func (c *Client) DeleteAlert(manageToken string) error {
 
 // GetMetrics returns Prometheus-format metrics text from the versioned API (requires operator token).
 func (c *Client) GetMetrics() (string, error) {
-	resp, err := c.get(searchapi.APIPrefix + "/server/metrics")
+	resp, err := c.get(c.apiPrefix() + "/server/metrics")
 	if err != nil {
 		return "", err
 	}

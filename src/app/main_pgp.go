@@ -124,6 +124,41 @@ func pgpAuditLogger() *logging.AuditLogger {
 	return configuredLogManager().Audit()
 }
 
+func configureMaintenanceAuditMirror(audit *logging.AuditLogger, db *database.DB) {
+	if audit == nil || db == nil {
+		return
+	}
+	audit.SetMirrorSink(func(entry logging.AuditEntry) error {
+		details := make(map[string]interface{}, len(entry.Details)+1)
+		for key, value := range entry.Details {
+			details[key] = value
+		}
+		details["audit_id"] = entry.ID
+		encodedDetails, err := json.Marshal(details)
+		if err != nil {
+			return err
+		}
+		resourceType, resourceID := "", ""
+		if entry.Target != nil {
+			resourceType = entry.Target.Type
+			resourceID = entry.Target.ID
+			if resourceID == "" {
+				resourceID = entry.Target.Name
+			}
+		}
+		query := "INSERT INTO " + database.ServerTableName(db, "audit_log") +
+			" (id, timestamp, actor_type, actor_id, action, resource_type, resource_id, details, ip_address, user_agent, severity, category)" +
+			" VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, err = db.ExecWithTimeout(ctx, database.TimeoutWrite, query,
+			entry.ID, entry.Time.UTC().Format("2006-01-02 15:04:05.000"), entry.Actor.Type,
+			entry.Actor.ID, string(entry.Event), resourceType, resourceID, string(encodedDetails),
+			entry.Actor.IP, entry.Actor.UserAgent, string(entry.Severity), string(entry.Category))
+		return err
+	})
+}
+
 // pgpOpenDB opens (and schema-initializes) the server database so PGP
 // keypair metadata (AI.md PART 11 "Keypair properties stored in DB") can be
 // persisted. Callers must Close() the returned manager.
@@ -138,6 +173,9 @@ func pgpOpenDB(cfg *config.ServerConfig) (*database.DatabaseManager, error) {
 	if err := database.InitSchema(context.Background(), dm); err != nil {
 		return nil, errors.Join(err, dm.Close())
 	}
+	audit := pgpAuditLogger()
+	audit.SetEnabled(cfg.Server.Logs.Audit.Enabled)
+	configureMaintenanceAuditMirror(audit, dm.ServerDB())
 	return dm, nil
 }
 
@@ -644,8 +682,12 @@ func runPGPImport(file string) {
 	identityMismatch := !security.IdentityMatches(kp.Key, cfg.Server.Title, cfg.Web.Security.Contact)
 	if identityMismatch {
 		fmt.Fprintln(os.Stderr, display.Emoji("⚠️", "[WARN]")+" "+serverCLIText("server_cli.pgp.identity_mismatch"))
-		confirm := pgpReadLine(serverCLIText("server_cli.pgp.import_anyway_prompt"))
-		if confirm != "yes" {
+		confirm, confirmErr := readBooleanConfirmation(bufio.NewReader(os.Stdin), os.Stdout, serverCLIText("server_cli.pgp.import_anyway_prompt"), false)
+		if confirmErr != nil {
+			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.pgp.failed_import_key", "error", confirmErr))
+			return
+		}
+		if !confirm {
 			fmt.Println(serverCLIText("admin.status.cancelled"))
 			return
 		}

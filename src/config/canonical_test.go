@@ -9,7 +9,7 @@ import (
 
 func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 	var source yaml.Node
-	if err := yaml.Unmarshal([]byte("server:\n  port: 8080\ndb:\n  driver: postgres\n  host: db.example.test\n  port: \"5432\"\n  name: searchdb\n  username: searchuser\n  password: secret-value\n  sslmode: verify-full\n  ssl_ca: ca.pem\n  ssl_cert: client.pem\n  ssl_key: client-key.pem\ncache:\n  type: redis\nssl:\n  enabled: true\nlimit:\n  read:\n    requests: 9\n  max_body_size: 2MB\nproxy:\n  trusted: [127.0.0.1]\n  chains:\n    research:\n      hops:\n        - address: proxy.example:1080\n          username: operator\n          password: secret\ntor:\n  contact_email: tor@example.test\nlog:\n  access:\n    type: nginx\nmetrics:\n  loki:\n    debug: true\n  prometheus:\n    token: metrics-token\n"), &source); err != nil {
+	if err := yaml.Unmarshal([]byte("server:\n  port: 8080\ndb:\n  driver: postgres\n  host: db.example.test\n  port: \"5432\"\n  name: searchdb\n  username: searchuser\n  password: secret-value\n  sslmode: verify-full\n  ssl_ca: ca.pem\n  ssl_cert: client.pem\n  ssl_key: client-key.pem\ncache:\n  type: redis\nssl:\n  enabled: true\nlimit:\n  read:\n    requests: 9\n  max_body_size: 2MB\nproxy:\n  trusted: [127.0.0.1]\n  chains:\n    research:\n      hops:\n        - address: proxy.example:1080\n          username: operator\n          password: secret\ntor:\n  contact_email: tor@example.test\nlog:\n  access:\n    type: nginx\n  syslog:\n    forward_debug: true\nmetrics:\n  loki:\n    debug: true\n  prometheus:\n    token: metrics-token\n"), &source); err != nil {
 		t.Fatal(err)
 	}
 	runtimeNode, err := canonicalToRuntimeConfig(&source)
@@ -45,12 +45,91 @@ func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 	if !cfg.Server.Logs.Remote.Loki.Debug {
 		t.Fatal("canonical metrics.loki.debug was not adapted")
 	}
+	if !cfg.Server.Logs.Remote.Syslog.ForwardDebug {
+		t.Fatal("canonical log.syslog.forward_debug was not adapted")
+	}
 	canonical, err := runtimeToCanonicalConfig(runtimeNode)
 	if err != nil {
 		t.Fatalf("runtimeToCanonicalConfig() error = %v", err)
 	}
 	if configPathValue(canonical, "proxy.chains.research.hops") == nil || configPathValue(canonical, "server.proxy_chains") != nil {
 		t.Fatal("proxy chains did not round-trip to the canonical root path")
+	}
+}
+
+func TestRemoteDebugForwardingDefaultsOff(t *testing.T) {
+	remote := DefaultServerConfig().Server.Logs.Remote
+	if remote.Loki.Debug {
+		t.Fatal("Loki debug forwarding defaulted on")
+	}
+	if remote.Syslog.ForwardDebug {
+		t.Fatal("syslog debug forwarding defaulted on")
+	}
+	if !DefaultServerConfig().Server.Logs.Audit.IncludeUserAgent {
+		t.Fatal("audit User-Agent inclusion did not default on")
+	}
+}
+
+func TestAuditCompressOptionalOverrideRoundTrips(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		text string
+		set  bool
+		want bool
+	}{
+		{name: "inherit", text: "compress: \"\"\n"},
+		{name: "explicit false", text: "compress: false\n", set: true},
+		{name: "explicit true", text: "compress: true\n", set: true, want: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var cfg struct {
+				Audit AuditLogConfig `yaml:"audit"`
+			}
+			if err := yaml.Unmarshal([]byte("audit:\n  "+strings.ReplaceAll(test.text, "\n", "\n  ")), &cfg); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			if cfg.Audit.Compress.Set != test.set || cfg.Audit.Compress.Value != test.want {
+				t.Fatalf("compress = %#v, want set=%v value=%v", cfg.Audit.Compress, test.set, test.want)
+			}
+			encoded, err := yaml.Marshal(cfg)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			var roundTrip struct {
+				Audit AuditLogConfig `yaml:"audit"`
+			}
+			if err := yaml.Unmarshal(encoded, &roundTrip); err != nil {
+				t.Fatalf("round-trip unmarshal: %v", err)
+			}
+			if roundTrip.Audit.Compress != cfg.Audit.Compress {
+				t.Fatalf("round-trip compress = %#v, want %#v", roundTrip.Audit.Compress, cfg.Audit.Compress)
+			}
+		})
+	}
+}
+
+func TestCanonicalAuditUserAgentSettingRoundTrips(t *testing.T) {
+	var source yaml.Node
+	if err := yaml.Unmarshal([]byte("log:\n  audit:\n    include_user_agent: false\n"), &source); err != nil {
+		t.Fatal(err)
+	}
+	runtimeNode, err := canonicalToRuntimeConfig(&source)
+	if err != nil {
+		t.Fatalf("canonicalToRuntimeConfig() error = %v", err)
+	}
+	var cfg ServerConfig
+	if err := runtimeNode.Decode(&cfg); err != nil {
+		t.Fatalf("decode adapted configuration: %v", err)
+	}
+	if cfg.Server.Logs.Audit.IncludeUserAgent {
+		t.Fatal("canonical log.audit.include_user_agent false was not adapted")
+	}
+	canonical, err := runtimeToCanonicalConfig(runtimeNode)
+	if err != nil {
+		t.Fatalf("runtimeToCanonicalConfig() error = %v", err)
+	}
+	if value := configPathValue(canonical, "log.audit.include_user_agent"); value == nil || value.Value != "false" {
+		t.Fatalf("canonical include_user_agent = %#v, want false", value)
 	}
 }
 
@@ -146,27 +225,31 @@ func TestConfigNodeFromServerEmitsCanonicalRootSections(t *testing.T) {
 	cfg.Database.SSLCert = "client.pem"
 	cfg.Database.SSLKey = "client-key.pem"
 	cfg.Server.Logs.Remote.Loki.Debug = true
+	cfg.Server.Logs.Remote.Syslog.ForwardDebug = true
+	cfg.Server.Logs.Audit.IncludeUserAgent = true
 	node, err := configNodeFromServer(cfg)
 	if err != nil {
 		t.Fatalf("configNodeFromServer() error = %v", err)
 	}
 	for path, expected := range map[string]string{
-		"cache.type":               "redis",
-		"ssl.enabled":              "true",
-		"tor.contact_email":        "tor@example.test",
-		"log.access.type":          "nginx",
-		"metrics.prometheus.token": "mtr_0123456789ABCDEFGHIJKLMNOPQRSTUV",
-		"db.driver":                "postgres",
-		"db.host":                  "db.example.test",
-		"db.port":                  "5432",
-		"db.name":                  "searchdb",
-		"db.username":              "searchuser",
-		"db.password":              "db-password",
-		"db.sslmode":               "verify-full",
-		"db.ssl_ca":                "ca.pem",
-		"db.ssl_cert":              "client.pem",
-		"db.ssl_key":               "client-key.pem",
-		"metrics.loki.debug":       "true",
+		"cache.type":                   "redis",
+		"ssl.enabled":                  "true",
+		"tor.contact_email":            "tor@example.test",
+		"log.access.type":              "nginx",
+		"metrics.prometheus.token":     "mtr_0123456789ABCDEFGHIJKLMNOPQRSTUV",
+		"db.driver":                    "postgres",
+		"db.host":                      "db.example.test",
+		"db.port":                      "5432",
+		"db.name":                      "searchdb",
+		"db.username":                  "searchuser",
+		"db.password":                  "db-password",
+		"db.sslmode":                   "verify-full",
+		"db.ssl_ca":                    "ca.pem",
+		"db.ssl_cert":                  "client.pem",
+		"db.ssl_key":                   "client-key.pem",
+		"metrics.loki.debug":           "true",
+		"log.syslog.forward_debug":     "true",
+		"log.audit.include_user_agent": "true",
 	} {
 		value := configPathValue(node, path)
 		if value == nil || value.Value != expected {

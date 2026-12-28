@@ -13,10 +13,10 @@ import (
 
 func TestCommandScreensAndViewsCoverEachAPIFacingLeaf(t *testing.T) {
 	want := []string{
-		"alerts create", "alerts get", "alerts update", "alerts delete", "alerts rss",
+		"alerts create", "alerts get", "alerts list", "alerts update", "alerts delete", "alerts rss",
 		"answer", "autocomplete", "bangs", "categories",
 		"engines", "health", "info", "instant", "metrics", "preferences",
-		"preferences set", "related", "search", "status", "widget",
+		"related", "search", "source-details", "status", "widget",
 		"widgets",
 	}
 	commands := Commands()
@@ -62,6 +62,7 @@ func TestBuildArgsValidatesRequiredAndUnknownFields(t *testing.T) {
 
 func TestSurfaceAndOwnerTokenTranslationsExistForEveryLocale(t *testing.T) {
 	keys := []string{
+		"search.time_from", "search.time_to",
 		"client.surface.title", "client.surface.menu_title", "client.surface.choose_command",
 		"client.surface.command_description", "client.surface.instructions", "client.surface.run",
 		"client.surface.run_accessibility", "client.surface.argument_accessibility", "client.surface.enter_value",

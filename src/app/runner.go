@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -82,19 +83,19 @@ var statusContainerDetector = config.IsRunningInContainer
 
 func init() {
 	// Simple commands
-	flag.BoolVar(&flagVersion, "version", false, "Show version information")
-	flag.BoolVar(&flagVersion, "v", false, "Show version information (shorthand)")
-	flag.BoolVar(&flagHelp, "help", false, "Show help message")
-	flag.BoolVar(&flagHelp, "h", false, "Show help message (shorthand)")
-	flag.BoolVar(&flagStatus, "status", false, "Show server status")
-	flag.BoolVar(&flagDaemon, "daemon", false, "Daemonize (detach from terminal)")
-	flag.BoolVar(&flagDebug, "debug", false, "Enable debug mode (verbose logging, debug endpoints)")
+	flag.Var(config.NewBooleanFlag("--version", &flagVersion, false, false), "version", "Show version information")
+	flag.Var(config.NewBooleanFlag("--version", &flagVersion, false, false), "v", "Show version information (shorthand)")
+	flag.Var(config.NewBooleanFlag("--help", &flagHelp, false, false), "help", "Show help message")
+	flag.Var(config.NewBooleanFlag("--help", &flagHelp, false, false), "h", "Show help message (shorthand)")
+	flag.Var(config.NewBooleanFlag("--status", &flagStatus, false, false), "status", "Show server status")
+	flag.Var(config.NewBooleanFlag("--daemon", &flagDaemon, false, false), "daemon", "Daemonize (detach from terminal)")
+	flag.Var(config.NewBooleanFlag("DEBUG", &flagDebug, false, true), "debug", "Enable debug mode (verbose logging, debug endpoints)")
 
 	// Commands with optional arguments
 	flag.StringVar(&flagService, "service", "", "Service management: start|stop|restart|reload|--install|--uninstall|--disable|--help")
 	flag.StringVar(&flagMaintenance, "maintenance", "", "Maintenance: backup|restore|update|mode|setup|pgp|security|secret|token|data|compliance|scheduler|config|email|tor|--help")
-	flag.BoolVar(&flagBackupIncludeSSL, "include-ssl", false, "Include optional SSL files in a maintenance backup")
-	flag.BoolVar(&flagBackupIncludeData, "include-data", false, "Include optional data files in a maintenance backup")
+	flag.Var(config.NewBooleanFlag("--include-ssl", &flagBackupIncludeSSL, false, false), "include-ssl", "Include optional SSL files in a maintenance backup")
+	flag.Var(config.NewBooleanFlag("--include-data", &flagBackupIncludeData, false, false), "include-data", "Include optional data files in a maintenance backup")
 	flag.StringVar(&flagUpdate, "update", "", "Update management: check|yes|branch")
 	flag.StringVar(&flagShell, "shell", "", "Shell integration: completions|init|--help")
 
@@ -107,7 +108,7 @@ func init() {
 	flag.StringVar(&flagBackup, "backup", "", "Set backup directory")
 	flag.StringVar(&flagPID, "pid", "", "Set PID file path")
 	flag.StringVar(&flagAddress, "address", "", "Set listen address")
-	flag.StringVar(&flagPort, "port", "", "Set listen port or HTTP,HTTPS ports")
+	flag.StringVar(&flagPort, "port", "", "Set one port, HTTP,HTTPS / HTTP:HTTPS, or 0:HTTPS")
 	flag.StringVar(&flagBaseURL, "baseurl", "", "Set URL path prefix for reverse proxy (default: /)")
 	// Per AI.md PART 8: --color {auto|on|off}
 	flag.StringVar(&flagColor, "color", "auto", "Set color output mode (auto|on|off)")
@@ -723,13 +724,17 @@ func earlyPortConfig() (*config.ServerConfig, error) {
 		var err error
 		port, httpsPort, err = config.ParsePortValue(portValue)
 		if err != nil {
-			if flagPort != "" {
+			if flagPort != "" && strings.TrimSpace(flagPort) != "0" {
 				return nil, fmt.Errorf("invalid --port value: %w", err)
 			}
-			slog.Warn("invalid PORT environment override, using random port", "setting", "PORT", "value", portValue)
+			setting := "PORT"
+			if flagPort != "" {
+				setting = "--port"
+			}
+			slog.Warn("invalid port override, using random port", "setting", setting, "value", portValue)
 			port = config.GetRandomPort()
 			httpsPort = 0
-		} else if port == 0 {
+		} else if port == 0 && httpsPort == 0 {
 			slog.Warn("invalid zero port, using random port", "setting", "PORT", "value", portValue)
 			port = config.GetRandomPort()
 			httpsPort = 0
@@ -757,10 +762,10 @@ func earlyPortConfig() (*config.ServerConfig, error) {
 			port = config.GetRandomPort()
 			httpsPort = 0
 		}
-		if !found || port == 0 {
+		if !found || (port == 0 && httpsPort == 0) {
 			if err == nil && !found && config.IsRunningInContainer() {
 				port = 80
-			} else if port == 0 {
+			} else if port == 0 && httpsPort == 0 {
 				port = config.GetRandomPort()
 			}
 			if err := os.Setenv("PORT", strconv.Itoa(port)); err != nil {
@@ -1202,16 +1207,23 @@ func checkLocalUpdateReadiness(cfg *config.ServerConfig) error {
 }
 
 func localUpdateReadinessURL(cfg *config.ServerConfig) (string, error) {
-	if cfg == nil || cfg.Server.Port < 1 || cfg.Server.Port > 65535 {
+	if cfg == nil {
 		return "", errors.New("HTTP listener port is unavailable for the local readiness check")
+	}
+	port := cfg.Server.Port
+	scheme := "http"
+	if port == 0 && cfg.Server.HTTPSPort > 0 {
+		port = cfg.Server.GetHTTPSPort()
+		scheme = "https"
+	} else if cfg.Server.SSL.Enabled && !cfg.Server.IsDualPortMode() {
+		scheme = "https"
+	}
+	if port < 1 || port > 65535 {
+		return "", errors.New("listener port is unavailable for the local readiness check")
 	}
 	host := strings.Trim(strings.TrimSpace(cfg.Server.Address), "[]")
 	if host == "" || host == "0.0.0.0" || host == "::" {
 		host = "127.0.0.1"
-	}
-	scheme := "http"
-	if cfg.Server.SSL.Enabled && !cfg.Server.IsDualPortMode() {
-		scheme = "https"
 	}
 	baseURL := cfg.Server.BaseURL
 	if override, ok := config.GetBaseURLOverride(); ok {
@@ -1222,7 +1234,7 @@ func localUpdateReadinessURL(cfg *config.ServerConfig) (string, error) {
 	if basePath != "" {
 		readinessPath = "/" + basePath + readinessPath
 	}
-	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(cfg.Server.Port)) + readinessPath, nil
+	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)) + readinessPath, nil
 }
 
 func emitStartupConsoleOutput(writeBanner func(), logStartupInfo func(string), listeningAddresses []string, mode, torAddress, i2pAddress string) {
@@ -1402,7 +1414,7 @@ func showStatus() {
 
 	configPath := config.GetConfigPath()
 	if cfg, err := config.LoadServerConfigFromFile(configPath); err == nil {
-		port = cfg.Server.Port
+		port = configuredControlPort(cfg)
 		mode = cfg.Server.Mode
 		torEnabled = cfg.Server.Tor.Enabled
 		torAddress = cfg.Server.Tor.OnionAddress
@@ -1680,8 +1692,8 @@ func queryInternalHealth(port int, baseurl, fqdn string) (bool, *internalHealthS
 		return isHealthyStatus(resp.StatusCode, status), true, status, nil
 	}
 
-	// Plain HTTP first: dual-port mode always binds it, and non-SSL installs
-	// have only it.
+	// Plain HTTP first when that listener is configured; HTTPS-only mode skips
+	// the HTTP probe and checks the TLS listener directly.
 	httpClient := &http.Client{Timeout: 5 * time.Second}
 	healthy, alive, status, httpError := poll(httpClient, "http")
 	if healthy || alive {
@@ -1875,13 +1887,12 @@ func runServiceWithRuntime(action string, isContainer func() bool, startServer f
 			exitFunc(77)
 			return
 		}
-		fmt.Print(i18n.TDefault("service.confirm_uninstall"))
-		var answer string
-		if _, err := fmt.Scanln(&answer); err != nil && !errors.Is(err, io.EOF) {
+		accepted, err := readBooleanConfirmation(bufio.NewReader(os.Stdin), os.Stdout, i18n.TDefault("service.confirm_uninstall"), false)
+		if err != nil {
 			slog.Warn("failed to read uninstall confirmation", "error", err)
+			return
 		}
-		answer = strings.TrimSpace(answer)
-		if !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
+		if !accepted {
 			fmt.Println(i18n.TDefault("service.uninstall_cancelled"))
 			return
 		}
@@ -2381,12 +2392,12 @@ func runMaintenance(action string) {
 		}
 
 		// Confirm restore
-		fmt.Print(serverCLIText("server_cli.maintenance.restore_confirm"))
-		var confirm string
-		if _, err := fmt.Scanln(&confirm); err != nil && !errors.Is(err, io.EOF) {
+		confirmed, err := readBooleanConfirmation(bufio.NewReader(os.Stdin), os.Stdout, serverCLIText("server_cli.maintenance.restore_confirm"), false)
+		if err != nil {
 			slog.Warn("failed to read restore confirmation", "error", err)
+			return
 		}
-		if confirm != "yes" {
+		if !confirmed {
 			fmt.Println(serverCLIText("server_cli.maintenance.restore_cancelled"))
 			return
 		}
@@ -3069,12 +3080,16 @@ func buildListenURLs(cfg *config.ServerConfig) []string {
 		if address, ok := httputil.BuildStartupURLForListener("", true); ok {
 			urls = append(urls, address)
 		}
-	} else if address, ok := httputil.BuildStartupURLForListener("", false); ok {
-		urls = append(urls, address)
+	} else {
+		if port > 0 {
+			if address, ok := httputil.BuildStartupURLForListener("", false); ok {
+				urls = append(urls, address)
+			}
+		}
 	}
 
 	// Add HTTPS if configured
-	if cfg.Server.SSL.Enabled && cfg.Server.HTTPSPort > 0 {
+	if cfg.Server.HTTPSPort > 0 {
 		if address, ok := httputil.BuildStartupURLForListener("", true); ok {
 			urls = append(urls, address)
 		}
@@ -3207,9 +3222,11 @@ func detectShell() string {
 
 // printCompletions prints shell completions script
 func printCompletions(binaryName, shell string) {
+	languageChoices := strings.Join(i18n.DefaultSupportedLanguages(), " ")
+	powershellLanguageChoices := "'" + strings.Join(i18n.DefaultSupportedLanguages(), "','") + "'"
 	switch shell {
 	case "bash":
-		fmt.Print(localizeCompletionScript(fmt.Sprintf(`@@server_cli.completions.bash_header@@
+		writeShellOutput(localizeCompletionScript(fmt.Sprintf(`@@server_cli.completions.bash_header@@
 @@server_cli.completions.bash_setup@@
 
 _%s_completions() {
@@ -3255,7 +3272,7 @@ _%s_completions() {
     fi
 
     opts="--help --version --status --daemon --debug"
-    opts="$opts --mode --config --data --cache --log --backup --pid --address --port"
+    opts="$opts --mode --config --data --cache --log --backup --pid --address --port --baseurl --color --lang"
     opts="$opts --service --maintenance --update --shell"
 
     case "${prev}" in
@@ -3283,6 +3300,14 @@ _%s_completions() {
 			COMPREPLY=( $(compgen -W "production development debug" -- ${cur}) )
             return 0
             ;;
+        --color)
+            COMPREPLY=( $(compgen -W "auto on off" -- "${cur}") )
+            return 0
+            ;;
+        --lang)
+            COMPREPLY=( $(compgen -W "%s" -- "${cur}") )
+            return 0
+            ;;
         --config|--data|--cache|--log|--backup)
             COMPREPLY=( $(compgen -d -- ${cur}) )
             return 0
@@ -3296,10 +3321,10 @@ _%s_completions() {
     COMPREPLY=( $(compgen -W "${opts}" -- ${cur}) )
 }
 complete -F _%s_completions %s
-`, binaryName, binaryName, binaryName), shell))
+`, binaryName, languageChoices, binaryName, binaryName), shell))
 
 	case "zsh":
-		fmt.Print(localizeCompletionScript(fmt.Sprintf(`#compdef %s
+		writeShellOutput(localizeCompletionScript(fmt.Sprintf(`#compdef %s
 @@server_cli.completions.zsh_header@@
 @@server_cli.completions.zsh_setup@@
 
@@ -3323,7 +3348,10 @@ _%s() {
         '--backup[Backup directory]:directory:_files -/'
         '--pid[PID file]:file:_files'
         '--address[Listen address]:address:'
-        '--port[Listen port(s), HTTP or HTTP,HTTPS]:port:'
+        '--port[Listen port(s), HTTP,HTTPS / HTTP:HTTPS, or 0:HTTPS]:port:'
+        '--baseurl[URL path prefix]:path:'
+        '--color[Color output]:mode:(auto on off)'
+        '--lang[Language for output]:language:(%s)'
         '--service[Service management]:action:(start stop restart reload --install --uninstall --disable --help)'
         '--maintenance[Maintenance]:action:(backup restore update mode setup pgp security secret token data compliance scheduler config email tor help)'
         '--update[Update management]:action:(check yes branch)'
@@ -3358,10 +3386,10 @@ _%s() {
 }
 
 compdef _%s %s
-`, binaryName, binaryName, binaryName, binaryName), shell))
+`, binaryName, binaryName, languageChoices, binaryName, binaryName), shell))
 
 	case "fish":
-		fmt.Print(localizeCompletionScript(strings.ReplaceAll(`@@server_cli.completions.fish_header@@
+		writeShellOutput(localizeCompletionScript(strings.ReplaceAll(strings.ReplaceAll(`@@server_cli.completions.fish_header@@
 @@server_cli.completions.fish_setup@@
 
 complete -c %s -f
@@ -3378,7 +3406,10 @@ complete -c %s -l log -d 'Log directory' -xa '(__fish_complete_directories)'
 complete -c %s -l backup -d 'Backup directory' -xa '(__fish_complete_directories)'
 complete -c %s -l pid -d 'PID file'
 complete -c %s -l address -d 'Listen address'
-complete -c %s -l port -d 'Listen port(s), HTTP or HTTP,HTTPS'
+complete -c %s -l port -d 'Listen port(s), HTTP,HTTPS / HTTP:HTTPS, or 0:HTTPS'
+complete -c %s -l baseurl -d 'URL path prefix'
+complete -c %s -l color -d 'Color output' -xa 'auto on off'
+complete -c %s -l lang -d 'Language for output' -xa '@@LANGUAGE_CODES@@'
 complete -c %s -l service -d 'Service management' -xa 'start stop restart reload --install --uninstall --disable --help'
 complete -c %s -l maintenance -d 'Maintenance' -xa 'backup restore update mode setup pgp security secret token data compliance scheduler config email tor help'
 complete -c %s -n '__fish_seen_subcommand_from backup' -l include-ssl -d 'Include optional config SSL files'
@@ -3393,14 +3424,14 @@ complete -c %s -n '__fish_seen_subcommand_from security' -l output -d 'Encrypted
 complete -c %s -n '__fish_seen_subcommand_from security' -l comment -d 'Researcher-visible report comment'
 complete -c %s -n '__fish_seen_subcommand_from security' -l disclosure-date -d 'Expected disclosure date'
 complete -c %s -n '__fish_seen_subcommand_from security' -l severity -d 'Report severity' -xa 'critical high medium low informational'
-`, "%s", binaryName), shell))
+`, "%s", binaryName), "@@LANGUAGE_CODES@@", languageChoices), shell))
 
 	case "sh", "dash", "ksh":
 		fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.completions.no_programmable_completion", "shell", shell))
 		exitFunc(2)
 
 	case "powershell", "pwsh":
-		fmt.Print(localizeCompletionScript(fmt.Sprintf(`@@server_cli.completions.powershell_header@@
+		writeShellOutput(localizeCompletionScript(fmt.Sprintf(`@@server_cli.completions.powershell_header@@
 @@server_cli.completions.powershell_setup@@
 
 Register-ArgumentCompleter -CommandName %s -ScriptBlock {
@@ -3422,13 +3453,17 @@ Register-ArgumentCompleter -CommandName %s -ScriptBlock {
         @{Name='--backup'; Description='Backup directory'}
         @{Name='--pid'; Description='PID file'}
         @{Name='--address'; Description='Listen address'}
-        @{Name='--port'; Description='Listen port(s), HTTP or HTTP,HTTPS'}
+        @{Name='--port'; Description='Listen port(s), HTTP,HTTPS / HTTP:HTTPS, or 0:HTTPS'}
+        @{Name='--baseurl'; Description='URL path prefix'}
+        @{Name='--color'; Description='Color output'}
+        @{Name='--lang'; Description='Language for output'}
         @{Name='--service'; Description='Service management'}
         @{Name='--maintenance'; Description='Maintenance'}
         @{Name='--update'; Description='Update management'}
         @{Name='--shell'; Description='Shell integration'}
     )
 
+    $languageCodes = @(%s)
     if ($commandAst.ToString() -match '--maintenance backup\s*$') {
         $commands = @(
             @{Name='--include-ssl'; Description='Include optional config SSL files'}
@@ -3457,18 +3492,33 @@ Register-ArgumentCompleter -CommandName %s -ScriptBlock {
             @{Name='development'; Description='Development mode'}
             @{Name='debug'; Description='Debug mode'}
         )
+    } elseif ($commandAst.ToString() -match '--color(?:\s+.*)?$') {
+        $commands = @(
+            @{Name='auto'; Description='Automatic color output'}
+            @{Name='on'; Description='Enable color output'}
+            @{Name='off'; Description='Disable color output'}
+        )
+    } elseif ($commandAst.ToString() -match '--lang(?:\s+.*)?$') {
+        $commands = @($languageCodes | ForEach-Object { @{Name=$_; Description=$_} })
     }
 
     $commands | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object {
         [System.Management.Automation.CompletionResult]::new($_.Name, $_.Name, 'ParameterValue', $_.Description)
     }
 }
-`, binaryName), shell))
+`, binaryName, powershellLanguageChoices), shell))
 
 	default:
 		fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.unsupported_shell", "shell", shell))
 		fmt.Fprintln(os.Stderr, serverCLIText("server_cli.main.supported_shells"))
 		exitFunc(2)
+	}
+}
+
+func writeShellOutput(output string) {
+	if _, err := io.WriteString(os.Stdout, output); err != nil {
+		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.main.stdout_write_failed", "reason", err))
+		exitFunc(74)
 	}
 }
 
@@ -3490,7 +3540,7 @@ func localizeCompletionScript(script, shell string) string {
 		{"Backup directory", "server_cli.completions.backup_directory"},
 		{"PID file", "server_cli.completions.pid_file"},
 		{"Listen address", "server_cli.completions.listen_address"},
-		{"Listen port(s), HTTP or HTTP,HTTPS", "server_cli.completions.listen_ports"},
+		{"Listen port(s), HTTP,HTTPS / HTTP:HTTPS, or 0:HTTPS", "server_cli.completions.listen_ports"},
 		{"Enable the I2P eepsite (default on in application containers)", "server_cli.completions.enable_i2p"},
 		{"Service management", "server_cli.completions.service_management"},
 		{"Maintenance", "server_cli.completions.maintenance"},
@@ -3573,15 +3623,15 @@ func localizeCompletionScript(script, shell string) string {
 func printShellInit(binaryName, shell string) {
 	switch shell {
 	case "bash":
-		fmt.Printf("source <(%s --shell completions bash)\n", binaryName)
+		writeShellOutput(fmt.Sprintf("source <(%s --shell completions bash)\n", binaryName))
 	case "zsh":
-		fmt.Printf("source <(%s --shell completions zsh)\n", binaryName)
+		writeShellOutput(fmt.Sprintf("source <(%s --shell completions zsh)\n", binaryName))
 	case "fish":
-		fmt.Printf("%s --shell completions fish | source\n", binaryName)
+		writeShellOutput(fmt.Sprintf("%s --shell completions fish | source\n", binaryName))
 	case "sh", "dash", "ksh":
-		fmt.Println(serverCLITf("server_cli.completions.init_noop", "binary", binaryName, "shell", shell))
+		writeShellOutput(serverCLITf("server_cli.completions.init_noop", "binary", binaryName, "shell", shell) + "\n")
 	case "powershell", "pwsh":
-		fmt.Printf("Invoke-Expression (&%s --shell completions powershell)\n", binaryName)
+		writeShellOutput(fmt.Sprintf("Invoke-Expression (&%s --shell completions powershell)\n", binaryName))
 	default:
 		fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.main.unsupported_shell", "shell", shell))
 		fmt.Fprintln(os.Stderr, serverCLIText("server_cli.main.supported_shells"))
@@ -3608,4 +3658,7 @@ func printShellHelp(binaryName string) {
 	fmt.Printf("  PowerShell ($PROFILE):\n    Invoke-Expression (&%s --shell init powershell)\n", binaryName)
 	fmt.Println()
 	fmt.Println(serverCLIText("server_cli.main.shell_help_auto_detect"))
+	fmt.Println()
+	fmt.Println("Exit Codes")
+	fmt.Println("  74 I/O error: cannot write the requested output")
 }

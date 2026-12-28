@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/swagger"
 )
 
@@ -25,7 +24,7 @@ func apiResponseTextForRoute(body []byte, route swagger.Route) ([]byte, error) {
 		return nil, err
 	}
 	canonicalPath := strings.TrimSuffix(route.Path, ".txt")
-	if canonicalPath == version.APIPrefix+"/server/healthz" || canonicalPath == "/api/healthz" {
+	if strings.HasSuffix(canonicalPath, "/server/healthz") || canonicalPath == "/api/healthz" {
 		var health HealthResponse
 		if err := json.Unmarshal(body, &health); err != nil {
 			return nil, err

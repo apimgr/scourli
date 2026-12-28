@@ -31,8 +31,8 @@ func TestBuildStampCookieSecureDependsOnI2PRequest(t *testing.T) {
 			if len(cookies) != 1 {
 				t.Fatalf("build stamp cookies = %d, want 1", len(cookies))
 			}
-			if cookies[0].Name != "search_build" {
-				t.Errorf("cookie name = %q, want search_build", cookies[0].Name)
+			if cookies[0].Name != "scourli_build" {
+				t.Errorf("cookie name = %q, want scourli_build", cookies[0].Name)
 			}
 			if cookies[0].Secure != tc.wantSecure {
 				t.Errorf("cookie Secure = %v, want %v", cookies[0].Secure, tc.wantSecure)

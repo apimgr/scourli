@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/pem"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -25,6 +26,7 @@ import (
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/security"
 	"github.com/miekg/dns"
+	"golang.org/x/crypto/acme/autocert"
 )
 
 func TestNewManager(t *testing.T) {
@@ -82,6 +84,64 @@ func TestNewManagerWithLetsEncryptEnabled(t *testing.T) {
 	}
 	if m.certManager == nil {
 		t.Error("certManager should be initialized for Let's Encrypt")
+	}
+}
+
+func TestCertificateOrderLimiterEnforcesHostAndGlobalWindows(t *testing.T) {
+	limiter := newCertificateOrderLimiter(time.Minute, time.Hour, 2)
+	now := time.Date(2026, time.December, 28, 12, 0, 0, 0, time.UTC)
+	if !limiter.Allow("one.example.org", now) {
+		t.Fatal("first certificate order was rejected")
+	}
+	if limiter.Allow("one.example.org", now.Add(30*time.Second)) {
+		t.Fatal("per-host cooldown allowed a second order within one minute")
+	}
+	if !limiter.Allow("two.example.org", now.Add(30*time.Second)) {
+		t.Fatal("second host was blocked before the global cap")
+	}
+	if limiter.Allow("three.example.org", now.Add(30*time.Second)) {
+		t.Fatal("global order cap allowed a third hostname within one hour")
+	}
+	if !limiter.Allow("one.example.org", now.Add(time.Hour+time.Second)) {
+		t.Fatal("expired order window continued to block a hostname")
+	}
+}
+
+func TestSpecMirrorCacheFindsValidCustomCertificate(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(44),
+		DNSNames:     []string{"alias.example.org"},
+		NotBefore:    now.Add(-time.Minute),
+		NotAfter:     now.Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := append(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: privateDER}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+	cache := specMirrorCache{DirCache: autocert.DirCache(t.TempDir())}
+	if err := cache.Put(context.Background(), "alias.example.org", data); err != nil {
+		t.Fatal(err)
+	}
+	if !cache.hasValidCertificate(context.Background(), "alias.example.org", now) {
+		t.Fatal("valid cached custom-domain certificate was not found")
+	}
+	if cache.hasValidCertificate(context.Background(), "other.example.org", now) {
+		t.Fatal("certificate for another hostname was treated as valid")
+	}
+	if cache.hasValidCertificate(context.Background(), "alias.example.org", now.Add(2*time.Hour)) {
+		t.Fatal("expired cached certificate was treated as valid")
 	}
 }
 
@@ -213,6 +273,15 @@ func TestManagerForHTTPSListenerDoesNotRewriteSSLSetting(t *testing.T) {
 	}
 }
 
+func TestManagerUsesTLSALPNWhenHTTP01HasNoHTTPListener(t *testing.T) {
+	cfg := &config.SSLConfig{}
+	cfg.LetsEncrypt.Challenge = "http-01"
+	manager := NewManagerForListenersWithKeysAndHost(cfg, t.TempDir(), "", "", "localhost", true, false)
+	if manager.challenge != "tls-alpn-01" {
+		t.Fatalf("challenge = %q, want tls-alpn-01 without an HTTP listener", manager.challenge)
+	}
+}
+
 func TestManagerGetTLSConfig(t *testing.T) {
 	cfg := &config.SSLConfig{
 		Enabled: false,
@@ -279,6 +348,25 @@ func TestManagerGetHTTPChallengeHandlerWithCertManager(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
+}
+
+func TestHTTPChallengeBypassesCustomOrderCooldown(t *testing.T) {
+	manager := &Manager{challenge: "http-01"}
+	manager.certManager = &autocert.Manager{
+		HostPolicy: func(ctx context.Context, host string) error {
+			if host != "alias.example.org" || ctx.Value(acmeHTTPChallengeContextKey{}) != true {
+				return fmt.Errorf("HTTP challenge context was not marked")
+			}
+			return nil
+		},
+	}
+	handler := manager.GetHTTPChallengeHandler(http.NotFoundHandler())
+	request := httptest.NewRequest(http.MethodGet, "http://alias.example.org/.well-known/acme-challenge/token", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("HTTP challenge handler status = %d, want 404 after host policy accepted", response.Code)
+	}
 }
 
 func TestCertInfoStruct(t *testing.T) {

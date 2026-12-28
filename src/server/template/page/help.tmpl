@@ -23,8 +23,8 @@
       <li><a href="#keyboard-shortcuts">{{t "help.toc.keyboard_shortcuts"}}</a></li>
       <li><a href="#api-docs">{{t "help.toc.api_docs"}}</a></li>
       <li><a href="#privacy">{{t "help.toc.privacy"}}</a></li>
-      {{if and .Config.Server.Tor.Enabled .OnionAddress}}<li><a href="#tor-access">{{t "help.toc.tor_access"}}</a></li>{{end}}
-      {{if .I2PAddress}}<li><a href="#i2p-access">{{t "help.i2p.heading"}}</a></li>{{end}}
+      {{if and .TorEnabled .TorRunning .TorExpose .OnionAddress}}<li><a href="#tor-access">{{t "help.toc.tor_access"}}</a></li>{{end}}
+      {{if and .I2PEnabled .I2PRunning .I2PExpose .I2PAddress}}<li><a href="#i2p-access">{{t "help.i2p.heading"}}</a></li>{{end}}
       <li><a href="#faq">{{t "help.toc.faq"}}</a></li>
     </ul>
   </nav>
@@ -412,7 +412,7 @@ curl -q -LSsf "{{.ServerURL}}{{.APIBasePath}}/direct/rules/34"</code></pre>
       <li><strong>{{t "help.privacy.no_tracking_label"}}</strong> {{t "help.privacy.no_tracking_text"}}</li>
       <li><strong>{{t "help.privacy.no_history_label"}}</strong> {{t "help.privacy.no_history_text"}}</li>
       <li><strong>{{t "help.privacy.sanitized_links_label"}}</strong> {{t "help.privacy.sanitized_links_text"}}</li>
-      <li><strong>{{t "help.privacy.tor_support_label"}}</strong> {{t "help.privacy.tor_support_prefix"}}{{if and .Config.Server.Tor.Enabled .OnionAddress}} (<a href="#tor-access">{{t "help.privacy.tor_support_see_below"}}</a>){{end}}</li>
+      <li><strong>{{t "help.privacy.tor_support_label"}}</strong> {{t "help.privacy.tor_support_prefix"}}{{if and .TorEnabled .TorRunning .TorExpose .OnionAddress}} (<a href="#tor-access">{{t "help.privacy.tor_support_see_below"}}</a>){{end}}</li>
       <li><strong>{{t "help.privacy.minimal_cookies_label"}}</strong> {{t "help.privacy.minimal_cookies_text"}}</li>
       <li><strong>{{t "help.privacy.no_js_label"}}</strong> {{t "help.privacy.no_js_text"}}</li>
       <li><strong>{{t "help.privacy.open_source_label"}}</strong> {{t "help.privacy.open_source_text"}}</li>
@@ -420,7 +420,7 @@ curl -q -LSsf "{{.ServerURL}}{{.APIBasePath}}/direct/rules/34"</code></pre>
   </section>
 
   {{/* An address is populated only while the Tor hidden service is live. */}}
-  {{if and .Config.Server.Tor.Enabled .OnionAddress}}
+  {{if and .TorEnabled .TorRunning .TorExpose .OnionAddress}}
   <section id="tor-access" class="section-card" aria-labelledby="tor-access-heading">
     <h2 class="section-card-title" id="tor-access-heading">{{t "help.tor.heading"}}</h2>
     <p>{{t "help.tor.intro"}}</p>
@@ -445,7 +445,7 @@ curl -q -LSsf "{{.ServerURL}}{{.APIBasePath}}/direct/rules/34"</code></pre>
   {{end}}
 
   {{/* The manager exposes an address only while the I2P provider is live. */}}
-  {{if .I2PAddress}}
+  {{if and .I2PEnabled .I2PRunning .I2PExpose .I2PAddress}}
   <section id="i2p-access" class="section-card" aria-labelledby="i2p-access-heading">
     <h2 class="section-card-title" id="i2p-access-heading">{{t "help.i2p.heading"}}</h2>
     <p>{{t "help.i2p.intro"}}</p>
@@ -477,7 +477,7 @@ curl -q -LSsf "{{.ServerURL}}{{.APIBasePath}}/direct/rules/34"</code></pre>
       </details>
       <details>
         <summary>{{t "help.faq.q_tor_access_summary"}}</summary>
-        <p>{{t "help.faq.a_tor_access_prefix"}} <a href="https://www.torproject.org/download/" target="_blank" rel="noopener">Tor Browser</a> {{t "help.faq.a_tor_access_suffix"}}{{if and .Config.Server.Tor.Enabled .OnionAddress}} <a href="#tor-access">{{t "help.faq.a_tor_access_see_section"}}</a>{{end}}</p>
+        <p>{{t "help.faq.a_tor_access_prefix"}} <a href="https://www.torproject.org/download/" target="_blank" rel="noopener">Tor Browser</a> {{t "help.faq.a_tor_access_suffix"}}{{if and .TorEnabled .TorRunning .TorExpose .OnionAddress}} <a href="#tor-access">{{t "help.faq.a_tor_access_see_section"}}</a>{{end}}</p>
       </details>
       <details>
         <summary>{{t "help.faq.q_self_host"}}</summary>

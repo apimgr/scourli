@@ -12,7 +12,6 @@ import (
 
 	"github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
-	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/security"
 	"github.com/apimgr/scourli/src/swagger"
@@ -270,7 +269,7 @@ func (s *Server) handleLlmsTxt(w http.ResponseWriter, r *http.Request) {
 	// Cache for 1 day per AI.md spec
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 
-	apiVersion := version.APIVersion
+	apiVersion := apiVersionForConfig(s.config)
 
 	localized := func(key string) string { return i18n.RequestString(r, "wellknown."+key) }
 	// Header

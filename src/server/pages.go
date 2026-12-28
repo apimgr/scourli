@@ -84,7 +84,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		respondJSON(w, http.StatusOK, api.APIResponse{
 			OK:   true,
 			Data: data.Homepage,
-			Meta: &api.APIMeta{Version: api.APIVersion},
+			Meta: &api.APIMeta{Version: apiVersionForConfig(s.config)},
 		})
 		return
 	}
@@ -468,7 +468,7 @@ func (s *Server) renderContactFormValues(w http.ResponseWriter, r *http.Request,
 	if data.ContactType != "abuse" && data.ContactType != "dmca" && data.ContactType != "privacy" {
 		data.ContactType = ""
 	}
-	data.ContactChooser = !securityMode && data.ContactType == "" && r.URL.Query().Get("success") != "1"
+	data.ContactChooser = !securityMode && data.ContactType == "" && !config.IsTruthy(r.URL.Query().Get("success"))
 	for key, entries := range values {
 		if len(entries) > 0 {
 			data.ReviewFields[key] = entries[0]
@@ -496,7 +496,7 @@ func (s *Server) renderContactFormValues(w http.ResponseWriter, r *http.Request,
 	}
 
 	// Check for success message
-	if r.URL.Query().Get("success") == "1" {
+	if config.IsTruthy(r.URL.Query().Get("success")) {
 		data.ContactSent = true
 	}
 
@@ -571,7 +571,7 @@ func (s *Server) handleContactSubmit(w http.ResponseWriter, r *http.Request) {
 	formBooleans, err := parseFormBooleans(r.PostForm,
 		"confirmed", "good_faith_statement", "accuracy_statement", "cve_requested", "agreed_to_disclosure")
 	if err != nil {
-		localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 		return
 	}
 
@@ -997,7 +997,7 @@ func (s *Server) dispatchExactNotification(event notify.Event) {
 // disclosure Submission Flow.
 func (s *Server) handleSecurityReportSubmit(w http.ResponseWriter, r *http.Request, securityID string) {
 	if s.securityReportsRecoveryFailed.Load() {
-		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusServiceUnavailable)
 		return
 	}
 	accepted := false
@@ -1530,9 +1530,10 @@ func (s *Server) buildHealthInfoSnapshot() *HealthResponse {
 			torHostname = s.torService.GetOnionAddress()
 		}
 	}
-	torState := health.TorState(s.config.Server.Tor.Enabled, torStarting, torRunning, torHostname)
+	torState := health.TorState(s.config.Server.Tor.Enabled, torStarting, torRunning,
+		health.PublishedHostname(s.config.Server.Tor.Expose, torHostname))
 	torInfo := TorInfo{Enabled: torState.Enabled, Running: torState.Running, State: torState.State, Status: torState.Status, Hostname: torState.Hostname}
-	i2pInfo := buildI2PInfo(s.i2pManager)
+	i2pInfo := buildI2PInfo(s.i2pManager, s.config.Server.I2P.Expose)
 
 	status := "healthy"
 	if s.shuttingDown.Load() {
@@ -1956,13 +1957,13 @@ func (s *Server) rebuildHealthRegistry() {
 // preserves I2P's full disabled/no_provider/starting/building/running/error
 // lifecycle. The provider is always present and uses "none" when no provider
 // is available.
-func buildI2PInfo(mgr *i2p.I2PManager) I2PInfo {
+func buildI2PInfo(mgr *i2p.I2PManager, expose bool) I2PInfo {
 	if mgr == nil {
 		return I2PInfo{Status: "disabled", State: "disabled", Provider: "none"}
 	}
 	lifecycle := mgr.LifecycleState()
 	provider := mgr.ProviderName()
-	hostname := mgr.EepsiteAddress()
+	hostname := health.PublishedHostname(expose, mgr.EepsiteAddress())
 	state := health.I2PState(lifecycle, provider, hostname)
 	return I2PInfo{Enabled: state.Enabled, Running: state.Running, Status: state.Status, State: state.State, Hostname: state.Hostname, Provider: state.Provider}
 }
@@ -2528,19 +2529,15 @@ func (s *Server) cookieSecure(r *http.Request) bool {
 	if s.isI2PRequest(r) {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(s.config.Server.Security.CSRF.Secure)) {
-	case "true":
-		return true
-	case "false":
-		return false
-	default:
-		// "auto": secure whenever the request itself is, and whenever the
-		// server is configured to terminate TLS in front of us.
-		if r != nil && r.TLS != nil {
-			return true
-		}
-		return s.config.Server.SSL.Enabled
+	secure, err := config.ParseBool(s.config.Server.Security.CSRF.Secure, false)
+	if err == nil {
+		return secure
 	}
+	// Invalid configuration falls back to the documented automatic behavior.
+	if r != nil && r.TLS != nil {
+		return true
+	}
+	return s.config.Server.SSL.Enabled
 }
 
 // handleConsent handles POST /server/consent — sets the cookie_consent JSON cookie and redirects back.
@@ -2576,12 +2573,12 @@ func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 		var err error
 		prefEnabled, err = config.ParseBool(prefs, false)
 		if err != nil {
-			localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+			localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 			return
 		}
 		analyticsEnabled, err = config.ParseBool(analytics, false)
 		if err != nil {
-			localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+			localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
 			return
 		}
 	default:
@@ -2652,7 +2649,7 @@ func (s *Server) clearPreferenceCookies(w http.ResponseWriter, r *http.Request) 
 		http.SetCookie(w, &http.Cookie{
 			Name: name, Value: "", Path: "/", MaxAge: -1,
 			Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode,
-			Secure: s.cookieSecure(r),
+			Secure: s.cookieSecure(r), HttpOnly: true,
 		})
 	}
 }

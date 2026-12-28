@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net"
@@ -119,6 +120,8 @@ type Server struct {
 	notifyManager              *notify.Manager
 	notifyCancel               context.CancelFunc
 	scheduler                  *scheduler.Scheduler
+	scheduledFailureDetailsMu  sync.Mutex
+	scheduledFailureDetails    map[string]scheduledTaskFailureDetails
 	metrics                    *Metrics
 	dbManager                  *database.DatabaseManager
 	alertManager               *alert.Manager
@@ -151,6 +154,7 @@ type Server struct {
 
 	// Handler is shared by the embedded and standalone server entry points.
 	handlerOnce sync.Once
+	handlerMu   sync.RWMutex
 	handler     http.Handler
 
 	// Loopback port of the Tor PROXY-protocol backend listener; 0 when Tor is
@@ -267,8 +271,28 @@ func NewServerWithPublicIPProviders(cfg *config.ServerConfig, providers []string
 	return newServer(cfg, append([]string{}, providers...), true, true)
 }
 
+func apiVersionForConfig(cfg *config.ServerConfig) string {
+	return strings.TrimPrefix(api.APIBasePath(cfg), "/api/")
+}
+
 func requiresTLSListener(cfg *config.ServerConfig) bool {
 	return cfg != nil && (cfg.Server.SSL.Enabled || cfg.Server.IsDualPortMode() || cfg.Server.Port == 443)
+}
+
+func hasHTTPListener(cfg *config.ServerConfig) bool {
+	if cfg == nil {
+		return false
+	}
+	if cfg.Server.HTTPSPort > 0 {
+		return cfg.Server.Port > 0
+	}
+	if cfg.Server.Port == 443 {
+		return false
+	}
+	if cfg.Server.SSL.Enabled {
+		return cfg.Server.SSL.AutoTLS
+	}
+	return cfg.Server.Port > 0
 }
 
 func configureAccessLogger(logger *logging.AccessLogger, cfg *config.ServerConfig) {
@@ -333,12 +357,17 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		}
 	}
 	logMgr := logging.NewManagerWithAuditFilename(logDir, config.AuditLogFilename(cfg))
+	logMgr.Audit().SetIncludeUserAgent(cfg.Server.Logs.Audit.IncludeUserAgent)
+	logMgr.Audit().SetEnabled(cfg.Server.Logs.Audit.Enabled)
 	if err := configureRemoteLogging(logMgr, cfg); err != nil {
 		logMgr.Server().Warn("remote logging configuration invalid; remote delivery disabled", map[string]interface{}{"error": err.Error()})
 	}
 	installServerSlogRoute(logMgr)
 	if err := configureAuditRetention(cfg, logMgr.Audit()); err != nil {
 		slog.Error("configure audit log retention", "err", err)
+	}
+	if err := configureLogRotation(cfg, logMgr); err != nil {
+		slog.Error("configure log rotation", "err", err)
 	}
 
 	// Configure log levels based on config
@@ -365,6 +394,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		cfg.Privacy.ThirdParty.Services,
 		registry.GetEnabled(),
 		cfg.Server.Pages.Contact.Captcha,
+		cfg.Search.Safe,
 	)
 
 	// Get all currently available engines (already filtered by IsEnabled()).
@@ -461,6 +491,14 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	mw := NewMiddleware(cfg, logMgr)
 	cfg.OnReload(func(reloaded *config.ServerConfig) {
 		configureAccessLogger(logMgr.Access(), reloaded)
+		logMgr.Audit().SetIncludeUserAgent(reloaded.Server.Logs.Audit.IncludeUserAgent)
+		logMgr.Audit().SetEnabled(reloaded.Server.Logs.Audit.Enabled)
+		if err := configureAuditRetention(reloaded, logMgr.Audit()); err != nil {
+			logMgr.Server().Error("configure audit log retention", map[string]interface{}{"error": err.Error()})
+		}
+		if err := configureLogRotation(reloaded, logMgr); err != nil {
+			logMgr.Server().Error("configure log rotation", map[string]interface{}{"error": err.Error()})
+		}
 	})
 
 	// Wire additional trusted proxies into the httputil trust gate.
@@ -604,7 +642,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	var tlsMgr *ssl.Manager
 	if requiresTLSListener(cfg) {
 		dataDir := config.GetDataDir()
-		tlsMgr = ssl.NewManagerForHTTPSListenerWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN)
+		tlsMgr = ssl.NewManagerForListenersWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN, true, hasHTTPListener(cfg))
 	}
 
 	var geoLookup *geoip.Lookup
@@ -766,6 +804,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 				}
 			}
 		} else {
+			configureAuditMirror(logMgr.Audit(), dbMgr.ServerDB())
 			slog.Info("Database schema initialized")
 			if err := security.RecoverPGPRotation(config.GetConfigDir(), dbMgr.ServerDB()); err != nil {
 				securityReportsRecoveryFailed = true
@@ -1617,11 +1656,14 @@ func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
 	}
 	// Check for dual port mode
 	if s.config.Server.IsDualPortMode() && tlsEnabled {
+		if httpPort == 0 {
+			return s.startSinglePortMode(mux, s.config.Server.GetHTTPSPort(), readyCh, false)
+		}
 		return s.startDualPortMode(mux, httpPort, readyCh)
 	}
 
 	// Single port mode
-	return s.startSinglePortMode(mux, httpPort, readyCh)
+	return s.startSinglePortMode(mux, httpPort, readyCh, httpPort != 443)
 }
 
 func (s *Server) databaseSyncMiddleware(next http.Handler) http.Handler {
@@ -1661,13 +1703,12 @@ func shouldBlockDuringDatabaseSync(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return true
 	}
-	switch r.URL.Path {
-	case "/server/preferences", "/server/preferences/widgets", "/server/preferences/sync",
-		"/server/consent", "/server/ccpa", api.APIBasePath() + "/server/preferences":
+	path := r.URL.Path
+	if path == "/server/preferences" || path == "/server/preferences/widgets" || path == "/server/preferences/sync" ||
+		path == "/server/consent" || path == "/server/ccpa" || strings.HasSuffix(path, "/server/preferences") || strings.HasSuffix(path, "/server/preferences/widgets") {
 		return false
-	default:
-		return true
 	}
+	return true
 }
 
 func (s *Server) overlayURLContext(next http.Handler) http.Handler {
@@ -1768,6 +1809,13 @@ func (s *Server) startDualPortMode(mux http.Handler, httpPort int, readyCh chan<
 	s.httpServerReload = startReloadableHTTPServer(httpLn, s.httpServer, httpServe)
 	s.httpsServerReload = startReloadableHTTPServer(httpsLn, s.httpsServer, httpsServe)
 	s.config.OnReload(func(reloaded *config.ServerConfig) {
+		s.UpdateConfig(reloaded)
+		mux = s.rebuildHTTPHandler()
+		httpsHandler = mux
+		httpHandler = s.dualPortHTTPHandler(mux, httpsPort)
+		if s.tlsManager != nil && reloaded.Server.SSL.LetsEncrypt.Enabled {
+			httpHandler = s.tlsManager.GetHTTPChallengeHandler(httpHandler)
+		}
 		s.httpServerReload.Replace(newHTTPServer(httpAddr, httpHandler, nil, reloaded), httpServe)
 		s.httpsServerReload.Replace(newHTTPServer(httpsAddr, httpsHandler, s.tlsManager.GetTLSConfig(), reloaded), httpsServe)
 	})
@@ -1784,7 +1832,7 @@ func (s *Server) startDualPortMode(mux http.Handler, httpPort int, readyCh chan<
 // startSinglePortMode starts server on a single port (HTTP or HTTPS).
 // Binds the socket via net.Listen first, then signals readyCh so the banner
 // is shown only after the port is actually accepting connections.
-func (s *Server) startSinglePortMode(mux http.Handler, port int, readyCh chan<- struct{}) error {
+func (s *Server) startSinglePortMode(mux http.Handler, port int, readyCh chan<- struct{}, startAutoTLSRedirect bool) error {
 	addr := netutil.JoinHostPort(s.config.Server.Address, strconv.Itoa(port))
 
 	s.httpServer = &http.Server{
@@ -1805,7 +1853,7 @@ func (s *Server) startSinglePortMode(mux http.Handler, port int, readyCh chan<- 
 		}
 
 		// Start HTTP->HTTPS redirect server on port 80 if configured
-		if s.config.Server.SSL.AutoTLS {
+		if startAutoTLSRedirect && s.config.Server.SSL.AutoTLS {
 			redirectAddr := netutil.JoinHostPort(s.config.Server.Address, "80")
 			redirectHandler := ssl.HTTPSRedirectHandler(port)
 			if s.config.Server.SSL.LetsEncrypt.Enabled {
@@ -1830,6 +1878,8 @@ func (s *Server) startSinglePortMode(mux http.Handler, port int, readyCh chan<- 
 		}
 		s.httpServerReload = startReloadableHTTPServer(ln, s.httpServer, serve)
 		s.config.OnReload(func(reloaded *config.ServerConfig) {
+			s.UpdateConfig(reloaded)
+			mux = s.rebuildHTTPHandler()
 			next := newHTTPServer(addr, mux, nil, reloaded)
 			next.TLSConfig = s.tlsManager.GetTLSConfig()
 			s.httpServerReload.Replace(next, serve)
@@ -1855,6 +1905,8 @@ func (s *Server) startSinglePortMode(mux http.Handler, port int, readyCh chan<- 
 		}
 		s.httpServerReload = startReloadableHTTPServer(ln, s.httpServer, serve)
 		s.config.OnReload(func(reloaded *config.ServerConfig) {
+			s.UpdateConfig(reloaded)
+			mux = s.rebuildHTTPHandler()
 			s.httpServerReload.Replace(newHTTPServer(addr, mux, nil, reloaded), serve)
 		})
 		if err := waitReloadableHTTPServer(s.httpServerReload); err != nil {
@@ -2308,6 +2360,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // UpdateConfig updates the server configuration
 func (s *Server) UpdateConfig(cfg *config.ServerConfig) {
 	s.config = cfg
+	if s.apiHandler != nil {
+		s.apiHandler.UpdateConfig(cfg)
+	}
 	slog.Info("Server configuration updated")
 }
 
@@ -2450,7 +2505,7 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 		data.InstantAnswerCompletions = s.instantManager.CompletionSuggestions("#")
 	}
 	data.BasePath = httputil.GetBaseURLFromRequest(r)
-	data.APIBasePath = prefixPagePath(data.BasePath, api.APIBasePath())
+	data.APIBasePath = prefixPagePath(data.BasePath, api.APIBasePath(s.config))
 	data.BrandingLogo = prefixPagePath(data.BasePath, data.BrandingLogo)
 	data.BrandingLogoMobile = prefixPagePath(data.BasePath, data.BrandingLogoMobile)
 	if s.brandingAssets != nil {
@@ -2481,7 +2536,7 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 	}
 	data.MCPEnabled = true
 	i18nManager := s.getI18nManager()
-	data.Lang = i18nManager.ResolveLanguage(w, r, CanSetPreferenceCookie(r))
+	data.Lang = i18nManager.ResolveLanguageWithSecure(w, r, CanSetPreferenceCookie(r), s.cookieSecure(r))
 	if langCookie, err := r.Cookie("lang"); err == nil && !isPrivacyOptOut(r) {
 		data.LangPinned = i18nManager.IsSupported(strings.TrimSpace(langCookie.Value))
 	}
@@ -2549,8 +2604,10 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 		if s.torService.IsStarting() {
 			data.TorStatus = "starting..."
 		} else if s.torService.IsRunning() {
-			data.OnionAddress = s.torService.GetOnionAddress()
-			if data.OnionAddress != "" {
+			data.TorRunning = true
+			onionAddress := s.torService.GetOnionAddress()
+			data.OnionAddress = health.PublishedHostname(cfg.Server.Tor.Expose, onionAddress)
+			if onionAddress != "" {
 				data.TorStatus = "connected"
 			} else {
 				data.TorStatus = "connecting..."
@@ -2559,8 +2616,12 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 			data.TorStatus = "starting..."
 		}
 	}
-	if s.i2pManager != nil && s.i2pManager.IsRunning() {
-		data.I2PAddress = s.i2pManager.EepsiteAddress()
+	if s.i2pManager != nil {
+		data.I2PEnabled = true
+		data.I2PRunning = s.i2pManager.IsRunning()
+		if data.I2PRunning {
+			data.I2PAddress = health.PublishedHostname(cfg.Server.I2P.Expose, s.i2pManager.EepsiteAddress())
+		}
 	}
 	// Set HasConsentCookie: skip banner when a valid cookie_consent cookie exists.
 	// A cookie that is present but unparseable is NOT a valid consent, so the
@@ -2579,8 +2640,8 @@ func (s *Server) newPageData(w http.ResponseWriter, r *http.Request, title, page
 	data.TrackingNoscriptHTML = s.trackingNoscript(r)
 	// Reflect the CCPA "Do Not Sell" opt-out cookie so the privacy page can render
 	// the correct toggle state (opt-out vs opt-in) without JavaScript.
-	if c, err := r.Cookie("ccpa_opt_out"); err == nil && c.Value == "true" {
-		data.CCPAOptedOut = true
+	if c, err := r.Cookie("ccpa_opt_out"); err == nil {
+		data.CCPAOptedOut, _ = config.ParseBool(c.Value, false)
 	}
 	// Filter out already-dismissed announcements from the dismissed_announcements cookie
 	if dc, err := r.Cookie("dismissed_announcements"); err == nil && dc.Value != "" && !isPrivacyOptOut(r) {
@@ -2785,6 +2846,17 @@ func (s *Server) csrfProtectHandler(h http.Handler) http.Handler {
 // setupRoutes sets up HTTP routes with middleware
 func (s *Server) setupRoutes() http.Handler {
 	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			for _, raw := range r.URL.Query()["prefs"] {
+				if err := validateSearchPreferenceBooleans(raw); err != nil {
+					localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
 	if s.metrics != nil {
 		r.Use(s.metrics.MetricsMiddleware)
 	}
@@ -3462,7 +3534,7 @@ func appendDirectoryFilterParams(query string, parameters url.Values) string {
 
 // handleDirect handles direct answer requests
 // URL format: /direct/{type}/{term}
-func chmodModeFromQuery(query url.Values) string {
+func chmodModeFromQuery(query url.Values) (string, error) {
 	var mode strings.Builder
 	for _, principal := range []string{"owner", "group", "other"} {
 		digit := 0
@@ -3470,13 +3542,17 @@ func chmodModeFromQuery(query url.Values) string {
 			name string
 			bit  int
 		}{{"read", 4}, {"write", 2}, {"execute", 1}} {
-			if query.Get(principal+"_"+permission.name) == "1" {
+			enabled, err := config.ParseBool(query.Get(principal+"_"+permission.name), false)
+			if err != nil {
+				return "", fmt.Errorf("invalid %s_%s boolean", principal, permission.name)
+			}
+			if enabled {
 				digit += permission.bit
 			}
 		}
 		mode.WriteByte(byte('0' + digit))
 	}
-	return mode.String()
+	return mode.String(), nil
 }
 
 func (s *Server) handleDirect(w http.ResponseWriter, r *http.Request) {
@@ -3505,8 +3581,17 @@ func (s *Server) handleDirect(w http.ResponseWriter, r *http.Request) {
 	var term string
 	var err error
 	if len(parts) < 2 || parts[1] == "" {
-		if answerType == direct.AnswerTypeChmod && r.URL.Query().Get("grid") == "1" {
-			term = chmodModeFromQuery(r.URL.Query())
+		grid, gridErr := config.ParseBool(r.URL.Query().Get("grid"), false)
+		if gridErr != nil {
+			s.handleError(w, r, http.StatusUnprocessableEntity, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.invalid_request_direct"))
+			return
+		}
+		if answerType == direct.AnswerTypeChmod && grid {
+			term, err = chmodModeFromQuery(r.URL.Query())
+			if err != nil {
+				s.handleError(w, r, http.StatusUnprocessableEntity, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.invalid_request_direct"))
+				return
+			}
 		} else if answerType != direct.AnswerTypeQR {
 			s.handleError(w, r, http.StatusBadRequest, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.invalid_request_direct"))
 			return
@@ -3609,7 +3694,7 @@ func (s *Server) handleDirect(w http.ResponseWriter, r *http.Request) {
 		}
 		shortenURL, parseErr := config.ParseBool(getOption("shorten_url"), false)
 		if parseErr != nil {
-			s.handleError(w, r, http.StatusBadRequest, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.bad_request"))
+			s.handleError(w, r, http.StatusUnprocessableEntity, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.bad_request"))
 			return
 		}
 		if shortenURL {
@@ -3911,18 +3996,21 @@ func (s *Server) renderTemplateFailure(w http.ResponseWriter, r *http.Request, s
 }
 
 func renderFallbackError(w http.ResponseWriter, r *http.Request, status int) {
+	message := i18n.RequestString(r, "errors.server_error")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Build", buildAssetStamp())
 	if acceptsJSONError(r) {
 		w.Header().Set("Content-Type", "application/json")
 		respondJSON(w, status, map[string]any{
-			"ok": false, "error": "SERVER_ERROR", "message": http.StatusText(status),
+			"ok": false, "error": "SERVER_ERROR", "message": message,
 		})
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	page := fmt.Sprintf("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d %s</h1><p><a href=\"/\">Home</a></p></main></body></html>", status, http.StatusText(status), status, http.StatusText(status))
+	lang, dir := recoveryErrorLanguage(r)
+	escapedMessage := html.EscapeString(message)
+	page := fmt.Sprintf("<!doctype html><html lang=\"%s\" dir=\"%s\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d</h1><p>%s</p></main></body></html>", lang, dir, status, escapedMessage, status, escapedMessage)
 	if _, err := io.WriteString(w, page); err != nil {
 		slog.Warn("failed to write recovery response", "error", err)
 	}

@@ -90,7 +90,7 @@ func (s *Server) handleOpenSearch(w http.ResponseWriter, r *http.Request) {
 	if searchURL, ok := httputil.BuildAbsoluteURL(r, "/search?q={searchTerms}"); ok {
 		urls = append(urls, OpenSearchURL{Type: "text/html", Method: "get", Template: searchURL})
 	}
-	if suggestionsURL, ok := httputil.BuildAbsoluteURL(r, api.APIPrefix+"/autocomplete?q={searchTerms}"); ok {
+	if suggestionsURL, ok := httputil.BuildAbsoluteURL(r, api.APIBasePath(s.config)+"/autocomplete?q={searchTerms}"); ok {
 		urls = append(urls, OpenSearchURL{Type: "application/x-suggestions+json", Template: suggestionsURL, Rel: "suggestions"})
 	}
 	osd := &OpenSearchDescription{
@@ -296,9 +296,8 @@ func (s *Server) handlePreferencesSave(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// generalPrefCookieMaxAge matches widgetCookieMaxAge / theme+units cookies in
-// app.js (31536000 seconds = 1 year).
-const generalPrefCookieMaxAge = 31536000
+// generalPrefCookieMaxAge matches the shared preference cookie lifetime.
+const generalPrefCookieMaxAge = prefsync.CookieMaxAge
 
 // validDefaultCategories mirrors the <option> values in preferences.tmpl's
 // #default-category select.
@@ -365,20 +364,23 @@ func resolveGeneralPrefs(r *http.Request) GeneralPrefs {
 		prefs.ResultsPerPage = c.Value
 	}
 	if c, err := r.Cookie("search_pref_new_tab"); err == nil {
-		prefs.NewTab = c.Value == "1"
+		if value, parseErr := config.ParseBool(c.Value, prefs.NewTab); parseErr == nil {
+			prefs.NewTab = value
+		}
 	}
 	if c, err := r.Cookie("search_pref_keyboard_shortcuts"); err == nil {
-		prefs.KeyboardShortcuts = c.Value == "1"
+		if value, parseErr := config.ParseBool(c.Value, prefs.KeyboardShortcuts); parseErr == nil {
+			prefs.KeyboardShortcuts = value
+		}
 	}
 	if c, err := r.Cookie("search_pref_save_history"); err == nil {
-		prefs.SaveHistory = c.Value == "1"
+		if value, parseErr := config.ParseBool(c.Value, prefs.SaveHistory); parseErr == nil {
+			prefs.SaveHistory = value
+		}
 	}
 	if c, err := r.Cookie("search_pref_video_previews"); err == nil {
-		switch c.Value {
-		case "0":
-			prefs.VideoPreviews = false
-		case "1":
-			prefs.VideoPreviews = true
+		if value, parseErr := config.ParseBool(c.Value, prefs.VideoPreviews); parseErr == nil {
+			prefs.VideoPreviews = value
 		}
 	}
 
@@ -417,11 +419,16 @@ func defaultGeneralPrefs() GeneralPrefs {
 func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	values := r.Form
-	if values.Get("action") == "reset" || values.Get("reset_preferences") == "true" {
+	resetPreferences, err := config.ParseBool(values.Get("reset_preferences"), false)
+	if err != nil {
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+		return
+	}
+	if values.Get("action") == "reset" || resetPreferences {
 		s.clearPreferenceCookies(w, r)
 		http.SetCookie(w, &http.Cookie{Name: "cookie_consent", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 		http.SetCookie(w, &http.Cookie{Name: "ccpa_opt_out", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
-		http.SetCookie(w, &http.Cookie{Name: "search_build", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
+		http.SetCookie(w, &http.Cookie{Name: "scourli_build", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 		http.SetCookie(w, &http.Cookie{Name: "dismissed_announcements", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 		http.SetCookie(w, &http.Cookie{Name: "contact_captcha_required", Value: "", Path: "/server/contact", MaxAge: -1, Expires: time.Unix(1, 0), HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteStrictMode})
 		w.Header().Set("Cache-Control", "no-store")
@@ -430,11 +437,28 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 		w.WriteHeader(http.StatusSeeOther)
 		return
 	}
-	consentForm := values.Get("consent_form") == "1"
+	consentForm, err := config.ParseBool(values.Get("consent_form"), false)
+	if err != nil {
+		localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+		return
+	}
 	canSetPreferences := CanSetPreferenceCookie(r)
 	if consentForm {
-		prefEnabled := values.Get("consent_preferences") == "on" || values.Get("consent_preferences") == "true"
-		analyticsEnabled := values.Get("consent_analytics") == "on" || values.Get("consent_analytics") == "true"
+		prefEnabled, parseErr := config.ParseBool(values.Get("consent_preferences"), false)
+		if parseErr != nil {
+			localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+			return
+		}
+		analyticsEnabled, parseErr := config.ParseBool(values.Get("consent_analytics"), false)
+		if parseErr != nil {
+			localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+			return
+		}
+		ccpaOptOut, parseErr := config.ParseBool(values.Get("ccpa_opt_out"), false)
+		if parseErr != nil {
+			localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+			return
+		}
 		if isPrivacyOptOut(r) {
 			prefEnabled = false
 			analyticsEnabled = false
@@ -442,7 +466,7 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 		cookieVal := url.PathEscape(fmt.Sprintf(`{"essential":true,"preferences":%t,"analytics":%t,"timestamp":%d}`, prefEnabled, analyticsEnabled, time.Now().Unix()))
 		http.SetCookie(w, &http.Cookie{Name: "cookie_consent", Value: cookieVal, Path: "/", MaxAge: 365 * 24 * 60 * 60, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 		canSetPreferences = prefEnabled
-		if values.Get("ccpa_opt_out") == "on" || values.Get("ccpa_opt_out") == "true" {
+		if ccpaOptOut {
 			http.SetCookie(w, &http.Cookie{Name: "ccpa_opt_out", Value: "true", Path: "/", MaxAge: 365 * 24 * 60 * 60, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 		} else {
 			http.SetCookie(w, &http.Cookie{Name: "ccpa_opt_out", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
@@ -458,14 +482,14 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 		if values.Has("search_pref_custom_css") && values.Get("search_pref_custom_css") == "" {
 			http.SetCookie(w, &http.Cookie{
 				Name: "search_pref_custom_css", Value: "", Path: "/", MaxAge: -1,
-				Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r),
+				Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r), HttpOnly: true,
 			})
 			values.Del("search_pref_custom_css")
 		} else if values.Has("search_pref_custom_css") && !prefsync.ValidCustomCSS(values.Get("search_pref_custom_css")) {
 			values.Del("search_pref_custom_css")
 		}
 		if values.Has("lang") && values.Get("lang") == "" {
-			http.SetCookie(w, &http.Cookie{Name: "lang", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
+			http.SetCookie(w, &http.Cookie{Name: "lang", Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(1, 0), SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r), HttpOnly: true})
 			values.Del("lang")
 		}
 		weatherUnits := values.Get("search_pref_weather_units")
@@ -474,12 +498,17 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: "search_pref_weather_units", Value: weatherUnits, Path: "/",
-			MaxAge: generalPrefCookieMaxAge, SameSite: http.SameSiteLaxMode,
+			MaxAge: generalPrefCookieMaxAge, SameSite: http.SameSiteLaxMode, HttpOnly: true, Secure: s.cookieSecure(r),
 		})
 		for _, key := range []string{"new_tab", "keyboard_shortcuts", "save_history"} {
 			name := "search_pref_" + key
 			if values.Has(name + "_present") {
-				if values.Get(name) == "1" {
+				preferenceValue, parseErr := config.ParseBool(values.Get(name), false)
+				if parseErr != nil {
+					localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+					return
+				}
+				if preferenceValue {
 					values.Set(name, "1")
 				} else {
 					values.Set(name, "0")
@@ -489,13 +518,18 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 		}
 		if values.Has("search_pref_video_previews_present") {
 			videoPreviews := "0"
-			if values.Get("search_pref_video_previews") == "1" {
+			videoPreviewValue, parseErr := config.ParseBool(values.Get("search_pref_video_previews"), false)
+			if parseErr != nil {
+				localizedHTTPError(w, r, http.StatusUnprocessableEntity, "errors.invalid_format")
+				return
+			}
+			if videoPreviewValue {
 				videoPreviews = "1"
 			}
 			secure := strings.HasPrefix(strings.ToLower(httputil.BuildURL(r, "/")), "https://")
 			http.SetCookie(w, &http.Cookie{
 				Name: "search_pref_video_previews", Value: videoPreviews, Path: "/",
-				MaxAge: generalPrefCookieMaxAge, SameSite: http.SameSiteLaxMode, Secure: secure,
+				MaxAge: generalPrefCookieMaxAge, SameSite: http.SameSiteLaxMode, Secure: secure, HttpOnly: true,
 			})
 			values.Del("search_pref_video_previews")
 			values.Del("search_pref_video_previews_present")
@@ -515,7 +549,7 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 
 		// Widget checkboxes use form="general-settings" so they submit in this
 		// same request instead of needing their own form/button/route.
-		setWidgetCookie(w, r.Form["widget"])
+		setWidgetCookie(w, r, r.Form["widget"])
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Location", preferenceRedirect(r))
@@ -524,56 +558,12 @@ func (s *Server) handleGeneralPreferencesSave(w http.ResponseWriter, r *http.Req
 
 // setWidgetCookie validates submitted widget types and persists their order as
 // the preference cookie shared by homepage and preferences-page forms.
-func setWidgetCookie(w http.ResponseWriter, submitted []string) {
-	var valid []string
-	seen := make(map[string]bool)
-	for _, wt := range submitted {
-		wt = strings.TrimSpace(wt)
-		if wt != "" && knownWidgetTypes[wt] && !seen[wt] {
-			valid = append(valid, wt)
-			seen[wt] = true
-		}
-	}
-
-	// Build cookie value. An explicit empty selection is stored as the
-	// "none" sentinel so parseWidgetCookie can distinguish "user disabled
-	// all widgets" from "cookie never set, use defaults" (both would
-	// otherwise decode as an empty string).
-	cookieVal := strings.Join(valid, ",")
-	if cookieVal == "" {
-		cookieVal = widgetCookieDisabledValue
-	}
-
-	http.SetCookie(w, &http.Cookie{
-		Name:     widgetCookieName,
-		Value:    cookieVal,
-		Path:     "/",
-		MaxAge:   widgetCookieMaxAge,
-		SameSite: http.SameSiteLaxMode,
-		HttpOnly: false,
-	})
+func setWidgetCookie(w http.ResponseWriter, r *http.Request, submitted []string) {
+	prefsync.SetWidgetOrderCookie(w, r, submitted, knownWidgetTypes)
 }
 
 func moveWidgetOrder(widgets []string, widget, direction string) ([]string, bool) {
-	if direction != "up" && direction != "down" {
-		return nil, false
-	}
-	ordered := append([]string{}, widgets...)
-	for index, candidate := range ordered {
-		if candidate != widget {
-			continue
-		}
-		next := index - 1
-		if direction == "down" {
-			next = index + 1
-		}
-		if next < 0 || next >= len(ordered) {
-			return nil, false
-		}
-		ordered[index], ordered[next] = ordered[next], ordered[index]
-		return ordered, true
-	}
-	return nil, false
+	return prefsync.MoveWidgetOrder(widgets, widget, direction)
 }
 
 // handleWidgetOrderSave serves native directional forms and the optional
@@ -587,10 +577,10 @@ func (s *Server) handleWidgetOrderSave(w http.ResponseWriter, r *http.Request) {
 	if CanSetPreferenceCookie(r) {
 		if direction := r.Form.Get("direction"); direction != "" {
 			if ordered, ok := moveWidgetOrder(s.homepageWidgetOrder(r), r.Form.Get("widget"), direction); ok {
-				setWidgetCookie(w, ordered)
+				setWidgetCookie(w, r, ordered)
 			}
 		} else if len(r.Form["widget"]) > 1 {
-			setWidgetCookie(w, r.Form["widget"])
+			setWidgetCookie(w, r, r.Form["widget"])
 		}
 	}
 	http.Redirect(w, r, httputil.BuildURL(r, "/"), http.StatusSeeOther)

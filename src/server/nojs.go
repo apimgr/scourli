@@ -139,7 +139,7 @@ func (s *Server) renderNoJSHTML(ctx context.Context, w http.ResponseWriter, name
 		data.Config = config.DefaultServerConfig()
 	}
 	if data.APIBasePath == "" {
-		data.APIBasePath = api.APIBasePath()
+		data.APIBasePath = api.APIBasePath(data.Config)
 	}
 	if data.Lang == "" {
 		data.Lang = "en"

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/apimgr/scourli/src/config"
@@ -50,12 +51,39 @@ func parseConsentJSON(raw string) *ConsentCookie {
 	if strings.TrimSpace(raw) == "" {
 		return nil
 	}
-	var c ConsentCookie
-	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil || payload == nil {
 		return nil
 	}
-	c.Essential = true
-	return &c
+	c := &ConsentCookie{
+		Essential:   true,
+		Preferences: parseConsentBoolean(payload["preferences"], false),
+		Analytics:   parseConsentBoolean(payload["analytics"], false),
+	}
+	if timestamp := payload["timestamp"]; len(timestamp) > 0 {
+		if err := json.Unmarshal(timestamp, &c.Timestamp); err != nil {
+			return nil
+		}
+	}
+	return c
+}
+
+func parseConsentBoolean(raw json.RawMessage, defaultValue bool) bool {
+	if len(raw) == 0 {
+		return defaultValue
+	}
+	var value bool
+	if err := json.Unmarshal(raw, &value); err == nil {
+		parsed, parseErr := config.ParseBool(strconv.FormatBool(value), defaultValue)
+		return parseErr == nil && parsed
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		parsed, parseErr := config.ParseBool(text, defaultValue)
+		return parseErr == nil && parsed
+	}
+	parsed, err := config.ParseBool(string(raw), defaultValue)
+	return err == nil && parsed
 }
 
 // tracker is the provider contribution. Script bodies are served from the

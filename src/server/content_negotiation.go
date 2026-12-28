@@ -136,7 +136,7 @@ func stripHTMLScripts(source []byte) []byte {
 }
 
 func (s *Server) frontendAPIPath(path string) (string, bool) {
-	if apiPath, ok := frontendAPIPath(path); ok {
+	if apiPath, ok := frontendAPIPathForPrefix(path, api.APIBasePath(s.config)); ok {
 		return apiPath, true
 	}
 	if s == nil || s.config == nil {
@@ -144,7 +144,7 @@ func (s *Server) frontendAPIPath(path string) (string, bool) {
 	}
 	switch {
 	case path == "/healthz" && s.config.Server.Healthz.Root.Enabled:
-		return api.APIPrefix + "/server/healthz", true
+		return api.APIBasePath(s.config) + "/server/healthz", true
 	default:
 		return "", false
 	}
@@ -167,16 +167,20 @@ func addFrontendVary(header http.Header) {
 }
 
 func frontendAPIPath(path string) (string, bool) {
+	return frontendAPIPathForPrefix(path, api.APIBasePath())
+}
+
+func frontendAPIPathForPrefix(path, prefix string) (string, bool) {
 	switch path {
 	case "/search":
-		return api.APIPrefix + "/search", true
+		return prefix + "/search", true
 	case "/server/preferences/sync/import":
-		return api.APIPrefix + "/server/preferences/sync/import", true
+		return prefix + "/server/preferences/sync/import", true
 	case "/server/about", "/server/privacy", "/server/dpo", "/server/help", "/server/help/mcp", "/server/terms", "/server/contact", "/server/preferences", "/server/security", "/server/security/policy", "/server/security/thanks", "/server/healthz", "/server/preferences/tools", "/server/preferences/sync":
-		return api.APIPrefix + path, true
+		return prefix + path, true
 	default:
 		if strings.HasPrefix(path, "/direct/") {
-			return api.APIPrefix + path, true
+			return prefix + path, true
 		}
 		return "", false
 	}

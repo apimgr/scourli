@@ -53,11 +53,15 @@ func ConfigureStartupURLResolverForPorts(cfg *config.ServerConfig, httpPort, htt
 func configureStartupURLResolver(cfg *config.ServerConfig, ports *[2]int) {
 	if cfg == nil {
 		startupURLConfig.Store(nil)
+		ConfigureCustomDomains(config.CustomDomainsConfig{})
+		ConfigureCustomDomainHosts("")
 		configureDomainLearning(config.URLDetectionConfig{MinSamples: 3, SampleWindow: "5m"}, false)
 		resetDomainLearningState()
 		return
 	}
 	baseURL, appMode, httpPort, httpsPort, tlsEnabled := cfg.URLResolverSettings()
+	ConfigureCustomDomains(cfg.Web.CustomDomains)
+	ConfigureCustomDomainHosts(cfg.Server.FQDN)
 	configureDomainLearning(cfg.URLDetectionSettings(), isDevelopmentMode(appMode))
 	if ports != nil {
 		httpPort, httpsPort = ports[0], ports[1]
@@ -112,6 +116,9 @@ func BuildStartupURLForListener(pathValue string, https bool) (string, bool) {
 func buildStartupURL(settings *startupURLSettings, pathValue string, https bool) (string, bool) {
 	scheme := "http"
 	port := settings.httpPort
+	if !https && port == 0 {
+		return "", false
+	}
 	if https {
 		scheme = "https"
 		if settings.httpsPort > 0 {

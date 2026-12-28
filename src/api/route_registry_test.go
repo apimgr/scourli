@@ -64,6 +64,33 @@ func TestRegisteredRoutesAreMountedFromRouteValues(t *testing.T) {
 	}
 }
 
+func TestConfiguredAPIVersionMountsConfiguredRoutes(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Server.APIVersion = "v2"
+	handler := NewHandler(cfg, nil, nil)
+	router := chi.NewRouter()
+	handler.RegisterRoutes(router)
+
+	if got := APIBasePath(cfg); got != "/api/v2" {
+		t.Fatalf("APIBasePath() = %q, want /api/v2", got)
+	}
+	for _, route := range handler.RegisteredRoutes() {
+		if route.Path == "/api/v1/search" {
+			t.Fatal("registered routes contain the default prefix after configuring v2")
+		}
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/api/v2", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("GET /api/v2 status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if got := response.Header().Get("X-API-Version"); got != "v2" {
+		t.Fatalf("X-API-Version = %q, want v2", got)
+	}
+}
+
 func TestHealthTextRouteIsIncludedInOpenAPI(t *testing.T) {
 	routes := (&Handler{}).routeDefinitions()
 	spec := swagger.GenerateSpec(config.DefaultServerConfig(), "http://localhost", routes)
@@ -106,7 +133,7 @@ func TestRegisteredGETRoutesProvideHEADRepresentation(t *testing.T) {
 			route.Handler = func(w http.ResponseWriter, _ *http.Request) {
 				body := fmt.Sprintf(`{"ok":true,"data":{"path":"%s"}}`, route.Path)
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
-				w.Header().Set("Cache-Control", "public, max-age=60")
+				w.Header().Set("Cache-Control", "public, max-age=30")
 				w.Header().Set("ETag", `"route-fixture"`)
 				w.Header().Set("Content-Length", fmt.Sprint(len(body)))
 				w.Header().Add("Set-Cookie", "fixture=one")

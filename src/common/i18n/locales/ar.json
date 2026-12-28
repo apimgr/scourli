@@ -153,6 +153,8 @@
     "safe_search_moderate": "معتدل",
     "safe_search_strict": "صارم",
     "time_range": "النطاق الزمني",
+    "time_from": "من التاريخ",
+    "time_to": "إلى التاريخ",
     "any_time": "أي وقت",
     "past_day": "آخر 24 ساعة",
     "past_week": "الأسبوع الماضي",
@@ -1752,6 +1754,7 @@
     "third_parties_col_data": "البيانات المشتركة",
     "third_parties_col_policy": "سياسة الخصوصية",
     "third_parties_view_policy": "عرض السياسة",
+    "third_parties_policy_unavailable": "لا تتوفر سياسة من مزود الخدمة",
     "your_rights_intro": "لديك الحقوق التالية بشأن بياناتك:",
     "your_rights_access_label": "الوصول",
     "your_rights_access_desc": "اطلب نسخة من البيانات الشخصية التي نحتفظ بها عنك.",
@@ -2681,6 +2684,8 @@
     "text": {
       "describe_preferences_tools_c46a835debbd": "وصف أدوات التفضيلات",
       "homepage_data_e256d0201d3a": "بيانات الصفحة الرئيسية",
+"get_homepage_widget_order_0693ff1a9cb8": "الحصول على ترتيب عناصر واجهة الصفحة الرئيسية",
+"update_homepage_widget_order_2c447b304285": "تحديث ترتيب عناصر واجهة الصفحة الرئيسية",
       "per_service_bearer_token_3505a5adaf93": "رمز Bearer خاص بالخدمة",
       "valid_owner_or_linked_bearer_token_39ff6895041f": "رمز Bearer صالح للمالك أو المرتبط",
       "a_valid_existing_owner_token_receives_a_conflict_5da37b43329d": "يؤدي وجود رمز مالك صالح إلى استجابة تعارض",
@@ -3115,7 +3120,6 @@
       "shell_integration_commands_047e8b3b096c": "أوامر التكامل شل",
       "shell_integration_completions_init_help_ad61b17a64f9": "تكامل الصدفة: الإكمال|init|--help",
       "shortcut_9e4ecd40e26f": "الاختصار",
-      "show_or_update_server_side_preferences_a009961d38cb": "إظهار أو تحديث التفضيلات من جانب الخادم",
       "show_server_information_0fecdbe2067d": "إظهار معلومات الخادم",
       "show_the_server_autodiscover_document_b397e92920a4": "إظهار مستند الاكتشاف التلقائي للخادم",
       "show_the_server_health_report_0df483493416": "إظهار تقرير حالة الخادم",
@@ -3139,7 +3143,6 @@
       "go_version_861538b25d79": "Go: {version}",
       "install_this_update_now_y_n_62f4ed875b07": "تثبيت هذا التحديث الآن؟ [y/N] ",
       "os_arch_os_arch_8f2991a30190": "نظام التشغيل/المعمارية: {os}/{arch}",
-      "preferences_updated_1bc6a40def51": "تم تحديث التفضيلات",
       "server_version_version_354645dab422": "إصدار الخادم: {version}",
       "server_not_configured_ee3249e41749": "الخادم: غير مُعد",
       "server_address_b705e411d684": "الخادم: {address}",
@@ -3214,7 +3217,29 @@
       "no_server_configured_set_server_primary_in_cli_y_1fcabbd0de38": "لا يوجد خادم مُعدّ؛ عيّن server.primary في cli.yml أو شغّل معالج الإعداد.",
       "no_server_configured_set_server_primary_in_cli_y_414fc8b7ee3c": "لا يوجد خادم مُعدّ؛ عيّن server.primary في cli.yml أو شغّل {binary} لإكمال الإعداد.",
       "color_output_auto_on_off_ef18fc3a0f59": "إخراج اللون: auto, on, off",
-      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode."
+      "run_without_arguments_for_interactive_tui_mode_891b2fc97527": "Run without arguments for interactive TUI mode.",
+      "a_search_query_is_required_058581660d40": "يلزم إدخال عبارة بحث",
+      "alerts_list_accepts_no_arguments_a36fcdaae9b2": "لا يقبل أمر alerts list أي وسيطات",
+      "alerts_requires_an_action_create_get_list_update_6b7f3eb39231": "يتطلب alerts إجراءً: create أو get أو list أو update أو delete أو rss",
+      "flag_requires_a_value_b15885eb325f": "يتطلب الخيار قيمة",
+      "limit_must_be_between_1_and_250_b525c28a86d0": "يجب أن يكون الحد بين 1 و250",
+      "page_must_be_a_positive_number_eead0ec17444": "يجب أن يكون رقم الصفحة موجبًا",
+      "safe_search_must_be_0_1_or_2_527a3b766ad0": "يجب أن يكون البحث الآمن 0 أو 1 أو 2",
+      "total_count_alerts_0412e81c7a30": "الإجمالي: {count} تنبيهات",
+      "unsupported_search_option_option_cc34ed8f62ce": "خيار البحث {option} غير مدعوم"
+},
+    "tui": {
+      "filters":         {
+          "edit": "تعديل فلاتر البحث",
+          "help": "Tab/Shift+Tab: التنقل بين الفلاتر؛ Enter: التالي أو البحث؛ Esc: إلغاء",
+          "category_hint": "general, images, videos, news, maps, files, music, science, it, social",
+          "engines_hint": "معرّفات المحركات مفصولة بفواصل",
+          "safe_search_hint": "0: إيقاف؛ 1: متوسط؛ 2: صارم",
+          "time_range_hint": "any, hour, day, week, month, year, custom",
+          "custom_range_hint": "للنطاق المخصص، أدخل التاريخين بالتنسيق YYYY-MM-DD.",
+          "invalid_value": "قيمة غير صالحة لـ {field}.",
+          "custom_range_required": "يتطلب النطاق الزمني المخصص كلا التاريخين."
+        }
     },
     "surface": {
       "title": "واجهة Scourli CLI",
@@ -3272,8 +3297,6 @@
         "filter.label": "عامل التصفية",
         "id.label": "المعرّف",
         "query.label": "الاستعلام",
-        "storage.label": "التخزين",
-        "fields.label": "الحقول",
         "task.label": "المهمة",
         "widget.label": "الأداة",
         "parameters.label": "المعلمات"
@@ -3880,7 +3903,8 @@
       "service_status_unknown": "غير معروف",
       "service_status_pid": "\n  PID: {pid}",
       "service_status_unavailable": "\nالحالة الحالية غير متاحة",
-      "failed_create_system_user": "فشل إنشاء حساب خدمة النظام"
+      "failed_create_system_user": "فشل إنشاء حساب خدمة النظام",
+      "stdout_write_failed": "خطأ: تعذرت الكتابة إلى الإخراج القياسي: {reason}"
     },
     "help": {
       "full": "{binary} - محرك بحث ميتا يحترم الخصوصية\n\nالاستخدام:\n  {binary} [خيارات] ابدأ تشغيل الخادم بإشارات اختيارية\n  {binary} [command] تنفيذ أمر\n\nأعلام وقت التشغيل:\n  --mode <mode> تعيين وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  --data <dir> تعيين دليل البيانات\n  --config <dir> قم بتعيين دليل التكوين\n  --cache <dir> قم بتعيين دليل ذاكرة التخزين المؤقت\n  --log <dir> تعيين دليل السجل\n  --backup <dir> قم بتعيين دليل النسخ الاحتياطي\n  --pid <file> تعيين مسار الملف PID\n  --address <addr> تعيين عنوان الاستماع\n  --port <port[,https]> تعيين منفذ (منافذ) الاستماع\n  --baseurl <path> تعيين بادئة مسار URL للوكيل العكسي (الافتراضي: /)\n  --color <mode> تعيين وضع إخراج الألوان (auto|on|off)\n  --lang <code> تعيين لغة الإخراج (الافتراضي: تلقائي، من LANG env)\n  --daemon Daemonize (منفصل عن الوحدة الطرفية، Unix فقط)\n  --debug تمكين وضع التصحيح (التسجيل المطول، نقاط نهاية التصحيح)\n\nالمعلومات:\n  --help, -h عرض رسالة المساعدة هذه\n  --version, -v عرض معلومات الإصدار\n  --status إظهار حالة الخادم وصحته\n\nالتكامل شل:\n  عمليات إكمال --shell [SHELL] طباعة البرنامج النصي لإكمالات shell\n  --shell init [SHELL] طباعة أمر init shell للتقييم\n  --shell --help عرض مساعدة الصدفة\n\nإدارة الخدمة:\n  --service <action> إدارة الخدمة (تتطلب امتيازات):\n    --install تثبيت خدمة النظام وتمكينها وبدء تشغيلها\n    --uninstall إيقاف خدمة النظام وتعطيلها وإزالتها\n    ابدأ ابدأ الخدمة\n    إيقاف إيقاف الخدمة\n    إعادة تشغيل إعادة تشغيل الخدمة\n    إعادة تحميل إعادة تحميل التكوين (SIGHUP)\n    --disable إيقاف وتعطيل التشغيل التلقائي للخدمة\n    --help إظهار أوامر الخدمة والحالة الحالية\n\nالصيانة:أوامر الصيانة --maintenance <action>:\n    النسخ الاحتياطي [ملف] إنشاء أرشيف النسخ الاحتياطي\n    اختبار النسخ الاحتياطي [ملف] التحقق من النسخة الاحتياطية دون استعادتها\n                           قم بتكوين server.backup.encryption_password في secrets.yml للتشفير\n    استعادة <file> استعادة من النسخة الاحتياطية\n                           أدخل كلمة المرور عندما يُطلب منك ذلك إذا كانت مشفرة\n    تحديث الاسم المستعار لـ --update نعم\n    الوضع تبديل وضع الصيانة\n    الإعداد إعادة ضبط التكوين إلى الإعدادات الافتراضية\n    pgp <action> PGP إدارة زوج المفاتيح (إنشاء/تصدير/استيراد)\n    تدوير سري <name> تدوير سر التثبيت أو التشفير\n    قائمة الرموز المميزة|إلغاء <prefix> إدارة الرموز المميزة API\n    تصدير البيانات --owner <prefix> [--output FILE]\n                             تصدير بيانات مالك واحد (قد يكون FILE - من أجل stdout)\n    حذف البيانات --owner <prefix> [--yes]\n                             حذف مالك واحد وموارده\n    تقرير الامتثال طباعة ملخص الامتثال\n    اختبار البريد الإلكتروني [--to ADDRESS] [--dry-run]\n                           إرسال أو معاينة قوالب البريد الإلكتروني\n    قائمة المجدول|إظهار|تشغيل|تمكين|تعطيل|التاريخ\n                           فحص ومراقبة المهام المجدولة\n    --help إظهار أوامر الصيانة\n\nالتحديثات:\n  --update [أمر فرعي] إدارة التحديث:\n    تحقق من وجود تحديثات متاحة\n    نعم تنزيل التحديث وتثبيته (افتراضي)\n    فرع <name> تعيين فرع التحديث (مستقر | بيتا | مطور؛ الأسماء المستعارة: يومي، متجدد، مطور، تطوير)\n\nخدمة تور المخفية:\n  --maintenance to <subcommand> إدارة الخدمة المخفية لـ Tor (تتحدث إلى نظام تشغيل\n                           الخادم عبر نقطة نهاية التحكم في الاسترجاع الخاصة به):\n    الحالة عرض حالة خدمة Tor المخفية\n    التحقق من صحة تكوين Tor\n    أعد تشغيل عملية Tor\n    إعادة إنشاء إعادة إنشاء عنوان .onion\n    بداية الغرور <prefix> ابدأ البحث عن العناوين المميزة\n    تطبيق الغرور قم بتطبيق عنوان الغرور الذي تم العثور عليهimport-keys <path> قم باستيراد ملف مفتاح Tor الموجود\n\nمتغيرات البيئة:\n  DOMAIN تجاوز اسم المضيف العام\n  MODE وضع التطبيق (الإنتاج|التطوير|التصحيح)\n  DATABASE_DRIVER برنامج تشغيل قاعدة البيانات\n  DATABASE_URL سلسلة اتصال قاعدة البيانات\n  اتصال الخادم SMTP_HOST، SMTP_PORT SMTP\n  SMTP_USERNAME، SMTP_PASSWORD\n                           مصادقة SMTP\n  SMTP_FROM_NAME، SMTP_FROM_EMAIL، SMTP_TLS\n                           SMTP هوية المرسل والنقل\n  I2P_ENABLED تمكين أو تعطيل موقع eepsite I2P\n  CONFIG_DIR، DATA_DIR، LOG_DIR\n                           التكوين والبيانات وأدلة السجل\n  DATABASE_DIR، BACKUP_DIR قاعدة البيانات وأدلة النسخ الاحتياطي\n  PORT، LISTEN منفذ الخادم وعنوان الاستماع، يُفحصان عند كل بدء\n  APPLICATION_NAME، APPLICATION_TAGLINE\n                           العنوان والوصف الذي يتم تشغيله لأول مرة\n  DEBUG تمكين ميزات تصحيح الأخطاء\n  NO_COLOR، TERM السلوك الطرفي القياسي\n\nأمثلة:\n  {binary} بدء تشغيل الخادم بالإعدادات الافتراضية\n  {binary} --port 8080 ابدأ على المنفذ 8080\n  تطوير {binary} --mode البدء في وضع التطوير\n  {binary} --config /etc/scourli --data /var/lib/scourli الدلائل المخصصة\n  {binary} --service --install التثبيت كخدمة نظام\n  {binary} --service إعادة تحميل إعادة تحميل التكوين\n  {binary} --update التحقق من وجود تحديثات\n\nلمزيد من المعلومات: https://github.com/apimgr/scourli"
@@ -3996,7 +4020,7 @@
       "backup_directory": "مجلد النسخ الاحتياطية",
       "pid_file": "ملف PID",
       "listen_address": "عنوان الاستماع",
-      "listen_ports": "منفذ/منافذ الاستماع، HTTP أو HTTP,HTTPS",
+      "listen_ports": "منفذ/منافذ الاستماع، HTTP أو HTTP,HTTPS / HTTP:HTTPS، أو 0:HTTPS",
       "enable_i2p": "تفعيل موقع I2P (مفعّل افتراضيًا في حاويات التطبيق)",
       "service_management": "إدارة الخدمة",
       "maintenance": "الصيانة",

@@ -87,7 +87,7 @@ func (h *Handler) runGraphQLRoute(ctx context.Context, request *http.Request, pa
 
 // ServerPageForGraphQL calls the same handler used by the public REST page route.
 func (h *Handler) ServerPageForGraphQL(ctx context.Context, request *http.Request, name string) (interface{}, error) {
-	path := APIPrefix + "/server/" + name
+	path := h.apiPrefix() + "/server/" + name
 	var handler http.HandlerFunc
 	switch name {
 	case "about":
@@ -122,7 +122,7 @@ func (h *Handler) ServerPageForGraphQL(ctx context.Context, request *http.Reques
 
 // PreferencesToolsForGraphQL returns the same read-only descriptor as the REST tools endpoint.
 func (h *Handler) PreferencesToolsForGraphQL(ctx context.Context, request *http.Request) (interface{}, error) {
-	response, err := h.runGraphQLRoute(ctx, request, APIPrefix+"/server/preferences/tools", http.MethodGet, nil, h.handlePreferencesTools)
+	response, err := h.runGraphQLRoute(ctx, request, h.apiPrefix()+"/server/preferences/tools", http.MethodGet, nil, h.handlePreferencesTools)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (h *Handler) ContactForGraphQL(ctx context.Context, request *http.Request, 
 	} else if method != http.MethodGet {
 		return nil, errGraphQLRouteUnavailable
 	}
-	response, err := h.runGraphQLRoute(ctx, request, APIPrefix+"/server/contact", method, body, h.handleServerContact)
+	response, err := h.runGraphQLRoute(ctx, request, h.apiPrefix()+"/server/contact", method, body, h.handleServerContact)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (h *Handler) ContactForGraphQL(ctx context.Context, request *http.Request, 
 
 // PreferencesExportForGraphQL uses the REST export handler so cookie fallback and URL encoding stay identical.
 func (h *Handler) PreferencesExportForGraphQL(ctx context.Context, request *http.Request) (interface{}, error) {
-	response, err := h.runGraphQLRoute(ctx, request, APIPrefix+"/server/preferences/sync", http.MethodGet, nil, h.handleServerPreferencesExport)
+	response, err := h.runGraphQLRoute(ctx, request, h.apiPrefix()+"/server/preferences/sync", http.MethodGet, nil, h.handleServerPreferencesExport)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func (h *Handler) PreferencesImportForGraphQL(ctx context.Context, request *http
 	clone.Method = http.MethodGet
 	clone.URL = new(url.URL)
 	*clone.URL = *request.URL
-	clone.URL.Path = APIPrefix + "/server/preferences/sync/import"
+	clone.URL.Path = h.apiPrefix() + "/server/preferences/sync/import"
 	clone.URL.RawQuery = values.Encode()
 	response := httptest.NewRecorder()
 	h.handleServerPreferencesImport(response, clone)
