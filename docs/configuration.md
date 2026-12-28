@@ -329,7 +329,7 @@ server:
   # Dual-stack listener
   address: "[::]"
 
-  # Application mode: production or development
+  # Application mode: production, development, or debug
   mode: production
 
   # Public URL path prefix for the application
@@ -489,6 +489,7 @@ counters.
 ```yaml
 log:
   level: info
+  compress: false
   access:
     type: apache
     file: access.log
@@ -497,6 +498,7 @@ log:
     type: json
     file: audit.log
     keep: none
+    compress: ""
     group: ""
   syslog:
     enabled: false
@@ -535,7 +537,8 @@ certificate files live under `config_dir/ssl/`; the client key must be mode
 `0600` and is included in backups whenever configured. Each sink uses a bounded
 queue and drops the newest event when full. Remote forwarding redacts sensitive
 fields and configured secrets. Access, server, error, audit, and security logs
-are forwarded by default; debug forwarding follows `log.debug.enabled`.
+are forwarded by default; debug events reach a sink only when that sink's
+`forward_debug` switch is true and debug mode is producing them.
 
 ### Compliance standards
 
@@ -572,7 +575,7 @@ Tor settings use the root `tor:` section in `server.yml`.
 tor:
   # Route application-owned search-engine requests through Tor.
   use_network: false
-  # Publish the .onion address in /api/autodiscover only when enabled
+  # Publish the .onion address on public surfaces only when enabled
   expose: false
 ```
 
@@ -614,8 +617,11 @@ reseed certificate directory (`/usr/share/i2pd/certificates`,
 `/var/lib/i2pd/certificates`, then `/usr/local/share/i2pd/certificates`). If no
 directory is available, the managed provider stays unavailable and logs the
 reseed verification reason; an external SAM provider is unaffected.
-I2P settings use the root `i2p:` section; its address is omitted from
-`/api/autodiscover` unless `i2p.expose` is true.
+I2P settings use the root `i2p:` section. The address is omitted from public
+health responses, the shared footer, the help page, and `/api/autodiscover`
+unless `i2p.expose` is true. `tor.expose` applies the same rule to the Tor
+address and controls the `Onion-Location` header on eligible clearnet HTML
+responses.
 If managed `i2pd` does not open its SAM port during startup, the server makes
 three additional attempts after 30, 60, and 120 seconds. After those fail, the
 eepsite remains unavailable until the scheduled `i2p_health` task (every ten
@@ -1160,6 +1166,11 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `db.driver` | string | `sqlite` | Yes | `sqlite`, `libsql`/`turso`, `postgres`/`pgsql`/`postgresql`, `mysql`/`mariadb`, or `mssql`; empty keeps the SQLite default |
 | `db.url` | string | `""` | Yes | Full connection URL; empty uses SQLite at `{db_dir}/server.db`; when set it wins over host, port, name, username and password; `${DATABASE_URL}` ties it to the environment |
 | `db.token` | string | `""` | Yes | libSQL auth token (secret, kept in `secrets.yml`; "Secrets File") |
+| `db.host` | string | `localhost` | Yes | Database host for remote drivers |
+| `db.port` | string | `""` | Yes | Database port; empty uses the driver default (PostgreSQL `5432`, MySQL and MariaDB `3306`, SQL Server `1433`) |
+| `db.name` | string | `{project_name}` | Yes | Database name |
+| `db.username` | string | `{project_name}` | Yes | Database user |
+| `db.password` | string | `""` | Yes | Database password (secret); `${DB_PASSWORD}` ties it to the environment |
 | `db.cache.path` | string | `{data_dir}/db/cache.db` | Yes | Local SQLite mirror file kept beside a remote primary database |
 | `db.cache.sync_interval` | duration | `30s` | Yes | How often the mirror pulls changes from the remote |
 | `db.cache.max_age` | duration | `1h` | Yes | Mirror age after which a read goes to the remote while it is reachable |
@@ -1174,15 +1185,16 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.access.custom` | string | `""` | No | Custom access layout using the `{...}` variables in AI.md PART 11; selecting `{query}` opts into logging the query string after sensitive parameter values are removed. This key takes precedence over `log.custom`, and the server appends the request ID if omitted |
 | `log.error.file` | string | `error.log` | No | Error log file name inside `log.dir` |
 | `log.custom` | string | `""` | No | Fallback custom access layout when `log.access.type` is `custom` and `log.access.custom` is empty |
-| `log.rotate` | string | `weekly,50MB` | No | Rotation policy for every log: `{daily\|weekly\|monthly}[,{size}]` |
-| `log.keep` | string | `none` | No | Rotated files kept; `none` keeps what the rotation policy leaves |
+| `log.rotate` | string | `weekly,50MB` | No | Rotation policy for every log: `never`, `daily`, `weekly`, `monthly`, `yearly`, `NMB`, `NGB`, or a time and size combined; the first reached trigger rotates |
+| `log.keep` | string | `none` | No | Rotated files kept: `none` deletes immediately, `N` keeps N files, `Nd`, `Nw` and `Nm` keep by age, and `forever` never deletes |
+| `log.compress` | boolean | `false` | No | Gzip rotated files for every log kind when retention keeps them; `log.audit.compress` overrides this for audit only |
 | `log.access.rotate` | string | `monthly` | No | Rotation policy of the access log, overriding `log.rotate` |
 | `log.server.type` | string | `text` | No | Server log format |
 | `log.error.type` | string | `text` | No | Error log format |
 | `log.audit.enabled` | boolean | `true` | No | Write the audit log |
 | `log.audit.type` | string | `json` | No | Audit log format |
 | `log.audit.rotate` | string | `daily` | No | Rotation policy of the audit log |
-| `log.audit.compress` | boolean or empty | `""` | No | `true` or `false` overrides compression for the audit log; empty follows `log.compress` (only useful if audit retention is enabled) |
+| `log.audit.compress` | boolean or empty | `""` | No | `true` or `false` overrides compression for the audit log; empty follows `log.compress` (only useful when audit retention keeps rotated files) |
 | `log.security.type` | string | `fail2ban` | No | Security log format |
 | `log.debug.enabled` | boolean | `false` | No | Debug log has an enabled flag since it's for troubleshooting only |
 | `log.debug.type` | string | `text` | No | Debug log format |
@@ -1197,10 +1209,9 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.syslog.tls_client_cert_file` | string | `""` | No | Client certificate for mutual TLS to syslog |
 | `log.syslog.tls_client_key_file` | string | `""` | No | Client key for mutual TLS to syslog |
 | `log.audit.file` | string | `audit.log` | Yes | Audit log file name inside `log.dir` |
-| `log.audit.keep` | string | `none` | No | none, N, Nd, Nw, Nm |
+| `log.audit.keep` | string | `none` | No | Overrides `log.keep` for audit: `none`, `N`, `Nd`, `Nw`, `Nm`, or `forever` |
 | `log.audit.group` | string | `""` | Yes | System mode: an existing group that may read the audit log; empty = none |
-| `log.audit.include_user_agent` | boolean | `true` | No | Add the User-Agent to audit entries |
-| `log.include_debug` | boolean | `false` | No | Include debug lines in remote log delivery |
+| `log.audit.include_user_agent` | boolean | `true` | No | Include request User-Agent values after removing controls and limiting to 256 UTF-8 bytes; omit them for system actors |
 | `output.color` | string | `auto` | No | Color of the server's own terminal output: `auto`, or any truthy or falsey value (`--color`, `{PROJECT_NAME}_OUTPUT_COLOR`); a non-empty `NO_COLOR` overrides it (PART 8) |
 | `output.emoji` | string | unset | No | Truthy or falsey forces emojis on or off; unset is automatic (`{PROJECT_NAME}_OUTPUT_EMOJI`); a non-empty `NO_COLOR` overrides it (PART 8) |
 | `metrics.loki.url` | string | `""` | No | Loki push URL; empty = no Loki forwarding |
@@ -1293,6 +1304,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `web.llms.include_endpoints` | boolean | `true` | No | Auto-generate endpoint list from routes |
 | `web.llms.include_schemas` | boolean | `false` | No | Include request/response schemas (verbose) |
 | `web.llms.custom_sections` | list | `[]` | No | Sections appended after the generated ones, in this order |
+| `web.custom_domains.enabled` | boolean | `true` | No | Accept names whose DNS points at the server (AI.md PART 14, "Custom Domains (DNS Only)") |
+| `web.custom_domains.max` | integer | `50` | No | Maximum accepted names at once; `0` is unlimited. Custom-domain ACME orders are limited to one per hostname per minute and ten total per hour. |
 | `web.ui.theme` | string | `dark` | No | Default theme for visitors without a theme cookie |
 | `web.ui.accent` | string | `""` | No | Brand color `#RRGGBB`; empty = built-in |
 | `web.announcements.enabled` | boolean | `true` | No | Show announcement banners |
@@ -1451,10 +1464,10 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `tor.enabled` | boolean | `true` | No | Truthy or falsy: start the hidden service when the `tor` binary exists; false never starts Tor |
 | `tor.contact_email` | string | `""` | No | E-mail shown on Tor responses; empty = none |
 | `tor.binary` | string | `""` | No | Path to Tor binary (auto-detected if empty) Leave empty for auto-detection (recommended) |
-| `tor.expose` | boolean | `false` | No | Publish the `.onion` address in `/api/autodiscover` |
+| `tor.expose` | boolean | `false` | No | Publish the `.onion` address on public health, footer, help, autodiscovery, and eligible clearnet HTML responses |
 | `tor.use_network` | boolean | `false` | No | Send outbound requests through Tor |
 | `i2p.enabled` | boolean | `false` | No | Truthy or falsy; the default is true in an application container and false elsewhere |
-| `i2p.expose` | boolean | `false` | No | Publish the `.b32.i2p` address in `/api/autodiscover` |
+| `i2p.expose` | boolean | `false` | No | Publish the `.b32.i2p` address on public health, footer, help, and autodiscovery surfaces |
 | `i2p.binary` | string | `""` | No | Path of `i2pd`; empty = detect |
 | `i2p.sam_address` | string | `""` | No | External SAM bridge `host:port`, used only when no `i2pd` binary exists |
 | `geoip.deny_countries` | list | `[]` | No | Block these ISO country codes |
@@ -1481,7 +1494,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `privacy.consent.preferences_text` | string | `"Manage Preferences"` | No | Preferences link text |
 | `privacy.cookies.preferences_enabled` | boolean | `true` | No | Offer the preferences cookie category |
 | `privacy.cookies.analytics_enabled` | boolean | `true` | No | Offer the analytics cookie category |
-| `privacy.third_party.services` | list | `[]` | No | Third-party services declared to visitors (list) |
+| `privacy.third_party.services` | list | `[]` | No | Third-party disclosures; an entry with the same service name overrides the automatic row, and an empty `policy_url` is shown as unavailable |
 | `compliance.gdpr` | boolean | `false` | No | All disabled by default - enable individually |
 | `compliance.ccpa` | boolean | `false` | No | Declare CCPA compliance |
 | `compliance.hipaa` | boolean | `false` | No | Declare HIPAA compliance |

@@ -24,7 +24,6 @@ The inventory follows the root help order:
 | `instant` | Instant answer | Instant answer |
 | `metrics` | Metrics | Metrics |
 | `preferences` | Preferences | Preferences |
-| `preferences set` | Update preferences | Update preferences |
 | `related` | Related searches | Related searches |
 | `search` | Search | Search |
 | `status` | Status | Status |
@@ -37,6 +36,10 @@ are passed as separate process arguments; shell expansion is not performed.
 The interface shows command output and API error messages in the selected
 view. Machine-only endpoints and server maintenance actions are intentionally
 not part of the client inventory.
+
+The `preferences` command displays the current guest cookie state. Changing
+preferences requires the browser's per-device consent and is available on the
+web preferences page.
 
 ## First-run setup
 

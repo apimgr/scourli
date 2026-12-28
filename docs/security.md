@@ -374,7 +374,7 @@ When running in Docker:
 
 - The container uses tini as init system for proper signal handling
 - Alpine-based minimal attack surface
-- Production is the default mode. Set `MODE=development` only for development deployments; debug endpoints require the separate `DEBUG` setting.
+- Production is the default mode. Use `MODE=development` for development deployments; `MODE=debug` enables debug mode by default, and `DEBUG=false` disables debug endpoints.
 
 ```bash
 docker run \

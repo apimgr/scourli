@@ -247,7 +247,7 @@ server:
   # Listen address: [::] (all interfaces) or 127.0.0.1 (localhost only)
   address: "[::]"
 
-  # Application mode: production or development
+  # Application mode: production, development, or debug
   mode: production
 
 ```

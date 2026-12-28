@@ -62,7 +62,7 @@ Reddit search uses its OAuth API and requires a registered Reddit application, i
 | Anonymous public user | None | Search, view results, set client-side preferences, create/manage accountless search alerts via signed manage links |
 | Operator | Possession of the operator bearer token | Operator-only API endpoints for service status, safe configuration, alert moderation, and maintenance. |
 
-There is **no admin web UI** and **no end-user account system**. The operator manages the service through the required command-line client. There are no regular-user accounts, organization tiers, or custom-domain features.
+There is **no admin web UI** and **no end-user account system**. The operator manages the service through the required command-line client. There are no regular-user accounts, organization tiers, or user-managed custom-domain registration. Host names whose DNS points at this server are accepted automatically as specified by AI.md's “Custom Domains (DNS Only)” rule. Dynamic custom-domain certificate orders are limited to one per hostname per minute and ten total per hour; configured server domains are outside that limiter.
 
 ### Data model & sensitivity
 
@@ -83,6 +83,8 @@ Full schemas are documented under `### Data Models` below. Sensitivity classific
 ### Trust boundaries & external services
 
 Full provider list under `### Data Sources`. Trust assumptions and failure modes:
+
+The privacy page automatically lists enabled providers. An operator may override an automatic disclosure by adding a `privacy.third_party.services` row with the same service name. The override keeps its own purpose and data description; when the provider has a known policy URL and the override omits `policy_url`, the known URL remains available. If no provider policy URL is published, the row may omit `policy_url`, and the page says that no provider policy is available instead of linking to an invented URL.
 
 | External service | Trusted for | Failure mode |
 |------------------|-------------|--------------|
@@ -149,6 +151,7 @@ Server-side search and data providers receive only the query or lookup inputs ne
 | Wayback Machine | Archived-page lookup and retrieval | Requested original page URL; Internet Archive can see the server's egress IP | [Internet Archive Terms of Use](https://archive.org/about/terms.php) | Archive results are omitted; the cache answer remains available from other sources |
 | Archive.today | Archived-page lookup and retrieval | Requested original page URL; Archive.today can see the server's egress IP | No provider privacy policy located | Archive results are omitted; the cache answer remains available from other sources |
 | Common Crawl | Archived-page lookup and retrieval | Requested original page URL and selected WARC record range; Common Crawl can see the server's egress IP | [Common Crawl Privacy Policy](https://commoncrawl.org/privacy-policy) | Archive results are omitted; the cache answer remains available from other sources |
+| Requested webpage | Live preview of a user-requested archived page | The requested HTTPS URL, including its path and query; the destination can see the server's egress IP and Scourli User-Agent, but no visitor IP, cookies, or account identifier | No provider privacy policy applies to arbitrary user-selected destinations | The live preview is omitted |
 | crt.sh | Certificate-transparency hostname lookup | Requested hostname; the provider can see the server's egress IP | [Sectigo Privacy Policy](https://www.sectigo.com/privacy-policy) | Certificate results are omitted |
 | Google Safe Browsing | Domain reputation checks for the safe direct answer when `search.safe.google_safe_browsing_api_key` is configured | Requested domain root and the required Google API key; Google can see the server's egress IP | [Google Privacy Policy](https://policies.google.com/privacy) | Provider status is unknown; local checks continue |
 | PhishTank | Domain reputation checks for the safe direct answer when `search.safe.phishtank_api_key` is configured | Requested domain root and the required PhishTank API key; PhishTank can see the server's egress IP | [Cisco Privacy Statement](https://www.cisco.com/site/us/en/about/legal/privacy.html) | Provider status is unknown; local checks continue |
@@ -191,7 +194,7 @@ The disclosure shown on `/server/privacy` includes every currently available sea
 - **Tor hidden service support is automatic when available.** The service publishes an `.onion` address without an operator enable/disable toggle. Outbound requests use Tor only when the operator opts into Tor routing. Reason: make the service reachable to Tor users while keeping outbound routing opt-in.
 - **Cached results may be stale.** Search results are cached briefly to reduce engine load and protect against transient failures. Trade-off: a result can be slightly out of date.
 - **Webhook URL is user-supplied.** SSRF mitigations apply but cannot prevent a user from configuring webhooks pointing at private addresses they own. Reason: legitimate self-hosted automation. Mitigation: SSRF protections applied (per AI.md trust boundary rules).
-- **No admin web UI or user accounts.** The spec (AI.md PART 0–33) has no admin web panel, no session system, no login form, no user registration, no organizations, and no custom-domain features. The operator surface uses an operator bearer credential alongside per-resource owner tokens. Reason: privacy is the product; the application has no UI-driven configuration and no end-user accounts.
+- **No admin web UI or user accounts.** The spec (AI.md PART 0–33) has no admin web panel, no session system, no login form, no user registration, no organizations, and no user-managed custom-domain registration. DNS-pointed host names are accepted automatically by the shared server behavior in AI.md. Dynamic custom-domain certificate orders are limited to one per hostname per minute and ten total per hour. The operator surface uses an operator bearer credential alongside per-resource owner tokens. Reason: privacy is the product; the application has no UI-driven configuration and no end-user accounts.
 
 ### API routes
 
@@ -216,7 +219,7 @@ The following inventory records product-specific API capabilities and routes dec
 | GET, DELETE | `/api/v1/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
 | PATCH | `/api/v1/alerts/{token}` | Signed alert token | Update alert settings or pause state | Settings fields or `{"paused": true|false}`; settings updates return alert details and pause-only updates return the paused state | `-` (token-gated REST operation) |
 | GET | `/api/v1/alerts/{token}/rss` | Signed RSS token | Read alert RSS feed | Token in path; returns RSS XML | `-` (Binary) |
-| GET | `/api/v1/server/preferences/sync/import` | None | Import shared browser preferences | Validated preference values in the query; applies accepted values as cookies | `-` (state-changing GET) |
+| GET | `/api/v1/server/preferences/sync/import` | None | Import shared browser preferences | Validated preference values in the query; applies accepted values as cookies only when this device has accepted the Preferences cookie category | `-` (state-changing GET) |
 
 ### Page routes
 
@@ -324,7 +327,7 @@ GeoIP provides IP country, city, and network-operator details to the lookup page
 
 #### User Preferences
 
-Preferences persist across sessions without accounts. Visitors edit them from the server-rendered preferences page and can transfer the supported theme, language, search preference values, and Custom CSS on the separate preferences page using a sync URL or code. Custom CSS is limited to 64 characters so it fits the preference sync contract. Bangs, filters, OpenSearch settings, and search history remain local to the browser and are not part of preference export/import. The preferences page links to the tools, sync, and (when owner tokens are enabled) token pages from its More preferences card.
+Preferences persist across sessions without accounts. Visitors edit them from the server-rendered preferences page and can transfer the supported theme, language, search preference values, and Custom CSS on the separate preferences page using a sync URL or code. Preference writes, including API writes and imports, require the current device's accepted Preferences cookie category; a missing or declined category leaves the request unchanged and reports that consent is required. Honored privacy opt-out signals also block non-essential preference cookies. Custom CSS is limited to 64 characters so it fits the preference sync contract. Bangs, filters, OpenSearch settings, and search history remain local to the browser and are not part of preference export/import. The preferences page links to the tools, sync, and (when owner tokens are enabled) token pages from its More preferences card.
 
 Custom bangs are non-core browser-only state stored solely in `localStorage`. Their create, update, and delete controls require JavaScript and are identified as unavailable when JavaScript is disabled. Core search remains usable without JavaScript.
 
@@ -849,6 +852,7 @@ cache:https://news.ycombinator.com/item?id=12345
 **Features**:
 - Native date selector and form to view different archive captures without JavaScript
 - Side-by-side comparison with live site
+- The original page is fetched for a live preview only over HTTPS; HTTP URLs are still checked with archive providers but are not fetched directly
 - Download archived version
 
 ---

@@ -535,6 +535,15 @@ scourli-cli
 
 # Write a private alert's raw RSS feed to standard output
 scourli-cli alerts rss RSS_TOKEN
+
+# Inspect sanitized remote source failures (requires the operator token)
+scourli-cli source-details
+
+# List all alerts (requires the operator token)
+scourli-cli alerts list
+
+# Search with API filters
+scourli-cli search "privacy tools" category=news region=us time_range=week engines=google,bing
 ```
 
 Use the `rss_token` returned when creating the alert; the manage token is a
@@ -604,6 +613,7 @@ scourli-cli
 TUI features:
 
 - Interactive search input
+- Category, engine, safe-search, language, region, and date-range filters
 - Navigate results with arrow keys
 - Open results in browser
 - Search history
@@ -613,11 +623,13 @@ TUI features:
 
 | Key | Action |
 |-----|--------|
-| `Enter` | Submit the search or refresh the selected result view |
+| `Enter` | Submit the search, advance/apply filter fields, or refresh the selected result view |
 | `↑/↓`, `j`/`k` | Navigate results |
 | `Page Up`/`Page Down`, `h`/`l` | Move through results by a page |
 | `/` | Focus search input |
-| `Esc` or `b` | Clear results and return to search |
+| `f` | Edit search filters |
+| `Tab`/`Shift+Tab` | Move between filter fields |
+| `Esc` or `b` | Cancel filter editing, or clear results and return to search |
 | `q` | Quit |
 | `?` | Show keyboard help |
 

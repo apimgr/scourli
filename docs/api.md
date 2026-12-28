@@ -217,7 +217,7 @@ their descriptions.
 | `/api/v1/server/preferences` | GET, POST | Read or update guest preferences |
 | `/api/v1/server/preferences/tools` | GET | Available tools metadata and browser-local storage declaration |
 | `/api/v1/server/preferences/sync` | GET | Export guest preferences as a URL and short code |
-| `/api/v1/server/preferences/sync/import` | GET | State-changing: validate and apply guest preferences from query values or a code, then set preference cookies |
+| `/api/v1/server/preferences/sync/import` | GET | State-changing: validate guest preferences from query values or a code and set cookies only when this device has accepted preference-cookie consent |
 | `/api/v1/server/about` | GET | About page source (`title`, localized `content`, `format`: `markdown`, `html`, or `text`); attributes City data to DB-IP (CC BY 4.0), while Country and ASN data use PDDL |
 | `/api/v1/server/privacy` | GET | Structured privacy data: summary, cookie categories, sharing, tracking, retention, third parties, CCPA state, and dynamic content |
 | `/api/v1/server/dpo` | GET | Data Protection Officer contact (`name`, `email`, `privacy_url`) |
@@ -518,7 +518,8 @@ Preferences are guest browser cookies and require no account. `GET
 `code`. `GET /api/v1/server/preferences/sync/import` accepts direct query values,
 a pasted full URL, a plain query string, or a padded or unpadded base64url
 `code`; valid values are applied additively and invalid values are listed in
-`ignored`. Direct query values override `code` values by key. Codes are
+`ignored`. Application requires the request's existing preference-cookie
+consent. Direct query values override `code` values by key. Codes are
 limited to 2048 characters, imports consider at most 32 parameters, and each
 value is limited to 64 characters. Invalid themes, language tags, and
 documented preference enums are dropped; unknown preference keys use the
@@ -533,12 +534,17 @@ never written through the API.
 `POST /api/v1/server/preferences` accepts JSON or form fields named `theme`,
 `lang`, and `search_pref_{key}`. It applies a partial update and returns the
 resulting state with `applied` and `ignored` arrays. It returns
-`400 VALIDATION_FAILED` only when no supplied preference value is valid.
+`422 VALIDATION_FAILED` only when no supplied preference value is valid.
 On the HTML preferences form, a non-empty `code` overrides the form values;
 `code` is a web-form-only control and is ignored by the POST API. Use the GET
 import endpoint when applying a sync code through the API.
 Preferences API calls do not require authentication or CSRF tokens because
-they can write only the caller's guest preference cookies.
+they can write only the caller's guest preference cookies. Preference cookies
+are written only when that request already carries `cookie_consent` with
+`preferences: true`. Without that consent, valid requested values are moved to
+`ignored`, `applied` is empty, the current effective state is returned, and
+`consent_required: true` is included. A `Sec-GPC: 1` request or an honored
+`DNT: 1` request also blocks preference-cookie writes.
 
 `GET /api/v1/server/preferences/tools` returns the public read-only descriptor
 for the tools page: available bangs, categories, and the browser-local storage
@@ -616,8 +622,12 @@ including introspection results.
 Eligible public GraphQL GET responses use `Cache-Control: public, max-age=30`;
 POST, health, authenticated, cookie-bearing, and error responses use
 `private, no-store` or `no-store` as appropriate.
-REST responses with public data use the same short cache policy; private and
-error responses use `private, no-store` or `no-store` as appropriate.
+REST JSON and text responses use `private, no-store` by default. The public
+catalog reads `GET`/`HEAD /api/v1/categories`, `/api/v1/bangs`, and
+`/api/v1/engines` (including an individual engine) use
+`Cache-Control: public, max-age=30` only when the request has no
+`Authorization` or `Cookie` header and the response sets no cookie. Requests
+with credentials or cookies stay `private, no-store`; errors use `no-store`.
 
 - **GraphiQL UI** — `GET /server/docs/graphql`
 - **Queries** — `GET` accepts a query plus optional JSON `variables` and
@@ -727,7 +737,7 @@ Common error codes:
 |------|-------------|-------------|
 | `BAD_REQUEST` | 400 | Invalid request parameters |
 | `CONTENT_TOO_LARGE` | 413 | Request body exceeds the maximum allowed size |
-| `VALIDATION_FAILED` | 400 | Request validation failed |
+| `VALIDATION_FAILED` | 400; 422 for preference writes | Request validation failed |
 | `UNAUTHORIZED` | 401 | Missing or invalid authentication |
 | `FORBIDDEN` | 403 | Insufficient permissions |
 | `NOT_FOUND` | 404 | Resource not found |
