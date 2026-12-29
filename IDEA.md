@@ -236,7 +236,7 @@ This inventory records the search, alert, and project-specific preferences pages
 | GET | `/alerts/new` | Alert creation form | None | Render alert creation form | N/A |
 | POST | `/alerts` | Create alert | None | Create an accountless alert | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `POST /api/{api_version}/alerts` (the frontend route maps JSON requests to this API operation) |
 | GET | `/alerts/created` | Alert creation result | One-time signed result token | Render the one-time alert creation result | N/A |
-| GET | `/alerts/manage/{token}` | Alert management page | Signed alert token | Render alert management controls | N/A |
+| GET | `/alerts/manage/{token}` | Alert management page | Signed alert token | Render alert management controls | `GET /api/{api_version}/alerts/{token}` (same alert data) |
 | POST | `/alerts/{token}/update` | Update alert | Signed alert token | Update alert settings | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `PATCH /api/{api_version}/alerts/{token}` |
 | POST | `/alerts/{token}/pause` | Pause or resume alert | Signed alert token | Change alert paused state | `paused`; `PATCH /api/{api_version}/alerts/{token}` |
 | POST | `/alerts/{token}/delete` | Delete alert | Signed alert token | Delete the alert | No fields; `DELETE /api/{api_version}/alerts/{token}` |
