@@ -124,8 +124,8 @@ __run_check() {
     -e TMPDIR=/database-compatibility \
     -e "SCOURLI_DATABASE_COMPAT_DRIVER=$CHECK_DRIVER" \
     -e "SCOURLI_DATABASE_COMPAT_DSN=$CHECK_DSN" \
-    casjaysdev/go:latest \
-    go test -tags dbcompat -count=1 -run '^TestDatabaseCompatibility$' ./src/database
+    --entrypoint /bin/sh casjaysdev/go:latest \
+    -c 'go test -tags dbcompat -count=1 -run "^TestDatabaseCompatibility$" ./src/database'
 }
 
 __start_container "$RUN_NAME-libsql" libsql ghcr.io/tursodatabase/libsql-server:latest
