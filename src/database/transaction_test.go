@@ -3,8 +3,10 @@ package database
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,6 +36,82 @@ func TestPART10QueryTimeoutDefaults(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPART10ReadTimeoutIncludesMirrorRouting(t *testing.T) {
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	driverName := fmt.Sprintf("scourli-query-timeout-%d", time.Now().UnixNano())
+	sql.Register(driverName, queryDeadlineDriver{release: release})
+	handle, err := sql.Open(driverName, "")
+	if err != nil {
+		t.Fatalf("open test database: %v", err)
+	}
+	defer handle.Close()
+	database := &DB{
+		db:      handle,
+		mirror:  &localMirror{db: handle, maxAge: time.Hour},
+		driver:  "postgres",
+		ready:   true,
+	}
+
+	assertDeadline := func(name string, run func() error) {
+		t.Helper()
+		finished := make(chan error, 1)
+		go func() { finished <- run() }()
+		select {
+		case err := <-finished:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("%s error = %v, want context deadline exceeded", name, err)
+			}
+		case <-time.After(500 * time.Millisecond):
+			releaseOnce.Do(func() { close(release) })
+			<-finished
+			t.Errorf("%s exceeded its timeout while checking mirror freshness", name)
+		}
+	}
+
+	assertDeadline("QueryWithTimeout", func() error {
+		rows, err := database.QueryWithTimeout(context.Background(), 30*time.Millisecond, "SELECT value FROM cache_meta")
+		if rows != nil {
+			_ = rows.Close()
+		}
+		return err
+	})
+	assertDeadline("QueryRowWithTimeout", func() error {
+		return database.QueryRowWithTimeout(context.Background(), 30*time.Millisecond, "SELECT value FROM cache_meta").Scan(new(string))
+	})
+}
+
+type queryDeadlineDriver struct {
+	release <-chan struct{}
+}
+
+func (database queryDeadlineDriver) Open(string) (driver.Conn, error) {
+	return queryDeadlineConn(database), nil
+}
+
+type queryDeadlineConn struct {
+	release <-chan struct{}
+}
+
+func (connection queryDeadlineConn) Prepare(string) (driver.Stmt, error) {
+	return nil, errors.New("prepared statements are not supported")
+}
+
+func (queryDeadlineConn) Close() error { return nil }
+
+func (queryDeadlineConn) Begin() (driver.Tx, error) {
+	return nil, errors.New("transactions are not supported")
+}
+
+func (connection queryDeadlineConn) QueryContext(ctx context.Context, _ string, _ []driver.NamedValue) (driver.Rows, error) {
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		<-connection.release
+		return nil, errors.New("query was released without a deadline")
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
 }
 
 func TestPART10HandleQueryErrorContract(t *testing.T) {
