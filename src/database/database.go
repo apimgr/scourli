@@ -1621,6 +1621,8 @@ func (db *DB) syncMirror(ctx context.Context) error {
 	if db == nil || db.mirror == nil || db.remoteDB == nil {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, TimeoutBulk)
+	defer cancel()
 	db.failoverMu.Lock()
 	defer db.failoverMu.Unlock()
 	probeContext, cancel := context.WithTimeout(ctx, TimeoutSimpleQuery)
@@ -1744,12 +1746,14 @@ func (db *DB) QueryWithTimeout(ctx context.Context, timeout time.Duration, query
 		}
 		db.observeQuery(query, started, err)
 	}()
+	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	db.mu.RLock()
 	if !db.ready {
 		db.mu.RUnlock()
+		cancel()
 		return nil, fmt.Errorf("database not ready")
 	}
-	readDB := db.selectReadDBLocked(ctx, query)
+	readDB := db.selectReadDBLocked(queryCtx, query)
 	db.mu.RUnlock()
 	originalQuery := query
 	if readDB == db.remoteDB {
@@ -1757,7 +1761,6 @@ func (db *DB) QueryWithTimeout(ctx context.Context, timeout time.Duration, query
 	} else if db.mirror != nil && readDB == db.mirror.db {
 		query = normalizeMirrorSQL(query)
 	}
-	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	rawRows, queryErr := readDB.QueryContext(queryCtx, query, args...)
 	if queryErr != nil && db.activateMirror(queryErr) {
 		rawRows, queryErr = db.mirror.db.QueryContext(queryCtx, normalizeMirrorSQL(originalQuery), args...)
@@ -1785,8 +1788,9 @@ func (db *DB) QueryRow(ctx context.Context, query string, args ...interface{}) *
 // PART 10 timeout class. Its deadline remains active until Scan completes.
 func (db *DB) QueryRowWithTimeout(ctx context.Context, timeout time.Duration, query string, args ...interface{}) *TimedRow {
 	started := time.Now()
+	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	db.mu.RLock()
-	readDB := db.selectReadDBLocked(ctx, query)
+	readDB := db.selectReadDBLocked(queryCtx, query)
 	db.mu.RUnlock()
 	originalQuery := query
 	if readDB == db.remoteDB {
@@ -1794,7 +1798,6 @@ func (db *DB) QueryRowWithTimeout(ctx context.Context, timeout time.Duration, qu
 	} else if db.mirror != nil && readDB == db.mirror.db {
 		query = normalizeMirrorSQL(query)
 	}
-	queryCtx, cancel := context.WithTimeout(ctx, timeout)
 	row := &TimedRow{row: readDB.QueryRowContext(queryCtx, query, args...), cancel: cancel}
 	if readDB == db.remoteDB {
 		row.fallback = func(original error, destinations ...any) error {
