@@ -16,13 +16,15 @@ on:
   schedule:
     # Weekly security run (Monday 06:00 UTC) — only security jobs run on schedule
     - cron: '0 6 * * 1'
+    # Database compatibility checks run quarterly on the first day of Jan, Apr, Jul, and Oct.
+    - cron: '0 6 1 1,4,7,10 *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ forgejo.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -32,7 +34,7 @@ env:
 jobs:
   test:
     name: Test
-    if: forgejo.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     container:
       image: casjaysdev/go:latest
@@ -68,7 +70,7 @@ jobs:
           echo "Coverage: $PCT% (threshold: $THRESHOLD%)"
   lint:
     name: Lint
-    if: forgejo.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     container:
       image: casjaysdev/go:latest
@@ -99,7 +101,7 @@ jobs:
 
   build:
     name: Build
-    if: forgejo.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     needs: [test, lint]
     runs-on: ubuntu-26.04
     container:
@@ -132,11 +134,11 @@ jobs:
       - name: Determine scan range
         id: range
         env:
-          EVENT_NAME: ${{ forgejo.event_name }}
-          EVENT_BEFORE: ${{ forgejo.event.before }}
-          EVENT_SHA: ${{ forgejo.sha }}
-          PR_BASE_SHA: ${{ forgejo.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ forgejo.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           BASE=""; HEAD=""
           if [ "$EVENT_NAME" = "push" ] && [ "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
@@ -144,8 +146,8 @@ jobs:
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"; HEAD="$PR_HEAD_SHA"
           fi
-          echo "base=$BASE" >> "$FORGEJO_OUTPUT"
-          echo "head=$HEAD" >> "$FORGEJO_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "head=$HEAD" >> "$GITHUB_OUTPUT"
 
       - name: Scan for secrets (truffleHog)
         uses: trufflesecurity/trufflehog@b2b0a92070f206ab7b5a1105d82a7f2f48d92341  # v3.99.0
@@ -245,3 +247,15 @@ jobs:
           # this project (tini is our entrypoint/init) — we only scan our
           # own binaries, not upstream base-image tooling
           skip-files: '/usr/local/bin/gosu'
+
+  database-compatibility:
+    name: Database compatibility
+    if: github.event_name != 'schedule' || github.event.schedule == '0 6 1 1,4,7,10 *'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Verify disposable database date and time compatibility
+        run: bash tests/database_compatibility.sh

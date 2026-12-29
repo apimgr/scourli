@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1126,6 +1127,29 @@ func TestDatabasePasswordEnvironmentSeedIsSavedOnlyInSecretsFile(t *testing.T) {
 	}
 	if !strings.Contains(string(secretsConfig), "database-password-test-value") {
 		t.Fatal("DB_PASSWORD was not written to secrets.yml")
+	}
+}
+
+func TestTrackingAPIKeyIsSavedOnlyInSecretsFile(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "server.yml")
+	cfg := DefaultServerConfig()
+	cfg.Search.Widgets.Tracking.APIKey = "tracking-api-key-test-value"
+	if err := cfg.SaveServerConfigToFile(configPath); err != nil {
+		t.Fatalf("SaveServerConfigToFile(): %v", err)
+	}
+	mainConfig, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretsConfig, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "secrets.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(mainConfig), "tracking-api-key-test-value") {
+		t.Fatal("17TRACK API key was written to server.yml")
+	}
+	if !strings.Contains(string(secretsConfig), "tracking-api-key-test-value") {
+		t.Fatal("17TRACK API key was not written to secrets.yml")
 	}
 }
 
@@ -2750,6 +2774,9 @@ func TestWidgetsConfigDefaults(t *testing.T) {
 	if !cfg.Search.Widgets.Weather.Enabled {
 		t.Error("Search.Widgets.Weather.Enabled should be true by default")
 	}
+	if cfg.Search.Widgets.Tracking.APIKey != "" {
+		t.Error("Search.Widgets.Tracking.APIKey should be empty by default")
+	}
 }
 
 func TestEmailConfigDefaults(t *testing.T) {
@@ -3164,6 +3191,23 @@ func TestCompressionConfigDefaults(t *testing.T) {
 	// Per AI.md "Response Compression": level: 5
 	if cfg.Server.Compression.Level != 5 {
 		t.Errorf("Compression.Level = %d, want 5", cfg.Server.Compression.Level)
+	}
+	wantTypes := []string{"text/html", "text/css", "text/javascript", "application/json", "application/xml"}
+	if !slices.Equal(cfg.Server.Compression.MimeTypes, wantTypes) {
+		t.Errorf("Compression.MimeTypes = %#v, want %#v", cfg.Server.Compression.MimeTypes, wantTypes)
+	}
+}
+
+func TestPrivacySharingDefaultMatchesAIContract(t *testing.T) {
+	sharing := DefaultServerConfig().Privacy.Data.Sharing
+	if len(sharing) == 0 {
+		t.Fatal("Privacy.Data.Sharing is empty")
+	}
+	analytics := sharing[0]
+	wantWhen := "Tracking configured (tracking.type set) AND user consents"
+	wantData := "Page views, browser type, country; the provider also receives the visitor's IP address, because the visitor's browser contacts it"
+	if analytics.Condition != "analytics" || analytics.When != wantWhen || analytics.Data != wantData {
+		t.Errorf("analytics sharing default = %#v, want condition=%q when=%q data=%q", analytics, "analytics", wantWhen, wantData)
 	}
 }
 

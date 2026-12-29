@@ -12,7 +12,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
 	"log/slog"
 	"math"
@@ -2142,25 +2141,7 @@ func writeRecoveryHTML(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeRecoveryHTMLStatus(w http.ResponseWriter, r *http.Request, status int) {
-	message := i18n.RequestString(r, "errors.server_error")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Build", buildAssetStamp())
-	if acceptsJSONError(r) {
-		respondJSON(w, status, map[string]any{
-			"ok":      false,
-			"error":   "SERVER_ERROR",
-			"message": message,
-		})
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	lang, dir := recoveryErrorLanguage(r)
-	escapedMessage := html.EscapeString(message)
-	page := fmt.Sprintf("<!doctype html><html lang=\"%s\" dir=\"%s\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d</h1><p>%s</p></main></body></html>\n", lang, dir, status, escapedMessage, status, escapedMessage)
-	if _, err := io.WriteString(w, page); err != nil {
-		slog.Warn("failed to write recovery response", "error", err)
-	}
+	renderFallbackError(w, r, status)
 }
 
 // RequestID middleware adds a unique request ID (UUID v4 per AI.md)

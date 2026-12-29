@@ -207,9 +207,17 @@ func TestBrowserLayoutContract(t *testing.T) {
 							if err := chromedp.Run(ctx,
 								chromedp.Navigate(url),
 								chromedp.Evaluate(`document.activeElement.blur()`, nil),
-								chromedp.Evaluate(`(() => {
+							); err != nil {
+								t.Fatalf("load layout variant: %v", err)
+							}
+							if textZoom {
+								if err := chromedp.Run(ctx, chromedp.Evaluate(`document.documentElement.style.fontSize = '200%'`, nil)); err != nil {
+									t.Fatalf("set 200%% text zoom: %v", err)
+								}
+							}
+							if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => {
 								const visible = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return !e.matches('.skip-link:not(:focus),.swagger-ui__skip-link:not(:focus)') && !e.closest('details:not([open])') && !e.closest('[aria-hidden="true"],[inert],.monaco-aria-container,.monaco-alert,.monaco-status') && r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0' };
-							const describe = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : '');
+							const describe = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : '') + (e instanceof HTMLAnchorElement ? '[' + e.getAttribute('href') + '|' + e.textContent.trim().slice(0, 48) + ']' : '');
 								const visibleElements = Array.from(document.body.querySelectorAll('*')).filter(visible);
 							const rawPattern = /^(accessibility|admin|alerts|common|contact|direct|errors|health|help|home|mcp|nav|preferences|privacy|search|security|terms|widgets)\.[a-z0-9_]+(?:\.[a-z0-9_]+)*$/;
 							const rawText = visibleElements.flatMap(e => Array.from(e.childNodes).filter(n => n.nodeType === Node.TEXT_NODE && (rawPattern.test(n.textContent.trim()) || /\b(?:undefined|null|NaN)\b|\[object Object\]|{{|TODO/.test(n.textContent))).map(n => { const match = n.textContent.match(/\b(?:undefined|null|NaN)\b|\[object Object\]|{{|TODO/); return describe(e) + ':match=' + (match ? match[0] : 'translation-key') + ':' + n.textContent.trim().slice(0, 300); })).slice(0, 12);
@@ -241,20 +249,21 @@ func TestBrowserLayoutContract(t *testing.T) {
 								if (visible(row) && next && visible(next) && next.getBoundingClientRect().top >= row.getBoundingClientRect().bottom && separatedBy(row, next) < 24) badGaps.push(describe(row) + ' -> ' + describe(next));
 							}
 								const layoutShift = performance.getEntriesByType('layout-shift').filter(e => !e.hadRecentInput).reduce((sum, e) => sum + e.value, 0);
-								const wideBoxes = Array.from(document.querySelectorAll('body,main,.container-lg,.section-card,#graphiql,.graphiql-container,.graphiql-session,.graphiql-editor-column,.graphiql-response-column')).map(e => {
+								const wideBoxes = Array.from(document.querySelectorAll('body,main,.container,.container-lg,.section-card,.table-wrapper,#advanced-search-fallback,#advanced-search-fallback > form,.widget-grid,#homepage-section-widgets,#homepage-section-title-widgets,#graphiql,.graphiql-container,.graphiql-session,.graphiql-editor-column,.graphiql-response-column')).map(e => {
 									const r = e.getBoundingClientRect();
-									return describe(e) + '@' + Math.round(r.left) + ':' + Math.round(r.right) + ' scroll=' + e.scrollWidth + '/' + e.clientWidth + ' overflow=' + getComputedStyle(e).overflowInline;
+									const style = getComputedStyle(e);
+									return describe(e) + '@' + Math.round(r.left) + ':' + Math.round(r.right) + ' scroll=' + e.scrollWidth + '/' + e.clientWidth + ' width=' + style.width + ' box=' + style.boxSizing + ' pad=' + style.paddingInline + ' overflow=' + style.overflowInline;
 								});
+								const overflow = visibleElements.filter(e => {
+									const r = e.getBoundingClientRect();
+									if (!(r.left < -1 || r.right > innerWidth + 1)) return false;
+									const wrapper = e.closest('.table-wrapper');
+									return !(wrapper && getComputedStyle(wrapper).overflowX === 'auto');
+								}).map(e => { const r = e.getBoundingClientRect(); return describe(e) + '@' + Math.round(r.left) + ':' + Math.round(r.right); }).slice(0, 40);
 								return {width: document.documentElement.scrollWidth, innerWidth, direction: document.documentElement.dir, theme: document.documentElement.dataset.themeMode,
-								overflow: visibleElements.map(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 ? describe(e) + '@' + Math.round(r.left) + ':' + Math.round(r.right) : '' }).filter(Boolean).slice(0, 12), rawText, smallHit, overlaps, badParts, badGaps: badGaps.slice(0, 12), wideBoxes, layoutShift};
-							})()`, &result),
-							); err != nil {
+									overflow, rawText, smallHit, overlaps, badParts, badGaps: badGaps.slice(0, 12), wideBoxes, layoutShift};
+								})()`, &result)); err != nil {
 								t.Fatalf("load layout variant: %v", err)
-							}
-							if textZoom {
-								if err := chromedp.Run(ctx, chromedp.Evaluate(`document.documentElement.style.fontSize = '200%'`, nil)); err != nil {
-									t.Fatalf("set 200%% text zoom: %v", err)
-								}
 							}
 							if path == "/server/docs/graphql" {
 								var ready bool

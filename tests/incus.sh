@@ -490,7 +490,17 @@ if [ -f /usr/local/bin/${PROJECT_NAME}-cli ]; then
         if ${PROJECT_NAME}-cli "${cli_args[@]}" status > "$CLI_TMP/status" 2>&1; then
             __pass "CLI status command succeeds with linked token"
         elif grep -Eq -- '^status[[:space:]]+degraded$' "$CLI_TMP/status" && grep -Fq -- 'Error: server is unhealthy' "$CLI_TMP/status"; then
-            __pass "CLI status reports degraded health with linked token"
+            if __healthz | jq -e '
+                .status == "degraded" and (
+                    ((.degraded_reasons // []) | length > 0) or
+                    ([.checks[]? | select(. == "error" or . == "degraded")] | length > 0) or
+                    .features.cache.fallback == true or .features.database.fallback == true
+                )
+            ' >/dev/null; then
+                __pass "CLI status reports degraded health with a matching check or reason"
+            else
+                __fail "CLI status reported degraded health without a matching check or reason"
+            fi
         else
             __fail "CLI status command returned neither healthy nor documented degraded output"
         fi

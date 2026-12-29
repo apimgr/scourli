@@ -900,10 +900,8 @@ func TestNoJSQRShorteningUsesEncryptedLocalRedirect(t *testing.T) {
 	}
 
 	csrfSession := newSessionOnSite(t, site)
-	requestHost := func(request *http.Request) {
-		request.Host = "search.example.test"
-	}
-	token, csrfCookie := csrfSession.csrfTokenFor("/direct/qr?url="+url.QueryEscape(target), requestHost)
+	qrPath := "/direct/qr?url=" + url.QueryEscape(target)
+	token, csrfCookie := csrfSession.csrfTokenFor(qrPath)
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	for key, value := range map[string]string{"csrf_token": token, "shorten_url": "1"} {
@@ -923,9 +921,8 @@ func TestNoJSQRShorteningUsesEncryptedLocalRedirect(t *testing.T) {
 	request.Header.Set("Sec-Fetch-Site", "same-origin")
 	request.Header.Set("Sec-Fetch-Mode", "navigate")
 	request.Header.Set("Sec-Fetch-Dest", "document")
-	request.Header.Set("Origin", "http://search.example.test")
-	request.Header.Set("Referer", "http://search.example.test/direct/qr?url="+url.QueryEscape(target))
-	requestHost(request)
+	request.Header.Set("Origin", site.URL)
+	request.Header.Set("Referer", site.URL+qrPath)
 	request.AddCookie(csrfCookie)
 	response, err := csrfSession.client.Do(request)
 	if err != nil {
@@ -973,9 +970,8 @@ func TestNoJSQRShorteningUsesEncryptedLocalRedirect(t *testing.T) {
 	if encodedEnd >= 0 {
 		encoded = string(result[encodedStart : encodedStart+encodedEnd])
 	}
-	resolvedShortURL := "http://search.example.test" + parsed.RequestURI()
-	if encodedEnd < 0 || encoded != resolvedShortURL {
-		t.Fatalf("QR content = %q, want resolved short URL %q", encoded, resolvedShortURL)
+	if encodedEnd < 0 || encoded != parsed.RequestURI() {
+		t.Fatalf("QR content = %q, want origin-relative short URL %q when no public origin resolves", encoded, parsed.RequestURI())
 	}
 	client := &http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	redirect, err := client.Get(site.URL + parsed.RequestURI())

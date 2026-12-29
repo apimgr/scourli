@@ -2636,12 +2636,13 @@ type WidgetsConfig struct {
 	// seconds
 	CacheTTL int `yaml:"cache_ttl"`
 
-	Weather WeatherWidgetConfig `yaml:"weather"`
-	News    NewsWidgetConfig    `yaml:"news"`
-	Stocks  StocksWidgetConfig  `yaml:"stocks"`
-	Crypto  CryptoWidgetConfig  `yaml:"crypto"`
-	Sports  SportsWidgetConfig  `yaml:"sports"`
-	RSS     RSSWidgetConfig     `yaml:"rss"`
+	Weather  WeatherWidgetConfig  `yaml:"weather"`
+	News     NewsWidgetConfig     `yaml:"news"`
+	Stocks   StocksWidgetConfig   `yaml:"stocks"`
+	Crypto   CryptoWidgetConfig   `yaml:"crypto"`
+	Sports   SportsWidgetConfig   `yaml:"sports"`
+	RSS      RSSWidgetConfig      `yaml:"rss"`
+	Tracking TrackingWidgetConfig `yaml:"tracking"`
 }
 
 // WeatherWidgetConfig holds weather widget configuration
@@ -2687,6 +2688,11 @@ type RSSWidgetConfig struct {
 	Enabled  bool `yaml:"enabled"`
 	MaxFeeds int  `yaml:"max_feeds"`
 	MaxItems int  `yaml:"max_items"`
+}
+
+// TrackingWidgetConfig configures optional live package tracking.
+type TrackingWidgetConfig struct {
+	APIKey string `yaml:"api_key"`
 }
 
 // BangsConfig represents bang configuration
@@ -3127,8 +3133,8 @@ func DefaultServerConfig() *ServerConfig {
 					Sharing: []PrivacySharingCondition{
 						{
 							Condition: "analytics",
-							When:      "Tracking configured (server.tracking.type set) AND user consents",
-							Data:      "Page views, browser type, country derived from the IP; the IP itself is never sent",
+							When:      "Tracking configured (tracking.type set) AND user consents",
+							Data:      "Page views, browser type, country; the provider also receives the visitor's IP address, because the visitor's browser contacts it",
 						},
 						{
 							Condition: "email",
@@ -3278,10 +3284,8 @@ Precise location coordinates are sent only when you explicitly request current-l
 					"text/html",
 					"text/css",
 					"text/javascript",
-					"application/javascript",
 					"application/json",
 					"application/xml",
-					"text/xml",
 				},
 				Gzip: true,
 				// Brotli requires additional CPU
@@ -3890,6 +3894,7 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 		}
 		cfg.Server.Backup.EncryptionPassword = string(plaintext)
 	}
+	cfg.Server.Backup.Encryption.Enabled = cfg.Server.Backup.EncryptionPassword != ""
 	SetConfigDirectoryValues(
 		configuredDirectoryValue(winners, "data.dir", cfg.Data.Dir),
 		configuredDirectoryValue(winners, "cache.dir", cfg.Server.Cache.Dir),
@@ -5535,7 +5540,7 @@ func configPathValue(document *yaml.Node, dottedPath string) *yaml.Node {
 
 func configSecretPath(path string) bool {
 	switch path {
-	case "server.token", "server.security.encryption_key", "server.security.encryption_key_version", "server.notifications.email.smtp.password", "server.cache.password", "server.pages.contact.captcha_secret_key", "server.ssl.letsencrypt.dns_credentials", "server.backup.encryption_password", "server.metrics.auth.tokens", "search.safe.google_safe_browsing_api_key", "search.safe.phishtank_api_key":
+	case "server.token", "server.security.encryption_key", "server.security.encryption_key_version", "server.notifications.email.smtp.password", "server.cache.password", "server.pages.contact.captcha_secret_key", "server.ssl.letsencrypt.dns_credentials", "server.backup.encryption_password", "server.metrics.auth.tokens", "search.safe.google_safe_browsing_api_key", "search.safe.phishtank_api_key", "search.widgets.tracking.api_key":
 		return true
 	case "security.encryption_key", "security.encryption_key_version", "notify.email.smtp_password", "cache.password", "db.password", "db.token", "page.contact.captcha_secret_key", "ssl.letsencrypt.dns_credentials", "backup.encryption.password", "metrics.prometheus.token", "metrics.grafana.token", "metrics.loki.token.pull", "metrics.loki.token.push", "metrics.loki.username", "metrics.loki.password":
 		return true

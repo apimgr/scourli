@@ -3050,18 +3050,18 @@ func TestRecoveryHTMLUsesDependencyFreeFallback(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`<html lang="de" dir="ltr"`, "<main>", "<h1>500</h1>", "Serverfehler"} {
+	for _, want := range []string{`<html lang="en"`, "<main>", "<h1>500 Internal Server Error</h1>", `href="/">Home</a>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dependency-free recovery response missing %q", want)
 		}
 	}
-	for _, forbidden := range []string{"theme-dark", "public.css", "localized recovery test", `href="/">Home</a>`} {
+	for _, forbidden := range []string{"theme-dark", "public.css", "localized recovery test", "Serverfehler"} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("recovery response depends on forbidden value %q", forbidden)
 		}
 	}
-	if !strings.HasSuffix(body, "</html>\n") {
-		t.Error("recovery HTML must end with exactly one newline")
+	if strings.HasSuffix(body, "</html>\n") {
+		t.Error("recovery HTML must use the fixed fallback body without an added newline")
 	}
 }
 
@@ -3077,14 +3077,14 @@ func TestRecoveryJSONUsesSanitizedErrorEnvelope(t *testing.T) {
 	if got := recorder.Header().Get("Content-Type"); got != "application/json" {
 		t.Fatalf("Content-Type = %q, want application/json", got)
 	}
-	for _, expected := range []string{`"ok": false`, `"error": "SERVER_ERROR"`, `"message": "Server error"`} {
+	for _, expected := range []string{`"ok":false`, `"error":"SERVER_ERROR"`, `"message":"Internal Server Error"`} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("recovery JSON missing %s: %s", expected, recorder.Body.String())
 		}
 	}
 }
 
-func TestRenderTemplateFailureUsesLocalizedFallback(t *testing.T) {
+func TestRenderTemplateFailureUsesDependencyFreeFallback(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/?lang=de", nil)
 	rec := httptest.NewRecorder()
 	(&Server{}).renderTemplateFailure(rec, req, http.StatusNotFound)
@@ -3093,12 +3093,12 @@ func TestRenderTemplateFailureUsesLocalizedFallback(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`<html lang="de" dir="ltr">`, "<title>404 Serverfehler</title>", "<h1>404</h1>", "Serverfehler"} {
+	for _, want := range []string{`<html lang="en">`, "<title>404 Not Found</title>", "<h1>404 Not Found</h1>", `href="/">Home</a>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("constant fallback missing %q: %s", want, body)
 		}
 	}
-	for _, forbidden := range []string{"theme-", "public.css", "Interner Fehler", "Something went wrong", `href="/">Home</a>`} {
+	for _, forbidden := range []string{"theme-", "public.css", "Interner Fehler", "Serverfehler"} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("constant fallback depends on forbidden value %q: %s", forbidden, body)
 		}
@@ -3122,7 +3122,7 @@ func TestRecoveryJSONUsesDependencyFreeFallback(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode JSON fallback: %v", err)
 	}
-	if payload["ok"] != false || payload["error"] != "SERVER_ERROR" || payload["message"] != "Server error" {
+	if payload["ok"] != false || payload["error"] != "SERVER_ERROR" || payload["message"] != "Internal Server Error" {
 		t.Errorf("JSON fallback = %#v", payload)
 	}
 }

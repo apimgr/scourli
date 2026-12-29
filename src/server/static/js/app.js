@@ -440,11 +440,60 @@ function setupInstallPrompt() {
 
 function setupNavigationOverflow() {
   const navigation = document.querySelector('[data-js-nav-overflow], #navigation');
-  if (!navigation || !window.ResizeObserver) return;
-  const observer = new ResizeObserver(() => {
-    navigation.classList.toggle('nav-collapsed', navigation.scrollWidth > navigation.clientWidth);
+  if (!navigation) return;
+  const root = document.documentElement;
+  const update = () => {
+    if (!window.matchMedia('(min-width: 768px)').matches) {
+      root.classList.remove('nav-collapsed');
+      return;
+    }
+    root.classList.remove('nav-collapsed');
+    root.classList.toggle('nav-collapsed', navigation.scrollWidth > navigation.clientWidth);
+  };
+  update();
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(update);
+    observer.observe(navigation.parentElement || navigation);
+  }
+  window.addEventListener('resize', update, { passive: true });
+}
+
+function setupNavigationKeyboard() {
+  const toggle = document.querySelector('#nav-toggle');
+  const panel = document.querySelector('#nav-panel');
+  if (!toggle || !panel) return;
+
+  const links = () => Array.from(panel.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+  toggle.addEventListener('change', () => {
+    if (toggle.checked) links()[0]?.focus();
+    else toggle.focus();
   });
-  observer.observe(navigation);
+
+  document.addEventListener('keydown', (event) => {
+    if (!toggle.checked) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      toggle.checked = false;
+      toggle.focus();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = links();
+    if (items.length === 0) {
+      event.preventDefault();
+      toggle.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === toggle)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 // PROJECT_FEATURES_BEGIN
@@ -609,6 +658,7 @@ setupBootRecovery();
 setupHealthRefresh();
 setupInstallPrompt();
 setupNavigationOverflow();
+setupNavigationKeyboard();
 
 // PROJECT_FEATURE_INITIALIZERS
 setupKeyboardShortcuts();

@@ -1,4 +1,7 @@
 {{define "public/header"}}
+{{if gt (len .NavigationLinks) 1}}
+<input type="checkbox" id="nav-toggle" class="nav-checkbox" aria-label="{{t "accessibility.toggle_navigation"}}">
+{{end}}
 <header class="site-header">
   <a href="{{ path "/" }}" class="site-brand">
     {{if .BrandingLogo}}
@@ -11,7 +14,7 @@
   {{template "public/nav" .}}
 
   {{if gt (len .NavigationLinks) 1}}
-  <label for="nav-toggle" class="nav-toggle" aria-label="{{t "accessibility.toggle_navigation"}}"><span aria-hidden="true">☰</span></label>
+  <label for="nav-toggle" class="nav-toggle"><span aria-hidden="true">☰</span></label>
   {{end}}
 
   {{template "public/actions_guest" .}}

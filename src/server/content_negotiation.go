@@ -2,8 +2,11 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/apimgr/scourli/src/api"
@@ -41,9 +44,21 @@ func (s *Server) contentNegotiationMiddleware(next http.Handler) http.Handler {
 			urlCopy := *r.URL
 			urlCopy.Path = apiPath
 			urlCopy.RawPath = ""
-			clone.URL = &urlCopy
 			clone.Header = r.Header.Clone()
 			clone.Header.Set("Accept", "application/json")
+			if r.Method == http.MethodPost && r.URL.Path == "/server/preferences/sync" {
+				query, err := preferenceSyncImportQuery(r)
+				if err != nil {
+					localizedHTTPError(w, r, http.StatusBadRequest, "errors.bad_request")
+					return
+				}
+				urlCopy.Path = api.APIBasePath(s.config) + "/server/preferences/sync/import"
+				urlCopy.RawQuery = query.Encode()
+				clone.Method = http.MethodGet
+				clone.Body = http.NoBody
+				clone.ContentLength = 0
+			}
+			clone.URL = &urlCopy
 			s.router.ServeHTTP(w, clone)
 			return
 		}
@@ -96,6 +111,39 @@ func (s *Server) contentNegotiationMiddleware(next http.Handler) http.Handler {
 		w.WriteHeader(capture.statusCode())
 		_, _ = w.Write([]byte(httputil.HTML2TextConverter(string(body), 80)))
 	})
+}
+
+func preferenceSyncImportQuery(r *http.Request) (url.Values, error) {
+	query := r.URL.Query()
+	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		var body struct {
+			Code string `json:"code"`
+		}
+		data, err := io.ReadAll(io.LimitReader(r.Body, 8193))
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > 8192 {
+			return nil, errors.New("request body exceeds 8192 bytes")
+		}
+		if err := json.Unmarshal(data, &body); err != nil {
+			return nil, err
+		}
+		if len(body.Code) > 2048 {
+			body.Code = ""
+		}
+		if _, exists := query["code"]; !exists {
+			query.Set("code", body.Code)
+		}
+		return query, nil
+	}
+	if err := r.ParseForm(); err != nil {
+		return nil, err
+	}
+	if _, exists := query["code"]; !exists {
+		query.Set("code", r.PostForm.Get("code"))
+	}
+	return query, nil
 }
 
 // stripHTMLScripts creates the text-browser HTML variant from the fully

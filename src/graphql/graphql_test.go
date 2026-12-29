@@ -559,7 +559,7 @@ func TestGetGraphiQLThemeCSS(t *testing.T) {
 	if darkCSS == "" {
 		t.Error("getGraphiQLThemeCSS('dark') returned empty")
 	}
-	for _, required := range []string{"block-size: 100dvh", "min-inline-size: 0", "max-inline-size: 100%"} {
+	for _, required := range []string{"block-size: auto", "min-block-size: 100dvh", "min-inline-size: 0", "max-inline-size: 100%"} {
 		if !strings.Contains(darkCSS, required) {
 			t.Errorf("GraphiQL theme is missing responsive layout rule %q", required)
 		}

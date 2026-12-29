@@ -61,8 +61,10 @@ func TestPublicPagesContentNegotiation(t *testing.T) {
 				}
 				if format.name == "json" {
 					switch path {
-					case "/", "/alerts/new?q=negotiation", "/alerts/created", "/alerts/manage/invalid-token", "/server", "/server/docs/swagger", "/server/docs/graphql":
+					case "/server", "/server/docs/swagger", "/server/docs/graphql":
 						wantStatus = http.StatusNotAcceptable
+					case "/alerts/created":
+						wantStatus = http.StatusNotFound
 					case "/server/preferences/tokens":
 						wantStatus = http.StatusNotAcceptable
 					}

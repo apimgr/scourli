@@ -606,14 +606,44 @@ func newAutocompleteCommand() *command {
 
 func newPreferencesCommand() *command {
 	return &command{
-		Use:   "preferences",
-		Short: "Show current guest preferences",
-		Long:  "Show the current guest preference state returned by the server.",
+		Use:   "preferences [show|export|import] [code]",
+		Short: "View and sync guest preferences",
+		Long:  "Show guest preferences, export a portable sync code, or import one.",
 		run: func(args []string) error {
+			action := "show"
 			if len(args) > 0 {
-				return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unknown preferences action {action}", "action", strconv.Quote(args[0])))
+				action = args[0]
+				args = args[1:]
+			}
+			if action != "show" && action != "export" && action != "import" {
+				return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("unknown preferences action {action}", "action", strconv.Quote(action)))
+			}
+			if action == "import" && len(args) == 0 {
+				return fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("{argument} is required", "argument", "preference code or URL"))
+			}
+			if action != "import" && len(args) != 0 {
+				return fmt.Errorf("%w: usage: preferences [show|export|import] [code]", ErrUsage)
 			}
 			return withClient(func(c *api.Client) error {
+				if action == "export" {
+					result, err := c.ExportPreferences()
+					if err != nil {
+						return err
+					}
+					rows := [][]string{{"url", result.URL}, {"code", result.Code}}
+					return render(getOutputFormat(), view{Data: result, Headers: []string{"FIELD", "VALUE"}, Rows: rows, Plain: []string{"URL: " + result.URL, "Code: " + result.Code}})
+				}
+				if action == "import" {
+					result, err := c.ImportPreferences(strings.Join(args, " "))
+					if err != nil {
+						return err
+					}
+					rows := [][]string{{"theme", result.Theme}, {"lang", result.Lang}, {"applied", strings.Join(result.Applied, ", ")}, {"ignored", strings.Join(result.Ignored, ", ")}}
+					if result.ConsentRequired {
+						rows = append(rows, []string{"consent_required", "true"})
+					}
+					return render(getOutputFormat(), view{Data: result, Headers: []string{"FIELD", "VALUE"}, Rows: rows, Plain: []string{"theme=" + result.Theme, "lang=" + result.Lang}})
+				}
 				prefs, err := c.GetPreferences()
 				if err != nil {
 					return err

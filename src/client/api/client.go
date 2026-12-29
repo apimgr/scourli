@@ -374,6 +374,25 @@ type Preferences struct {
 	Prefs map[string]string `json:"prefs"`
 }
 
+// PreferencesSyncExport is the stateless, portable guest preference export.
+type PreferencesSyncExport struct {
+	Theme string            `json:"theme"`
+	Lang  string            `json:"lang"`
+	Prefs map[string]string `json:"prefs"`
+	URL   string            `json:"url"`
+	Code  string            `json:"code"`
+}
+
+// PreferencesSyncImport reports which imported values the server accepted.
+type PreferencesSyncImport struct {
+	Theme           string            `json:"theme"`
+	Lang            string            `json:"lang"`
+	Prefs           map[string]string `json:"prefs"`
+	Applied         []string          `json:"applied"`
+	Ignored         []string          `json:"ignored"`
+	ConsentRequired bool              `json:"consent_required,omitempty"`
+}
+
 // WidgetOrder represents this device's ordered homepage widget selection.
 type WidgetOrder struct {
 	Widgets         []string `json:"widgets"`
@@ -832,6 +851,44 @@ func (c *Client) GetPreferences() (*Preferences, error) {
 	}
 
 	var result Preferences
+	if err := json.Unmarshal(apiResp.Data, &result); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return &result, nil
+}
+
+// ExportPreferences creates a portable preference code and URL.
+func (c *Client) ExportPreferences() (*PreferencesSyncExport, error) {
+	resp, err := c.get(c.apiPrefix() + "/server/preferences/sync")
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+	var apiResp apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	var result PreferencesSyncExport
+	if err := json.Unmarshal(apiResp.Data, &result); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	return &result, nil
+}
+
+// ImportPreferences submits portable preference data. The API sets cookies
+// only when this request carries the browser's accepted Preferences consent.
+func (c *Client) ImportPreferences(code string) (*PreferencesSyncImport, error) {
+	query := url.Values{"code": []string{code}}
+	resp, err := c.get(c.apiPrefix() + "/server/preferences/sync/import?" + query.Encode())
+	if err != nil {
+		return nil, err
+	}
+	defer closeutil.Close(resp.Body)
+	var apiResp apiResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return nil, apiDiagnostic("client.api.invalid_response", err)
+	}
+	var result PreferencesSyncImport
 	if err := json.Unmarshal(apiResp.Data, &result); err != nil {
 		return nil, apiDiagnostic("client.api.invalid_response", err)
 	}

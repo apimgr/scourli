@@ -27,6 +27,10 @@ func ReencryptTokenCopies(ctx context.Context, db *database.DB, oldKey, newKey s
 		}
 	}
 	table := database.ServerTableName(db, "api_tokens")
+	tokenIDColumn, err := database.OwnerTokenPublicIDColumn(ctx, db)
+	if err != nil {
+		return 0, fmt.Errorf("resolve owner token public identifier: %w", err)
+	}
 	var cursor string
 	total := 0
 	for {
@@ -35,7 +39,7 @@ func ReencryptTokenCopies(ctx context.Context, db *database.DB, oldKey, newKey s
 			encrypted string
 		}
 		err := db.Write(ctx, func(tx database.Tx) error {
-			rows, err := database.QueryContext(ctx, tx, database.TimeoutBulk, fmt.Sprintf("SELECT id,token_enc FROM %s WHERE id>? AND token_enc<>'' ORDER BY id LIMIT 500", table), cursor)
+			rows, err := database.QueryContext(ctx, tx, database.TimeoutBulk, fmt.Sprintf("SELECT %s,token_enc FROM %s WHERE %s>? AND token_enc<>'' ORDER BY %s LIMIT 500", tokenIDColumn, table, tokenIDColumn, tokenIDColumn), cursor)
 			if err != nil {
 				return err
 			}
@@ -78,7 +82,7 @@ func ReencryptTokenCopies(ctx context.Context, db *database.DB, oldKey, newKey s
 				if err != nil {
 					return fmt.Errorf("encrypt owner token row %s: %w", row.id, err)
 				}
-				result, err := database.ExecContext(ctx, tx, fmt.Sprintf("UPDATE %s SET token_enc=? WHERE id=? AND token_enc=?", table), encoded, row.id, row.encrypted)
+				result, err := database.ExecContext(ctx, tx, fmt.Sprintf("UPDATE %s SET token_enc=? WHERE %s=? AND token_enc=?", table, tokenIDColumn), encoded, row.id, row.encrypted)
 				if err != nil {
 					return fmt.Errorf("update owner token row %s: %w", row.id, err)
 				}

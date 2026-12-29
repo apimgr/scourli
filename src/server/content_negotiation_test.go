@@ -1,10 +1,13 @@
 package server
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -53,6 +56,67 @@ func TestFrontendAPIPath(t *testing.T) {
 				t.Fatalf("frontendAPIPath(%q) = (%q, %t), want (%q, %t)", tt.path, got, ok, tt.want, tt.ok)
 			}
 		})
+	}
+}
+
+func TestPreferencesSyncJSONPostUsesPreferencesImportAPI(t *testing.T) {
+	router := chi.NewRouter()
+	router.Get("/api/v1/server/preferences/sync/import", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("API method = %q, want GET", r.Method)
+		}
+		if got := r.URL.Query().Get("code"); got != "prefs1" {
+			t.Errorf("API code query = %q, want prefs1", got)
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
+	server := &Server{router: router}
+	page := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("JSON preference import reached the HTML page handler")
+	})
+	request := httptest.NewRequest(http.MethodPost, "/server/preferences/sync", strings.NewReader(`{"code":"prefs1"}`))
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	server.contentNegotiationMiddleware(page).ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Body.String() != `{"ok":true}` {
+		t.Fatalf("preference import JSON response = %d %q, want 200 JSON from GET /api/v1/server/preferences/sync/import", response.Code, response.Body.String())
+	}
+}
+
+func TestPreferencesSyncJSONPostImportsCodeWithConsent(t *testing.T) {
+	server := newTestServer(t)
+	code := base64.RawURLEncoding.EncodeToString([]byte("lang=fr&theme=light"))
+	request := contentNegotiationRequest(http.MethodPost, "/server/preferences/sync", strings.NewReader(`{"code":"`+code+`"}`))
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Content-Type", "application/json")
+	request.AddCookie(&http.Cookie{Name: "cookie_consent", Value: url.QueryEscape(`{"preferences":true}`)})
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body.String())
+	}
+	var payload struct {
+		Data struct {
+			Theme   string   `json:"theme"`
+			Lang    string   `json:"lang"`
+			Applied []string `json:"applied"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.Theme != "light" || payload.Data.Lang != "fr" || len(payload.Data.Applied) != 2 {
+		t.Fatalf("import data = %#v, want theme=light, lang=fr, two applied", payload.Data)
+	}
+	cookies := map[string]string{}
+	for _, cookie := range response.Result().Cookies() {
+		cookies[cookie.Name] = cookie.Value
+	}
+	if cookies["theme"] != "light" || cookies["lang"] != "fr" {
+		t.Fatalf("preference cookies = %#v, want theme=light and lang=fr", cookies)
 	}
 }
 

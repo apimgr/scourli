@@ -61,11 +61,19 @@ func sanitizeAnswerHTML(source string) string {
 			if _, allowed := answerAllowedElements[node.Data]; allowed {
 				output.WriteByte('<')
 				output.WriteString(node.Data)
+				imageClassWritten := false
 				for _, attribute := range node.Attr {
 					value, keep := safeAnswerAttribute(node.Data, attribute.Key, attribute.Val)
 					if keep {
+						if node.Data == "img" && strings.EqualFold(attribute.Key, "class") {
+							value = answerImageClasses(value)
+							imageClassWritten = true
+						}
 						fmt.Fprintf(&output, ` %s="%s"`, attribute.Key, html.EscapeString(value))
 					}
+				}
+				if node.Data == "img" && !imageClassWritten {
+					output.WriteString(` class="direct-content-image"`)
 				}
 				if node.Data == "a" {
 					output.WriteString(` rel="noopener noreferrer nofollow ugc"`)
@@ -86,6 +94,16 @@ func sanitizeAnswerHTML(source string) string {
 	}
 	render(document)
 	return output.String()
+}
+
+func answerImageClasses(value string) string {
+	classes := strings.Fields(value)
+	for _, class := range classes {
+		if class == "direct-content-image" {
+			return strings.Join(classes, " ")
+		}
+	}
+	return strings.TrimSpace(strings.Join(append(classes, "direct-content-image"), " "))
 }
 
 func nodeHasSafeAnswerImage(node *xhtml.Node) bool {

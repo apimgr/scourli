@@ -596,16 +596,45 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
     cli_status_code=$?
     set -e
     printf '%s\n' "$cli_status_output" >"$TEST_TMP/cli-status"
-    if [ "$cli_status_code" -gt 1 ] || ! grep -Eq -- "status[[:space:]]+$expected_health" "$TEST_TMP/cli-status"; then
+    if ! grep -Eq -- "status[[:space:]]+$expected_health" "$TEST_TMP/cli-status"; then
         printf 'FAILED: CLI status did not report server health %s (exit %s)\n' "$expected_health" "$cli_status_code" >&2
         printf '%s\n' "$cli_status_output" >&2
         exit 1
     fi
-    if [ "$cli_status_code" -eq 1 ] && [[ "$cli_status_output" != Error:* && "$cli_status_output" != *$'\nError:'* ]]; then
-        echo 'FAILED: CLI status exited unsuccessfully without a reason' >&2
-        printf '%s\n' "$cli_status_output" >&2
-        exit 1
-    fi
+    case "$expected_health" in
+        healthy)
+            if [ "$cli_status_code" -ne 0 ] || ! printf '%s' "$health_response" | jq -e '
+                .status == "healthy" and
+                .checks.database == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok" and
+                .features.tor.enabled == true and .features.tor.status == "healthy" and
+                .features.i2p.enabled == true and .features.i2p.status == "healthy"
+            ' >/dev/null; then
+                echo 'FAILED: healthy CLI status did not include all required ready checks' >&2
+                printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2
+                printf '%s\n' "$cli_status_output" >&2
+                exit 1
+            fi
+            ;;
+        degraded)
+            if [ "$cli_status_code" -ne 1 ] || [[ "$cli_status_output" != Error:* && "$cli_status_output" != *$'\nError:'* ]] || ! printf '%s' "$health_response" | jq -e '
+                .status == "degraded" and (
+                    ((.degraded_reasons // []) | length > 0) or
+                    ([.checks[]? | select(. == "error" or . == "degraded")] | length > 0) or
+                    .features.cache.fallback == true or .features.database.fallback == true
+                )
+            ' >/dev/null; then
+                echo 'FAILED: degraded CLI status did not include a matching check or reason' >&2
+                printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2
+                printf '%s\n' "$cli_status_output" >&2
+                exit 1
+            fi
+            ;;
+        *)
+            printf 'FAILED: CLI health fixture returned unexpected status %s\n' "$expected_health" >&2
+            printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2
+            exit 1
+            ;;
+    esac
     printf '✓ CLI health status (%s, exit %s)\n' "$expected_health" "$cli_status_code"
     if "/app/$PROJECTNAME-cli" --server "$BASE_URL" --token-file "$TEST_TMP/cli-token" engines >"$TEST_TMP/cli-read" 2>&1 && [ -s "$TEST_TMP/cli-read" ]; then
         echo '✓ CLI read command returns engine data with linked token'

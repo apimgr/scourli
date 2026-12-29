@@ -160,16 +160,26 @@ if [ "$server_started" != true ]; then
 fi
 
 api_version=''
+discovery_response=''
+discovery_status=''
 for _ in $(seq 1 "$bootstrap_wait"); do
-  discovery_response=$(docker exec "$app_container" curl -q --noproxy '*' -LSsf --max-time 2 \
-    -H 'Accept: application/json' 'http://127.0.0.1:80/api/autodiscover' 2>/dev/null || true)
-  api_version=$(printf '%s' "$discovery_response" | jq -er \
+  discovery_response=$(docker exec "$app_container" curl -q --noproxy '*' -LSs --max-time 2 \
+    -H 'Accept: application/json' -w '\n%{http_code}' 'http://127.0.0.1:80/api/autodiscover' 2>&1 || true)
+  discovery_status=${discovery_response##*$'\n'}
+  discovery_body=${discovery_response%$'\n'*}
+  api_version=$(printf '%s' "$discovery_body" | jq -er \
     '.data.api.current_version | select(type == "string" and test("^[a-z0-9]+$"))' 2>/dev/null || true)
   [ -n "$api_version" ] && break
   sleep 1
 done
 if [ -z "$api_version" ]; then
   echo "FAILED: $IMAGE did not publish its API version through /api/autodiscover" >&2
+  printf 'Last autodiscover HTTP status: %s\n' "${discovery_status:-unavailable}" >&2
+  if printf '%s' "${discovery_body:-}" | jq -e . >/dev/null 2>&1; then
+    printf '%s' "$discovery_body" | jq -c . >&2
+  elif [ -n "${discovery_body:-}" ]; then
+    printf '%s\n' "${discovery_body:0:500}" >&2
+  fi
   exit 1
 fi
 health_url="http://127.0.0.1:80/api/$api_version/server/healthz"
@@ -272,6 +282,15 @@ if [ "$status" != healthy ]; then
 fi
 
 if [ "$status" = healthy ]; then
+  if [ "$server_status" != healthy ] || ! jq -e '
+    .status == "healthy" and
+    .checks.database == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok" and
+    .features.tor.enabled == true and .features.tor.status == "healthy"
+  ' "$health_response_file" >/dev/null; then
+    echo "FAILED: $IMAGE Tor is healthy while the server health contract is not fully healthy (status: ${server_status:-missing})" >&2
+    jq '{status, degraded_reasons, checks, features}' "$health_response_file" >&2 || true
+    exit 1
+  fi
   echo "✓ $IMAGE Tor hidden service is healthy"
 else
   if curl -q -LSsf --connect-timeout 5 --max-time 10 https://github.com/ -o /dev/null; then

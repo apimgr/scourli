@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"log/slog"
 	"net"
@@ -109,6 +108,7 @@ type Server struct {
 	torService                 *service.TorService
 	bangManager                *bang.Manager
 	widgetManager              *widget.Manager
+	trackingFetcher            *widget.TrackingFetcher
 	relatedSearches            *search.RelatedSearches
 	logManager                 *logging.Manager
 	tlsManager                 *ssl.Manager
@@ -397,6 +397,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		registry.GetEnabled(),
 		cfg.Server.Pages.Contact.Captcha,
 		cfg.Search.Safe,
+		cfg.Search.Widgets.Enabled && strings.TrimSpace(cfg.Search.Widgets.Tracking.APIKey) != "",
 	)
 
 	// Get all currently available engines (already filtered by IsEnabled()).
@@ -673,6 +674,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 
 	// Create widget manager and register fetchers
 	widgetMgr := widget.NewManager(&cfg.Search.Widgets)
+	var trackingFetcher *widget.TrackingFetcher
 
 	// Register data widget fetchers
 	if cfg.Search.Widgets.Weather.Enabled {
@@ -700,7 +702,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		widgetMgr.RegisterFetcher(widget.NewCurrencyFetcher())
 		widgetMgr.RegisterFetcher(widget.NewDictionaryFetcher())
 		widgetMgr.RegisterFetcher(widget.NewNutritionFetcher(""))
-		widgetMgr.RegisterFetcher(widget.NewTrackingFetcher())
+		trackingFetcher = widget.NewTrackingFetcherWithConfig(&widget.TrackingConfig{APIKey: cfg.Search.Widgets.Tracking.APIKey})
+		widgetMgr.RegisterFetcher(trackingFetcher)
 		widgetMgr.RegisterFetcher(widget.NewTranslateFetcher())
 		widgetMgr.RegisterFetcher(widget.NewWikipediaFetcher())
 	}
@@ -1147,6 +1150,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		torService:             torSvc,
 		bangManager:            bangMgr,
 		widgetManager:          widgetMgr,
+		trackingFetcher:        trackingFetcher,
 		logManager:             logMgr,
 		tlsManager:             tlsMgr,
 		instantManager:         instantMgr,
@@ -2361,7 +2365,28 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // UpdateConfig updates the server configuration
 func (s *Server) UpdateConfig(cfg *config.ServerConfig) {
+	previousTrackingAPIKey := ""
+	if s.config != nil {
+		previousTrackingAPIKey = strings.TrimSpace(s.config.Search.Widgets.Tracking.APIKey)
+	}
 	s.config = cfg
+	if s.trackingFetcher != nil {
+		s.trackingFetcher.SetAPIKey(cfg.Search.Widgets.Tracking.APIKey)
+	}
+	if s.widgetManager != nil && previousTrackingAPIKey != strings.TrimSpace(cfg.Search.Widgets.Tracking.APIKey) {
+		s.widgetManager.ClearCache()
+	}
+	var enabledEngines []search.Engine
+	if s.registry != nil {
+		enabledEngines = s.registry.GetEnabled()
+	}
+	cfg.Privacy.ThirdParty.Services = collectPrivacyThirdPartyServices(
+		cfg.Privacy.ThirdParty.Services,
+		enabledEngines,
+		cfg.Server.Pages.Contact.Captcha,
+		cfg.Search.Safe,
+		cfg.Search.Widgets.Enabled && strings.TrimSpace(cfg.Search.Widgets.Tracking.APIKey) != "",
+	)
 	if s.apiHandler != nil {
 		s.apiHandler.UpdateConfig(cfg)
 	}
@@ -3998,23 +4023,18 @@ func (s *Server) renderTemplateFailure(w http.ResponseWriter, r *http.Request, s
 }
 
 func renderFallbackError(w http.ResponseWriter, r *http.Request, status int) {
-	message := i18n.RequestString(r, "errors.server_error")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Build", buildAssetStamp())
 	if acceptsJSONError(r) {
 		w.Header().Set("Content-Type", "application/json")
-		respondJSON(w, status, map[string]any{
-			"ok": false, "error": "SERVER_ERROR", "message": message,
-		})
+		w.WriteHeader(status)
+		if _, err := fmt.Fprintf(w, "{\"ok\":false,\"error\":\"SERVER_ERROR\",\"message\":%q}\n", http.StatusText(status)); err != nil {
+			slog.Debug("failed to write fallback JSON error response", "error", err)
+		}
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	lang, dir := recoveryErrorLanguage(r)
-	escapedMessage := html.EscapeString(message)
-	page := fmt.Sprintf("<!doctype html><html lang=\"%s\" dir=\"%s\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d</h1><p>%s</p></main></body></html>", lang, dir, status, escapedMessage, status, escapedMessage)
-	if _, err := io.WriteString(w, page); err != nil {
-		slog.Warn("failed to write recovery response", "error", err)
+	if _, err := fmt.Fprintf(w, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>%d %s</title></head><body><main><h1>%d %s</h1><p><a href=\"/\">Home</a></p></main></body></html>", status, http.StatusText(status), status, http.StatusText(status)); err != nil {
+		slog.Debug("failed to write fallback HTML error response", "error", err)
 	}
 }
 

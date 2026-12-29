@@ -45,6 +45,17 @@
     <p><a href="#{{.IDPrefix}}gallery-links">{{t "component_gallery.focusable_samples"}}</a></p>
   </section>
 
+  <section class="section-card direct-content" aria-labelledby="{{.IDPrefix}}gallery-direct-content-heading">
+    <h2 class="section-card-title" id="{{.IDPrefix}}gallery-direct-content-heading">{{t "common.details"}}</h2>
+    <p>{{t "component_gallery.help_below_control"}}</p>
+    <img class="direct-content-image" src="{{asset "/static/images/favicon-48.png"}}" alt="" width="48" height="48">
+  </section>
+
+  <section class="section-card direct-content has-error" aria-labelledby="{{.IDPrefix}}gallery-direct-error-heading">
+    <h2 class="section-card-title" id="{{.IDPrefix}}gallery-direct-error-heading">{{t "common.details"}}</h2>
+    <div class="alert alert-error direct-error" role="alert">{{t "component_gallery.validation_example"}}</div>
+  </section>
+
   <section class="section-card" aria-labelledby="{{.IDPrefix}}gallery-links-heading" id="{{.IDPrefix}}gallery-links">
     <h2 class="section-card-title" id="{{.IDPrefix}}gallery-links-heading">{{t "component_gallery.link"}}</h2>
     <ul class="hub-list">

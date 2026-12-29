@@ -4,7 +4,7 @@ pipeline {
     triggers {
         // Devel build at 3am UTC (matches GitHub Actions devel.yml) and
         // devel devel image rebuild at 4am UTC (matches docker.yml build-devel job)
-        cron('TZ=UTC\n0 3 * * *\n0 4 * * *')
+        cron('TZ=UTC\n0 3 * * *\n0 4 * * *\n0 6 1 1,4,7,10 *')
     }
 
     environment {
@@ -678,6 +678,18 @@ pipeline {
                         casjaysdev/go:latest \
                         sh -c 'mkdir -p /cov/data && go test -v -cover ./... -args -test.gocoverdir=/cov/data && go tool covdata textfmt -i=/cov/data -o=/cov/coverage.out && PCT=$(go tool cover -func=/cov/coverage.out | awk "/^total:/ {gsub(\"%\",\"\",\$3); print int(\$3)}") && THRESHOLD=$(awk -f scripts/coverage-minimum.awk IDEA.md) && echo "Coverage: ${PCT}% (threshold: ${THRESHOLD}%)" && [ "$PCT" -ge "$THRESHOLD" ]'
                 '''
+            }
+        }
+
+        stage('Database compatibility') {
+            when {
+                expression {
+                    env.JENKINS_TIMER_BUILD != 'true' || env.JENKINS_TIMER_HOUR_UTC == '06'
+                }
+            }
+            agent { label 'amd64' }
+            steps {
+                sh 'sh tests/database_compatibility.sh'
             }
         }
 

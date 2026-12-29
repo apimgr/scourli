@@ -492,7 +492,7 @@ func TestServerPageConformance(t *testing.T) {
 		s.config.Privacy.ThirdParty.Services = collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{
 			GoogleSafeBrowsingAPIKey: "test-google-key",
 			PhishTankAPIKey:          "test-phishtank-key",
-		})
+		}, false)
 		request := newHTMLPageRequest(http.MethodGet, "/server/privacy", nil)
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, request)

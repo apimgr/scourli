@@ -115,10 +115,11 @@ func TestAdaptDatabaseSQLRemoteTableListingColumns(t *testing.T) {
 }
 
 func TestAdaptDatabaseSQLMySQLIndexedTextTypes(t *testing.T) {
-	query := `CREATE TABLE IF NOT EXISTS srv_audit_log (id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, shortcut TEXT UNIQUE, fingerprint TEXT NOT NULL, engine TEXT, status TEXT, frequency TEXT, task_id TEXT NOT NULL)`
+	query := `CREATE TABLE IF NOT EXISTS srv_audit_log (id TEXT PRIMARY KEY, public_id TEXT, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, shortcut TEXT UNIQUE, fingerprint TEXT NOT NULL, engine TEXT, status TEXT, frequency TEXT, task_id TEXT NOT NULL, created_at TIMESTAMP NOT NULL)`
 	got := adaptDatabaseSQL("mysql", query)
 	for _, expected := range []string{
 		"id VARCHAR(255) PRIMARY KEY",
+		"public_id VARCHAR(255)",
 		"actor_type VARCHAR(255) NOT NULL",
 		"actor_id VARCHAR(255)",
 		"action VARCHAR(255) NOT NULL",
@@ -130,10 +131,14 @@ func TestAdaptDatabaseSQLMySQLIndexedTextTypes(t *testing.T) {
 		"status VARCHAR(255)",
 		"frequency VARCHAR(255)",
 		"task_id VARCHAR(255) NOT NULL",
+		"created_at DATETIME NOT NULL",
 	} {
 		if !strings.Contains(got, expected) {
 			t.Errorf("adaptDatabaseSQL(mysql) = %q, missing %q", got, expected)
 		}
+	}
+	if strings.Contains(strings.ToUpper(got), "TIMESTAMP") {
+		t.Errorf("adaptDatabaseSQL(mysql) retained a TIMESTAMP column type in %q", got)
 	}
 }
 
@@ -197,12 +202,12 @@ func TestAdaptDatabaseSQLMySQLPartialTokenIndexes(t *testing.T) {
 		{
 			name:  "primary owner conditional uniqueness",
 			query: `CREATE UNIQUE INDEX IF NOT EXISTS srv_idx_api_tokens_primary_owner ON srv_api_tokens(owner_id) WHERE kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL`,
-			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_primary_owner ON srv_api_tokens ((CASE WHEN kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL THEN owner_id ELSE NULL END))`,
+			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_primary_owner ON srv_api_tokens (active_primary_owner_id)`,
 		},
 		{
 			name:  "linked token conditional uniqueness",
 			query: `CREATE UNIQUE INDEX IF NOT EXISTS srv_idx_api_tokens_linked_name ON srv_api_tokens(owner_id, name) WHERE kind = 'linked' AND revoked_at IS NULL`,
-			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_linked_name ON srv_api_tokens ((CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN owner_id ELSE NULL END), (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN name ELSE NULL END))`,
+			want:  `CREATE UNIQUE INDEX srv_idx_api_tokens_linked_name ON srv_api_tokens (active_linked_owner_id, active_linked_name)`,
 		},
 	}
 	for _, test := range tests {
@@ -215,12 +220,13 @@ func TestAdaptDatabaseSQLMySQLPartialTokenIndexes(t *testing.T) {
 }
 
 func TestAdaptDatabaseSQLServerIndexedTextAndTimestampTypes(t *testing.T) {
-	query := `CREATE TABLE IF NOT EXISTS dbo.srv_probe (timestamp DATETIME, expires_at TIMESTAMP NOT NULL, id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, owner_id TEXT, name TEXT, alert_id TEXT, fingerprint TEXT, status TEXT, frequency TEXT)`
+	query := `CREATE TABLE IF NOT EXISTS dbo.srv_probe (timestamp DATETIME, expires_at TIMESTAMP NOT NULL, id TEXT PRIMARY KEY, public_id TEXT, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT, resource_id TEXT, owner_id TEXT, name TEXT, alert_id TEXT, fingerprint TEXT, status TEXT, frequency TEXT)`
 	got := adaptDatabaseSQL("sqlserver", query)
 	for _, expected := range []string{
 		"timestamp DATETIME",
 		"expires_at DATETIME2 NOT NULL",
 		"id NVARCHAR(400) PRIMARY KEY",
+		"public_id NVARCHAR(400)",
 		"actor_type NVARCHAR(400) NOT NULL",
 		"actor_id NVARCHAR(400)",
 		"action NVARCHAR(400) NOT NULL",

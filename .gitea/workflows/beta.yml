@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: beta-${{ gitea.ref }}
+  group: beta-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -31,8 +31,10 @@ jobs:
           fetch-depth: 0
 
       - name: Ensure beta tag
+        env:
+          REF: ${{ github.ref }}
         run: |
-          ref="${{ gitea.ref }}"
+          ref="$REF"
           if [[ "$ref" != refs/tags/* ]]; then
             echo "::error::beta.yml requires an existing *-beta tag ref."
             exit 1
@@ -50,15 +52,15 @@ jobs:
       - name: Compute version
         id: set
         run: |
-          if [[ "$GITEA_REF_TYPE" == "tag" ]]; then
-            VERSION="$GITEA_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="$GITHUB_REF_NAME"
             if [[ ! "$VERSION" =~ ^([0-9]{14}|[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-beta$ ]]; then
               echo "ERROR: beta tag must be YYYYMMDDHHMMSS-beta or MAJOR.MINOR.PATCH-beta (optional v/V prefix)" >&2
               exit 2
             fi
           fi
-          echo "version=${VERSION#[vV]}" >> "$GITEA_OUTPUT"
-          echo "tag=${GITEA_REF_NAME}" >> "$GITEA_OUTPUT"
+          echo "version=${VERSION#[vV]}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Beta build (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -104,10 +106,11 @@ jobs:
           bash scripts/check-generated.sh
 
       - name: Set build info
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           {
             echo "VERSION=${{ needs.version.outputs.version }}"
-            COMMIT_SHA="${{ gitea.sha }}"
             echo "COMMIT_ID=${COMMIT_SHA:0:7}"
             echo "BUILD_EPOCH=$(date -u +%s)"
             if [ -f site.txt ]; then
@@ -117,7 +120,7 @@ jobs:
             fi
             echo "OUTPUT=${PROJECTNAME}-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
             echo "CLI_OUTPUT=${PROJECTNAME}-cli-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
-          } >> "$GITEA_ENV"
+          } >> "$GITHUB_ENV"
 
       - name: Build server
         env:
@@ -196,8 +199,10 @@ jobs:
           fetch-depth: 0
 
       - name: Ensure beta tag before publishing
+        env:
+          REF: ${{ github.ref }}
         run: |
-          ref="${{ gitea.ref }}"
+          ref="$REF"
           if [[ "$ref" != refs/tags/* ]]; then
             echo "::error::beta.yml requires an existing *-beta tag ref."
             exit 1
@@ -219,7 +224,7 @@ jobs:
           merge-multiple: true
 
       - name: Set version
-        run: echo "VERSION=${{ needs.version.outputs.version }}" >> "$GITEA_ENV"
+        run: echo "VERSION=${{ needs.version.outputs.version }}" >> "$GITHUB_ENV"
 
       - name: Create version.txt
         run: echo "${{ env.VERSION }}" > binaries/version.txt
@@ -247,7 +252,7 @@ jobs:
 
       - name: Generate checksums
         run: |
-          cd "$GITEA_WORKSPACE/binaries"
+          cd "$GITHUB_WORKSPACE/binaries"
           mapfile -t FILES < <(find . -maxdepth 1 -type f ! -name sha256.txt ! -name sha512.txt -printf '%f\n' | LC_ALL=C sort)
           sha256sum "${FILES[@]}" > sha256.txt
           sha512sum "${FILES[@]}" > sha512.txt
@@ -295,6 +300,6 @@ jobs:
           prerelease: true
           body_path: release-notes.md
         env:
-          GITHUB_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          GITHUB_API_URL: ${{ gitea.server_url }}/api/v1
-          GITHUB_SERVER_URL: ${{ gitea.server_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_URL: ${{ github.server_url }}/api/v1
+          GITHUB_SERVER_URL: ${{ github.server_url }}

@@ -218,7 +218,7 @@ jobs:
 
       - name: Delete previous devel release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete devel --yes 2>/dev/null || true
           git push origin :refs/tags/devel 2>/dev/null || true

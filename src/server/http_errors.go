@@ -59,12 +59,3 @@ func localizedHTTPError(w http.ResponseWriter, r *http.Request, status int, key 
 func localizedTextHTTPError(w http.ResponseWriter, r *http.Request, status int, key string) {
 	http.Error(w, i18n.RequestString(r, key), status)
 }
-
-func recoveryErrorLanguage(r *http.Request) (string, string) {
-	lang := i18n.RequestLanguage(r)
-	dir := "ltr"
-	if manager, err := i18n.CachedDefaultManager(); err == nil && manager != nil {
-		dir = manager.NewTranslator(lang).Dir()
-	}
-	return lang, dir
-}

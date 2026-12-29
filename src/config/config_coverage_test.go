@@ -102,6 +102,9 @@ func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testin
 	if cfg.Server.Backup.EncryptionPassword != "backup-key-material" {
 		t.Fatalf("loaded backup encryption password = %q, want configured secret", cfg.Server.Backup.EncryptionPassword)
 	}
+	if !cfg.Server.Backup.Encryption.Enabled {
+		t.Fatal("backup encryption enabled should be derived from the configured password")
+	}
 	if err := cfg.SaveServerConfigToFile(path); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
@@ -131,8 +134,25 @@ func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testin
 	if reloaded.Server.Backup.EncryptionPassword != "backup-key-material" {
 		t.Fatalf("reloaded backup password = %q", reloaded.Server.Backup.EncryptionPassword)
 	}
+	if !reloaded.Server.Backup.Encryption.Enabled {
+		t.Fatal("reloaded backup encryption enabled should be derived from the configured password")
+	}
 	if mode := fileMode(t, secretPath); mode != 0o600 {
 		t.Fatalf("secrets.yml mode = %04o, want 0600", mode)
+	}
+}
+
+func TestBackupEncryptionEnabledIgnoresConfiguredValueWithoutPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.yml")
+	if err := os.WriteFile(path, []byte("backup:\n  encryption:\n    enabled: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadServerConfigFromFile(path)
+	if err != nil {
+		t.Fatalf("LoadServerConfigFromFile() error = %v", err)
+	}
+	if loaded.Server.Backup.Encryption.Enabled {
+		t.Fatal("backup encryption enabled should be false without a password")
 	}
 }
 

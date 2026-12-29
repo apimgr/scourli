@@ -15,7 +15,7 @@ func TestCommandScreensAndViewsCoverEachAPIFacingLeaf(t *testing.T) {
 	want := []string{
 		"alerts create", "alerts get", "alerts list", "alerts update", "alerts delete", "alerts rss",
 		"answer", "autocomplete", "bangs", "categories",
-		"engines", "health", "info", "instant", "metrics", "preferences",
+		"engines", "health", "info", "instant", "metrics", "preferences show", "preferences export", "preferences import",
 		"related", "search", "source-details", "status", "widget",
 		"widgets",
 	}

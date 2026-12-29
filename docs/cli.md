@@ -583,6 +583,14 @@ operating system's light or dark theme. The TUI adapts to terminal size and
 provides keyboard help with `?`; use `j`/`k` to choose a command, Enter to open
 it, and Tab to move between its fields and the Run action.
 
+Guest preferences support `scourli-cli preferences show`,
+`scourli-cli preferences export`, and `scourli-cli preferences import CODE`.
+Export prints the portable code and full URL.
+Import reports the values accepted by the server. The server writes preference
+cookies only when the request carries accepted Preferences consent, so a CLI
+import without that browser consent reports `consent_required` and does not
+change browser cookies.
+
 #### Exit Codes
 
 Errors go to standard error. The client returns the shared exit codes for the

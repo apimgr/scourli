@@ -35,8 +35,8 @@ var (
 )
 
 const graphiqlThemeCSS = `
-#graphiql { block-size: 100dvh; direction: ltr; inline-size: 100%; max-inline-size: 100%; min-block-size: 0; min-inline-size: 0; overflow-inline: clip; }
-.graphiql-container { background: var(--palette-background); color: var(--palette-foreground); direction: ltr; }
+#graphiql { block-size: auto; direction: ltr; inline-size: 100%; max-inline-size: 100%; min-block-size: 100dvh; min-inline-size: 0; overflow-inline: clip; }
+.graphiql-container { background: var(--palette-background); color: var(--palette-foreground); direction: ltr; block-size: auto; min-block-size: 100%; }
 .graphiql-container .graphiql-editor-tool[aria-hidden="true"] { display: none; }
 .graphiql-container, .graphiql-container .graphiql-session,
 .graphiql-container .graphiql-editor, .graphiql-container .graphiql-response,

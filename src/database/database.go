@@ -292,9 +292,10 @@ func adaptDatabaseSQL(driver, query string) string {
 		query = strings.ReplaceAll(query, "AUTOINCREMENT", "AUTO_INCREMENT")
 		query = regexp.MustCompile(`(?i)\b(enabled|available|verified|auto_blocked|active|safe_search|deliver_email|deliver_rss|deliver_webhook|email_verified|revoked)\s+BIGINT\b`).ReplaceAllString(query, "$1 TINYINT(1)")
 		query = regexp.MustCompile(`(?i)\bBLOB\b`).ReplaceAllString(query, "LONGBLOB")
+		query = regexp.MustCompile(`(?i)\bTIMESTAMP\b`).ReplaceAllString(query, "DATETIME")
 		query = strings.ReplaceAll(query, "TEXT PRIMARY KEY", "VARCHAR(255) PRIMARY KEY")
 		query = strings.ReplaceAll(query, "TEXT UNIQUE", "VARCHAR(255) UNIQUE")
-		query = regexp.MustCompile(`(?i)\b(id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+TEXT\b`).ReplaceAllString(query, "$1 VARCHAR(255)")
+		query = regexp.MustCompile(`(?i)\b(id|public_id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+TEXT\b`).ReplaceAllString(query, "$1 VARCHAR(255)")
 		query = regexp.MustCompile(`(?i)(\b[A-Za-z_][A-Za-z0-9_]*\s+)TEXT(\s+(?:NOT\s+NULL\s+)?(?:DEFAULT|PRIMARY\s+KEY|UNIQUE)\b)`).ReplaceAllString(query, "${1}VARCHAR(400)${2}")
 		query = strings.ReplaceAll(query, "strftime('%s', 'now')", "UNIX_TIMESTAMP()")
 		query = strings.ReplaceAll(query, "strftime('%s','now')", "UNIX_TIMESTAMP()")
@@ -317,10 +318,10 @@ func adaptDatabaseSQL(driver, query string) string {
 		if match := partialIndex.FindStringSubmatch(query); match != nil {
 			unique, index, table := strings.TrimSpace(match[1]), match[2], match[3]
 			if strings.HasSuffix(index, "idx_api_tokens_primary_owner") {
-				return "CREATE UNIQUE INDEX " + index + " ON " + table + " ((CASE WHEN kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL THEN owner_id ELSE NULL END))"
+				return "CREATE UNIQUE INDEX " + index + " ON " + table + " (active_primary_owner_id)"
 			}
 			if strings.HasSuffix(index, "idx_api_tokens_linked_name") {
-				return "CREATE UNIQUE INDEX " + index + " ON " + table + " ((CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN owner_id ELSE NULL END), (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN name ELSE NULL END))"
+				return "CREATE UNIQUE INDEX " + index + " ON " + table + " (active_linked_owner_id, active_linked_name)"
 			}
 			if unique != "" {
 				return query
@@ -475,7 +476,7 @@ func adaptSQLServerTypes(statement string) string {
 	statement = strings.ReplaceAll(statement, "strftime('%s','now')", "DATEDIFF_BIG(SECOND, '1970-01-01', SYSUTCDATETIME())")
 	statement = strings.ReplaceAll(statement, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", "CONVERT(varchar(33), SYSUTCDATETIME(), 127)")
 	statement = regexp.MustCompile(`(?i)([A-Za-z_][A-Za-z0-9_]*\s+NVARCHAR)\(MAX\)(\s+(?:NOT\s+NULL\s+)?(?:PRIMARY\s+KEY|UNIQUE))`).ReplaceAllString(statement, "$1(400)$2")
-	statement = regexp.MustCompile(`(?i)\b(id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+NVARCHAR\(MAX\)`).ReplaceAllString(statement, "$1 NVARCHAR(400)")
+	statement = regexp.MustCompile(`(?i)\b(id|public_id|key|name|shortcut|token_hash|token_prefix|manage_token_hash|rss_token_hash|verify_token_hash|owner_id|alert_id|task_id|tracking_id|nonce|actor_type|actor_id|action|resource_type|resource_id|fingerprint|engine|status|frequency)\s+NVARCHAR\(MAX\)`).ReplaceAllString(statement, "$1 NVARCHAR(400)")
 	statement = regexp.MustCompile(`(?i)\[key\]\s+NVARCHAR\(MAX\)`).ReplaceAllString(statement, "[key] NVARCHAR(400)")
 	return statement
 }

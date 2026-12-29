@@ -6,13 +6,14 @@ import (
 
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/search/engine"
+	"github.com/apimgr/scourli/src/widget"
 )
 
 func TestCollectPrivacyThirdPartyServicesIncludesAvailableProviders(t *testing.T) {
 	registry := engine.DefaultRegistry()
 	applyEngineConfiguration(registry, nil)
 
-	services := collectPrivacyThirdPartyServices(nil, registry.GetEnabled(), "simple", config.SafeSearchConfig{})
+	services := collectPrivacyThirdPartyServices(nil, registry.GetEnabled(), "simple", config.SafeSearchConfig{}, false)
 	byName := make(map[string]config.PrivacyThirdPartyService, len(services))
 	for _, service := range services {
 		byName[normalizePrivacyServiceName(service.Name)] = service
@@ -70,7 +71,7 @@ func TestCollectPrivacyThirdPartyServicesPreservesOperatorRowsAndIncludesRedditW
 		{Name: "Google", Purpose: "Existing custom description", DataSent: "Existing data statement", PolicyURL: "https://example.com/google-policy"},
 		{Name: "man.cx", Purpose: "Operator policy override", DataSent: "Command name", PolicyURL: "https://operator.example/man-cx-policy"},
 	}
-	services := collectPrivacyThirdPartyServices(existing, registry.GetEnabled(), "simple", config.SafeSearchConfig{})
+	services := collectPrivacyThirdPartyServices(existing, registry.GetEnabled(), "simple", config.SafeSearchConfig{}, false)
 	counts := make(map[string]int)
 	for _, service := range services {
 		counts[normalizePrivacyServiceName(service.Name)]++
@@ -92,7 +93,7 @@ func TestCollectPrivacyThirdPartyServicesPreservesKnownPolicyForOperatorOverride
 	services := collectPrivacyThirdPartyServices([]config.PrivacyThirdPartyService{
 		{Name: "Google", Purpose: "Operator purpose", DataSent: "Operator data"},
 		{Name: "man.cx", Purpose: "Operator purpose", DataSent: "Operator data"},
-	}, nil, "simple", config.SafeSearchConfig{})
+	}, nil, "simple", config.SafeSearchConfig{}, false)
 	byName := make(map[string]config.PrivacyThirdPartyService, len(services))
 	for _, service := range services {
 		byName[normalizePrivacyServiceName(service.Name)] = service
@@ -114,7 +115,7 @@ func TestCollectPrivacyThirdPartyServicesIncludesConfiguredCaptchaProvider(t *te
 		{provider: "hcaptcha", name: "hCaptcha"},
 	} {
 		t.Run(test.provider, func(t *testing.T) {
-			services := collectPrivacyThirdPartyServices(nil, nil, test.provider, config.SafeSearchConfig{})
+			services := collectPrivacyThirdPartyServices(nil, nil, test.provider, config.SafeSearchConfig{}, false)
 			for _, service := range services {
 				if service.Name == test.name {
 					if service.PolicyURL == "" || !strings.Contains(service.DataSent, "IP address") {
@@ -132,7 +133,7 @@ func TestCollectPrivacyThirdPartyServicesIncludesConfiguredSafeSearchProviders(t
 	services := collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{
 		GoogleSafeBrowsingAPIKey: "google-key",
 		PhishTankAPIKey:          "phishtank-key",
-	})
+	}, false)
 	byName := make(map[string]config.PrivacyThirdPartyService, len(services))
 	for _, service := range services {
 		byName[normalizePrivacyServiceName(service.Name)] = service
@@ -146,10 +147,56 @@ func TestCollectPrivacyThirdPartyServicesIncludesConfiguredSafeSearchProviders(t
 	if _, exists := byName["google safe browsing"]; !exists {
 		t.Fatal("Google Safe Browsing disclosure missing")
 	}
-	withoutKeys := collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{})
+	withoutKeys := collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{}, false)
 	for _, service := range withoutKeys {
 		if service.Name == "Google Safe Browsing" || service.Name == "PhishTank" {
 			t.Errorf("unconfigured provider %q was disclosed", service.Name)
 		}
 	}
+}
+
+func TestCollectPrivacyThirdPartyServicesIncludes17TrackOnlyWhenConfigured(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		enabled bool
+	}{
+		{name: "disabled by default"},
+		{name: "configured", enabled: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			services := collectPrivacyThirdPartyServices(nil, nil, "simple", config.SafeSearchConfig{}, test.enabled)
+			for _, service := range services {
+				if normalizePrivacyServiceName(service.Name) != "17track" {
+					continue
+				}
+				if !test.enabled {
+					t.Fatal("17TRACK was disclosed while API tracking is disabled")
+				}
+				if service.PolicyURL != "https://www.17track.net/en/about/privacy" || service.Purpose == "" || service.DataSent == "" {
+					t.Fatalf("17TRACK disclosure is incomplete: %#v", service)
+				}
+				return
+			}
+			if test.enabled {
+				t.Fatal("configured 17TRACK service is missing from privacy disclosures")
+			}
+		})
+	}
+}
+
+func TestUpdateConfigReloadsTrackingCredentialAndPrivacyDisclosure(t *testing.T) {
+	fetcher := widget.NewTrackingFetcher()
+	cfg := config.DefaultServerConfig()
+	cfg.Search.Widgets.Tracking.APIKey = "updated-api-key"
+	server := &Server{trackingFetcher: fetcher}
+	server.UpdateConfig(cfg)
+	if !fetcher.HasAPIEnabled() {
+		t.Fatal("tracking fetcher did not receive the reloaded API key")
+	}
+	for _, service := range cfg.Privacy.ThirdParty.Services {
+		if normalizePrivacyServiceName(service.Name) == "17track" {
+			return
+		}
+	}
+	t.Fatal("reloaded API key did not add the 17TRACK privacy disclosure")
 }

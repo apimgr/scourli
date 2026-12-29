@@ -940,6 +940,46 @@ func TestGetPreferencesInvalidDataJSON(t *testing.T) {
 	}
 }
 
+func TestExportPreferences(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != version.APIPrefix+"/server/preferences/sync" {
+			t.Errorf("request = %s %s, want GET preference sync export", r.Method, r.URL.Path)
+		}
+		w.Write(apiOKResp(t, PreferencesSyncExport{Theme: "dark", Lang: "fr", URL: "https://example.test/server/preferences/sync/import?theme=dark", Code: "dGhlbWU9ZGFyaw"}))
+	}))
+	defer server.Close()
+
+	result, err := NewClient(server.URL, "", 30).ExportPreferences()
+	if err != nil {
+		t.Fatalf("ExportPreferences() error = %v", err)
+	}
+	if result.Theme != "dark" || result.Lang != "fr" || result.Code != "dGhlbWU9ZGFyaw" {
+		t.Errorf("export = %#v", result)
+	}
+}
+
+func TestImportPreferences(t *testing.T) {
+	const code = "https://example.test/server/preferences/sync/import?code=dGhlbWU9ZGFyaw"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != version.APIPrefix+"/server/preferences/sync/import" {
+			t.Errorf("request = %s %s, want GET preference sync import", r.Method, r.URL.Path)
+		}
+		if got := r.URL.Query().Get("code"); got != code {
+			t.Errorf("code query = %q, want %q", got, code)
+		}
+		w.Write(apiOKResp(t, PreferencesSyncImport{Theme: "dark", Lang: "en", Applied: []string{"theme"}, ConsentRequired: true}))
+	}))
+	defer server.Close()
+
+	result, err := NewClient(server.URL, "", 30).ImportPreferences(code)
+	if err != nil {
+		t.Fatalf("ImportPreferences() error = %v", err)
+	}
+	if result.Theme != "dark" || !result.ConsentRequired || len(result.Applied) != 1 || result.Applied[0] != "theme" {
+		t.Errorf("import = %#v", result)
+	}
+}
+
 // Tests for CreateAlert
 
 func TestCreateAlert(t *testing.T) {

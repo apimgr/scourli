@@ -464,8 +464,8 @@ func initServerSchema(ctx context.Context, db *DB) error {
 		"CREATE INDEX IF NOT EXISTS "+ServerTableName(db, "idx_search_alerts_owner")+" ON "+ServerTableName(db, "search_alerts")+"(owner_id)",
 	)
 	apiTokens := ServerTableName(db, "api_tokens")
-	if err := migrateOwnerTokenIdentifiers(ctx, db, apiTokens); err != nil {
-		return fmt.Errorf("migrate owner token identifiers: %w", err)
+	if err := migrateOwnerTokenPublicIDs(ctx, db, apiTokens); err != nil {
+		return fmt.Errorf("migrate owner token public identifiers: %w", err)
 	}
 	ownerTokenColumns := []struct {
 		name string
@@ -487,6 +487,21 @@ func initServerSchema(ctx context.Context, db *DB) error {
 			return fmt.Errorf("add owner token column %s: %w", column.name, err)
 		}
 	}
+	if db.driver == "mysql" {
+		mysqlTokenColumns := []struct {
+			name string
+			ddl  string
+		}{
+			{"active_primary_owner_id", "VARCHAR(255) GENERATED ALWAYS AS (CASE WHEN kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL THEN owner_id ELSE NULL END) STORED"},
+			{"active_linked_owner_id", "VARCHAR(255) GENERATED ALWAYS AS (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN owner_id ELSE NULL END) STORED"},
+			{"active_linked_name", "VARCHAR(400) GENERATED ALWAYS AS (CASE WHEN kind = 'linked' AND revoked_at IS NULL THEN name ELSE NULL END) STORED"},
+		}
+		for _, column := range mysqlTokenColumns {
+			if err := ensureColumn(ctx, db, apiTokens, column.name, column.ddl); err != nil {
+				return fmt.Errorf("add MySQL owner token index column %s: %w", column.name, err)
+			}
+		}
+	}
 	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `UPDATE `+apiTokens+` SET scope = 'global' WHERE kind = 'primary' AND scope <> 'global'`); err != nil {
 		return fmt.Errorf("promote primary owner token scopes: %w", err)
 	}
@@ -502,8 +517,12 @@ func initServerSchema(ctx context.Context, db *DB) error {
 		`CREATE INDEX IF NOT EXISTS `+ServerTableName(db, "idx_api_tokens_active")+` ON `+apiTokens+`(revoked_at) WHERE revoked_at IS NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS `+ServerTableName(db, "idx_api_tokens_primary_owner")+` ON `+apiTokens+`(owner_id) WHERE kind = 'primary' AND revoked_at IS NULL AND owner_id IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS `+ServerTableName(db, "idx_api_tokens_linked_name")+` ON `+apiTokens+`(owner_id, name) WHERE kind = 'linked' AND revoked_at IS NULL`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS `+ServerTableName(db, "api_tokens_public_id")+` ON `+apiTokens+`(id)`,
 	)
+	tokenIDColumn, err := OwnerTokenPublicIDColumn(ctx, db)
+	if err != nil {
+		return fmt.Errorf("inspect owner token public identifier: %w", err)
+	}
+	indexes = append(indexes, `CREATE UNIQUE INDEX IF NOT EXISTS `+ServerTableName(db, "api_tokens_public_id")+` ON `+apiTokens+`(`+tokenIDColumn+`)`)
 	for _, stmt := range indexes {
 		if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, stmt); err != nil {
 			if isIndexExistsError(err) {
@@ -606,20 +625,6 @@ func ensureServerSchemaColumns(ctx context.Context, db *DB) error {
 	}
 
 	tokens := ServerTableName(db, "api_tokens")
-	tokenColumns, err := tableColumns(ctx, db, tokens)
-	if err != nil {
-		return fmt.Errorf("inspect %s: %w", tokens, err)
-	}
-	if idType := tokenColumns["id"]; strings.Contains(strings.ToUpper(idType), "INT") {
-		if tokenColumns["legacy_id"] == "" {
-			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `ALTER TABLE `+tokens+` RENAME COLUMN id TO legacy_id`); err != nil {
-				return fmt.Errorf("preserve legacy integer token IDs in %s: %w", tokens, err)
-			}
-		}
-		if err := ensureColumn(ctx, db, tokens, "id", "TEXT"); err != nil {
-			return fmt.Errorf("add %s.id: %w", tokens, err)
-		}
-	}
 	for _, column := range []struct{ name, definition string }{
 		{"owner_id", "TEXT REFERENCES " + ServerTableName(db, "owners") + "(id)"},
 		{"kind", "TEXT NOT NULL DEFAULT 'primary' CHECK (kind IN ('primary', 'linked'))"},
@@ -733,10 +738,9 @@ func renameColumnIfNeeded(ctx context.Context, db *DB, table, oldName, newName s
 	return nil
 }
 
-// migrateOwnerTokenIdentifiers moves legacy sequential token IDs out of the
-// public id column and backfills UUIDv7 identifiers without deleting rows.
-// The legacy integer primary key stays available for existing foreign keys.
-func migrateOwnerTokenIdentifiers(ctx context.Context, db *DB, table string) error {
+// migrateOwnerTokenPublicIDs keeps legacy integer primary keys in place and
+// adds opaque public identifiers without changing their stored key type.
+func migrateOwnerTokenPublicIDs(ctx context.Context, db *DB, table string) error {
 	columns, err := tableColumns(ctx, db, table)
 	if err != nil {
 		return err
@@ -745,31 +749,22 @@ func migrateOwnerTokenIdentifiers(ctx context.Context, db *DB, table string) err
 	if !hasID {
 		return fmt.Errorf("%s has no id column", table)
 	}
-	if strings.Contains(strings.ToUpper(idType), "INT") {
-		if _, hasLegacyID := columns["legacy_id"]; !hasLegacyID {
-			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `ALTER TABLE `+table+` RENAME COLUMN id TO legacy_id`); err != nil {
-				return fmt.Errorf("preserve legacy integer token IDs: %w", err)
-			}
-			delete(columns, "id")
-			columns["legacy_id"] = idType
+	legacyIntegerID := strings.Contains(strings.ToUpper(idType), "INT")
+	_, hasPublicID := columns["public_id"]
+	if legacyIntegerID && !hasPublicID {
+		if err := ensureColumn(ctx, db, table, "public_id", "TEXT"); err != nil {
+			return fmt.Errorf("add %s.public_id: %w", table, err)
 		}
-		if _, hasPublicID := columns["id"]; !hasPublicID {
-			if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `ALTER TABLE `+table+` ADD COLUMN id TEXT`); err != nil {
-				if !isColumnExistsError(err) {
-					return fmt.Errorf("add public UUID token ID: %w", err)
-				}
-			}
-			columns["id"] = "TEXT"
-		}
+		columns["public_id"] = "TEXT"
+		hasPublicID = true
 	}
 	if err := ensureColumn(ctx, db, table, "token_last4", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
-	orderColumn := "id"
-	if _, hasLegacyID := columns["legacy_id"]; hasLegacyID {
-		orderColumn = "legacy_id"
+	if !hasPublicID {
+		return nil
 	}
-	rows, err := db.QueryWithTimeout(ctx, TimeoutMigration, `SELECT `+orderColumn+` FROM `+table+` WHERE id IS NULL OR id = '' ORDER BY `+orderColumn)
+	rows, err := db.QueryWithTimeout(ctx, TimeoutMigration, `SELECT id FROM `+table+` WHERE public_id IS NULL OR public_id = '' ORDER BY id`)
 	if err != nil {
 		return fmt.Errorf("read token rows needing UUID IDs: %w", err)
 	}
@@ -792,11 +787,30 @@ func migrateOwnerTokenIdentifiers(ctx context.Context, db *DB, table string) err
 		if err != nil {
 			return fmt.Errorf("generate UUIDv7 token identifier: %w", err)
 		}
-		if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `UPDATE `+table+` SET id = ? WHERE `+orderColumn+` = ? AND (id IS NULL OR id = '')`, id.String(), legacyID); err != nil {
+		if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `UPDATE `+table+` SET public_id = ? WHERE id = ? AND (public_id IS NULL OR public_id = '')`, id.String(), legacyID); err != nil {
 			return fmt.Errorf("backfill UUIDv7 token identifier: %w", err)
 		}
 	}
 	return nil
+}
+
+// OwnerTokenPublicIDColumn returns the field used in public owner-token
+// identifiers. Legacy integer-key schemas use public_id; fresh schemas use id.
+func OwnerTokenPublicIDColumn(ctx context.Context, db *DB) (string, error) {
+	if db == nil {
+		return "", errors.New("owner token database is unavailable")
+	}
+	columns, err := tableColumns(ctx, db, ServerTableName(db, "api_tokens"))
+	if err != nil {
+		return "", err
+	}
+	if _, ok := columns["public_id"]; ok {
+		return "public_id", nil
+	}
+	if _, ok := columns["id"]; !ok {
+		return "", errors.New("owner token table has no id column")
+	}
+	return "id", nil
 }
 
 func tableColumns(ctx context.Context, db *DB, table string) (map[string]string, error) {

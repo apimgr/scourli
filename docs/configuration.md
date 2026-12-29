@@ -1171,6 +1171,10 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `db.name` | string | `{project_name}` | Yes | Database name |
 | `db.username` | string | `{project_name}` | Yes | Database user |
 | `db.password` | string | `""` | Yes | Database password (secret); `${DB_PASSWORD}` ties it to the environment |
+| `db.sslmode` | string | `""` | Yes | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`; empty: TLS only when the connection string asks for it |
+| `db.ssl_ca` | string | `""` | Yes | Private CA file (not used by `libsql`) |
+| `db.ssl_cert` | string | `""` | Yes | Client certificate file for mutual TLS |
+| `db.ssl_key` | string | `""` | Yes | Client private key file for mutual TLS |
 | `db.cache.path` | string | `{data_dir}/db/cache.db` | Yes | Local SQLite mirror file kept beside a remote primary database |
 | `db.cache.sync_interval` | duration | `30s` | Yes | How often the mirror pulls changes from the remote |
 | `db.cache.max_age` | duration | `1h` | Yes | Mirror age after which a read goes to the remote while it is reachable |
@@ -1198,6 +1202,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `log.security.type` | string | `fail2ban` | No | Security log format |
 | `log.debug.enabled` | boolean | `false` | No | Debug log has an enabled flag since it's for troubleshooting only |
 | `log.debug.type` | string | `text` | No | Debug log format |
+| `log.protocol.{service_id}.{log_id}.file` | string | service-conventional filename | No | Unique safe basename inside `log.dir` for a declared service and stream; no path separators or traversal |
+| `log.protocol.{service_id}.{log_id}.type` | string | service format default | No | Declared service-stream format; accepted values are the formats documented for that stream |
 | `log.syslog.enabled` | boolean | `false` | No | requires a valid address when enabled |
 | `log.syslog.forward_debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
 | `log.syslog.address` | string | `""` | No | Syslog target: `host`, `host:port` (IPv6 literals use brackets), or an absolute Unix socket path; a missing port defaults to UDP/TCP `514` or TLS `6514`. Unix sockets support UDP datagrams and TCP streams only; empty disables syslog |
@@ -1230,8 +1236,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `metrics.grafana.token` | string | `""` | No | Bearer token for Grafana scrapes (secret) |
 | `metrics.include_system` | boolean | `true` | No | Include system metrics (CPU, memory, disk) |
 | `metrics.include_runtime` | boolean | `true` | No | Include runtime metrics |
-| `metrics.duration_buckets` | list | `[0.001, 0.005, 0.01, 0.025, 0.05, 0...` | No | Histogram buckets for request duration (seconds) |
-| `metrics.size_buckets` | list | `[100, 1000, 10000, 100000, 1000000,...` | No | Histogram buckets for request size (bytes) |
+| `metrics.duration_buckets` | list | `[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]` | No | Histogram buckets for request duration (seconds) |
+| `metrics.size_buckets` | list | `[100, 1000, 10000, 100000, 1000000, 10000000]` | No | Histogram buckets for request size (bytes) |
 | `ssl.enabled` | boolean | `false` | Yes | Serve HTTPS directly (false: plain HTTP behind a reverse proxy) |
 | `ssl.letsencrypt.enabled` | boolean | `false` | No | Obtain and renew certificates from Let's Encrypt |
 | `ssl.cert` | string | `""` | Yes | Manual certificate path (PEM, full chain; user managed, no auto-renewal); when set and loadable the pair is used INSTEAD of auto-detection |
@@ -1242,12 +1248,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `ssl.letsencrypt.staging` | boolean | `false` | No | Use staging server for testing |
 | `ssl.letsencrypt.domains` | list | `[]` | No | Certificate domains |
 | `ssl.letsencrypt.dns_provider` | string | `""` | No | DNS provider ID; used by the `dns-01` challenge only |
-| `ssl.letsencrypt.dns_credentials_{NAME}` | string | (provider) | No | One provider credential per `NAME` (for example `DNSUPDATE_TSIG_KEY`), kept in `secrets.yml` |
 | `ssl.letsencrypt.dns_credentials` | map | `{}` | No | Provider credentials as `KEY: value` pairs (secrets) |
-| `ssl.letsencrypt.dns_credentials_DNSUPDATE_NAMESERVER` | string | `"ns1.example.com:53"` | No | DNS provider credential `DNSUPDATE_NAMESERVER` (secret) |
-| `ssl.letsencrypt.dns_credentials_DNSUPDATE_TSIG_KEY` | string | `"acme"` | No | DNS provider credential `DNSUPDATE_TSIG_KEY` (secret) |
-| `ssl.letsencrypt.dns_credentials_DNSUPDATE_TSIG_ALGORITHM` | string | `"hmac-sha256."` | No | DNS provider credential `DNSUPDATE_TSIG_ALGORITHM` (secret) |
-| `ssl.letsencrypt.dns_credentials_DNSUPDATE_TSIG_SECRET` | string | `"{base64_secret}"` | No | DNS provider credential `DNSUPDATE_TSIG_SECRET` (secret) |
 | `limit.read.requests` | integer | `120` | No | per minute per IP (per token when authenticated) |
 | `limit.read.window` | integer | `60` | No | Window in seconds of the `read` class |
 | `limit.write.requests` | integer | `10` | No | per minute per IP (per token when authenticated) |
@@ -1268,7 +1269,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `limit.idle_timeout` | duration | `120s` | No | HTTP keep-alive idle timeout |
 | `compression.enabled` | boolean | `true` | No | Compress responses (gzip, brotli) when the client accepts it |
 | `compression.level` | integer | `5` | No | Compression level 1-9 |
-| `compression.types` | string | `- text/html - text/css - text/javas...` | No | MIME types to compress |
+| `compression.types` | list | `[text/html, text/css, text/javascript, application/json, application/xml]` | No | MIME types to compress |
 | `web.cors` | string | `"*"` | No | `*` remains literal and allows all origins without expanding from DOMAIN or learned hosts; `fqdn` adds the resolved FQDN, `remote` adds learned origins, and lists also include DOMAIN and learned origins; empty disables CORS |
 | `web.hsts.enabled` | boolean | `true` | No | Send the `Strict-Transport-Security` header |
 | `web.hsts.max_age_seconds` | integer | `63072000` | No | HSTS lifetime in seconds (2 years, preload-list eligible) |
@@ -1296,10 +1297,10 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `web.csp.mode` | string | `enforce` | No | enforce \| report-only |
 | `web.csp.reports_enabled` | boolean | `true` | No | Accept and store CSP violation reports |
 | `web.csp.reports_sample_rate` | number | `1.0` | No | Share of CSP violation reports that are stored, `0.0` to `1.0` |
-| `web.robots.allow` | string | `- / - /api` | No | `robots.txt` Allow lines |
-| `web.robots.deny` | string | `- /server/{admin_path}` | No | `robots.txt` Disallow lines |
-| `web.security.report_url` | string | `"https://github.com/{project_org}/{...` | No | Primary contact — GitHub private vulnerability reporting |
-| `web.security.keyservers` | string | `- keys.openpgp.org` | No | PGP keyservers the security key is published to |
+| `web.robots.allow` | list | `[/, /api]` | No | `robots.txt` Allow lines |
+| `web.robots.deny` | list | `[]` | No | `robots.txt` Disallow lines |
+| `web.security.report_url` | string | `"https://github.com/{project_org}/{project_name}/security/advisories/new"` | No | Primary contact — GitHub private vulnerability reporting |
+| `web.security.keyservers` | list | `- keys.openpgp.org` | No | PGP keyservers the security key is published to |
 | `web.security.expires` | string | `"{1year}"` | No | Auto-calculated 1 year from generation |
 | `web.llms.include_endpoints` | boolean | `true` | No | Auto-generate endpoint list from routes |
 | `web.llms.include_schemas` | boolean | `false` | No | Include request/response schemas (verbose) |
@@ -1319,9 +1320,9 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `security.encryption_key_version` | integer | `1` | No | Version of the at-rest key, raised by each rotation; kept in `secrets.yml` next to the key (not a secret itself) |
 | `security.blocklists.enabled` | boolean | `true` | No | Master enable/disable for all blocklist enforcement |
 | `security.blocklists.extra_sources` | list | `[]` | No | Blocklist sources the operator adds (the built-in firehol_level1 is always on) |
-| `security.allowlist` | list | `- cidr: 10.0.0.0/8` | No | IP/CIDR entries with optional descriptions; a bare IP string is also accepted |
+| `security.allowlist` | list | `[]` | No | IP/CIDR entries with optional descriptions; a bare IP string is also accepted |
 | `security.reports.retention_days` | integer | `365` | No | Days closed security reports are kept |
-| `security.blocked_ips` | list | `- cidr: 198.51.100.0/24` | No | Permanent IP/CIDR blocks with an optional description; allowlisted clients take precedence |
+| `security.blocked_ips` | list | `[]` | No | Permanent IP/CIDR blocks with an optional description; allowlisted clients take precedence |
 | `import.max_archive_size` | string | `1G` | No | Largest archive accepted by a user-facing import (only when IDEA.md declares one) |
 | `import.max_expanded_size` | string | `4G` | No | Largest total expanded size of an import |
 | `import.max_files` | integer | `10000` | No | Most files in an import archive |
@@ -1449,7 +1450,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `maintenance.notify.on_exit` | boolean | `true` | No | Notify when maintenance mode ends |
 | `backup.dir` | string | `{backup_dir}` | Yes | Backup directory (`--backup`, then `BACKUP_DIR`, then this key) |
 | `backup.encryption.password` | string | `""` | No | Backup password (secret, kept in `secrets.yml`); when set, backups are encrypted with it |
-| `backup.encryption.enabled` | boolean | `true` | No | `true` exactly when a backup password is set (derived, read-only) |
+| `backup.encryption.enabled` | boolean | `false` | No | Derived and read-only: `true` exactly when a backup password is set |
 | `backup.retention.max_backups` | integer | `1` | No | Most backups kept (1-365) |
 | `backup.retention.keep_weekly` | integer | `0` | No | Weekly backups kept (0-52) |
 | `backup.retention.keep_monthly` | integer | `0` | No | Monthly backups kept (0-12) |
@@ -1478,13 +1479,13 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny |
 | `privacy.data.sold` | boolean | `false` | No | Declare that user data is sold (true selects the sale notice) |
 | `privacy.data.stored_on_server` | boolean | `true` | No | Where is user data stored? All data on this server (not third-party cloud) |
-| `privacy.data.sharing` | string | `- condition: "analytics" when: "Tra...` | No | When data MAY be shared with third parties |
+| `privacy.data.sharing` | list | `[{condition: analytics, when: "Tracking configured (tracking.type set) AND user consents", data: "Page views, browser type, country; the provider also receives the visitor's IP address, because the visitor's browser contacts it"}, {condition: email, when: "SMTP configured for sending emails", data: "Email address, message content"}, {condition: user_initiated, when: "User explicitly shares content (social buttons, exports)", data: "Whatever user chooses to share"}]` | No | When data MAY be shared with third parties |
 | `privacy.retention.period` | string | `""` | No | How long user data is kept (shown on the privacy page; empty = the translated built-in text) |
 | `privacy.retention.export_available` | boolean | `true` | No | Can users export their data? |
 | `privacy.retention.deletion_available` | boolean | `true` | No | Can users delete their account? |
 | `privacy.consent.show_until_acknowledged` | boolean | `true` | No | Show the banner until the visitor acts |
-| `privacy.consent.message` | string | `"In accordance with the EU GDPR law...` | No | Non-essential cookies and tracking are OPT-IN |
-| `privacy.consent.message_if_sold` | string | `"In accordance with the EU GDPR law...` | No | Banner message when `privacy.data.sold` is `true` (dynamic) |
+| `privacy.consent.message` | string | `"In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data is stored on our servers and is never sold."` | No | Non-essential cookies and tracking are OPT-IN |
+| `privacy.consent.message_if_sold` | string | `"In accordance with the EU GDPR law this message is being displayed. We use cookies for essential site functionality and, with your consent, for preferences and analytics. Your data may be shared with or sold to third parties as described in our Privacy Policy."` | No | Banner message when `privacy.data.sold` is `true` (dynamic) |
 | `privacy.consent.policy_text` | string | `"Privacy Policy"` | No | Privacy policy link |
 | `privacy.consent.policy_url` | string | `"/server/privacy"` | No | Privacy policy URL |
 | `privacy.consent.policy_version` | string | `"1"` | No | Policy version recorded with every consent event |
@@ -1511,7 +1512,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `tracking.url` | string | `""` | No | Self-hosted analytics URL (required for matomo, piwik, owa, umami) |
 | `third_party.maps.enabled` | boolean | `false` | No | The project's source sets the default |
 | `third_party.maps.provider` | string | `openstreetmap` | No | openstreetmap or custom |
-| `third_party.maps.tile_url` | string | `"https://tile.openstreetmap.org/{z}...` | No | Map tile URL template |
+| `third_party.maps.tile_url` | string | `"https://tile.openstreetmap.org/{z}/{x}/{y}.png"` | No | Map tile URL template |
 | `third_party.maps.attribution` | string | `"© OpenStreetMap contributors"` | No | Map attribution text |
 | `third_party.maps.proxy` | boolean | `false` | No | `true`: the server fetches the tiles and no browser contacts the provider (required for Tor and I2P visitors) |
 | `third_party.maps.geocoder_url` | string | `"https://nominatim.openstreetmap.org"` | No | Geocoder URL |
@@ -1551,7 +1552,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `page.contact.captcha` | string | `simple` | No | Captcha type: `simple`, `recaptcha` or `hcaptcha` |
 | `page.contact.captcha_site_key` | string | `""` | No | Provider keys, required only for recaptcha and hcaptcha (ignored for simple) |
 | `page.contact.captcha_secret_key` | string | `""` | No | Captcha secret (secret) |
-| `page.contact.success_message` | string | `"Thank you for your message. We'll ...` | No | Success message after form submission |
+| `page.contact.success_message` | string | `"Thank you for your message. We'll respond soon."` | No | Success message after form submission |
 | `page.help.content` | string | `""` | No | Help page content (markdown supported) Project-specific - must be defined per application |
 | `page.help.mcp` | string | `""` | No | MCP help section (#project), appended after the base MCP help sections |
 | `i18n.default_language` | string | `en` | No | Language used when the visitor has no preference |

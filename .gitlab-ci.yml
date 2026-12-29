@@ -295,6 +295,24 @@ lint:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG
 
+database-compatibility:
+  stage: test
+  image: docker:latest@sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0
+  services:
+    - docker:dind@sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - sh tests/database_compatibility.sh
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - changes:
+        - src/database/**
+        - tests/database_compatibility.sh
+        - tests/database_compatibility_test.sh
+        - go.mod
+        - go.sum
+
 secret-scan:
   stage: security
   image:

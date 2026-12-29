@@ -22,6 +22,7 @@ import (
 type TrackingFetcher struct {
 	httpClient *http.Client
 	// Optional: API key for 17track or similar service
+	apiKeyMu    sync.RWMutex
 	apiKey      string
 	rateLimiter *trackingRateLimiter
 }
@@ -349,6 +350,25 @@ func NewTrackingFetcherWithConfig(cfg *TrackingConfig) *TrackingFetcher {
 	}
 }
 
+// SetAPIKey updates the optional live-tracking credential after a config reload.
+func (f *TrackingFetcher) SetAPIKey(apiKey string) {
+	if f == nil {
+		return
+	}
+	f.apiKeyMu.Lock()
+	f.apiKey = strings.TrimSpace(apiKey)
+	f.apiKeyMu.Unlock()
+}
+
+func (f *TrackingFetcher) currentAPIKey() string {
+	if f == nil {
+		return ""
+	}
+	f.apiKeyMu.RLock()
+	defer f.apiKeyMu.RUnlock()
+	return f.apiKey
+}
+
 // NewTrackingFetcherSimple creates a basic tracking fetcher without API support
 // This is an alias for NewTrackingFetcherDefault() for clearer naming
 func NewTrackingFetcherSimple() *TrackingFetcher {
@@ -395,12 +415,12 @@ func (f *TrackingFetcher) Fetch(ctx context.Context, params map[string]string) (
 		CarrierURL:     carrier.TrackURL + trackingNumber,
 		Status:         "Click to track on carrier website",
 		Detected:       carrier.Name != "Unknown",
-		APIEnabled:     f.apiKey != "",
+		APIEnabled:     f.currentAPIKey() != "",
 		LastUpdated:    time.Now(),
 	}
 
 	// If API key is configured, try to fetch live tracking data
-	if f.apiKey != "" && carrier.Name != "Unknown" {
+	if f.currentAPIKey() != "" && carrier.Name != "Unknown" {
 		// Check rate limit before making API call
 		if f.rateLimiter.Allow(trackingNumber) {
 			liveData, err := f.fetchLiveTracking(ctx, trackingNumber, carrier.Code)
@@ -426,7 +446,8 @@ func (f *TrackingFetcher) Fetch(ctx context.Context, params map[string]string) (
 // fetchLiveTracking fetches live tracking data from 17track API
 // This is optional and requires an API key from 17track.net
 func (f *TrackingFetcher) fetchLiveTracking(ctx context.Context, trackingNumber, carrierCode string) (*TrackingData, error) {
-	if f.apiKey == "" {
+	apiKey := f.currentAPIKey()
+	if apiKey == "" {
 		return nil, fmt.Errorf("API key not configured")
 	}
 
@@ -452,7 +473,7 @@ func (f *TrackingFetcher) fetchLiveTracking(ctx context.Context, trackingNumber,
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("17token", f.apiKey)
+	req.Header.Set("17token", apiKey)
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -645,7 +666,7 @@ func GetSupportedCarriers() []struct {
 // Returns shorter duration (5 min) for API-enabled tracking to get fresh updates
 // Returns longer duration (15 min) for carrier-detection-only mode
 func (f *TrackingFetcher) CacheDuration() time.Duration {
-	if f.apiKey != "" {
+	if f.currentAPIKey() != "" {
 		// Shorter TTL when API is enabled for fresher data
 		return 5 * time.Minute
 	}
@@ -661,7 +682,7 @@ func (f *TrackingFetcher) WidgetType() WidgetType {
 
 // HealthSourceNames returns the configured 17track source ID.
 func (f *TrackingFetcher) HealthSourceNames() []string {
-	if f == nil || f.apiKey == "" {
+	if f.currentAPIKey() == "" {
 		return nil
 	}
 	return widgetSourceNames("tracking", "https://api.17track.net/track/v2/gettrackinfo")
@@ -669,5 +690,5 @@ func (f *TrackingFetcher) HealthSourceNames() []string {
 
 // HasAPIEnabled returns whether API tracking is enabled
 func (f *TrackingFetcher) HasAPIEnabled() bool {
-	return f.apiKey != ""
+	return f.currentAPIKey() != ""
 }

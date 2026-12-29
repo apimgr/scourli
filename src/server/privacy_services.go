@@ -59,13 +59,14 @@ var fixedPrivacyDisclosures = []config.PrivacyThirdPartyService{
 	{Name: "TheSportsDB", Purpose: "Sports schedules and scores", DataSent: "Requested team or league identifiers, schedule lookup date, and the provider's public API key; the server's egress IP is visible, with no visitor IP, cookies, or account identifier forwarded", PolicyURL: "https://www.thesportsdb.com/docs_privacy_policy.php"},
 	{Name: "USDA FoodData Central", Purpose: "Nutrition lookup for whole foods", DataSent: "Submitted food search term and the USDA API key used by the server; the provider can see the server's egress IP, but receives no visitor IP, cookies, or account identifier", PolicyURL: "https://www.usda.gov/policies-and-links/privacy"},
 	{Name: "Open Food Facts", Purpose: "Nutrition lookup for packaged foods", DataSent: "Submitted food search term when USDA has no result or fails; the provider can see the server's egress IP, but receives no visitor IP, cookies, or account identifier", PolicyURL: "https://world.openfoodfacts.org/privacy"},
+	{Name: "17TRACK", Purpose: "Live package-tracking status", DataSent: "Submitted tracking number and detected carrier code, plus the server's egress IP and the provider-issued API key; no visitor IP, cookies, or account identifier are forwarded", PolicyURL: "https://www.17track.net/en/about/privacy"},
 	{Name: "ip-location-db", Purpose: "Server-side GeoIP database updates", DataSent: "Public database download request; no visitor lookup data is sent", PolicyURL: "https://github.com/sapics/ip-location-db"},
 	{Name: "RIPEstat Data API", Purpose: "Public ASN registration and routing answers", DataSent: "Requested ASN or prefix", PolicyURL: "https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/"},
 	{Name: "RDAP.org", Purpose: "Domain registration details, domain age, and registration privacy checks", DataSent: "Requested domain name; RDAP.org and the authoritative RDAP server it selects can see the server's egress IP, with no visitor IP, cookies, or account identifier forwarded", PolicyURL: "https://about.rdap.org/#privacy-considerations"},
 	{Name: "NVD", Purpose: "Vulnerability database updates and CVE lookup", DataSent: "Scheduled database update requests and the explicitly requested CVE identifier; the provider can see the server's egress IP", PolicyURL: "https://www.nist.gov/privacy-policy"},
 }
 
-func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService, engines []search.Engine, captchaProvider string, safe config.SafeSearchConfig) []config.PrivacyThirdPartyService {
+func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService, engines []search.Engine, captchaProvider string, safe config.SafeSearchConfig, trackingEnabled bool) []config.PrivacyThirdPartyService {
 	services := append([]config.PrivacyThirdPartyService(nil), existing...)
 	seen := make(map[string]struct{}, len(services))
 	knownPolicyURLs := make(map[string]string, len(enginePrivacyDisclosures)+len(fixedPrivacyDisclosures))
@@ -106,6 +107,9 @@ func collectPrivacyThirdPartyServices(existing []config.PrivacyThirdPartyService
 		}
 	}
 	for _, disclosure := range fixedPrivacyDisclosures {
+		if disclosure.Name == "17TRACK" && !trackingEnabled {
+			continue
+		}
 		appendService(disclosure)
 	}
 	if strings.TrimSpace(safe.GoogleSafeBrowsingAPIKey) != "" {

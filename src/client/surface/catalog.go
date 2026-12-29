@@ -77,7 +77,9 @@ var commands = []Command{
 	{Path: []string{"info"}, Description: "client.surface.command_description"},
 	{Path: []string{"instant"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"metrics"}, Description: "client.surface.command_description"},
-	{Path: []string{"preferences"}, Description: "client.surface.command_description"},
+	{Path: []string{"preferences", "show"}, Description: "client.surface.command_description"},
+	{Path: []string{"preferences", "export"}, Description: "client.surface.command_description"},
+	{Path: []string{"preferences", "import"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "code", Label: "client.surface.enter_value", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"related"}, Description: "client.surface.command_description", Arguments: []Argument{{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true}}},
 	{Path: []string{"search"}, Description: "client.surface.command_description", Arguments: []Argument{
 		{Name: "query", Label: "client.surface.arguments.query.label", Placeholder: "client.surface.enter_value", Required: true},

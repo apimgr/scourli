@@ -1056,7 +1056,7 @@ func TestInitSchemaRenamesLegacySchedulerHistoryColumnsInPlace(t *testing.T) {
 	}
 }
 
-func TestInitSchemaMigratesLegacyOwnerTokenIDsWithoutLosingReferences(t *testing.T) {
+func TestInitSchemaPreservesLegacyOwnerTokenKeysAndAddsPublicIDs(t *testing.T) {
 	db := newInMemoryDB(t)
 	ctx := context.Background()
 	for _, statement := range []string{
@@ -1075,24 +1075,38 @@ func TestInitSchemaMigratesLegacyOwnerTokenIDsWithoutLosingReferences(t *testing
 	if err := initServerSchema(ctx, db); err != nil {
 		t.Fatalf("migrate legacy token schema: %v", err)
 	}
-	var legacyID int64
+	var databaseID int64
 	var publicID, tokenHash, tokenPrefix, tokenLast4, encrypted, scope string
-	if err := db.QueryRow(ctx, `SELECT legacy_id,id,token_hash,token_prefix,token_last4,token_enc,scope FROM api_tokens WHERE legacy_id=7`).Scan(&legacyID, &publicID, &tokenHash, &tokenPrefix, &tokenLast4, &encrypted, &scope); err != nil {
+	if err := db.QueryRow(ctx, `SELECT id,public_id,token_hash,token_prefix,token_last4,token_enc,scope FROM api_tokens WHERE id=7`).Scan(&databaseID, &publicID, &tokenHash, &tokenPrefix, &tokenLast4, &encrypted, &scope); err != nil {
 		t.Fatalf("read migrated token: %v", err)
 	}
 	parsed, err := uuid.Parse(publicID)
 	if err != nil || parsed.Version() != 7 {
 		t.Fatalf("public token id = %q, want UUIDv7 (parse error %v)", publicID, err)
 	}
-	if legacyID != 7 || tokenHash != "hash-1" || tokenPrefix != "own_12345678" || tokenLast4 != "" || encrypted != "ciphertext-1" || scope != "read-write" {
-		t.Fatalf("migrated token lost legacy data: legacy_id=%d hash=%q prefix=%q last4=%q ciphertext=%q scope=%q", legacyID, tokenHash, tokenPrefix, tokenLast4, encrypted, scope)
+	if databaseID != 7 || tokenHash != "hash-1" || tokenPrefix != "own_12345678" || tokenLast4 != "" || encrypted != "ciphertext-1" || scope != "read-write" {
+		t.Fatalf("migrated token lost legacy data: id=%d hash=%q prefix=%q last4=%q ciphertext=%q scope=%q", databaseID, tokenHash, tokenPrefix, tokenLast4, encrypted, scope)
 	}
-	if err := db.QueryRow(ctx, `SELECT scope FROM api_tokens WHERE legacy_id=8`).Scan(&scope); err != nil || scope != "global" {
+	if err := db.QueryRow(ctx, `SELECT scope FROM api_tokens WHERE id=8`).Scan(&scope); err != nil || scope != "global" {
 		t.Fatalf("migrated primary scope = %q, error=%v; want global", scope, err)
 	}
 	var referencedID int64
-	if err := db.QueryRow(ctx, `SELECT t.legacy_id FROM token_references r JOIN api_tokens t ON t.legacy_id=r.token_id WHERE r.id=1`).Scan(&referencedID); err != nil || referencedID != 7 {
+	if err := db.QueryRow(ctx, `SELECT t.id FROM token_references r JOIN api_tokens t ON t.id=r.token_id WHERE r.id=1`).Scan(&referencedID); err != nil || referencedID != 7 {
 		t.Fatalf("legacy foreign-key reference = %d, error=%v", referencedID, err)
+	}
+	columns, err := tableColumns(ctx, db, "api_tokens")
+	if err != nil {
+		t.Fatalf("inspect migrated token columns: %v", err)
+	}
+	if !strings.Contains(strings.ToUpper(columns["id"]), "INT") || columns["public_id"] == "" {
+		t.Fatalf("legacy key migration changed id type or omitted public_id: id=%q public_id=%q", columns["id"], columns["public_id"])
+	}
+	if _, exists := columns["legacy_id"]; exists {
+		t.Fatal("legacy key migration renamed id to legacy_id")
+	}
+	publicIDColumn, err := OwnerTokenPublicIDColumn(ctx, db)
+	if err != nil || publicIDColumn != "public_id" {
+		t.Fatalf("OwnerTokenPublicIDColumn() = %q, %v; want public_id", publicIDColumn, err)
 	}
 	if err := initServerSchema(ctx, db); err != nil {
 		t.Fatalf("repeat owner-token schema migration: %v", err)

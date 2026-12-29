@@ -35,6 +35,8 @@ func TestAnswerSanitizerAllowsOnlyValidRasterDataImages(t *testing.T) {
 	validPNG := "data:image/png;base64," + base64.StdEncoding.EncodeToString(validBrandingPNG(t))
 	if got := sanitizeAnswerHTML(`<img src="` + validPNG + `" alt="QR">`); !strings.Contains(got, validPNG) {
 		t.Fatalf("sanitizer removed a valid generated PNG image: %s", got)
+	} else if !strings.Contains(got, `class="direct-content-image"`) {
+		t.Fatalf("sanitizer did not add the responsive direct-content image class: %s", got)
 	}
 	for _, imageURL := range []string{
 		"data:image/png;base64,AAAA",

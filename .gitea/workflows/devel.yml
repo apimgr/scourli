@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: devel-${{ gitea.ref }}
-  cancel-in-progress: ${{ gitea.ref == 'refs/heads/main' }}
+  group: devel-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 env:
   PROJECTNAME: scourli
@@ -37,7 +37,7 @@ jobs:
 
       - name: Compute version
         id: set
-        run: echo "version=$(git rev-parse --short=7 HEAD)" >> "$GITEA_OUTPUT"
+        run: echo "version=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
   build:
     name: Devel build (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -83,10 +83,11 @@ jobs:
           bash scripts/check-generated.sh
 
       - name: Set build info
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           {
             echo "VERSION=${{ needs.version.outputs.version }}"
-            COMMIT_SHA="${{ gitea.sha }}"
             echo "COMMIT_ID=${COMMIT_SHA:0:7}"
             echo "BUILD_EPOCH=$(date -u +%s)"
             if [ -f site.txt ]; then
@@ -96,7 +97,7 @@ jobs:
             fi
             echo "OUTPUT=${PROJECTNAME}-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
             echo "CLI_OUTPUT=${PROJECTNAME}-cli-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
-          } >> "$GITEA_ENV"
+          } >> "$GITHUB_ENV"
 
       - name: Build server
         env:
@@ -179,7 +180,7 @@ jobs:
           merge-multiple: true
 
       - name: Set version
-        run: echo "VERSION=${{ needs.version.outputs.version }}" >> "$GITEA_ENV"
+        run: echo "VERSION=${{ needs.version.outputs.version }}" >> "$GITHUB_ENV"
 
       - name: Create version.txt
         run: echo "${{ env.VERSION }}" > binaries/version.txt
@@ -207,7 +208,7 @@ jobs:
 
       - name: Generate checksums
         run: |
-          cd "$GITEA_WORKSPACE/binaries"
+          cd "$GITHUB_WORKSPACE/binaries"
           mapfile -t FILES < <(find . -maxdepth 1 -type f ! -name sha256.txt ! -name sha512.txt -printf '%f\n' | LC_ALL=C sort)
           sha256sum "${FILES[@]}" > sha256.txt
           sha512sum "${FILES[@]}" > sha512.txt
@@ -219,7 +220,7 @@ jobs:
 
       - name: Delete previous devel release
         env:
-          GH_TOKEN: ${{ gitea.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete devel --yes 2>/dev/null || true
           git push origin :refs/tags/devel 2>/dev/null || true
@@ -233,6 +234,6 @@ jobs:
           prerelease: true
           body: "Devel build: ${{ env.VERSION }}"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          GITHUB_API_URL: ${{ gitea.server_url }}/api/v1
-          GITHUB_SERVER_URL: ${{ gitea.server_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_URL: ${{ github.server_url }}/api/v1
+          GITHUB_SERVER_URL: ${{ github.server_url }}

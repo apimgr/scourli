@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ forgejo.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -59,8 +59,10 @@ jobs:
           fetch-depth: 0
 
       - name: Ensure release tag
+        env:
+          REF: ${{ github.ref }}
         run: |
-          ref="${{ forgejo.ref }}"
+          ref="$REF"
           if [[ "$ref" != refs/tags/* ]]; then
             echo "::error::release.yml triggered on non-tag ref '$ref'. Releases require a tag push (refs/tags/v...)."
             exit 1
@@ -84,10 +86,11 @@ jobs:
           bash scripts/check-generated.sh
 
       - name: Set build info
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           {
-            echo "VERSION=${FORGEJO_REF_NAME#[vV]}"
-            COMMIT_SHA="${{ forgejo.sha }}"
+            echo "VERSION=${GITHUB_REF_NAME#[vV]}"
             echo "COMMIT_ID=${COMMIT_SHA:0:7}"
             echo "BUILD_EPOCH=$(date -u +%s)"
             if [ -f site.txt ]; then
@@ -97,7 +100,7 @@ jobs:
             fi
             echo "OUTPUT=${PROJECTNAME}-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
             echo "CLI_OUTPUT=${PROJECTNAME}-cli-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
-          } >> "$FORGEJO_ENV"
+          } >> "$GITHUB_ENV"
 
       - name: Build server
         env:
@@ -176,8 +179,10 @@ jobs:
           fetch-depth: 0
 
       - name: Ensure release tag before publishing
+        env:
+          REF: ${{ github.ref }}
         run: |
-          ref="${{ forgejo.ref }}"
+          ref="$REF"
           if [[ "$ref" != refs/tags/* ]]; then
             echo "::error::release.yml triggered on non-tag ref '$ref'. Releases require a tag push (refs/tags/v...)."
             exit 1
@@ -204,16 +209,16 @@ jobs:
 
       - name: Set version
         run: |
-          TAG="${FORGEJO_REF_NAME}"
+          TAG="${GITHUB_REF_NAME}"
           # VERSION for version.txt (strip v if present)
-          echo "VERSION=${TAG#[vV]}" >> "$FORGEJO_ENV"
+          echo "VERSION=${TAG#[vV]}" >> "$GITHUB_ENV"
           # RELEASE_TAG: add v prefix only if semver without v
           if [[ "$TAG" == [vV]* ]]; then
-            echo "RELEASE_TAG=$TAG" >> "$FORGEJO_ENV"
+            echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           elif [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "RELEASE_TAG=v$TAG" >> "$FORGEJO_ENV"
+            echo "RELEASE_TAG=v$TAG" >> "$GITHUB_ENV"
           else
-            echo "RELEASE_TAG=$TAG" >> "$FORGEJO_ENV"
+            echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           fi
 
       - name: Create version.txt
@@ -242,7 +247,7 @@ jobs:
 
       - name: Generate checksums
         run: |
-          cd "$FORGEJO_WORKSPACE/binaries"
+          cd "$GITHUB_WORKSPACE/binaries"
           mapfile -t FILES < <(find . -maxdepth 1 -type f ! -name sha256.txt ! -name sha512.txt -printf '%f\n' | LC_ALL=C sort)
           sha256sum "${FILES[@]}" > sha256.txt
           sha512sum "${FILES[@]}" > sha512.txt
@@ -290,6 +295,6 @@ jobs:
           body_path: release-notes.md
           make_latest: true
         env:
-          GITHUB_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
-          GITHUB_API_URL: ${{ forgejo.server_url }}/api/v1
-          GITHUB_SERVER_URL: ${{ forgejo.server_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_URL: ${{ github.server_url }}/api/v1
+          GITHUB_SERVER_URL: ${{ github.server_url }}

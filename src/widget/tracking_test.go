@@ -301,6 +301,21 @@ func TestTrackingFetcherHasAPIEnabled(t *testing.T) {
 	})
 }
 
+func TestTrackingFetcherAPIKeyReload(t *testing.T) {
+	f := NewTrackingFetcher()
+	if f.HasAPIEnabled() || f.CacheDuration() != 15*time.Minute || len(f.HealthSourceNames()) != 0 {
+		t.Fatal("default tracker should use local detection without an API health source")
+	}
+	f.SetAPIKey("  test-api-key  ")
+	if !f.HasAPIEnabled() || f.CacheDuration() != 5*time.Minute || len(f.HealthSourceNames()) != 1 {
+		t.Fatal("setting the API key should enable live tracking and its health source")
+	}
+	f.SetAPIKey(" ")
+	if f.HasAPIEnabled() || f.CacheDuration() != 15*time.Minute || len(f.HealthSourceNames()) != 0 {
+		t.Fatal("clearing the API key should restore local-only tracking")
+	}
+}
+
 func TestTrackingRateLimiter(t *testing.T) {
 	t.Run("first request is allowed", func(t *testing.T) {
 		rl := newTrackingRateLimiter(3, time.Minute)

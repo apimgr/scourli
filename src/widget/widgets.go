@@ -348,6 +348,13 @@ func (m *Manager) GetConfig() *config.WidgetsConfig {
 	return m.config
 }
 
+// ClearCache removes cached widget results after a provider configuration change.
+func (m *Manager) ClearCache() {
+	if m != nil && m.cache != nil {
+		m.cache.Clear()
+	}
+}
+
 // IsEnabled returns whether widgets are enabled
 // Widgets are always enabled - users control via localStorage
 func (m *Manager) IsEnabled() bool {

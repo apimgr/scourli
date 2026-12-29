@@ -91,6 +91,8 @@ jobs:
 
       - name: Determine tags
         id: tags
+        env:
+          REF: ${{ github.ref }}
         run: |
           PROD_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.COMMIT_ID }}"
           DEV_TAGS=""
@@ -98,9 +100,9 @@ jobs:
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.VERSION }}"
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.YYMM }}"
-          elif [[ "${{ github.ref }}" == refs/tags/*-beta ]]; then
+          elif [[ "$REF" == refs/tags/*-beta ]]; then
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:beta"
-          elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          elif [[ "$REF" == "refs/heads/main" ]]; then
             DEV_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:devel"
           fi
           echo "prod_tags=$PROD_TAGS" >> "$GITHUB_OUTPUT"
@@ -231,6 +233,8 @@ jobs:
 
       - name: Determine tags
         id: tags
+        env:
+          REF: ${{ github.ref }}
         run: |
           PROD_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.COMMIT_ID }}"
           DEV_TAGS=""
@@ -238,7 +242,7 @@ jobs:
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.VERSION }}"
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.YYMM }}"
-          elif [[ "${{ github.ref }}" == refs/tags/*-beta ]]; then
+          elif [[ "$REF" == refs/tags/*-beta ]]; then
             PROD_TAGS="$PROD_TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:beta"
           else
             DEV_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:devel"

@@ -3463,7 +3463,7 @@ func TestRenderPageTemplateDiscardsPartialOutputOnFailure(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "partial-output") {
 		t.Fatalf("failed template leaked partial output: %s", rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "500 Server error") {
+	if !strings.Contains(rec.Body.String(), "500 Internal Server Error") {
 		t.Fatalf("recovery response missing generic status: %s", rec.Body.String())
 	}
 }
@@ -3914,8 +3914,8 @@ func TestRegisterDebugRoutes_DebugEnabled(t *testing.T) {
 	if errorResponse.Code != http.StatusInternalServerError {
 		t.Errorf("debug error trigger returned %d, want 500", errorResponse.Code)
 	}
-	if !strings.Contains(errorResponse.Body.String(), "Server error") {
-		t.Errorf("debug error trigger did not use the standard localized error response: %q", errorResponse.Body.String())
+	if !strings.Contains(errorResponse.Body.String(), "500 Internal Server Error") {
+		t.Errorf("debug error trigger did not use the dependency-free recovery response: %q", errorResponse.Body.String())
 	}
 	if strings.Contains(errorResponse.Body.String(), "/debug/error500") {
 		t.Error("debug error trigger exposed its request path")
