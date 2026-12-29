@@ -327,7 +327,7 @@ for a 30-day grace period; interrupted migrations resume at server startup.
 
 ## API
 
-The REST API is versioned under `/api/{api_version}/`; replace `{api_version}` with `data.api.current_version` from `GET /api/autodiscover`. The homepage returns the same localized data as `GET /api/{api_version}/homepage` when requested with `Accept: application/json`. The server also provides a GraphQL API and JSON representations of informational pages; see the [API reference](docs/api.md) for the documented endpoints.
+The REST API is versioned under `/api/{api_version}/`; replace `{api_version}` with `data.api.current_version` from `GET /api/autodiscover`. The homepage returns the same localized data as `GET /api/{api_version}/homepage` when requested with `Accept: application/json`. `POST /alerts` accepts the matching API request and returns its JSON envelope when requested with `Accept: application/json`. The server also provides a GraphQL API and JSON representations of informational pages; see the [API reference](docs/api.md) for the documented endpoints.
 
 ### Search
 

@@ -174,6 +174,8 @@ func frontendAPIPathForPrefix(path, prefix string) (string, bool) {
 	switch path {
 	case "/":
 		return prefix + "/homepage", true
+	case "/alerts":
+		return prefix + "/alerts", true
 	case "/search":
 		return prefix + "/search", true
 	case "/server/preferences/sync/import":
