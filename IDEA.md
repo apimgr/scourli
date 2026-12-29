@@ -1787,6 +1787,15 @@ mime:.docx
 - Related MIME types
 **Features**: Lookup by MIME type, extension, or common name
 
+The lookup registry is the pinned `mime-db` v1.54.0 dataset embedded at
+`src/data/mime_types.json`. It makes no runtime requests; update it only when a
+reviewed release refreshes the snapshot. Registry source metadata determines
+whether a type is IANA-registered; unknown source metadata is reported as
+unknown. Curated descriptions and common-software/related-type notes supplement
+the registry. Other entries use a generic media-type description and may have
+no software or related-type notes. The data is MIT-licensed and attributed in
+`LICENSE.md`.
+
 ---
 
 ##### license:{name}
@@ -1809,6 +1818,12 @@ license:ISC
 - Use cases (when to use this license)
 - Copy button for full text
 - Template with placeholders filled
+
+Copyright placeholders default to the current UTC year and `project_org`
+(`apimgr`). The generated text is a starting template, not a claim that the
+visitor owns the copyright; visitors must review and replace the holder and
+year as their rights and project require. The original full license text
+remains available alongside the filled template.
 
 ---
 

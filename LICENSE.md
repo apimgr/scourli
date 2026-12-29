@@ -276,6 +276,11 @@ GeoIP City database attribution: <a href="https://db-ip.com/">IP Geolocation by 
 | ASN (`origin-asn.mmdb`) | PDDL | [ip-location-db](https://github.com/sapics/ip-location-db) |
 | Country (`user-country.mmdb`) | PDDL | [ip-location-db](https://github.com/sapics/ip-location-db) |
 | City (`dbip-city-ipv4.mmdb`, `dbip-city-ipv6.mmdb`) | CC BY 4.0 | [DB-IP](https://db-ip.com/) |
+| MIME registry (`src/data/mime_types.json`) | MIT | [mime-db v1.54.0](https://github.com/jshttp/mime-db/tree/v1.54.0) |
+
+The MIME registry includes `Copyright (c) 2014 Jonathan Ong` and
+`Copyright (c) 2015-2022 Douglas Christopher Wilson`; see the upstream
+[MIT license](https://github.com/jshttp/mime-db/blob/v1.54.0/LICENSE).
 
 | Library | Version | License | Copyright |
 |---------|---------|---------|-----------|
