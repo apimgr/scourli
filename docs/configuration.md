@@ -1579,6 +1579,7 @@ unknown reputation result as described below.
 | `engines.reddit.client_secret` | string (secret) | `unset` | No | Reddit OAuth application secret; keep in `secrets.yml` |
 | `search.safe.google_safe_browsing_api_key` | string (secret) | `unset` | No | Optional Google Safe Browsing credential for domain reputation checks; keep in `secrets.yml` |
 | `search.safe.phishtank_api_key` | string (secret) | `unset` | No | Optional PhishTank credential for domain reputation checks; keep in `secrets.yml` |
+| `search.widgets.tracking.api_key` | string (secret) | `unset` | No | Optional 17TRACK credential for live package status; keep in `secrets.yml`. Without it, tracking number detection and carrier links stay local |
 
 `web.llms` controls the generated `/.well-known/llms.txt` and `/llms.txt` output. Endpoint listings default on and schemas default off. Up to ten custom sections may be appended; each title is 1–80 characters and each Markdown body is at most 4096 characters. HTML is escaped and links are limited to HTTPS or relative paths.
 
