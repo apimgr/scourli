@@ -73,6 +73,12 @@ func TestRunningServerExercisesCanonicalAPIRouteInventory(t *testing.T) {
 			}
 			continue
 		}
+		if strings.HasSuffix(route.Path, "/alerts/created") {
+			if response.StatusCode != http.StatusNotFound {
+				t.Errorf("stateful route %s without its one-use cookie returned %d, want 404", key, response.StatusCode)
+			}
+			continue
+		}
 		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 			t.Errorf("public route %s unexpectedly required credentials: HTTP %d", key, response.StatusCode)
 		}

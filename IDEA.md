@@ -119,6 +119,7 @@ Server-side search and data providers receive only the query or lookup inputs ne
 | Hacker News via Algolia | Technology-news search | Query and result limit | [Algolia Privacy Policy](https://www.algolia.com/policies/privacy/) | The related results are omitted |
 | arXiv | Academic-paper search | Query and result limit | [arXiv Privacy Policy](https://info.arxiv.org/help/policies/privacy_policy.html) | The related results are omitted |
 | PubMed | Biomedical literature search | Query and result limit | [U.S. National Library of Medicine policies](https://www.nlm.nih.gov/web_policies.html) | The related results are omitted |
+| mledoze/countries | Country information answers | The server requests the shared public dataset; the provider sees the server's egress IP and User-Agent, but receives no lookup term or visitor identifier | [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | A failed update uses the last-good dataset and reports `degraded`; if no usable dataset exists, the answer reports unavailable and `data_countries` is `error` |
 | OpenStreetMap Nominatim | Map search and geocoding | The submitted place query; no visitor address or coordinates are inferred | [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) | Map answers are omitted |
 | Open-Meteo | Weather lookup and geocoding | Requested city, ZIP code, or explicitly submitted coordinates; no visitor IP is sent | [Open-Meteo terms and privacy](https://open-meteo.com/en/terms) | The weather widget is omitted |
 | Frankfurter | Currency-rate lookup | Currency codes only; conversion amounts remain local | [Frankfurter license and provider terms](https://frankfurter.dev/license/) | The conversion answer is omitted |
@@ -217,6 +218,8 @@ The following inventory records product-specific API capabilities and routes dec
 | GET | `/api/{api_version}/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
 | GET, POST | `/api/{api_version}/server/preferences/widgets` | None | Read or update this device's homepage widget order | GET returns the effective ordered widget IDs; POST accepts `{"widgets":[...]}` or `{"widget":"weather","direction":"up"}` and returns the order. POST changes only the `search_widgets` cookie when existing preference consent permits it; it does not add widget order to portable preference sync. Invalid direction or an unknown directional widget returns `422`; malformed JSON returns `400`; requests over 4 KiB return `413`; blocked writes return the current order and `consent_required: true` | `-` (device-cookie state) |
 | GET, POST | `/api/{api_version}/alerts` | GET: Operator; POST: None | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read and write) |
+| GET | `/api/{api_version}/alerts/new` | None | Get alert creation form data | Query accepts `q`, `category`, `language`, `region`, `safe_search`, and `engines`; `200` returns `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email_enabled`, `default_rss`, `default_webhook`, `available_engines` (`name`, `display_name`, `selected`), and optional `error`/`success`; excludes CSRF and layout data; `503` when alert or owner storage is unavailable | `-` (REST) |
+| GET | `/api/{api_version}/alerts/created` | None | Consume the one-time alert creation result | Requires the encrypted one-use result cookie; `200` returns `manage_url`, `rss_url`, and optional `owner_token`, `owner_token_masked`, and `webhook_secret`. Missing, invalid, or consumed cookie returns generic `404`; response is `no-store` | `-` (one-time cookie) |
 | GET, DELETE | `/api/{api_version}/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
 | PATCH | `/api/{api_version}/alerts/{token}` | Signed alert token | Update alert settings or pause state | Settings fields or `{"paused": true|false}`; settings updates return alert details and pause-only updates return the paused state | `-` (token-gated REST operation) |
 | GET | `/api/{api_version}/alerts/{token}/rss` | Signed RSS token | Read alert RSS feed | Token in path; returns RSS XML | `-` (Binary) |
@@ -233,9 +236,9 @@ This inventory records the search, alert, and project-specific preferences pages
 | GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | N/A |
 | GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/{api_version}/server/preferences` |
 | POST | `/server/preferences` | Save preferences | None; CSRF protected | Validate the single form, apply consent-gated preference writes, and redirect back with `303 See Other`; Reset clears noncredential site data | Preference and consent fields, including `theme`, `lang`, `widget`, and `search_pref_*`; Reset submits to `/server/preferences?action=reset`; API mirror: `POST /api/{api_version}/server/preferences` |
-| GET | `/alerts/new` | Alert creation form | None | Render alert creation form | N/A |
+| GET | `/alerts/new` | Alert creation form | None | Render alert creation form | Same form data: `GET /api/{api_version}/alerts/new` |
 | POST | `/alerts` | Create alert | None | Create an accountless alert | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `POST /api/{api_version}/alerts` (the frontend route maps JSON requests to this API operation) |
-| GET | `/alerts/created` | Alert creation result | One-time signed result token | Render the one-time alert creation result | N/A |
+| GET | `/alerts/created` | Alert creation result | One-use encrypted result cookie | Render and consume the one-time alert creation result | Same one-use result data: `GET /api/{api_version}/alerts/created`; missing, invalid, or consumed cookie returns generic `404` for JSON |
 | GET | `/alerts/manage/{token}` | Alert management page | Signed alert token | Render alert management controls | `GET /api/{api_version}/alerts/{token}` (same alert data) |
 | POST | `/alerts/{token}/update` | Update alert | Signed alert token | Update alert settings | `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email`, `webhook_url`; `PATCH /api/{api_version}/alerts/{token}` |
 | POST | `/alerts/{token}/pause` | Pause or resume alert | Signed alert token | Change alert paused state | `paused`; `PATCH /api/{api_version}/alerts/{token}` |
@@ -1833,6 +1836,19 @@ country:276
 - Timezone(s)
 - Driving side
 - Map preview
+
+The server downloads the `mledoze/countries` JSON dataset on first use and
+refreshes the shared dataset every 30 days, matching the country answer cache
+interval. A successful, non-empty update replaces the last-good dataset. When
+an update fails, lookups continue from the last-good dataset and
+`data_countries` reports `degraded`; with no usable dataset it reports
+`error`. Permanent HTTP 404/410 and configuration HTTP 401/403/405 failures
+are exposed separately as `dependency_countries` with status `error` and
+operator-only source details. A successful refresh clears that source failure.
+
+The dataset request sends no lookup term or visitor identifier. The provider
+can see the server's egress IP and User-Agent. See the third-party service
+disclosure for its policy and failure behavior.
 
 ---
 

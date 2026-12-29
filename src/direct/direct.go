@@ -175,8 +175,8 @@ var CacheDurations = map[AnswerType]time.Duration{
 	AnswerTypeMIME:      0,
 	// 30 days
 	AnswerTypeLicense: 30 * 24 * time.Hour,
-	// 30 days
-	AnswerTypeCountry: 30 * 24 * time.Hour,
+	// 30 days, shared with the country dataset refresh interval.
+	AnswerTypeCountry: countryDatasetMaxAge,
 	// 1 hour (votes/definitions change)
 	AnswerTypeSlang: 1 * time.Hour,
 	// No cache (static built-in)
@@ -387,6 +387,18 @@ func (m *Manager) SetDirectorySearcher(searcher DirectorySearcher) {
 	if handler, ok := m.handlers[AnswerTypeDirectory].(*DirectoryHandler); ok {
 		handler.SetSearcher(searcher)
 	}
+}
+
+// CountryDatasetHealthStatus reports the health of the shared country dataset.
+func (m *Manager) CountryDatasetHealthStatus() string {
+	if m == nil {
+		return "error"
+	}
+	handler, ok := m.handlers[AnswerTypeCountry].(*CountryHandler)
+	if !ok {
+		return "error"
+	}
+	return handler.HealthStatus()
 }
 
 // Parse checks if query matches direct answer syntax and returns type and term

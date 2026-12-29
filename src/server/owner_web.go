@@ -147,14 +147,18 @@ func (s *Server) clearOwnerTokenViewCookie(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) takeOwnerTokenViewCookie(w http.ResponseWriter, r *http.Request) string {
+	return s.takeOwnerTokenViewCookieForPath(w, r, r.URL.Path)
+}
+
+func (s *Server) takeOwnerTokenViewCookieForPath(w http.ResponseWriter, r *http.Request, pagePath string) string {
 	cookie, err := r.Cookie(ownerTokenViewCookie)
 	if err != nil {
 		return ""
 	}
 	if !isHEADOnlyRequest(r) {
-		s.clearOwnerTokenViewCookie(w, r, r.URL.Path)
+		s.clearOwnerTokenViewCookie(w, r, pagePath)
 	}
-	return s.verifyOwnerTokenView(r, strings.TrimSpace(cookie.Value), r.URL.Path)
+	return s.verifyOwnerTokenView(r, strings.TrimSpace(cookie.Value), pagePath)
 }
 
 func (s *Server) signOwnerTokenView(r *http.Request, card, pagePath string) (string, error) {

@@ -473,6 +473,9 @@ while IFS="$(printf '\t')" read -r route_method route_template route_secured; do
                 if [ "$route_template" = "$API_PREFIX/server/contact" ]; then
                     continue
                 fi
+                if [ "$route_template" = "$API_PREFIX/alerts/created" ]; then
+                    continue
+                fi
                 if [ "$has_path_parameter" -ne 1 ]; then
                     printf 'FAILED: public API route %s %s returned 404\n' "$route_method" "$route_template" >&2
                     exit 1

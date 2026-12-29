@@ -72,6 +72,10 @@ func TestServerRouteResponseModelsMatchRegisteredContracts(t *testing.T) {
 	assertSchemaProperties(t, byPath["/server/healthz"].Response, "status", "features", "checks", "stats")
 	assertSchemaProperties(t, byPath["/server/tor/status"].Response, "ok", "data")
 	assertSchemaProperties(t, serverSuccessResponse[torStatusData]{}.Data, "running", "vanity", "bootstrap_percent")
+	assertSchemaProperties(t, byPath["/api/v1/alerts/new"].Response, "ok", "data")
+	assertSchemaProperties(t, serverSuccessResponse[alertNewAPIData]{}.Data, "query", "category", "language", "region", "safe_search", "frequency", "email_enabled", "default_rss", "default_webhook", "available_engines")
+	assertSchemaProperties(t, byPath["/api/v1/alerts/created"].Response, "ok", "data")
+	assertSchemaProperties(t, serverSuccessResponse[alertCreatedAPIData]{}.Data, "manage_url", "rss_url", "webhook_secret")
 	assertOpenAPIRouteModels(t)
 
 	reportRoute, exists := byPath["/api/v1/server/reports/{name}"]

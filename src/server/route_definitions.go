@@ -23,6 +23,12 @@ func (s *Server) routeDefinitions() []apiroute.Route {
 		add(http.MethodGet, "/readyz", "getReadyz", "Readiness status", "none", false, true, false, s.handleReadyz),
 		add(http.MethodGet, "/livez", "getLivez", "Liveness status", "none", false, true, false, s.handleLivez),
 	)
+	alertForm := add(http.MethodGet, api.APIBasePath(s.config)+"/alerts/new", "getApiV1AlertsNew", "Get alert creation form data", "none", true, false, false, s.handleAlertNewAPI)
+	alertForm.Response = serverSuccessResponse[alertNewAPIData]{}
+	alertCreated := add(http.MethodGet, api.APIBasePath(s.config)+"/alerts/created", "getApiV1AlertsCreated", "Get one-time alert creation result", "none", true, false, false, s.handleAlertCreatedAPI)
+	alertCreated.Description = "Requires the encrypted one-use alert result cookie set by the browser form. Missing, invalid, or consumed cookies return a generic 404 response."
+	alertCreated.Response = serverSuccessResponse[alertCreatedAPIData]{}
+	routes = append(routes, alertForm, alertCreated)
 	if s.config != nil && s.config.Server.Healthz.Root.Enabled {
 		routes = append(routes,
 			add(http.MethodGet, "/healthz", "getHealthz", "Server health", "none", false, false, false, s.handleHealthz),

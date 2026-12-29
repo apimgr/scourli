@@ -382,6 +382,22 @@ non-empty boolean value receives HTTP 422.
 }
 ```
 
+#### `GET /api/{api_version}/alerts/new`
+
+Return the public alert form's normalized query defaults, selected engine
+options, delivery defaults, SMTP availability, and any localized form status
+message. Optional query parameters are `q`, `category`, `language`, `region`,
+`safe_search`, and `engines`. The response omits CSRF and page-layout fields and
+uses `Cache-Control: private, no-store`.
+
+#### `GET /api/{api_version}/alerts/created`
+
+Consume the encrypted one-use result cookie created by the browser form. A
+successful response includes the alert management and RSS URLs, plus any
+one-time owner token, masked owner token, and webhook secret. The response is
+`Cache-Control: no-store` and `Referrer-Policy: no-referrer`; missing, invalid,
+or already-consumed cookies return a generic HTTP 404 response.
+
 #### `GET /api/{api_version}/alerts/{token}`
 
 Return alert details for a manage token, including the current manage and RSS URLs.

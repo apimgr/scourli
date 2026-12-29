@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
@@ -18,6 +19,7 @@ import (
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/qr"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -684,7 +686,11 @@ func formatLicenseContent(info struct {
 
 // CountryHandler handles country:{code} queries
 type CountryHandler struct {
-	client *http.Client
+	client       *http.Client
+	refreshMu    sync.Mutex
+	mu           sync.RWMutex
+	countries    []countryRecord
+	fetchedAt    time.Time
 }
 
 // NewCountryHandler creates a new country handler
@@ -707,6 +713,119 @@ func (h *CountryHandler) Type() AnswerType {
 // JSON file with no authentication required.
 const countryDataset = "https://raw.githubusercontent.com/mledoze/countries/master/dist/countries.json"
 
+const countryDatasetMaxAge = 30 * 24 * time.Hour
+
+const countryDatasetSourceID = "direct.countries"
+
+type countryRecord struct {
+	Name struct {
+		Common   string `json:"common"`
+		Official string `json:"official"`
+	} `json:"name"`
+	CCA2       string   `json:"cca2"`
+	CCA3       string   `json:"cca3"`
+	CCN3       string   `json:"ccn3"`
+	Capital    []string `json:"capital"`
+	Region     string   `json:"region"`
+	Subregion  string   `json:"subregion"`
+	Area       float64  `json:"area"`
+	Population int      `json:"population"`
+	Timezones  []string `json:"timezones"`
+	Car        struct {
+		Side string `json:"side"`
+	} `json:"car"`
+	Flags struct {
+		SVG string `json:"svg"`
+	} `json:"flags"`
+	Maps struct {
+		OpenStreetMaps string `json:"openStreetMaps"`
+	} `json:"maps"`
+	Currencies map[string]struct {
+		Name   string `json:"name"`
+		Symbol string `json:"symbol"`
+	} `json:"currencies"`
+	Languages map[string]string `json:"languages"`
+	Flag      string            `json:"flag"`
+	TLD       []string          `json:"tld"`
+	IDD       struct {
+		Root     string   `json:"root"`
+		Suffixes []string `json:"suffixes"`
+	} `json:"idd"`
+}
+
+// HealthStatus reports whether the shared country dataset is usable and fresh.
+func (h *CountryHandler) HealthStatus() string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if len(h.countries) == 0 {
+		return "error"
+	}
+	if time.Since(h.fetchedAt) >= countryDatasetMaxAge {
+		return "degraded"
+	}
+	return "ok"
+}
+
+func (h *CountryHandler) loadCountries(ctx context.Context) ([]countryRecord, error) {
+	h.mu.RLock()
+	countries := h.countries
+	fetchedAt := h.fetchedAt
+	h.mu.RUnlock()
+	if len(countries) > 0 && time.Since(fetchedAt) < countryDatasetMaxAge {
+		return countries, nil
+	}
+
+	h.refreshMu.Lock()
+	defer h.refreshMu.Unlock()
+	h.mu.RLock()
+	countries = h.countries
+	fetchedAt = h.fetchedAt
+	h.mu.RUnlock()
+	if len(countries) > 0 && time.Since(fetchedAt) < countryDatasetMaxAge {
+		return countries, nil
+	}
+
+	req, err := requestid.NewRequestWithContext(ctx, http.MethodGet, countryDataset, nil)
+	if err != nil {
+		return countries, err
+	}
+	req.Header.Set("User-Agent", version.ServerUserAgent())
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return h.lastGoodCountries(), err
+	}
+	defer closeutil.Close(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		switch resp.StatusCode {
+		case http.StatusNotFound, http.StatusGone:
+			sourcehealth.WarnGone(countryDatasetSourceID, resp.StatusCode, countryDataset)
+		case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
+			sourcehealth.WarnConfiguration(countryDatasetSourceID, resp.StatusCode, countryDataset)
+		}
+		return h.lastGoodCountries(), fmt.Errorf("country dataset returned HTTP %d", resp.StatusCode)
+	}
+
+	var updated []countryRecord
+	if err := decodeBoundedJSON(resp.Body, 2<<20, &updated); err != nil {
+		return h.lastGoodCountries(), err
+	}
+	if len(updated) == 0 {
+		return h.lastGoodCountries(), fmt.Errorf("country dataset is empty")
+	}
+	h.mu.Lock()
+	h.countries = updated
+	h.fetchedAt = time.Now()
+	h.mu.Unlock()
+	sourcehealth.ClearFailure(countryDatasetSourceID)
+	return updated, nil
+}
+
+func (h *CountryHandler) lastGoodCountries() []countryRecord {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.countries
+}
+
 func (h *CountryHandler) HandleDirectQuery(ctx context.Context, term string) (*Answer, error) {
 	lang := LangFromContext(ctx)
 	term = strings.TrimSpace(term)
@@ -714,19 +833,8 @@ func (h *CountryHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 		return nil, fmt.Errorf("country code or name required")
 	}
 
-	req, err := requestid.NewRequestWithContext(ctx, "GET", countryDataset, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", version.ServerUserAgent())
-
-	resp, err := h.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer closeutil.Close(resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
+	countries, loadErr := h.loadCountries(ctx)
+	if loadErr != nil && len(countries) == 0 {
 		return &Answer{
 			Type:        AnswerTypeCountry,
 			Term:        term,
@@ -735,46 +843,6 @@ func (h *CountryHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 			Content:     "<p>Country data source is temporarily unavailable.</p>",
 			Error:       "upstream_error",
 		}, nil
-	}
-
-	var countries []struct {
-		Name struct {
-			Common   string `json:"common"`
-			Official string `json:"official"`
-		} `json:"name"`
-		CCA2       string   `json:"cca2"`
-		CCA3       string   `json:"cca3"`
-		CCN3       string   `json:"ccn3"`
-		Capital    []string `json:"capital"`
-		Region     string   `json:"region"`
-		Subregion  string   `json:"subregion"`
-		Area       float64  `json:"area"`
-		Population int      `json:"population"`
-		Timezones  []string `json:"timezones"`
-		Car        struct {
-			Side string `json:"side"`
-		} `json:"car"`
-		Flags struct {
-			SVG string `json:"svg"`
-		} `json:"flags"`
-		Maps struct {
-			OpenStreetMaps string `json:"openStreetMaps"`
-		} `json:"maps"`
-		Currencies map[string]struct {
-			Name   string `json:"name"`
-			Symbol string `json:"symbol"`
-		} `json:"currencies"`
-		Languages map[string]string `json:"languages"`
-		Flag      string            `json:"flag"`
-		TLD       []string          `json:"tld"`
-		IDD       struct {
-			Root     string   `json:"root"`
-			Suffixes []string `json:"suffixes"`
-		} `json:"idd"`
-	}
-
-	if err := decodeBoundedJSON(resp.Body, 2<<20, &countries); err != nil {
-		return nil, err
 	}
 
 	if len(countries) == 0 {

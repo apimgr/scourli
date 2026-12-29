@@ -195,6 +195,15 @@ func newHealthRegistry(server *Server) *health.Registry {
 			registerCheck(id, false, func() string { return sourcehealth.Status(id) })
 		}
 	}
+	registerCheck("dependency_countries", false, func() string {
+		return sourcehealth.Status("direct.countries")
+	})
+	registerCheck("data_countries", false, func() string {
+		if server.directManager == nil {
+			return "error"
+		}
+		return server.directManager.CountryDatasetHealthStatus()
+	})
 	if server.cveManager != nil {
 		registerCheck("cve_nvd", false, func() string {
 			if server.cveManager == nil {

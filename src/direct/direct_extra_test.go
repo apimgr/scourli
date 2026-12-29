@@ -23,6 +23,7 @@ import (
 
 	"github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/common/i18n"
+	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/geoip"
 	"github.com/miekg/dns"
 )
@@ -5819,6 +5820,53 @@ func TestCountryHandlerSupportsNumericISOAndSpecFields(t *testing.T) {
 		if !strings.Contains(answer.Content, expected) {
 			t.Errorf("country response missing %q", expected)
 		}
+	}
+}
+
+func TestCountryHandlerCachesSharedDatasetAndUsesLastGoodCopy(t *testing.T) {
+	sourcehealth.ClearFailure(countryDatasetSourceID)
+	t.Cleanup(func() { sourcehealth.ClearFailure(countryDatasetSourceID) })
+	body := `[{"name":{"common":"Germany","official":"Federal Republic of Germany"},"cca2":"DE","cca3":"DEU","ccn3":"276","flag":"🇩🇪"}]`
+	requests := 0
+	handler := NewCountryHandler()
+	handler.client = &http.Client{Transport: packageTestTransport{body: body, requestCount: &requests}}
+	for _, term := range []string{"DE", "Germany"} {
+		answer, err := handler.HandleDirectQuery(context.Background(), term)
+		if err != nil || answer.Error != "" {
+			t.Fatalf("country lookup %q failed: answer=%#v err=%v", term, answer, err)
+		}
+	}
+	if requests != 1 {
+		t.Fatalf("shared dataset requests = %d, want 1", requests)
+	}
+	if got := handler.HealthStatus(); got != "ok" {
+		t.Fatalf("fresh dataset status = %q, want ok", got)
+	}
+
+	handler.mu.Lock()
+	handler.fetchedAt = time.Now().Add(-countryDatasetMaxAge)
+	handler.mu.Unlock()
+	handler.client = &http.Client{Transport: statusTestTransport{status: http.StatusGone}}
+	answer, err := handler.HandleDirectQuery(context.Background(), "DE")
+	if err != nil || answer.Error != "" || answer.Data["name"] != "Germany" {
+		t.Fatalf("expired dataset did not serve last-good result: answer=%#v err=%v", answer, err)
+	}
+	if got := handler.HealthStatus(); got != "degraded" {
+		t.Fatalf("stale dataset status = %q, want degraded", got)
+	}
+}
+
+func TestCountryHandlerReportsErrorWithoutUsableDataset(t *testing.T) {
+	sourcehealth.ClearFailure(countryDatasetSourceID)
+	t.Cleanup(func() { sourcehealth.ClearFailure(countryDatasetSourceID) })
+	handler := NewCountryHandler()
+	handler.client = &http.Client{Transport: statusTestTransport{status: http.StatusNotFound}}
+	answer, err := handler.HandleDirectQuery(context.Background(), "DE")
+	if err != nil || answer.Error != "upstream_error" {
+		t.Fatalf("missing dataset answer = %#v, err=%v", answer, err)
+	}
+	if got := handler.HealthStatus(); got != "error" {
+		t.Fatalf("missing dataset status = %q, want error", got)
 	}
 }
 

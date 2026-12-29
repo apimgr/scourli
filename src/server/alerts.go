@@ -170,34 +170,41 @@ type AlertManagePageData struct {
 }
 
 type AlertEngineOption struct {
-	Name        string
-	DisplayName string
-	Selected    bool
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	Selected    bool   `json:"selected"`
 }
 
-func (s *Server) handleAlertNew(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		localizedHTTPError(w, r, http.StatusMethodNotAllowed, "errors.method_not_allowed")
-		return
-	}
-	if s.currentAlertManager() == nil {
-		s.renderAlertError(w, r, http.StatusServiceUnavailable, "alerts.error_unavailable_title", "alerts.error_storage_unavailable")
-		return
-	}
-	if s.currentOwnerManager() == nil {
-		s.renderAlertError(w, r, http.StatusServiceUnavailable, "alerts.error_unavailable_title", "alerts.error_storage_unavailable")
-		return
-	}
+type alertNewAPIData struct {
+	Query            string             `json:"query"`
+	Category         string             `json:"category"`
+	Language         string             `json:"language"`
+	Region           string             `json:"region"`
+	SafeSearch       int                `json:"safe_search"`
+	Frequency        string             `json:"frequency"`
+	EmailEnabled     bool               `json:"email_enabled"`
+	DefaultRSS       bool               `json:"default_rss"`
+	DefaultWebhook   bool               `json:"default_webhook"`
+	AvailableEngines []AlertEngineOption `json:"available_engines"`
+	Error            string             `json:"error,omitempty"`
+	Success          string             `json:"success,omitempty"`
+}
 
+type alertCreatedAPIData struct {
+	ManageURL        string `json:"manage_url"`
+	RSSURL           string `json:"rss_url"`
+	OwnerToken       string `json:"owner_token,omitempty"`
+	OwnerTokenMasked string `json:"owner_token_masked,omitempty"`
+	WebhookSecret    string `json:"webhook_secret,omitempty"`
+}
+
+func (s *Server) alertNewFormData(r *http.Request) alertNewAPIData {
 	safeSearch, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("safe_search")))
 	if safeSearch < 0 || safeSearch > 2 {
 		safeSearch = 1
 	}
-	baseData := s.newPageData(w, r, "", "alerts-new")
-	baseData.Title = s.getI18nManager().T(baseData.Lang, "alerts.create_title")
 	mailer := s.currentMailer()
-	data := &AlertNewPageData{
-		PageData:         *baseData,
+	data := alertNewAPIData{
 		Query:            strings.TrimSpace(r.URL.Query().Get("q")),
 		Category:         model.ParseCategory(r.URL.Query().Get("category")).String(),
 		Language:         strings.TrimSpace(r.URL.Query().Get("language")),
@@ -220,10 +227,58 @@ func (s *Server) handleAlertNew(w http.ResponseWriter, r *http.Request) {
 	if data.Frequency == "" {
 		data.Frequency = string(alert.FrequencyDaily)
 	}
+	return data
+}
+
+func (s *Server) handleAlertNew(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		localizedHTTPError(w, r, http.StatusMethodNotAllowed, "errors.method_not_allowed")
+		return
+	}
+	if s.currentAlertManager() == nil {
+		s.renderAlertError(w, r, http.StatusServiceUnavailable, "alerts.error_unavailable_title", "alerts.error_storage_unavailable")
+		return
+	}
+	if s.currentOwnerManager() == nil {
+		s.renderAlertError(w, r, http.StatusServiceUnavailable, "alerts.error_unavailable_title", "alerts.error_storage_unavailable")
+		return
+	}
+
+	baseData := s.newPageData(w, r, "", "alerts-new")
+	baseData.Title = s.getI18nManager().T(baseData.Lang, "alerts.create_title")
+	formData := s.alertNewFormData(r)
+	data := &AlertNewPageData{
+		PageData:         *baseData,
+		Query:            formData.Query,
+		Category:         formData.Category,
+		Language:         formData.Language,
+		Region:           formData.Region,
+		SafeSearch:       formData.SafeSearch,
+		Frequency:        formData.Frequency,
+		EmailEnabled:     formData.EmailEnabled,
+		DefaultRSS:       formData.DefaultRSS,
+		DefaultWebhook:   formData.DefaultWebhook,
+		AvailableEngines: formData.AvailableEngines,
+		Error:            formData.Error,
+		Success:          formData.Success,
+	}
 	if err := s.renderer.RenderContext(r.Context(), w, "alerts-new", data); err != nil {
 		slog.Error("template render error", "err", err)
 		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 	}
+}
+
+func (s *Server) handleAlertNewAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		respondError(w, http.StatusMethodNotAllowed, i18n.RequestString(r, "errors.method_not_allowed"))
+		return
+	}
+	if s.currentAlertManager() == nil || s.currentOwnerManager() == nil {
+		respondError(w, http.StatusServiceUnavailable, i18n.RequestString(r, "alerts.error_storage_unavailable"))
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	respondOK(w, http.StatusOK, s.alertNewFormData(r))
 }
 
 func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
@@ -233,25 +288,56 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	result, err := s.takeAlertCreateResultCookie(w, r)
-	if err != nil {
-		slog.Warn("invalid one-use alert result cookie", "error", err)
-	}
-	if result == nil || err != nil {
+	createdData, ok := s.consumeAlertCreatedResult(w, r)
+	if !ok {
 		http.Redirect(w, r, "/alerts/new", http.StatusSeeOther)
 		return
 	}
 	baseData := s.newPageData(w, r, "", "alerts-created")
 	baseData.Title = s.getI18nManager().T(baseData.Lang, "alerts.created_title")
-	manageURL := safeAlertURL(r, "/alerts/manage/"+url.PathEscape(result.ManageToken))
-	rssURL := safeAlertURL(r, "/alerts/"+url.PathEscape(result.RSSToken)+".rss")
 	data := &AlertCreatedPageData{
-		PageData:      *baseData,
-		ManageURL:     manageURL,
-		RSSURL:        rssURL,
+		PageData:         *baseData,
+		ManageURL:        createdData.ManageURL,
+		RSSURL:           createdData.RSSURL,
+		OwnerToken:       createdData.OwnerToken,
+		OwnerTokenMasked: createdData.OwnerTokenMasked,
+		WebhookSecret:    createdData.WebhookSecret,
+	}
+	if err := s.renderer.RenderContext(r.Context(), w, "alerts-created", data); err != nil {
+		slog.Error("template render error", "err", err)
+		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handleAlertCreatedAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		respondError(w, http.StatusMethodNotAllowed, i18n.RequestString(r, "errors.method_not_allowed"))
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	data, ok := s.consumeAlertCreatedResult(w, r)
+	if !ok {
+		respondError(w, http.StatusNotFound, i18n.RequestString(r, "errors.not_found"))
+		return
+	}
+	respondOK(w, http.StatusOK, data)
+}
+
+func (s *Server) consumeAlertCreatedResult(w http.ResponseWriter, r *http.Request) (*alertCreatedAPIData, bool) {
+	result, err := s.takeAlertCreateResultCookie(w, r)
+	if err != nil {
+		slog.Warn("invalid one-use alert result cookie", "error", err)
+	}
+	if result == nil || err != nil {
+		return nil, false
+	}
+	data := &alertCreatedAPIData{
+		ManageURL:     safeAlertURL(r, "/alerts/manage/"+url.PathEscape(result.ManageToken)),
+		RSSURL:        safeAlertURL(r, "/alerts/"+url.PathEscape(result.RSSToken)+".rss"),
 		WebhookSecret: result.WebhookSecret,
 	}
-	viewCard := s.takeOwnerTokenViewCookie(w, r)
+	viewCard := s.takeOwnerTokenViewCookieForPath(w, r, "/alerts/created")
 	if identity, ok := s.ownerWebIdentity(w, r, true); ok {
 		if viewCard == "primary" && !isHEADOnlyRequest(r) {
 			if token, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, identity.TokenID); revealErr == nil {
@@ -261,10 +347,7 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 		}
 		data.OwnerTokenMasked, _ = s.currentOwnerManager().Mask(r.Context(), identity, identity.TokenID)
 	}
-	if err := s.renderer.RenderContext(r.Context(), w, "alerts-created", data); err != nil {
-		slog.Error("template render error", "err", err)
-		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
-	}
+	return data, true
 }
 
 func safeAlertURL(r *http.Request, path string) string {

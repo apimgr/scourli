@@ -28,6 +28,7 @@ var enginePrivacyDisclosures = map[string]config.PrivacyThirdPartyService{
 }
 
 var fixedPrivacyDisclosures = []config.PrivacyThirdPartyService{
+	{Name: "mledoze/countries", Purpose: "Country information answers", DataSent: "The server requests the shared public country dataset; the provider sees the server's egress IP and User-Agent, but receives no lookup term or visitor identifier", PolicyURL: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"},
 	{Name: "Open-Meteo", Purpose: "Weather lookup and geocoding", DataSent: "Requested city, ZIP code, or explicitly submitted coordinates; no visitor IP is sent", PolicyURL: "https://open-meteo.com/en/terms"},
 	{Name: "Frankfurter", Purpose: "Currency-rate lookup", DataSent: "Currency codes only; conversion amounts remain local", PolicyURL: "https://frankfurter.dev/license/"},
 	{Name: "Free Dictionary API", Purpose: "Word definitions", DataSent: "Requested word", PolicyURL: "https://github.com/meetDeveloper/freeDictionaryAPI#privacy"},
