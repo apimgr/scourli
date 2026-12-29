@@ -43,7 +43,11 @@ __cleanup() {
     docker network rm "$NETWORK" >/dev/null
   fi
   if [ -d "$RUN_DIR" ]; then
-    rm -r -- "$RUN_DIR"
+    CLEANUP_CONTAINER="$RUN_NAME-cleanup"
+    docker run --rm --no-healthcheck --name "$CLEANUP_CONTAINER" --user 0:0 --network none \
+      -v "$RUN_DIR:/cleanup" --entrypoint /bin/sh casjaysdev/go:latest \
+      -c 'find /cleanup -mindepth 1 -maxdepth 1 -exec rm -r -- {} +'
+    rmdir "$RUN_DIR"
   fi
 }
 trap __cleanup 0
@@ -108,6 +112,7 @@ __run_check() {
   CHECK_CONTAINER="$RUN_NAME-go-$CHECK_LABEL"
   printf 'Checking %s database date/time compatibility...\n' "$CHECK_LABEL"
   docker run --rm --no-healthcheck --name "$CHECK_CONTAINER" --network "$NETWORK" \
+    --user "$(id -u):$(id -g)" \
     -v "$PROJECT_ROOT:/app" \
     -v "$PROJECT_TMP_DIR/go/mod:/usr/local/share/go/pkg/mod" \
     -v "$PROJECT_TMP_DIR/go/build:/usr/local/share/go/cache" \

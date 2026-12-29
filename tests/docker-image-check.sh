@@ -68,6 +68,11 @@ __cleanup() {
 }
 trap __cleanup EXIT INT TERM
 
+__print_app_logs() {
+  docker logs --tail 80 "$app_container" 2>&1 |
+    sed -E 's/(Admin token \(shown once\): ).*/\1xxxxx/; s/(Operator Token: ).*/\1xxxxx/; s/(token: ).*(shown once)/\1xxxxx (shown once)/' >&2 || true
+}
+
 timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
   --name "$command_check" --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" --entrypoint sh "$IMAGE" -c \
@@ -75,7 +80,7 @@ timeout -k 30 "${DOCKER_TIMEOUT:-3600}" docker run --rm --no-healthcheck \
 
 bootstrap_wait=180
 bootstrap_started=$SECONDS
-docker run --rm --detach --name "$app_container" \
+docker run --detach --name "$app_container" \
   --memory="${DOCKER_MEM:-4g}" --cpus="${DOCKER_CPUS:-2}" \
   --cpu-shares="${DOCKER_CPU_SHARES:-256}" --ulimit nofile=500000:500000 \
   --publish 127.0.0.1::80 \
@@ -163,6 +168,11 @@ api_version=''
 discovery_response=''
 discovery_status=''
 for _ in $(seq 1 "$bootstrap_wait"); do
+  if ! docker inspect --format '{{.State.Running}}' "$app_container" 2>/dev/null | grep -q -- true; then
+    __print_app_logs
+    echo "FAILED: $IMAGE exited before server API autodiscovery became available" >&2
+    exit 1
+  fi
   discovery_response=$(docker exec "$app_container" curl -q --noproxy '*' -LSs --max-time 2 \
     -H 'Accept: application/json' -w '\n%{http_code}' 'http://127.0.0.1:80/api/autodiscover' 2>&1 || true)
   discovery_status=${discovery_response##*$'\n'}
@@ -173,6 +183,7 @@ for _ in $(seq 1 "$bootstrap_wait"); do
   sleep 1
 done
 if [ -z "$api_version" ]; then
+  __print_app_logs
   echo "FAILED: $IMAGE did not publish its API version through /api/autodiscover" >&2
   printf 'Last autodiscover HTTP status: %s\n' "${discovery_status:-unavailable}" >&2
   if printf '%s' "${discovery_body:-}" | jq -e . >/dev/null 2>&1; then
