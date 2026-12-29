@@ -230,7 +230,7 @@ func TestAccessLogger(t *testing.T) {
 func TestAccessLoggerFormats(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	tests := []string{"apache", "nginx", "json"}
+	tests := []string{"apache", "apache_common", "nginx", "json"}
 	for _, format := range tests {
 		t.Run(format, func(t *testing.T) {
 			path := filepath.Join(tmpDir, format+".log")
@@ -282,6 +282,10 @@ func TestAccessLoggerEscapesQuotedApacheAndNginxFields(t *testing.T) {
 		{
 			format: "apache",
 			want:   `192.0.2.10 - - [10/Oct/2024:13:55:36 +0000] "GET /search/\"query\\value HTTP/1.1" 200 12 "https://example.com/%22path%5Cvalue" "agent/\"one\\two" "request/\"id\\value"`,
+		},
+		{
+			format: "apache_common",
+			want:   `192.0.2.10 - - [10/Oct/2024:13:55:36 +0000] "GET /search/\"query\\value HTTP/1.1" 200 12 "request/\"id\\value"`,
 		},
 		{
 			format: "nginx",

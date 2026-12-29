@@ -303,6 +303,8 @@ func configureAccessLogger(logger *logging.AccessLogger, cfg *config.ServerConfi
 	switch format {
 	case "", "apache":
 		logger.SetFormat("apache")
+	case "apache_common":
+		logger.SetFormat("apache_common")
 	case "nginx":
 		logger.SetFormat("nginx")
 	case "json":

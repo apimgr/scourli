@@ -670,7 +670,7 @@ func gzipLog(path string) error {
 }
 
 // ============================================================
-// Access Logger - Apache/Nginx Combined Log Format with Custom Variables
+// Access Logger - Apache Common/Combined and Nginx-compatible formats with Custom Variables
 // ============================================================
 
 // FormatVariable represents a log format variable
@@ -805,6 +805,8 @@ func (l *AccessLogger) Log(entry AccessEntry) {
 			entry.Size,
 			escapeAccessQuotedField(entry.RequestID),
 		)
+	case "apache_common":
+		line = formatApacheCommonAccess(entry)
 	case "custom":
 		// Custom format with variable substitution
 		line = l.formatWithVariables(entry)
@@ -869,6 +871,19 @@ func formatApacheAccess(entry AccessEntry) string {
 		entry.Size,
 		escapeAccessQuotedField(orDash(entry.Referer)),
 		escapeAccessQuotedField(orDash(entry.UserAgent)),
+		escapeAccessQuotedField(entry.RequestID),
+	)
+}
+
+func formatApacheCommonAccess(entry AccessEntry) string {
+	return fmt.Sprintf("%s - - [%s] \"%s %s %s\" %d %d \"%s\"",
+		entry.IP,
+		entry.Timestamp.Format("02/Jan/2006:15:04:05 -0700"),
+		escapeAccessQuotedField(entry.Method),
+		escapeAccessQuotedField(entry.Path),
+		escapeAccessQuotedField(entry.Protocol),
+		entry.Status,
+		entry.Size,
 		escapeAccessQuotedField(entry.RequestID),
 	)
 }

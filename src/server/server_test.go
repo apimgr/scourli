@@ -2400,6 +2400,37 @@ func TestConfigureAccessLoggerCustomFormatPrecedence(t *testing.T) {
 	}
 }
 
+func TestConfigureAccessLoggerApacheCommon(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "access.log")
+	logger := logging.NewAccessLogger(path)
+	cfg := config.DefaultServerConfig()
+	cfg.Server.Logs.Access.Format = "apache_common"
+	configureAccessLogger(logger, cfg)
+	logger.Log(logging.AccessEntry{
+		Timestamp: time.Date(2024, 10, 10, 13, 55, 36, 0, time.UTC),
+		IP:        "192.0.2.10",
+		Method:    "GET",
+		Path:      "/healthz",
+		Protocol:  "HTTP/1.1",
+		Status:    http.StatusOK,
+		Size:      12,
+		Referer:   "https://example.com/private",
+		UserAgent: "private-agent",
+		RequestID: "request-123",
+	})
+	if err := logger.Close(); err != nil {
+		t.Fatalf("close access logger: %v", err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read access log: %v", err)
+	}
+	want := "192.0.2.10 - - [10/Oct/2024:13:55:36 +0000] \"GET /healthz HTTP/1.1\" 200 12 \"request-123\"\n"
+	if string(content) != want {
+		t.Fatalf("apache_common access log = %q, want %q", content, want)
+	}
+}
+
 func TestMiddlewareCORSDefaultAllowsAllOrigins(t *testing.T) {
 	t.Setenv("DOMAIN", "")
 	cfg := config.DefaultServerConfig()

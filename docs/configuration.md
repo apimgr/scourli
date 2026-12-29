@@ -1180,7 +1180,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `db.pool.max_idle_time` | duration | `1m` | Yes | Max idle time before close |
 | `log.dir` | string | `{log_dir}` | Yes | Log directory (`--log`, then `LOG_DIR`, then this key) |
 | `log.level` | string | `""` | No | `debug`, `info`, `warn` or `error`; empty follows the mode |
-| `log.access.type` | string | `apache` | No | Access log layout: `apache`, `nginx`, `json` or `custom` |
+| `log.access.type` | string | `apache` | No | Access log layout: `apache` (Combined), `apache_common`, `nginx`, `json` or `custom` |
 | `log.access.file` | string | `access.log` | No | Access log file name inside `log.dir` |
 | `log.access.custom` | string | `""` | No | Custom access layout using the `{...}` variables in AI.md PART 11; selecting `{query}` opts into logging the query string after sensitive parameter values are removed. This key takes precedence over `log.custom`, and the server appends the request ID if omitted |
 | `log.error.file` | string | `error.log` | No | Error log file name inside `log.dir` |

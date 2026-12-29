@@ -233,7 +233,7 @@ This inventory records the search, alert, and project-specific preferences pages
 |--------|------|----------------|------------------|---------|-----------------------------------|
 | GET | `/` | Search homepage | None | Render search and homepage widgets | `GET /api/{api_version}/homepage` (same localized homepage model) |
 | GET | `/search` | Search results | None | Render shareable search results | N/A; corresponds to `GET /api/{api_version}/search` |
-| GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | N/A |
+| GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | `GET /api/{api_version}/direct/{type}/{term}` |
 | GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/{api_version}/server/preferences` |
 | POST | `/server/preferences` | Save preferences | None; CSRF protected | Validate the single form, apply consent-gated preference writes, and redirect back with `303 See Other`; Reset clears noncredential site data | Preference and consent fields, including `theme`, `lang`, `widget`, and `search_pref_*`; Reset submits to `/server/preferences?action=reset`; API mirror: `POST /api/{api_version}/server/preferences` |
 | GET | `/alerts/new` | Alert creation form | None | Render alert creation form | Same form data: `GET /api/{api_version}/alerts/new` |
