@@ -467,6 +467,8 @@ func TestMIMEHandler(t *testing.T) {
 		{"mp4"},
 		{"application/json"},
 		{"PDF document"},
+		{"wasm"},
+		{"application/wasm"},
 	}
 
 	for _, tt := range tests {

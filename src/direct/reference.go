@@ -3,24 +3,27 @@ package direct
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
-	"github.com/apimgr/scourli/src/common/requestid"
 	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
+	"github.com/apimgr/scourli/src/common/requestid"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/common/i18n"
 	"github.com/apimgr/scourli/src/common/qr"
 	"github.com/apimgr/scourli/src/common/sourcehealth"
 	"github.com/apimgr/scourli/src/common/version"
+	projectdata "github.com/apimgr/scourli/src/data"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
@@ -222,8 +225,8 @@ func (h *MIMEHandler) Type() AnswerType {
 	return AnswerTypeMIME
 }
 
-// MIME types database
-var mimeDB = map[string]struct {
+// Curated presentation data fills gaps in the bundled MIME registry.
+var mimePresentationOverrides = map[string]struct {
 	Type        string
 	Extensions  []string
 	Category    string
@@ -293,13 +296,90 @@ var mimeDB = map[string]struct {
 	"font/otf":   {"font/otf", []string{".otf"}, "Font", "OpenType font", true},
 }
 
+type mimeInfo struct {
+	Type         string
+	Extensions   []string
+	Category     string
+	Description  string
+	Binary       bool
+	Compressible bool
+	Source       string
+}
+
+type mimeDBRecord struct {
+	Source       string   `json:"source"`
+	Charset      string   `json:"charset"`
+	Compressible *bool    `json:"compressible"`
+	Extensions   []string `json:"extensions"`
+}
+
+var mimeDB map[string]mimeInfo
+
 // Extension to MIME lookup
 var extToMIME = map[string]string{}
 
 func init() {
-	for mime, info := range mimeDB {
+	var records map[string]mimeDBRecord
+	if err := json.Unmarshal(projectdata.MIMERegistry, &records); err != nil {
+		panic(fmt.Sprintf("decode embedded MIME registry: %v", err))
+	}
+	mimeDB = make(map[string]mimeInfo, len(records)+len(mimePresentationOverrides))
+	mimeTypes := make([]string, 0, len(records))
+	for mimeType := range records {
+		mimeTypes = append(mimeTypes, mimeType)
+	}
+	sort.Strings(mimeTypes)
+	for _, mimeType := range mimeTypes {
+		record := records[mimeType]
+		category := "Other"
+		if mediaType, _, ok := strings.Cut(mimeType, "/"); ok {
+			category = cases.Title(language.English).String(mediaType)
+		}
+		textual := strings.HasPrefix(mimeType, "text/") || record.Charset != "" || strings.HasSuffix(mimeType, "+json") || strings.HasSuffix(mimeType, "+xml")
+		binary := !textual
+		compressible := record.Compressible != nil && *record.Compressible
+		if record.Compressible == nil {
+			compressible = strings.HasPrefix(mimeType, "text/") || strings.Contains(mimeType, "json") || strings.Contains(mimeType, "xml") || strings.HasSuffix(mimeType, "+json") || strings.HasSuffix(mimeType, "+xml")
+		}
+		description := category + " media type"
+		if curated, ok := mimePresentationOverrides[mimeType]; ok {
+			category = curated.Category
+			description = curated.Description
+			binary = curated.Binary
+			record.Extensions = append(record.Extensions, curated.Extensions...)
+		}
+		extensions := make([]string, 0, len(record.Extensions))
+		seenExtensions := make(map[string]bool, len(record.Extensions))
+		for _, extension := range record.Extensions {
+			extension = strings.ToLower(strings.TrimSpace(extension))
+			extension = strings.TrimPrefix(extension, ".")
+			if extension != "" && !seenExtensions[extension] {
+				seenExtensions[extension] = true
+				extensions = append(extensions, "."+extension)
+			}
+		}
+		sort.Strings(extensions)
+		mimeDB[mimeType] = mimeInfo{Type: mimeType, Extensions: extensions, Category: category, Description: description, Binary: binary, Compressible: compressible, Source: strings.ToLower(record.Source)}
+	}
+	for mimeType, curated := range mimePresentationOverrides {
+		if _, ok := mimeDB[mimeType]; !ok {
+			extensions := append([]string(nil), curated.Extensions...)
+			mimeDB[mimeType] = mimeInfo{Type: mimeType, Extensions: extensions, Category: curated.Category, Description: curated.Description, Binary: curated.Binary, Compressible: mimeCompressible(mimeType), Source: "unknown"}
+		}
+	}
+	mimeTypes = mimeTypes[:0]
+	for mimeType := range mimeDB {
+		mimeTypes = append(mimeTypes, mimeType)
+	}
+	sort.Strings(mimeTypes)
+	for _, mimeType := range mimeTypes {
+		info := mimeDB[mimeType]
 		for _, ext := range info.Extensions {
-			extToMIME[ext] = mime
+			extension := strings.ToLower(ext)
+			current, exists := extToMIME[extension]
+			if !exists || (mimeDB[current].Source != "iana" && info.Source == "iana") || (mimeDB[current].Source == info.Source && mimeType < current) {
+				extToMIME[extension] = mimeType
+			}
 		}
 	}
 }
@@ -337,18 +417,13 @@ var mimeLookupDetailsByType = map[string]mimeLookupDetails{
 }
 
 func mimeCompressible(mimeType string) bool {
-	if strings.HasPrefix(mimeType, "text/") {
-		return true
-	}
-	switch mimeType {
-	case "application/json", "application/xml", "application/javascript", "application/ld+json", "application/manifest+json", "application/soap+xml", "image/svg+xml":
-		return true
-	default:
-		return false
-	}
+	return mimeDB[mimeType].Compressible
 }
 
-func mimeIANARegistrationStatus(string) string {
+func mimeIANARegistrationStatus(mimeType string) string {
+	if mimeDB[mimeType].Source == "iana" {
+		return "registered"
+	}
 	return "unknown"
 }
 
@@ -370,7 +445,13 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 			term = mime
 		} else {
 			// The descriptions are the handler's bundled common names.
-			for mime, info := range mimeDB {
+			mimeTypes := make([]string, 0, len(mimeDB))
+			for mime := range mimeDB {
+				mimeTypes = append(mimeTypes, mime)
+			}
+			sort.Strings(mimeTypes)
+			for _, mime := range mimeTypes {
+				info := mimeDB[mime]
 				if strings.EqualFold(info.Description, term) {
 					term = mime
 					break
@@ -397,8 +478,9 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		"category":                 info.Category,
 		"description":              info.Description,
 		"binary":                   info.Binary,
-		"compressible":             mimeCompressible(info.Type),
+		"compressible":             info.Compressible,
 		"iana_registration_status": mimeIANARegistrationStatus(info.Type),
+		"source":                   info.Source,
 		"common_software":          mimeLookupDetailsByType[info.Type].CommonSoftware,
 		"related_types":            mimeLookupDetailsByType[info.Type].RelatedTypes,
 	}
@@ -408,9 +490,9 @@ func (h *MIMEHandler) HandleDirectQuery(ctx context.Context, term string) (*Answ
 		Term:        term,
 		Title:       info.Type,
 		Description: info.Description,
-		Content:     formatMIMEContent(info.Type, info.Extensions, info.Category, info.Description, info.Binary, mimeCompressible(info.Type), mimeIANARegistrationStatus(info.Type), mimeLookupDetailsByType[info.Type]),
-		Source:      "MIME Database",
-		SourceURL:   "https://www.iana.org/assignments/media-types/",
+		Content:     formatMIMEContent(info.Type, info.Extensions, info.Category, info.Description, info.Binary, info.Compressible, mimeIANARegistrationStatus(info.Type), mimeLookupDetailsByType[info.Type]),
+		Source:      "mime-db " + projectdata.MIMERegistryVersion,
+		SourceURL:   "https://github.com/jshttp/mime-db/tree/" + projectdata.MIMERegistryVersion,
 		Data:        data,
 	}, nil
 }
@@ -560,6 +642,19 @@ var licenseUseCases = map[string]string{
 
 const licenseCompatibilityGuidance = "Compatibility depends on the exact license terms and how the works are combined. This lookup is general information, not a compatibility determination; review the specific integration and obligations."
 
+const licenseTemplateCopyrightHolder = "apimgr"
+
+func filledLicenseTemplate(spdx string, year int, holder string) string {
+	text := fullLicenseText(spdx)
+	return strings.NewReplacer(
+		"<year>", strconv.Itoa(year),
+		"<copyright holders>", holder,
+		"<owner>", holder,
+		"<name of author>", holder,
+		"<program>", "Scourli",
+	).Replace(text)
+}
+
 func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*Answer, error) {
 	lang := LangFromContext(ctx)
 	term = strings.TrimSpace(strings.ToLower(term))
@@ -605,6 +700,7 @@ func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 		"use_cases":              licenseUseCases[info.SPDX],
 		"compatibility_guidance": licenseCompatibilityGuidance,
 		"license_text":           fullLicenseText(info.SPDX),
+		"license_template":       filledLicenseTemplate(info.SPDX, time.Now().UTC().Year(), licenseTemplateCopyrightHolder),
 	}
 
 	return &Answer{
@@ -612,7 +708,7 @@ func (h *LicenseHandler) HandleDirectQuery(ctx context.Context, term string) (*A
 		Term:        term,
 		Title:       info.Name,
 		Description: fmt.Sprintf("SPDX: %s", info.SPDX),
-		Content:     formatLicenseContent(info, fullLicenseText(info.SPDX), licenseUseCases[info.SPDX]),
+		Content:     formatLicenseContent(info, fullLicenseText(info.SPDX), filledLicenseTemplate(info.SPDX, time.Now().UTC().Year(), licenseTemplateCopyrightHolder), licenseUseCases[info.SPDX]),
 		Source:      "SPDX License List",
 		SourceURL:   fmt.Sprintf("https://spdx.org/licenses/%s.html", info.SPDX),
 		Data:        data,
@@ -627,7 +723,7 @@ func formatLicenseContent(info struct {
 	Limitations []string
 	OSI         bool
 	Copyleft    bool
-}, licenseText, useCase string) string {
+}, licenseText, licenseTemplate, useCase string) string {
 	var html strings.Builder
 	html.WriteString("<div class=\"license-content\">")
 	fmt.Fprintf(&html, "<h1>%s</h1>", escapeHTML(info.Name))
@@ -679,6 +775,10 @@ func formatLicenseContent(info struct {
 		fmt.Fprintf(&html, "<pre><code>%s</code></pre>", escapeHTML(licenseText))
 		html.WriteString("<button type=\"button\" class=\"copy-btn\">Copy</button>")
 	}
+	if licenseTemplate != "" {
+		html.WriteString("<h2>License template</h2>")
+		fmt.Fprintf(&html, "<pre><code>%s</code></pre>", escapeHTML(licenseTemplate))
+	}
 
 	html.WriteString("</div>")
 	return html.String()
@@ -686,11 +786,11 @@ func formatLicenseContent(info struct {
 
 // CountryHandler handles country:{code} queries
 type CountryHandler struct {
-	client       *http.Client
-	refreshMu    sync.Mutex
-	mu           sync.RWMutex
-	countries    []countryRecord
-	fetchedAt    time.Time
+	client    *http.Client
+	refreshMu sync.Mutex
+	mu        sync.RWMutex
+	countries []countryRecord
+	fetchedAt time.Time
 }
 
 // NewCountryHandler creates a new country handler
