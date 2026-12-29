@@ -162,7 +162,7 @@ fi
 api_version=''
 for _ in $(seq 1 "$bootstrap_wait"); do
   discovery_response=$(docker exec "$app_container" curl -q --noproxy '*' -LSsf --max-time 2 \
-    'http://127.0.0.1:80/api/autodiscover' 2>/dev/null || true)
+    -H 'Accept: application/json' 'http://127.0.0.1:80/api/autodiscover' 2>/dev/null || true)
   api_version=$(printf '%s' "$discovery_response" | jq -er \
     '.data.api.current_version | select(type == "string" and test("^[a-z0-9]+$"))' 2>/dev/null || true)
   [ -n "$api_version" ] && break
