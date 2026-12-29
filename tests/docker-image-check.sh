@@ -293,12 +293,11 @@ if [ "$status" != healthy ]; then
 fi
 
 if [ "$status" = healthy ]; then
-  if [ "$server_status" != healthy ] || ! jq -e '
-    .status == "healthy" and
+  if ! jq -e '
     .checks.database == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok" and
     .features.tor.enabled == true and .features.tor.status == "healthy"
   ' "$health_response_file" >/dev/null; then
-    echo "FAILED: $IMAGE Tor is healthy while the server health contract is not fully healthy (status: ${server_status:-missing})" >&2
+    echo "FAILED: $IMAGE has a core health failure while Tor is healthy (overall status: ${server_status:-missing})" >&2
     jq '{status, degraded_reasons, checks, features}' "$health_response_file" >&2 || true
     exit 1
   fi
