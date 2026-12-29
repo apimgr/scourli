@@ -228,7 +228,7 @@ This inventory records the search, alert, and project-specific preferences pages
 
 | Method | Path | Page or action | Auth requirement | Purpose | Action fields and paired API route |
 |--------|------|----------------|------------------|---------|-----------------------------------|
-| GET | `/` | Search homepage | None | Render search and homepage widgets | N/A |
+| GET | `/` | Search homepage | None | Render search and homepage widgets | `GET /api/{api_version}/homepage` (same localized homepage model) |
 | GET | `/search` | Search results | None | Render shareable search results | N/A; corresponds to `GET /api/{api_version}/search` |
 | GET | `/direct/{type}/{term}` | Direct answer | None | Render a direct answer | N/A |
 | GET | `/server/preferences` | Preferences page | None | Render the single preferences form | N/A; preference data is also available through `GET /api/{api_version}/server/preferences` |

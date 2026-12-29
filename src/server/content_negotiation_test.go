@@ -38,7 +38,7 @@ func TestFrontendAPIPath(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		{path: "/", ok: false},
+		{path: "/", want: "/api/v1/homepage", ok: true},
 		{path: "/search", want: "/api/v1/search", ok: true},
 		{path: "/server/preferences/tools", want: "/api/v1/server/preferences/tools", ok: true},
 		{path: "/server/preferences/tokens", ok: false},
@@ -53,6 +53,28 @@ func TestFrontendAPIPath(t *testing.T) {
 				t.Fatalf("frontendAPIPath(%q) = (%q, %t), want (%q, %t)", tt.path, got, ok, tt.want, tt.ok)
 			}
 		})
+	}
+}
+
+func TestHomepagePageJSONMatchesItsAPIEndpoint(t *testing.T) {
+	server := newTestServer(t)
+	handler := server.Handler()
+	request := func(path string) *httptest.ResponseRecorder {
+		req := contentNegotiationRequest(http.MethodGet, path, nil)
+		req.Header.Set("Accept", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	page := request("/")
+	api := request("/api/v1/homepage")
+	if page.Code != api.Code || !reflect.DeepEqual(withoutRequestID(t, page.Body.String()), withoutRequestID(t, api.Body.String())) {
+		t.Fatalf("homepage page JSON differs from its API endpoint: page=(%d, %q), API=(%d, %q)", page.Code, page.Body.String(), api.Code, api.Body.String())
+	}
+	for _, header := range []string{"Content-Type", "Cache-Control", "Vary"} {
+		if got, want := page.Header().Get(header), api.Header().Get(header); got != want {
+			t.Errorf("homepage page %s = %q, API %s = %q", header, got, header, want)
+		}
 	}
 }
 
