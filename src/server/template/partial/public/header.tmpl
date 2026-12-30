@@ -1,7 +1,4 @@
 {{define "public/header"}}
-{{if gt (len .NavigationLinks) 1}}
-<input type="checkbox" id="nav-toggle" class="nav-checkbox" aria-label="{{t "accessibility.toggle_navigation"}}">
-{{end}}
 <header class="site-header">
   <a href="{{ path "/" }}" class="site-brand">
     {{if .BrandingLogo}}

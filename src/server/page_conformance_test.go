@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -2928,6 +2929,49 @@ func assertServerPageConformance(t *testing.T, path, body string, subpage bool) 
 			}
 		}
 	}
+}
+
+func TestPublicNavigationRendersOneBodyLevelDrawerToggle(t *testing.T) {
+	s := newTestServer(t)
+	data := NewPageData(s.config, "About", "about")
+	data.NavigationLinks = []NavigationLink{
+		{URL: "/", TranslationKey: "nav.home"},
+		{URL: "/search", TranslationKey: "nav.search"},
+	}
+
+	var rendered bytes.Buffer
+	if err := s.renderer.Render(&rendered, "about", data); err != nil {
+		t.Fatalf("render public page with multiple navigation links: %v", err)
+	}
+	document, err := xhtml.Parse(strings.NewReader(rendered.String()))
+	if err != nil {
+		t.Fatalf("parse rendered public page: %v", err)
+	}
+	body := findHTMLTag(document, "body")
+	if body == nil {
+		t.Fatal("rendered public page has no body")
+	}
+	toggle := findHTMLNode(document, "input", "id", "nav-toggle")
+	if toggle == nil || toggle.Parent != body {
+		t.Fatal("drawer toggle must be a body-level sibling of the header")
+	}
+	if got := countHTMLNodesByAttribute(document, "input", "id", "nav-toggle"); got != 1 {
+		t.Fatalf("rendered %d drawer toggles, want exactly one", got)
+	}
+	if findHTMLNode(document, "label", "for", "nav-toggle") == nil {
+		t.Fatal("drawer toggle has no associated label")
+	}
+}
+
+func countHTMLNodesByAttribute(root *xhtml.Node, tag, key, value string) int {
+	count := 0
+	if root.Type == xhtml.ElementNode && root.Data == tag && hasHTMLAttribute(root, key, value) {
+		count++
+	}
+	for child := root.FirstChild; child != nil; child = child.NextSibling {
+		count += countHTMLNodesByAttribute(child, tag, key, value)
+	}
+	return count
 }
 
 func countDescendants(root *xhtml.Node, tag string) int {
