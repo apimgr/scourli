@@ -106,6 +106,8 @@ func TestDefaultSchedulerTaskTimeout(t *testing.T) {
 		{"@every 1m", "30s"},
 		{"@every 10s", "10s"},
 		{"@every 12h", "1h0m0s"},
+		{"", "1h0m0s"},
+		{"*/5 * * * *", "2m30s"},
 		{"0 2 * * *", "1h0m0s"},
 	}
 	for _, test := range tests {

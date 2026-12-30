@@ -1122,8 +1122,9 @@ explanations above and follows the specification rather than legacy aliases.
 Scheduler settings are in the root `scheduler:` section. It contains `timezone`,
 `catch_up_window`, and one direct entry per task (there is no `tasks:` wrapper).
 Each task accepts `enabled`, `schedule`, `retry_on_fail`, `retry_delay`, and
-`timeout`; the default deadline is the smaller of one hour and half the run
-interval, with a ten-second minimum. The four third-party update schedules are
+`timeout`; unless explicitly set, the deadline is the smaller of one hour and
+half the gap between scheduled runs, with a ten-second minimum. It covers all
+handler attempts and retry backoff. The four third-party update schedules are
 randomized independently between 03:00 and 05:59 on first run and saved in
 `server.yml`; GeoIP remains weekly. Only tasks marked skippable in
 [AI.md PART 18](https://github.com/apimgr/scourli/blob/main/AI.md) can be disabled.

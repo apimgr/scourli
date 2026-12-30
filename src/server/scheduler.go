@@ -1045,18 +1045,25 @@ func (s *Server) applyTaskConfig(sched *scheduler.Scheduler) {
 	}
 	tasks := s.config.Scheduler
 	applySettings := func(id scheduler.TaskID, taskConfig config.TaskConfig) {
-		if _, err := sched.GetTask(id); err != nil {
+		task, err := sched.GetTask(id)
+		if err != nil {
 			return
 		}
 		if taskConfig.Schedule != "" {
 			if err := sched.SetTaskSchedule(id, taskConfig.Schedule); err != nil {
 				slog.Warn("failed to set scheduler task schedule", "task", id, "error", err)
+			} else {
+				task.Schedule = taskConfig.Schedule
 			}
 		}
 		if taskConfig.Timeout != "" {
 			timeout, err := time.ParseDuration(taskConfig.Timeout)
 			if err != nil || timeout <= 0 {
-				slog.Warn("invalid scheduler task timeout; using default", "config_key", "scheduler."+string(id)+".timeout", "value", taskConfig.Timeout, "default", scheduler.DefaultTaskTimeout)
+				defaultTimeout := scheduler.DefaultTaskTimeoutForSchedule(task.Schedule, nil)
+				slog.Warn("invalid scheduler task timeout; using default", "config_key", "scheduler."+string(id)+".timeout", "value", taskConfig.Timeout, "default", defaultTimeout)
+				if err := sched.SetTaskTimeout(id, defaultTimeout); err != nil {
+					slog.Warn("failed to apply default scheduler task timeout", "task", id, "error", err)
+				}
 			} else if err := sched.SetTaskTimeout(id, timeout); err != nil {
 				slog.Warn("failed to set scheduler task timeout", "task", id, "error", err)
 			}

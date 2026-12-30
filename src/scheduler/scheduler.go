@@ -93,6 +93,35 @@ const (
 	DefaultTaskTimeout = time.Hour
 )
 
+// DefaultTaskTimeoutForSchedule returns half the interval between scheduled
+// runs, capped at one hour and floored at ten seconds, as required by PART 18.
+func DefaultTaskTimeoutForSchedule(schedule string, loc *time.Location) time.Duration {
+	if strings.TrimSpace(schedule) == "" {
+		return DefaultTaskTimeout
+	}
+	if loc == nil {
+		var err error
+		loc, err = time.LoadLocation(defaultTimezone)
+		if err != nil {
+			loc = time.UTC
+		}
+	}
+	next := calculateNextRunAfter(schedule, loc, time.Now())
+	following := calculateNextRunAfter(schedule, loc, next)
+	gap := following.Sub(next)
+	if gap <= 0 {
+		return DefaultTaskTimeout
+	}
+	timeout := gap / 2
+	if timeout > DefaultTaskTimeout {
+		timeout = DefaultTaskTimeout
+	}
+	if timeout < 10*time.Second {
+		timeout = 10 * time.Second
+	}
+	return timeout
+}
+
 // shutdownGracePeriod bounds how long StopTaskScheduler waits for running
 // tasks to finish per AI.md PART 18 "Shutdown Behavior" ("Wait for running
 // tasks to complete (max 30 seconds)"). On timeout the node's locks are

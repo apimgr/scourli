@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/scheduler"
@@ -73,5 +74,40 @@ func TestApplyTaskConfigKeepsCookieRotationRequiredAndAppliesSchedule(t *testing
 	}
 	if !info.Enabled || info.Skippable || info.Schedule != "@every 12h" {
 		t.Fatalf("cookie rotation task = enabled %t, skippable %t, schedule %q; want enabled required task at @every 12h", info.Enabled, info.Skippable, info.Schedule)
+	}
+}
+
+func TestApplyTaskConfigInvalidTimeoutUsesEffectiveScheduleDefault(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Scheduler.HealthProbe.Schedule = "@every 5m"
+	cfg.Scheduler.HealthProbe.Timeout = "invalid"
+	deadline := make(chan time.Duration, 1)
+	sched := scheduler.NewScheduler(nil, "invalid-timeout-test")
+	t.Cleanup(sched.Close)
+	if err := sched.Register(&scheduler.Task{
+		ID: scheduler.TaskHealthProbe, Name: "Health Probe", Schedule: "@every 30s",
+		Enabled: true,
+		Run: func(ctx context.Context) error {
+			if value, ok := ctx.Deadline(); ok {
+				deadline <- time.Until(value)
+			}
+			return nil
+		},
+	}); err != nil {
+		t.Fatalf("register task: %v", err)
+	}
+
+	server := &Server{config: cfg}
+	server.applyTaskConfig(sched)
+	if err := sched.RunNowAndWait(scheduler.TaskHealthProbe); err != nil {
+		t.Fatalf("run task: %v", err)
+	}
+	select {
+	case remaining := <-deadline:
+		if remaining < 2*time.Minute || remaining > 150*time.Second {
+			t.Fatalf("task deadline = %s, want about 2m30s for @every 5m", remaining)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("task handler did not receive a deadline")
 	}
 }

@@ -2762,6 +2762,39 @@ func TestSchedulerConfigDefaults(t *testing.T) {
 	}
 }
 
+func TestConfiguredSchedulerTimeoutTracksScheduleUnlessExplicit(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		config string
+		want   string
+	}{
+		{
+			name:   "derived from customized interval",
+			config: "scheduler:\n  health_probe:\n    schedule: '@every 5m'\n",
+			want:   "2m30s",
+		},
+		{
+			name:   "explicit timeout is preserved",
+			config: "scheduler:\n  health_probe:\n    schedule: '@every 5m'\n    timeout: 45s\n",
+			want:   "45s",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "server.yml")
+			if err := os.WriteFile(path, []byte(test.config), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := LoadServerConfigFromFile(path)
+			if err != nil {
+				t.Fatalf("load config: %v", err)
+			}
+			if got := cfg.Scheduler.HealthProbe.Timeout; got != test.want {
+				t.Fatalf("health_probe timeout = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestWidgetsConfigDefaults(t *testing.T) {
 	cfg := DefaultServerConfig()
 

@@ -31,6 +31,7 @@ import (
 	"github.com/apimgr/scourli/src/common/netutil"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/scheduler"
 	"github.com/apimgr/scourli/src/security"
 	"github.com/fsnotify/fsnotify"
 	"gopkg.in/yaml.v3"
@@ -2745,22 +2746,52 @@ type EngineConfig struct {
 
 // DefaultServerConfig returns a default configuration
 func defaultSchedulerTaskTimeout(schedule string) string {
-	gap := 24 * time.Hour
-	if strings.HasPrefix(schedule, "@every ") {
-		if interval, err := time.ParseDuration(strings.TrimPrefix(schedule, "@every ")); err == nil && interval > 0 {
-			gap = interval
+	return scheduler.DefaultTaskTimeoutForSchedule(schedule, nil).String()
+}
+
+func schedulerTaskTimeoutForTimezone(schedule, timezone string) string {
+	location, err := time.LoadLocation(strings.TrimSpace(timezone))
+	if err != nil {
+		location = nil
+	}
+	return scheduler.DefaultTaskTimeoutForSchedule(schedule, location).String()
+}
+
+func applySchedulerTaskTimeoutDefaults(cfg *ServerConfig, configured *yaml.Node) {
+	tasks := []struct {
+		id   string
+		task *TaskConfig
+	}{
+		{"ssl_renewal", &cfg.Scheduler.SSLRenewal},
+		{"cookie_key_rotation", &cfg.Scheduler.CookieKeyRotation},
+		{"backup_daily", &cfg.Scheduler.BackupDaily},
+		{"backup_hourly", &cfg.Scheduler.BackupHourly},
+		{"disk_check", &cfg.Scheduler.DiskCheck},
+		{"database_check", &cfg.Scheduler.DatabaseCheck},
+		{"geoip_update", &cfg.Scheduler.GeoIPUpdate},
+		{"blocklist_update", &cfg.Scheduler.BlocklistUpdate},
+		{"cve_update", &cfg.Scheduler.CVEUpdate},
+		{"update_check", &cfg.Scheduler.UpdateCheck},
+		{"token_cleanup", &cfg.Scheduler.TokenCleanup},
+		{"log_rotation", &cfg.Scheduler.LogRotation},
+		{"healthcheck_self", &cfg.Scheduler.HealthcheckSelf},
+		{"tor_health", &cfg.Scheduler.TorHealth},
+		{"i2p_health", &cfg.Scheduler.I2PHealth},
+		{"alerts_immediate", &cfg.Scheduler.AlertsImmediate},
+		{"alerts_daily", &cfg.Scheduler.AlertsDaily},
+		{"alerts_weekly", &cfg.Scheduler.AlertsWeekly},
+		{"security_cleanup", &cfg.Scheduler.SecurityCleanup},
+		{"public_ip_refresh", &cfg.Scheduler.PublicIPRefresh},
+		{"keyserver_retry", &cfg.Scheduler.KeyserverRetry},
+		{"ip_block_cleanup", &cfg.Scheduler.IPBlockCleanup},
+		{"health_probe", &cfg.Scheduler.HealthProbe},
+	}
+	for _, entry := range tasks {
+		if configPathPresent(configured, "scheduler."+entry.id+".timeout") {
+			continue
 		}
-	} else if schedule == "@hourly" {
-		gap = time.Hour
+		entry.task.Timeout = schedulerTaskTimeoutForTimezone(entry.task.Schedule, cfg.Scheduler.Timezone)
 	}
-	deadline := gap / 2
-	if deadline > time.Hour {
-		deadline = time.Hour
-	}
-	if deadline < 10*time.Second {
-		deadline = 10 * time.Second
-	}
-	return deadline.String()
 }
 
 func randomSchedulerMinute() (int, error) {
@@ -3883,6 +3914,7 @@ func LoadServerConfigFromFile(path string) (*ServerConfig, error) {
 	if err := yaml.Unmarshal(encoded, cfg); err != nil {
 		return nil, fmt.Errorf("decode merged configuration: %w", err)
 	}
+	applySchedulerTaskTimeoutDefaults(cfg, root)
 	backupPasswordNeedsEncryption := cfg.Server.Backup.EncryptionPassword != "" && !strings.HasPrefix(cfg.Server.Backup.EncryptionPassword, "enc:v1:")
 	if strings.HasPrefix(cfg.Server.Backup.EncryptionPassword, "enc:v1:") {
 		if cfg.Server.Security.EncryptionKey == "" {
