@@ -23,6 +23,8 @@ func registeredLayoutPaths() []string {
 		"/direct/qr/hello",
 		"/direct/word/the%20quick%20brown%20fox",
 		"/alerts/new?q=layout+contract",
+		"/alerts/created",
+		"/alerts/manage/layout-contract-token",
 		"/server/about",
 		"/server/privacy",
 		"/server/contact",
@@ -34,6 +36,7 @@ func registeredLayoutPaths() []string {
 		"/server/security",
 		"/server/security/policy",
 		"/server/security/thanks",
+		"/server/security/report/layout-contract?token=invalid",
 		"/server/preferences",
 		"/server/preferences/tools",
 		"/server/preferences/sync",
@@ -42,6 +45,17 @@ func registeredLayoutPaths() []string {
 		"/server/docs/graphql",
 		"/__layout_not_found__",
 		"/debug/error500",
+	}
+}
+
+func registeredLayoutExpectedStatus(path string) int {
+	switch path {
+	case "/debug/error500":
+		return 500
+	case "/__layout_not_found__", "/alerts/manage/layout-contract-token", "/server/security/report/layout-contract?token=invalid":
+		return 404
+	default:
+		return 200
 	}
 }
 

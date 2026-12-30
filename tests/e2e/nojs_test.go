@@ -74,17 +74,14 @@ func TestNoJSRegisteredPagesRender(t *testing.T) {
 	site := newCoreSearchTestSite(t)
 	ctx := newBrowserContextWithTimeout(t, 3*time.Minute)
 	var responseMu sync.Mutex
-	expectedURL := ""
-	documentStatus := 0
+	documentStatuses := map[string]int{}
 	chromedp.ListenTarget(ctx, func(event interface{}) {
 		response, ok := event.(*network.EventResponseReceived)
 		if !ok || response.Type != network.ResourceTypeDocument {
 			return
 		}
 		responseMu.Lock()
-		if response.Response.URL == expectedURL {
-			documentStatus = int(response.Response.Status)
-		}
+		documentStatuses[response.Response.URL] = int(response.Response.Status)
 		responseMu.Unlock()
 	})
 	if err := chromedp.Run(ctx, emulation.SetScriptExecutionDisabled(true), network.Enable()); err != nil {
@@ -94,29 +91,22 @@ func TestNoJSRegisteredPagesRender(t *testing.T) {
 	for _, path := range registeredLayoutPaths() {
 		t.Run(path, func(t *testing.T) {
 			targetURL := site.URL + path
-			responseMu.Lock()
-			expectedURL = targetURL
-			documentStatus = 0
-			responseMu.Unlock()
+			var finalURL string
 
 			var bodyText string
 			if err := chromedp.Run(ctx,
 				network.SetExtraHTTPHeaders(layoutHeaders(path)),
 				chromedp.Navigate(targetURL),
 				chromedp.WaitReady("body", chromedp.ByQuery),
+				chromedp.Location(&finalURL),
 				chromedp.Text("body", &bodyText, chromedp.ByQuery),
 			); err != nil {
 				t.Fatalf("render %s without JavaScript: %v", path, err)
 			}
 			responseMu.Lock()
-			status := documentStatus
+			status := documentStatuses[finalURL]
 			responseMu.Unlock()
-			wantStatus := 200
-			if path == "/__layout_not_found__" {
-				wantStatus = 404
-			} else if path == "/debug/error500" {
-				wantStatus = 500
-			}
+			wantStatus := registeredLayoutExpectedStatus(path)
 			if status != wantStatus {
 				t.Errorf("%s returned HTTP %d without JavaScript; want %d", path, status, wantStatus)
 			}
