@@ -1019,6 +1019,12 @@ func (m *Metrics) PersistRequestStats(ctx context.Context) error {
 	cutoff := time.Now().UTC().Truncate(time.Hour).Add(-23 * time.Hour).Unix()
 	var persistedTotal int64
 	reader := db.Read(ctx)
+	if reader == nil {
+		if ctx != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("request statistics database is unavailable")
+	}
 	if err := database.QueryRowContext(ctx, reader, database.TimeoutSimpleQuery, `SELECT COALESCE(SUM(request_count), 0) FROM `+db.RequestStatsTable()).Scan(&persistedTotal); err != nil {
 		return err
 	}

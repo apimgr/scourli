@@ -317,7 +317,10 @@ func TestSchedulerNormalizesUnknownStatusesOnlyAfterLockOwnershipCheck(t *testin
 
 func TestMarkInterruptedTasksPreservesFailureMetadata(t *testing.T) {
 	task := &Task{ID: "test.interrupted", LastStatus: StatusRunning, LastError: "prior error", FailCount: 2}
-	s := &Scheduler{tasks: map[TaskID]*Task{task.ID: task}}
+	s := &Scheduler{
+		tasks:    map[TaskID]*Task{task.ID: task},
+		inFlight: map[TaskID]bool{task.ID: true},
+	}
 	s.markInterruptedTasks()
 	if task.LastStatus != StatusInterrupted {
 		t.Fatalf("last status = %q, want interrupted", task.LastStatus)
@@ -1610,37 +1613,79 @@ func TestSchedulerCheckAndRunTasks(t *testing.T) {
 	s.StopTaskScheduler()
 }
 
-func TestSchedulerRunTaskContextCancellation(t *testing.T) {
+func TestSchedulerShutdownWaitsForRunningTaskBeforeCancellation(t *testing.T) {
 	s := NewScheduler(nil, "node1")
 
-	taskStarted := make(chan bool, 1)
+	taskContext := make(chan context.Context, 1)
+	finishTask := make(chan struct{})
 	task := &Task{
-		ID:         "cancel.test",
-		Name:       "Cancel Test",
-		Schedule:   "@every 1h",
-		TaskType:   TaskTypeLocal,
-		MaxRetries: 5,
-		RetryDelay: 100 * time.Millisecond,
+		ID:       "shutdown.test",
+		Name:     "Shutdown Test",
+		Schedule: "@every 1h",
+		TaskType: TaskTypeLocal,
 		Run: func(ctx context.Context) error {
-			taskStarted <- true
-			// Wait for context cancellation
-			<-ctx.Done()
-			return ctx.Err()
+			taskContext <- ctx
+			select {
+			case <-finishTask:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		},
 	}
 
 	s.Register(task)
 	s.StartTaskScheduler()
 
-	s.RunNow("cancel.test")
+	if err := s.RunNow("shutdown.test"); err != nil {
+		t.Fatalf("RunNow() error = %v", err)
+	}
 
-	// Wait for task to start
-	<-taskStarted
+	var ctx context.Context
+	select {
+	case ctx = <-taskContext:
+	case <-time.After(2 * time.Second):
+		t.Fatal("task did not start within timeout")
+	}
 
-	// Stop scheduler (cancels context)
-	s.StopTaskScheduler()
+	stopDone := make(chan struct{})
+	go func() {
+		s.StopTaskScheduler()
+		close(stopDone)
+	}()
+	shutdownDeadline := time.Now().Add(2 * time.Second)
+	for {
+		s.mu.RLock()
+		stopping := s.stopping
+		s.mu.RUnlock()
+		if stopping {
+			break
+		}
+		if time.Now().After(shutdownDeadline) {
+			t.Fatal("scheduler did not begin shutdown within timeout")
+		}
+		time.Sleep(time.Millisecond)
+	}
 
-	// Test should complete without hanging
+	select {
+	case <-ctx.Done():
+		t.Fatal("running task context was canceled before the shutdown grace period")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(finishTask)
+
+	select {
+	case <-stopDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scheduler did not finish shutdown after the task completed")
+	}
+	info, err := s.GetTask("shutdown.test")
+	if err != nil {
+		t.Fatalf("GetTask() error = %v", err)
+	}
+	if info.LastStatus != string(StatusSuccess) {
+		t.Fatalf("task status = %q, want %q", info.LastStatus, StatusSuccess)
+	}
 }
 
 func TestSchedulerRunTaskPanicIsRecovered(t *testing.T) {

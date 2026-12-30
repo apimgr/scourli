@@ -2315,7 +2315,10 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	// Close database connections
 	if s.dbManager != nil {
 		if s.metrics != nil {
-			if err := s.metrics.PersistRequestStats(ctx); err != nil {
+			flushCtx, cancelFlush := context.WithTimeout(context.Background(), 5*time.Second)
+			err := s.metrics.PersistRequestStats(flushCtx)
+			cancelFlush()
+			if err != nil {
 				slog.Error("failed to persist request statistics during shutdown", "err", err)
 				shutdownErrors = append(shutdownErrors, err)
 			}

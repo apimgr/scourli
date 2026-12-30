@@ -250,6 +250,9 @@ type Scheduler struct {
 	ctx                  context.Context
 	cancel               context.CancelFunc
 	running              bool
+	stopping             bool
+	shutdownTimedOut     bool
+	stopCh               chan struct{}
 	lastHeartbeat        atomic.Int64
 	wg                   sync.WaitGroup
 	timezone             *time.Location
@@ -349,6 +352,7 @@ func newScheduler(db database.Reader, writer *database.DB, legacyDB *sql.DB, nod
 		nodeID:   nodeID,
 		ctx:      ctx,
 		cancel:   cancel,
+		stopCh:   make(chan struct{}),
 		timezone: tz,
 		// Default catch-up window
 		catchUpWindow: 1 * time.Hour,
@@ -923,7 +927,7 @@ type TaskHandlers struct {
 // Per AI.md PART 18: Scheduler is ALWAYS RUNNING
 func (s *Scheduler) StartTaskScheduler() {
 	s.mu.Lock()
-	if s.running {
+	if s.running || s.stopping {
 		s.mu.Unlock()
 		return
 	}
@@ -980,7 +984,7 @@ func (s *Scheduler) run() {
 
 	for {
 		select {
-		case <-s.ctx.Done():
+		case <-s.stopCh:
 			return
 		case now := <-ticker.C:
 			s.lastHeartbeat.Store(now.UnixNano())
@@ -1023,14 +1027,13 @@ func (s *Scheduler) beginTask(task *Task) bool {
 	}
 
 	s.mu.Lock()
-	if s.inFlight[task.ID] {
+	if s.stopping || s.inFlight[task.ID] {
 		s.mu.Unlock()
 		return false
 	}
 	s.inFlight[task.ID] = true
-	s.mu.Unlock()
-
 	s.taskWG.Add(1)
+	s.mu.Unlock()
 	return true
 }
 
@@ -1093,6 +1096,10 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 				"stack", string(debug.Stack()))
 
 			s.mu.Lock()
+			if s.shutdownTimedOut {
+				s.mu.Unlock()
+				return
+			}
 			task.LastStatus = StatusFailed
 			task.LastError = fmt.Sprintf("panic: %v", r)
 			task.FailCount++
@@ -1162,6 +1169,12 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 	// Execute with retry logic
 	var lastErr error
 	for attempt := 0; attempt <= maxRetries; attempt++ {
+		s.mu.RLock()
+		shutdownTimedOut := s.shutdownTimedOut
+		s.mu.RUnlock()
+		if shutdownTimedOut {
+			return
+		}
 		if attempt > 0 {
 			// Exponential backoff: 5m, 10m, 20m per spec
 			backoffDelay := retryDelay * time.Duration(1<<(attempt-1))
@@ -1206,6 +1219,13 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 		lastErr = task.Run(ctx)
 		cancel()
 		attemptEnd := time.Now()
+
+		s.mu.RLock()
+		shutdownTimedOut = s.shutdownTimedOut
+		s.mu.RUnlock()
+		if shutdownTimedOut {
+			return
+		}
 
 		if lastErr == nil {
 			// Success - update state and return
@@ -2287,10 +2307,12 @@ func (s *Scheduler) StopTaskScheduler() {
 		return
 	}
 	s.running = false
+	s.stopping = true
+	close(s.stopCh)
 	s.mu.Unlock()
 
-	// Stop accepting new task executions, then drain the dispatch loop.
-	s.cancel()
+	// Stop accepting new task executions, then let active tasks finish within
+	// the shutdown grace period before cancelling their contexts.
 	s.wg.Wait()
 
 	// Per AI.md PART 18 "Shutdown Behavior": wait for running tasks to
@@ -2305,8 +2327,10 @@ func (s *Scheduler) StopTaskScheduler() {
 	select {
 	case <-drained:
 		slog.Info("Scheduler tasks completed before shutdown deadline")
+		s.cancel()
 	case <-time.After(shutdownGracePeriod):
 		slog.Warn("Scheduler shutdown timeout - forcing lock release", "grace_period", shutdownGracePeriod)
+		s.cancel()
 		s.markInterruptedTasks()
 	}
 
@@ -2331,6 +2355,12 @@ func (s *Scheduler) Close() {
 		s.StopTaskScheduler()
 		return
 	}
+	s.mu.Lock()
+	if !s.stopping {
+		s.stopping = true
+		close(s.stopCh)
+	}
+	s.mu.Unlock()
 	s.cancel()
 	s.taskWG.Wait()
 }
@@ -2341,9 +2371,10 @@ func (s *Scheduler) Close() {
 // next start."
 func (s *Scheduler) markInterruptedTasks() {
 	s.mu.Lock()
+	s.shutdownTimedOut = true
 	interrupted := make([]*Task, 0)
 	for _, task := range s.tasks {
-		if task.LastStatus == StatusRunning {
+		if s.inFlight[task.ID] {
 			task.LastStatus = StatusInterrupted
 			// Due immediately on the next start so the catch-up pass picks it up.
 			task.NextRun = time.Now()

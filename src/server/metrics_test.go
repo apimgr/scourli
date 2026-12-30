@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -506,6 +507,26 @@ func TestMetricsRequestStatsPersistAndRefreshFromSharedDatabase(t *testing.T) {
 	}
 	if got := m.GetRequestsLast24Hours(); got != 3 {
 		t.Fatalf("shared trailing count = %d, want 3", got)
+	}
+}
+
+func TestMetricsRequestStatsPersistReturnsCanceledContextWhenReaderUnavailable(t *testing.T) {
+	db, err := database.NewDB(&database.DatabaseConfig{Driver: "sqlite", DSN: ":memory:", MaxOpen: 1, MaxIdle: 1, Lifetime: 60})
+	if err != nil {
+		t.Fatalf("database.NewDB(): %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(context.Background(), `CREATE TABLE `+db.RequestStatsTable()+` (hour INTEGER PRIMARY KEY, request_count INTEGER NOT NULL)`); err != nil {
+		t.Fatalf("create request stats table: %v", err)
+	}
+	m := newTestMetrics(t, config.DefaultServerConfig())
+	if err := m.SetRequestStatsDB(context.Background(), db); err != nil {
+		t.Fatalf("SetRequestStatsDB(): %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := m.PersistRequestStats(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("PersistRequestStats() error = %v, want context.Canceled", err)
 	}
 }
 

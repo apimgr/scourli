@@ -171,13 +171,13 @@ func TestStartupConsoleOutputCapturesProductionPath(t *testing.T) {
 		t.Fatalf("signal server subprocess at step 21: %v", err)
 	}
 
-	shutdownDeadline := time.NewTimer(30 * time.Second)
+	shutdownDeadline := time.NewTimer(60 * time.Second)
 	defer shutdownDeadline.Stop()
 	select {
 	case childErr := <-waitResult:
 		childReaped = true
 		if childErr != nil {
-			t.Fatalf("server subprocess failed during controlled shutdown: %v", childErr)
+			t.Fatalf("server subprocess failed during controlled shutdown: %v\n%s", childErr, redactStartupConsoleSecrets(readStartupConsole(t, outputPath)))
 		}
 	case <-shutdownDeadline.C:
 		_ = command.Process.Kill()
