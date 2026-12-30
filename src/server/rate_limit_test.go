@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,8 +62,101 @@ func TestRateLimiterExternalCacheTimeoutFallsBackToMemory(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("external cache timeout took %s, want under one second", elapsed)
 	}
-	if got := len(limiter.entries); got != 1 {
-		t.Fatalf("in-memory fallback entries = %d, want one", got)
+	if got := len(limiter.entries); got != 2 {
+		t.Fatalf("in-memory fallback entries = %d, want IP and global counters", got)
+	}
+}
+
+func TestRecordAuthFailureAppliesPrefixAndGlobalBudgets(t *testing.T) {
+	limiter := NewRateLimiter(&config.RateLimitConfig{AuthFailures: config.RateLimitEndpointConfig{
+		Requests: 100, Window: 60, PrefixRequests: 2, GlobalRequests: 4,
+	}})
+	defer limiter.Close()
+	base := time.Unix(1_700_000_000, 0)
+	limiter.now = func() time.Time { return base }
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.1", "own_abcd"); !allowed {
+			t.Fatalf("prefix attempt %d was limited before its budget", attempt)
+		}
+	}
+	if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.2", "own_abcd"); allowed {
+		t.Fatal("third failed comparison for one token prefix was not limited")
+	}
+	if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.3", "own_efgh"); !allowed {
+		t.Fatal("a different token prefix was limited by the first prefix budget")
+	}
+	if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.4", "own_ijkl"); allowed {
+		t.Fatal("failed authentication exceeded the server-wide budget without being limited")
+	}
+}
+
+func TestValidCredentialDoesNotConsumeGlobalOrPrefixAuthBudgets(t *testing.T) {
+	limiter := NewRateLimiter(&config.RateLimitConfig{AuthFailures: config.RateLimitEndpointConfig{
+		Requests: 100, Window: 60, PrefixRequests: 1, GlobalRequests: 1,
+	}})
+	defer limiter.Close()
+	if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.1", "own_abcd"); !allowed {
+		t.Fatal("first invalid credential was unexpectedly limited")
+	}
+	if allowed, _ := limiter.RecordAuthFailureForValidCredential("ip:192.0.2.2"); !allowed {
+		t.Fatal("valid credential was limited by global or prefix budget")
+	}
+	if allowed, _ := limiter.RecordAuthFailure("ip:192.0.2.3", "own_efgh"); allowed {
+		t.Fatal("invalid credential exceeded the global budget without being limited")
+	}
+}
+
+func TestStoredOperatorAndMetricsPrefixesShareFailureBudget(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		prefix string
+		set    func(*config.ServerConfig, string)
+	}{
+		{name: "operator", prefix: "adm_", set: func(cfg *config.ServerConfig, token string) { cfg.Server.Token = token }},
+		{name: "metrics", prefix: "mtr_", set: func(cfg *config.ServerConfig, token string) { cfg.Server.Metrics.Auth.Tokens.Prometheus = token }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := config.DefaultServerConfig()
+			cfg.Server.RateLimit.AuthFailures = config.RateLimitEndpointConfig{Requests: 100, Window: 60, PrefixRequests: 1, GlobalRequests: 100}
+			stored := test.prefix + "AAAA" + strings.Repeat("A", 28)
+			presented := test.prefix + "AAAA" + strings.Repeat("B", 28)
+			test.set(cfg, stored)
+			limiter := NewRateLimiter(&cfg.Server.RateLimit)
+			defer limiter.Close()
+			server := &Server{config: cfg, rateLimiter: limiter, middleware: &Middleware{config: cfg}}
+			for attempt := 1; attempt <= 2; attempt++ {
+				request := httptest.NewRequest(http.MethodGet, "/server/metrics", nil)
+				request.RemoteAddr = "192.0.2." + strconv.Itoa(attempt) + ":1234"
+				request.Header.Set("Authorization", "Bearer "+presented)
+				allowed, _ := server.recordAuthFailure(request)
+				if allowed != (attempt == 1) {
+					t.Fatalf("invalid %s credential attempt %d allowed = %t, want %t", test.name, attempt, allowed, attempt == 1)
+				}
+			}
+		})
+	}
+}
+
+func TestValidStoredOperatorCredentialDoesNotConsumeSharedPrefixBudget(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	cfg.Server.RateLimit.AuthFailures = config.RateLimitEndpointConfig{Requests: 100, Window: 60, PrefixRequests: 1, GlobalRequests: 100}
+	stored := "adm_AAAA" + strings.Repeat("A", 28)
+	cfg.Server.Token = stored
+	limiter := NewRateLimiter(&cfg.Server.RateLimit)
+	defer limiter.Close()
+	server := &Server{config: cfg, rateLimiter: limiter, middleware: &Middleware{config: cfg}}
+	validRequest := httptest.NewRequest(http.MethodGet, "/server/metrics", nil)
+	validRequest.RemoteAddr = "192.0.2.10:1234"
+	validRequest.Header.Set("Authorization", "Bearer "+stored)
+	if allowed, _ := server.recordAuthFailure(validRequest); !allowed {
+		t.Fatal("valid operator credential was blocked by auth-failure budgets")
+	}
+	invalidRequest := httptest.NewRequest(http.MethodGet, "/server/metrics", nil)
+	invalidRequest.RemoteAddr = "192.0.2.11:1234"
+	invalidRequest.Header.Set("Authorization", "Bearer adm_AAAA"+strings.Repeat("B", 28))
+	if allowed, _ := server.recordAuthFailure(invalidRequest); !allowed {
+		t.Fatal("valid credential consumed the shared prefix budget")
 	}
 }
 

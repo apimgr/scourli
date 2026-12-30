@@ -28,7 +28,7 @@ services:
       - ${CONFIG_PATH:-./volumes/config}:/config
       - ${DATA_PATH:-./volumes/data}:/data
     ports:
-      - "172.17.0.1:${PORT:-64581}:80"
+      - "172.17.0.1:${TEST_HOST_PORT:?set by the test script}:80"
     healthcheck:
       test: ["CMD", "/usr/local/bin/scourli", "--status"]
       interval: 10s

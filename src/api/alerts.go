@@ -85,24 +85,26 @@ func (h *Handler) AlertCreateForGraphQL(ctx context.Context, r *http.Request, re
 	if header := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(header, "Bearer ") {
 		ownerToken = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 	}
-	identity, issuedToken, err := h.currentOwnerManager().IssueOrResolve(ctx, ownerToken)
+	identity, issuedToken, err := h.resolveOrIssueAlertOwner(ctx, r, ownerToken)
 	if err != nil {
-		if ownerToken != "" && errors.Is(err, owner.ErrInvalidToken) {
-			h.recordAuthAttempt("owner_token", "failure", r)
-		}
 		return output.FieldMap{}, err
 	}
 	if ownerToken != "" && !owner.ScopeAllows(identity.Scope, owner.ScopeReadWrite) {
-		h.recordAuthAttempt("owner_token", "failure", r)
+		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
 		return output.FieldMap{}, owner.ErrInsufficientScope
 	}
 	if ownerToken != "" {
-		h.recordAuthAttempt("owner_token", "success")
+		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
 	}
 	req.OwnerID = identity.OwnerID
 	created, err := h.currentAlertManager().CreateAlert(ctx, req)
 	if err != nil {
 		return output.FieldMap{}, err
+	}
+	if identity.OwnerID == owner.SystemOwnerID {
+		if err := h.currentOwnerManager().AuditResource(ctx, identity, "resource.alert.created", "alert", created.Alert.ID); err != nil {
+			return output.FieldMap{}, err
+		}
 	}
 	baseURL := baseURLFromRequest(h, r)
 	data := map[string]interface{}{"alert": created.Alert, "manage_url": baseURL + "/alerts/manage/" + created.ManageToken, "rss_url": baseURL + "/alerts/" + created.RSSToken + ".rss", "manage_token": created.ManageToken, "rss_token": created.RSSToken}
@@ -123,8 +125,7 @@ func (h *Handler) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		// Operator-only: list all alerts per AI.md PART 14.
-		h.requireOperator(h.handleListAlerts)(w, r)
+		h.requireSystemOwnerResourceRead(h.handleListAlerts)(w, r)
 	case http.MethodPost:
 		h.handleCreateAlert(w, r)
 	default:
@@ -132,7 +133,7 @@ func (h *Handler) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleListAlerts handles GET /api/{api_version}/alerts (operator token required).
+// handleListAlerts handles GET /api/{api_version}/alerts after operator-scope authorization.
 func (h *Handler) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	alerts, err := h.currentAlertManager().ListAll(r.Context())
 	if err != nil {
@@ -193,28 +194,36 @@ func (h *Handler) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 	if header := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(header, "Bearer ") {
 		ownerToken = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 	}
-	identity, issuedToken, err := h.currentOwnerManager().IssueOrResolve(r.Context(), ownerToken)
+	identity, issuedToken, err := h.resolveOrIssueAlertOwner(r.Context(), r, ownerToken)
 	if err != nil {
-		if ownerToken != "" && errors.Is(err, owner.ErrInvalidToken) {
-			h.recordAuthAttempt("owner_token", "failure", r)
+		var rateLimited *authRateLimitError
+		if errors.As(err, &rateLimited) {
+			h.writeAuthRateLimited(w, r, rateLimited.retry)
+			return
 		}
 		h.writeError(w, r, "INTERNAL_ERROR", "Owner identity could not be created", http.StatusInternalServerError)
 		return
 	}
 	if ownerToken != "" && !owner.ScopeAllows(identity.Scope, owner.ScopeReadWrite) {
-		h.recordAuthAttempt("owner_token", "failure", r)
+		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
 		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		h.writeError(w, r, "FORBIDDEN", "Owner token scope is insufficient", http.StatusForbidden)
 		return
 	}
 	if ownerToken != "" {
-		h.recordAuthAttempt("owner_token", "success")
+		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
 	}
 	createRequest.OwnerID = identity.OwnerID
 	created, err := h.currentAlertManager().CreateAlert(r.Context(), createRequest)
 	if err != nil {
 		h.writeAlertError(w, r, err)
 		return
+	}
+	if identity.OwnerID == owner.SystemOwnerID {
+		if err := h.currentOwnerManager().AuditResource(r.Context(), identity, "resource.alert.created", "alert", created.Alert.ID); err != nil {
+			h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator resource creation", http.StatusInternalServerError)
+			return
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 
@@ -235,6 +244,36 @@ func (h *Handler) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 		OK:   true,
 		Data: output.AllowFields(data, "alert", "manage_url", "rss_url", "manage_token", "rss_token", "webhook_secret", "owner_token"),
 	})
+}
+
+func alertOwnerAuthMethod(identity owner.Identity) string {
+	if identity.Kind == "operator" {
+		return "operator_token"
+	}
+	return "owner_token"
+}
+
+func (h *Handler) resolveOrIssueAlertOwner(ctx context.Context, r *http.Request, token string) (owner.Identity, string, error) {
+	manager := h.currentOwnerManager()
+	if token == "" {
+		return manager.IssueOrResolve(ctx, "")
+	}
+	if h.config != nil {
+		if identity, ok := owner.OperatorIdentity(token, h.config.GetServerSettingsSnapshot().Token); ok {
+			return identity, "", nil
+		}
+	}
+	identity, err := manager.Resolve(ctx, token)
+	if err == nil {
+		return identity, "", nil
+	}
+	if !errors.Is(err, owner.ErrInvalidToken) {
+		return owner.Identity{}, "", err
+	}
+	if allowed, retry := h.recordAuthAttempt("owner_token", "failure", r); !allowed {
+		return owner.Identity{}, "", &authRateLimitError{retry: retry}
+	}
+	return manager.IssueOrResolve(ctx, "")
 }
 
 func (h *Handler) handleAlertByToken(w http.ResponseWriter, r *http.Request) {

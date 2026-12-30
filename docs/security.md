@@ -142,8 +142,12 @@ limit:
 Anonymous requests are limited per IP and valid Bearer tokens per token.
 Failed authentication is tracked per IP; after five failures in 15 minutes,
 all requests from that IP receive `429` until the weighted window falls below
-the limit. Counters use `server.db` and flush every 30 seconds; Valkey/Redis
-uses atomic updates with persisted-memory fallback during an outage.
+the limit. Failed comparisons against one existing token prefix are also
+limited to 20 per 15-minute window, and failed authentication across all IPs
+is limited to 1,000 per window. These two budgets apply only to failed
+credentials, so a valid token is never rejected by them. Counters use
+`server.db` and flush every 30 seconds; Valkey/Redis uses atomic updates with
+persisted-memory fallback during an outage.
 
 ### IP Blocks and Allowlist
 

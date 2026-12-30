@@ -658,6 +658,7 @@ Restart=on-failure
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
+Environment={{.HomeEnvironment}}
 
 # Security hardening (binary drops privileges after port binding)
 ProtectSystem=true
@@ -675,6 +676,7 @@ type systemdUnitData struct {
 	ProjectName              string
 	InternalOrg              string
 	Binary                   string
+	HomeEnvironment          string
 	CreateDirectoriesCommand string
 	WritablePaths            []string
 }
@@ -745,6 +747,9 @@ func systemdUnitContents(binary string, directories []string) (string, error) {
 		ProjectName: config.ProjectName,
 		InternalOrg: config.InternalOrg,
 		Binary:      systemdEscapeExecArgument(binary),
+		HomeEnvironment: systemdEscapeExecArgument(
+			"HOME=" + config.GetDataDir(),
+		),
 	}
 	allDirectories := append(append([]string(nil), directories...), filepath.Dir(binary))
 	seen := make(map[string]bool, len(allDirectories))
@@ -952,6 +957,7 @@ description="%[2]s"
 # actual binary (may differ from %[1]s after rename)
 command="/usr/local/bin/%[3]s"
 command_args=""
+export HOME=%[10]s
 pidfile="%[9]s"
 command_background=true
 output_log="%[6]s/server.log"
@@ -969,7 +975,7 @@ start_pre() {
     checkpath -d -m 0755 -o %[4]s %[5]s
     checkpath -d -m 0755 -o %[4]s %[6]s
 }
-`, name, appDisplayName, config.ProjectName, owner, runDir, logDir, filepath.Dir(runDir), filepath.Dir(logDir), filepath.Join("/var/run", config.InternalOrg+"-"+name+".pid"))
+`, name, appDisplayName, config.ProjectName, owner, runDir, logDir, filepath.Dir(runDir), filepath.Dir(logDir), filepath.Join("/var/run", config.InternalOrg+"-"+name+".pid"), shellQuoteArgs([]string{config.GetDataDir()}))
 }
 
 func (sm *ServiceManager) installOpenRC() error {
@@ -1114,17 +1120,18 @@ case "$1" in
     start)
         echo "Starting $NAME..."
         # The supervisor owns its PID file; only the app log directory is handed to the service user.
-        mkdir -p $(dirname $LOGFILE)
-        chown -R $DAEMON_USER:$DAEMON_USER $(dirname $LOGFILE)
+        LOGDIR=$(dirname "$LOGFILE")
+        mkdir -p "$LOGDIR"
+        chown -R "$DAEMON_USER:$DAEMON_USER" "$LOGDIR"
         # The binary binds configured ports before dropping privileges itself.
         start-stop-daemon --start --quiet --background --make-pidfile \
-            --pidfile $PIDFILE --exec $DAEMON \
-            --no-close >> $LOGFILE 2>&1
+            --pidfile "$PIDFILE" --exec "$DAEMON" \
+            --no-close >> "$LOGFILE" 2>&1
         ;;
     stop)
         echo "Stopping $NAME..."
-        start-stop-daemon --stop --quiet --pidfile $PIDFILE --retry 30
-        rm -f $PIDFILE
+        start-stop-daemon --stop --quiet --pidfile "$PIDFILE" --retry 30
+        rm -f "$PIDFILE"
         ;;
     restart)
         $0 stop
@@ -1132,8 +1139,8 @@ case "$1" in
         $0 start
         ;;
     status)
-        if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then
-            echo "$NAME is running (pid $(cat $PIDFILE))"
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "$NAME is running (pid $(cat "$PIDFILE"))"
             exit 0
         else
             echo "$NAME is stopped"
@@ -1193,8 +1200,8 @@ func (sm *ServiceManager) installSysVinit() error {
 		"Name":        config.InternalName,
 		"ProjectName": config.ProjectName,
 		"Binary":      shellQuoteArgs([]string{config.GetBinaryPath()}),
-		"PIDFile":     filepath.Join("/var/run", config.InternalOrg+"-"+config.InternalName+".pid"),
-		"LogFile":     filepath.Join(logDir, "server.log"),
+		"PIDFile":     shellQuoteArgs([]string{filepath.Join("/var/run", config.InternalOrg+"-"+config.InternalName+".pid")}),
+		"LogFile":     shellQuoteArgs([]string{filepath.Join(logDir, "server.log")}),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to render init script: %w", err)

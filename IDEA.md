@@ -18,14 +18,6 @@ maintainer_email: casjay@yahoo.com
 official_site:    https://scour.li
 resource_label_plural: alerts
 
-### Original branding content
-
-The included Scourli branding assets (logo, favicon, application icons, and
-splash artwork) are original content owned by the project owner. They are
-publicly available, with no license or copyright claimed.
-
----
-
 ## Business logic
 
 ### Product scope & non-goals
@@ -197,6 +189,7 @@ The disclosure shown on `/server/privacy` includes every currently available sea
 - **Cached results may be stale.** Search results are cached briefly to reduce engine load and protect against transient failures. Trade-off: a result can be slightly out of date.
 - **Webhook URL is user-supplied.** SSRF mitigations apply but cannot prevent a user from configuring webhooks pointing at private addresses they own. Reason: legitimate self-hosted automation. Mitigation: SSRF protections applied (per AI.md trust boundary rules).
 - **No admin web UI or user accounts.** The spec (AI.md PART 0–33) has no admin web panel, no session system, no login form, no user registration, no organizations, and no user-managed custom-domain registration. DNS-pointed host names are accepted automatically by the shared server behavior in AI.md. Dynamic custom-domain certificate orders are limited to one per hostname per minute and ten total per hour. The operator surface uses an operator bearer credential alongside per-resource owner tokens. Reason: privacy is the product; the application has no UI-driven configuration and no end-user accounts.
+- **Original branding content.** The included Scourli branding assets (logo, favicon, application icons, and splash artwork) are original content owned by the project owner. They are publicly available, with no license or copyright claimed.
 
 ### API routes
 
@@ -218,7 +211,7 @@ The following inventory records product-specific API capabilities and routes dec
 | GET | `/api/{api_version}/server/source-details` | Operator Bearer token | Inspect remote data source failures | Returns source ID, gone/configuration kind, HTTP status, sanitized URL, reason, and detection time; recovered sources are omitted | `-` (operator-only REST detail) |
 | GET | `/api/{api_version}/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
 | GET, POST | `/api/{api_version}/server/preferences/widgets` | None | Read or update this device's homepage widget order | GET returns the effective ordered widget IDs; POST accepts `{"widgets":[...]}` or `{"widget":"weather","direction":"up"}` and returns the order. POST changes only the `search_widgets` cookie when existing preference consent permits it; it does not add widget order to portable preference sync. Invalid direction or an unknown directional widget returns `422`; malformed JSON returns `400`; requests over 4 KiB return `413`; blocked writes return the current order and `consent_required: true` | `-` (device-cookie state) |
-| GET, POST | `/api/{api_version}/alerts` | GET: Operator; POST: None | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read and write) |
+| GET, POST | `/api/{api_version}/alerts` | GET: Operator or active system-owner linked token with read scope; POST: None or an active read-write owner token | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read; owner token required only for managed ownership) |
 | GET | `/api/{api_version}/alerts/new` | None | Get alert creation form data | Query accepts `q`, `category`, `language`, `region`, `safe_search`, and `engines`; `200` returns `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email_enabled`, `default_rss`, `default_webhook`, `available_engines` (`name`, `display_name`, `selected`), and optional `error`/`success`; excludes CSRF and layout data; `503` when alert or owner storage is unavailable | `-` (REST) |
 | GET | `/api/{api_version}/alerts/created` | None | Consume the one-time alert creation result | Requires the encrypted one-use result cookie; `200` returns `manage_url`, `rss_url`, and optional `owner_token`, `owner_token_masked`, and `webhook_secret`. Missing, invalid, or consumed cookie returns generic `404`; response is `no-store` | `-` (one-time cookie) |
 | GET, DELETE | `/api/{api_version}/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
@@ -2321,7 +2314,7 @@ Preference sync transfers only the allowlisted values marked portable above; it 
 #### Search Alert
 - id: string - Unique alert identifier
 - query: string - Search query being monitored
-- category: string - web, images, videos, news, maps, files, music, science, it, social
+- category: string - Canonical values are general, images, videos, news, maps, files, music, science, it, and social; the legacy alias web normalizes to general.
 - language: string - ISO language code
 - region: string - ISO country code
 - safe_search: string - off, moderate, strict

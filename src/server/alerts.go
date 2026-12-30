@@ -23,6 +23,7 @@ import (
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
 	"github.com/apimgr/scourli/src/model"
+	"github.com/apimgr/scourli/src/owner"
 )
 
 type AlertNewPageData struct {
@@ -176,18 +177,18 @@ type AlertEngineOption struct {
 }
 
 type alertNewAPIData struct {
-	Query            string             `json:"query"`
-	Category         string             `json:"category"`
-	Language         string             `json:"language"`
-	Region           string             `json:"region"`
-	SafeSearch       int                `json:"safe_search"`
-	Frequency        string             `json:"frequency"`
-	EmailEnabled     bool               `json:"email_enabled"`
-	DefaultRSS       bool               `json:"default_rss"`
-	DefaultWebhook   bool               `json:"default_webhook"`
+	Query            string              `json:"query"`
+	Category         string              `json:"category"`
+	Language         string              `json:"language"`
+	Region           string              `json:"region"`
+	SafeSearch       int                 `json:"safe_search"`
+	Frequency        string              `json:"frequency"`
+	EmailEnabled     bool                `json:"email_enabled"`
+	DefaultRSS       bool                `json:"default_rss"`
+	DefaultWebhook   bool                `json:"default_webhook"`
 	AvailableEngines []AlertEngineOption `json:"available_engines"`
-	Error            string             `json:"error,omitempty"`
-	Success          string             `json:"success,omitempty"`
+	Error            string              `json:"error,omitempty"`
+	Success          string              `json:"success,omitempty"`
 }
 
 type alertCreatedAPIData struct {
@@ -288,7 +289,10 @@ func (s *Server) handleAlertCreated(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	createdData, ok := s.consumeAlertCreatedResult(w, r)
+	createdData, ok, limited := s.consumeAlertCreatedResult(w, r)
+	if limited {
+		return
+	}
 	if !ok {
 		http.Redirect(w, r, "/alerts/new", http.StatusSeeOther)
 		return
@@ -316,7 +320,10 @@ func (s *Server) handleAlertCreatedAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	data, ok := s.consumeAlertCreatedResult(w, r)
+	data, ok, limited := s.consumeAlertCreatedResult(w, r)
+	if limited {
+		return
+	}
 	if !ok {
 		respondError(w, http.StatusNotFound, i18n.RequestString(r, "errors.not_found"))
 		return
@@ -324,13 +331,13 @@ func (s *Server) handleAlertCreatedAPI(w http.ResponseWriter, r *http.Request) {
 	respondOK(w, http.StatusOK, data)
 }
 
-func (s *Server) consumeAlertCreatedResult(w http.ResponseWriter, r *http.Request) (*alertCreatedAPIData, bool) {
+func (s *Server) consumeAlertCreatedResult(w http.ResponseWriter, r *http.Request) (*alertCreatedAPIData, bool, bool) {
 	result, err := s.takeAlertCreateResultCookie(w, r)
 	if err != nil {
 		slog.Warn("invalid one-use alert result cookie", "error", err)
 	}
 	if result == nil || err != nil {
-		return nil, false
+		return nil, false, false
 	}
 	data := &alertCreatedAPIData{
 		ManageURL:     safeAlertURL(r, "/alerts/manage/"+url.PathEscape(result.ManageToken)),
@@ -338,7 +345,11 @@ func (s *Server) consumeAlertCreatedResult(w http.ResponseWriter, r *http.Reques
 		WebhookSecret: result.WebhookSecret,
 	}
 	viewCard := s.takeOwnerTokenViewCookieForPath(w, r, "/alerts/created")
-	if identity, ok := s.ownerWebIdentity(w, r, true); ok {
+	identity, ok, limited := s.ownerWebIdentity(w, r, true)
+	if limited {
+		return nil, false, true
+	}
+	if ok {
 		if viewCard == "primary" && !isHEADOnlyRequest(r) {
 			if token, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, identity.TokenID); revealErr == nil {
 				data.OwnerToken = token
@@ -347,7 +358,7 @@ func (s *Server) consumeAlertCreatedResult(w http.ResponseWriter, r *http.Reques
 		}
 		data.OwnerTokenMasked, _ = s.currentOwnerManager().Mask(r.Context(), identity, identity.TokenID)
 	}
-	return data, true
+	return data, true, false
 }
 
 func safeAlertURL(r *http.Request, path string) string {
@@ -432,9 +443,32 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(ownerTokenCookie); err == nil {
 		ownerToken = cookie.Value
 	}
-	identity, issuedToken, err := s.currentOwnerManager().IssueOrResolve(r.Context(), ownerToken)
+	var identity owner.Identity
+	issuedToken := ""
+	if ownerToken != "" {
+		if s.config != nil {
+			identity, _ = owner.OperatorIdentity(ownerToken, s.config.GetServerSettingsSnapshot().Token)
+		}
+		if identity.OwnerID == "" {
+			identity, err = s.currentOwnerManager().Resolve(r.Context(), ownerToken)
+		}
+		if errors.Is(err, owner.ErrInvalidToken) {
+			if allowed, retry := s.recordAuthFailure(r); !allowed {
+				setRateLimitRetryAfter(w, retry)
+				writeRateLimitResponse(w, r)
+				return
+			}
+			identity, issuedToken, err = s.currentOwnerManager().IssueOrResolve(r.Context(), "")
+		}
+	} else {
+		identity, issuedToken, err = s.currentOwnerManager().IssueOrResolve(r.Context(), "")
+	}
 	if err != nil {
 		s.renderAlertError(w, r, http.StatusInternalServerError, "alerts.error_unavailable_title", "alerts.error_storage_unavailable")
+		return
+	}
+	if ownerToken != "" && !owner.ScopeAllows(identity.Scope, owner.ScopeReadWrite) {
+		localizedHTTPError(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	createRequest.OwnerID = identity.OwnerID
@@ -451,6 +485,12 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 		)
 		http.Redirect(w, r, params, http.StatusSeeOther)
 		return
+	}
+	if identity.OwnerID == owner.SystemOwnerID {
+		if err := s.currentOwnerManager().AuditResource(r.Context(), identity, "resource.alert.created", "alert", created.Alert.ID); err != nil {
+			s.handleInternalError(w, r, "operator alert creation audit", err)
+			return
+		}
 	}
 	result := alertCreateResult{ManageToken: created.ManageToken, RSSToken: created.RSSToken, WebhookSecret: created.WebhookSecret}
 	if err := s.setAlertCreateResultCookie(w, r, result); err != nil {

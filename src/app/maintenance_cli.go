@@ -798,6 +798,9 @@ type ownerDeletionCounts struct {
 }
 
 func deletePersonalData(ctx context.Context, dm *database.DatabaseManager, dataOwner personalDataOwner, skipPrompt bool) error {
+	if dataOwner.ID == owner.SystemOwnerID {
+		return errors.New("the system owner cannot be deleted")
+	}
 	requestID := uuid.NewString()
 	if err := logDataDeletionRequested(ctx, dm.ServerDB(), dataOwner.ID, requestID); err != nil {
 		return fmt.Errorf("log deletion request: %w", err)
@@ -864,6 +867,9 @@ func countOwnerData(ctx context.Context, db *database.DB, ownerID string) (owner
 }
 
 func deleteOwnerData(ctx context.Context, db *database.DB, ownerID string) (ownerDeletionCounts, error) {
+	if ownerID == owner.SystemOwnerID {
+		return ownerDeletionCounts{}, errors.New("the system owner cannot be deleted")
+	}
 	owners := database.ServerTableName(db, "owners")
 	tokens := database.ServerTableName(db, "api_tokens")
 	alerts := database.ServerTableName(db, "search_alerts")

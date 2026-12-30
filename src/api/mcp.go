@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strconv"
 
 	"net/http/httptest"
 	"net/url"
@@ -91,7 +92,17 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeMCPError(w, http.StatusForbidden, request.ID, -32000, "Forbidden", i18n.RequestString(r, "errors.forbidden"))
 		return
 	}
-	if !h.validMCPBearer(r) {
+	validBearer, authRetry := h.validMCPBearer(r)
+	if !validBearer {
+		if authRetry > 0 {
+			retrySeconds := int64((authRetry + time.Second - 1) / time.Second)
+			if retrySeconds < 1 {
+				retrySeconds = 1
+			}
+			w.Header().Set("Retry-After", strconv.FormatInt(retrySeconds, 10))
+			writeMCPError(w, http.StatusTooManyRequests, request.ID, -32029, "Rate limited", i18n.RequestString(r, "errors.rate_limit"))
+			return
+		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="server"`)
 		writeMCPError(w, http.StatusUnauthorized, request.ID, -32001, "Unauthorized", i18n.RequestString(r, "errors.unauthorized"))
 		return
@@ -227,16 +238,16 @@ func (h *Handler) dispatchMCP(r *http.Request, request mcpRequest) (interface{},
 	}
 }
 
-func (h *Handler) validMCPBearer(r *http.Request) bool {
+func (h *Handler) validMCPBearer(r *http.Request) (bool, time.Duration) {
 	started := time.Now()
 	header := strings.TrimSpace(r.Header.Get("Authorization"))
 	const prefix = "Bearer "
 	if len(header) <= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {
-		h.recordAuthAttempt("operator_token", "failure", r)
+		allowed, retry := h.recordAuthAttempt("operator_token", "failure", r)
 		if delay := 100*time.Millisecond - time.Since(started); delay > 0 {
 			time.Sleep(delay)
 		}
-		return false
+		return false, retryIfLimited(allowed, retry)
 	}
 	presented := strings.TrimSpace(header[len(prefix):])
 	if h.config != nil {
@@ -245,23 +256,34 @@ func (h *Handler) validMCPBearer(r *http.Request) bool {
 			presentedSum := sha256.Sum256([]byte(presented))
 			if subtle.ConstantTimeCompare(expectedSum[:], presentedSum[:]) == 1 {
 				h.recordAuthAttempt("operator_token", "success")
-				return true
+				return true, 0
 			}
 		}
 	}
 	if manager := h.currentOwnerManager(); manager != nil {
 		if _, err := manager.Resolve(r.Context(), presented); err == nil {
 			h.recordAuthAttempt("owner_token", "success")
-			return true
+			return true, 0
 		}
-		h.recordAuthAttempt("owner_token", "failure", r)
+		allowed, retry := h.recordAuthAttempt("owner_token", "failure", r)
+		if delay := 100*time.Millisecond - time.Since(started); delay > 0 {
+			time.Sleep(delay)
+		}
+		return false, retryIfLimited(allowed, retry)
 	} else {
-		h.recordAuthAttempt("operator_token", "failure", r)
+		allowed, retry := h.recordAuthAttempt("operator_token", "failure", r)
+		if delay := 100*time.Millisecond - time.Since(started); delay > 0 {
+			time.Sleep(delay)
+		}
+		return false, retryIfLimited(allowed, retry)
 	}
-	if delay := 100*time.Millisecond - time.Since(started); delay > 0 {
-		time.Sleep(delay)
+}
+
+func retryIfLimited(allowed bool, retry time.Duration) time.Duration {
+	if allowed {
+		return 0
 	}
-	return false
+	return retry
 }
 
 func mcpRequestProtocolVersion(request mcpRequest) string {

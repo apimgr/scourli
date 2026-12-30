@@ -321,10 +321,12 @@ The response never exposes the admin address. The matching HTML page is
 Search alerts are accountless and managed through unguessable manage and RSS tokens. Alerts activate at creation time without an email verification flow, following AI.md PART 17.
 
 `GET /api/{api_version}/alerts` lists alert inventory and requires the operator bearer
-token. `POST /api/{api_version}/alerts` is public. When the request does not include an
-owner bearer token, the response also returns an `owner_token`; save it if you
-want to manage linked alerts through owner-scoped operations. The separate
-`manage_token` in the response manages only that alert.
+token or an active system-owner linked token with read scope. `POST
+/api/{api_version}/alerts` is public; an optional active read-write owner token
+assigns the alert to that owner. When the request does not include an owner bearer
+token, the response also returns an `owner_token`; save it if you want to manage
+linked alerts through owner-scoped operations. The separate `manage_token` in the
+response manages only that alert.
 
 #### `POST /api/{api_version}/alerts`
 

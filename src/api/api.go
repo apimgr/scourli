@@ -204,7 +204,7 @@ type Handler struct {
 	startTime             time.Time
 	healthMetrics         HealthMetrics
 	authMetrics           AuthMetrics
-	authFailureRecorder   func(*http.Request)
+	authFailureRecorder   func(*http.Request) (bool, time.Duration)
 	strictRateLimit       func(*http.Request) (bool, time.Duration, map[string]any)
 	healthProvider        HealthProvider
 	contactSubmitter      ContactSubmitter
@@ -302,8 +302,8 @@ func (h *Handler) SetAuthMetrics(metrics AuthMetrics) {
 	h.managerMu.Unlock()
 }
 
-// SetAuthFailureRecorder connects request-scoped API failures to IP lockout.
-func (h *Handler) SetAuthFailureRecorder(record func(*http.Request)) {
+// SetAuthFailureRecorder connects request-scoped API failures to authentication budgets.
+func (h *Handler) SetAuthFailureRecorder(record func(*http.Request) (bool, time.Duration)) {
 	h.managerMu.Lock()
 	h.authFailureRecorder = record
 	h.managerMu.Unlock()
@@ -316,7 +316,7 @@ func (h *Handler) SetStrictRateLimit(check func(*http.Request) (bool, time.Durat
 	h.managerMu.Unlock()
 }
 
-func (h *Handler) recordAuthAttempt(method, status string, requests ...*http.Request) {
+func (h *Handler) recordAuthAttempt(method, status string, requests ...*http.Request) (bool, time.Duration) {
 	h.managerMu.RLock()
 	metrics := h.authMetrics
 	recorder := h.authFailureRecorder
@@ -325,8 +325,9 @@ func (h *Handler) recordAuthAttempt(method, status string, requests ...*http.Req
 		metrics.RecordAuthAttempt(method, status)
 	}
 	if status == "failure" && recorder != nil && len(requests) > 0 && requests[0] != nil {
-		recorder(requests[0])
+		return recorder(requests[0])
 	}
+	return true, 0
 }
 
 // SetHealthProvider shares the server's component checks with API health routes.
@@ -3722,7 +3723,10 @@ func (h *Handler) handleAuthCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if kind == "" {
-		h.recordAuthAttempt("operator_token", "failure", r)
+		if allowed, retry := h.recordAuthAttempt("operator_token", "failure", r); !allowed {
+			h.writeAuthRateLimited(w, r, retry)
+			return
+		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="server"`)
 		response := &APIResponse{OK: false, Error: "UNAUTHORIZED", Message: i18n.RequestString(r, apiErrorTranslationKey(http.StatusUnauthorized))}
 		if mode.IsDebugEnabled() {
@@ -3734,6 +3738,7 @@ func (h *Handler) handleAuthCheck(w http.ResponseWriter, r *http.Request) {
 		h.jsonResponse(w, http.StatusUnauthorized, response)
 		return
 	}
+	h.recordAuthAttempt(kind+"_token", "success")
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[authCheckResponse]{OK: true, Data: authCheckResponse{Kind: kind}, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
@@ -3941,9 +3946,23 @@ func (h *Handler) handleServerPreferencesImport(w http.ResponseWriter, r *http.R
 	h.jsonResponse(w, http.StatusOK, &routeAPIResponse[preferenceSyncImportResponse]{OK: true, Data: preferenceSyncImportResponse{Theme: result.PreferenceSyncState.Theme, Lang: result.PreferenceSyncState.Lang, Prefs: result.PreferenceSyncState.Prefs, Applied: result.Applied, Ignored: result.Ignored, ConsentRequired: consentRequired}, Meta: &APIMeta{Version: h.apiVersion()}})
 }
 
-// requireOperator wraps a handler and rejects requests without a valid operator
-// bearer token. Per AI.md PART 14: operator-gated endpoints use Bearer auth.
-// Token comparison is constant-time over SHA-256 digests to prevent timing leaks.
+// authRateLimitError carries the retry delay for a failed authentication budget.
+type authRateLimitError struct {
+	retry time.Duration
+}
+
+func (e *authRateLimitError) Error() string { return "authentication rate limited" }
+
+func (h *Handler) writeAuthRateLimited(w http.ResponseWriter, r *http.Request, retry time.Duration) {
+	seconds := int64((retry + time.Second - 1) / time.Second)
+	if seconds < 1 {
+		seconds = 1
+	}
+	w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
+	h.errorResponse(w, http.StatusTooManyRequests, "RATE_LIMITED", "", r)
+}
+
+// operatorAuthError checks operator and owner credentials for a restricted route.
 func (h *Handler) operatorAuthError(r *http.Request) error {
 	started := time.Now()
 	finishFailure := func(reason string, cause error) error {
@@ -3956,7 +3975,9 @@ func (h *Handler) operatorAuthError(r *http.Request) error {
 	hdr := r.Header.Get("Authorization")
 	const prefix = "Bearer "
 	if len(hdr) <= len(prefix) || !strings.EqualFold(hdr[:len(prefix)], prefix) {
-		h.recordAuthAttempt("operator_token", "failure", r)
+		if allowed, retry := h.recordAuthAttempt("operator_token", "failure", r); !allowed {
+			return finishFailure("rate_limited", &authRateLimitError{retry: retry})
+		}
 		return finishFailure("missing_token", errors.New("operator authorization required"))
 	}
 	presented := strings.TrimSpace(hdr[len(prefix):])
@@ -3970,14 +3991,19 @@ func (h *Handler) operatorAuthError(r *http.Request) error {
 	}
 	if h.currentOwnerManager() != nil {
 		if _, err := h.currentOwnerManager().Resolve(r.Context(), presented); err == nil {
-			h.recordAuthAttempt("owner_token", "failure", r)
+			h.recordAuthAttempt("owner_token", "success")
 			return finishFailure("owner_token_insufficient_scope", errOwnerTokenCannotAuthorizeOperator)
 		}
 	}
-	h.recordAuthAttempt("operator_token", "failure", r)
+	if allowed, retry := h.recordAuthAttempt("operator_token", "failure", r); !allowed {
+		return finishFailure("rate_limited", &authRateLimitError{retry: retry})
+	}
 	return finishFailure("invalid_token", errors.New("operator authorization required"))
 }
 
+// requireOperator wraps a handler and rejects requests without a valid operator
+// bearer token. Per AI.md PART 14: operator-gated endpoints use Bearer auth.
+// Token comparison is constant-time over SHA-256 digests to prevent timing leaks.
 func (h *Handler) requireOperator(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
@@ -3985,11 +4011,65 @@ func (h *Handler) requireOperator(next http.HandlerFunc) http.HandlerFunc {
 			h.writeOperatorAuthError(w, r, err)
 			return
 		}
+		if err := h.auditOperatorRequest(r, "operator.api.request", "api"); err != nil {
+			h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator access", http.StatusInternalServerError)
+			return
+		}
 		next(w, r)
 	}
 }
 
+func (h *Handler) auditOperatorRequest(r *http.Request, action, resourceType string) error {
+	manager := h.currentOwnerManager()
+	if manager == nil || h.config == nil {
+		return nil
+	}
+	identity, ok := owner.OperatorIdentity(bearerToken(r), h.config.GetServerSettingsSnapshot().Token)
+	if !ok {
+		return nil
+	}
+	return manager.AuditResource(r.Context(), identity, action, resourceType, r.URL.Path)
+}
+
+func (h *Handler) requireSystemOwnerResourceRead(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		if err := h.operatorAuthError(r); err == nil {
+			if auditErr := h.auditOperatorRequest(r, "operator.api.request", "api"); auditErr != nil {
+				h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator access", http.StatusInternalServerError)
+				return
+			}
+			next(w, r)
+			return
+		} else if errors.Is(err, errOwnerTokenCannotAuthorizeOperator) {
+			token := bearerToken(r)
+			manager := h.currentOwnerManager()
+			if token != "" && manager != nil {
+				identity, resolveErr := manager.Resolve(r.Context(), token)
+				if resolveErr == nil && identity.OwnerID == owner.SystemOwnerID && identity.Kind == "linked" && owner.ScopeAllows(identity.Scope, owner.ScopeRead) {
+					if auditErr := manager.AuditResource(r.Context(), identity, "resource.alerts.list", "alerts", ""); auditErr != nil {
+						h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator resource access", http.StatusInternalServerError)
+						return
+					}
+					next(w, r)
+					return
+				}
+			}
+			h.writeOperatorAuthError(w, r, err)
+			return
+		} else {
+			h.writeOperatorAuthError(w, r, err)
+			return
+		}
+	}
+}
+
 func (h *Handler) writeOperatorAuthError(w http.ResponseWriter, r *http.Request, err error) {
+	var rateLimitErr *authRateLimitError
+	if errors.As(err, &rateLimitErr) {
+		h.writeAuthRateLimited(w, r, rateLimitErr.retry)
+		return
+	}
 	if errors.Is(err, errOwnerTokenCannotAuthorizeOperator) {
 		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		h.errorResponse(w, http.StatusForbidden, "Insufficient permissions", "", r)

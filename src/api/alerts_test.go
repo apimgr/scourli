@@ -329,3 +329,60 @@ func TestHandleCreateAlertRequiresWriteScopeForOwnerToken(t *testing.T) {
 		t.Fatalf("create alert status/header = %d/%q, want 403/insufficient_scope: %s", response.Code, response.Header().Get("WWW-Authenticate"), response.Body.String())
 	}
 }
+
+func TestSystemOwnerLinkedWriteTokenCreatesSystemOwnedAlert(t *testing.T) {
+	handler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	handler.config.Server.Token = operatorToken
+	if err := handler.ownerManager.EnsureSystemOwner(t.Context()); err != nil {
+		t.Fatalf("initialize system owner: %v", err)
+	}
+	identity, ok := owner.OperatorIdentity(operatorToken, operatorToken)
+	if !ok {
+		t.Fatal("configured operator token did not resolve")
+	}
+	_, linkedToken, err := handler.ownerManager.CreateLinkedWithScope(t.Context(), identity, "alert automation", owner.ScopeReadWrite, nil)
+	if err != nil {
+		t.Fatalf("create system-owner linked token: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodPost, APIPrefix+"/alerts", bytes.NewBufferString(`{"query":"privacy search","category":"general","language":"en","frequency":"daily","email":"alerts@example.com","deliver_rss":"true"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+linkedToken)
+	response := httptest.NewRecorder()
+	handler.handleCreateAlert(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("system-owner linked alert create status = %d, want %d: %s", response.Code, http.StatusCreated, response.Body.String())
+	}
+	var alertCount int
+	if err := db.ServerDB().QueryRow(t.Context(), `SELECT COUNT(*) FROM search_alerts WHERE owner_id = ?`, owner.SystemOwnerID).Scan(&alertCount); err != nil {
+		t.Fatalf("count system-owned alerts: %v", err)
+	}
+	var actorID string
+	if err := db.ServerDB().QueryRow(t.Context(), `SELECT actor_id FROM audit_log WHERE action = 'resource.alert.created' ORDER BY timestamp DESC LIMIT 1`).Scan(&actorID); err != nil {
+		t.Fatalf("read alert creation audit event: %v", err)
+	}
+	resolved, err := handler.ownerManager.ResolveReadOnly(t.Context(), linkedToken)
+	if err != nil {
+		t.Fatalf("resolve system-owner linked token: %v", err)
+	}
+	if alertCount != 1 || actorID != "operator:"+resolved.Prefix {
+		t.Fatalf("system-owned alert count/audit actor = %d/%q, want 1/%q", alertCount, actorID, "operator:"+resolved.Prefix)
+	}
+}
+
+func TestHandleCreateAlertRateLimitsInvalidOptionalOwnerToken(t *testing.T) {
+	handler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	handler.SetAuthFailureRecorder(func(*http.Request) (bool, time.Duration) {
+		return false, 30 * time.Second
+	})
+	request := httptest.NewRequest(http.MethodPost, APIPrefix+"/alerts", bytes.NewBufferString(`{"query":"privacy search","category":"general","language":"en","frequency":"daily","email":"alerts@example.com","deliver_rss":"true"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer invalid-owner-token")
+	response := httptest.NewRecorder()
+	handler.handleCreateAlert(response, request)
+	if response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") != "30" {
+		t.Fatalf("invalid optional owner-token response = %d, Retry-After %q; want 429 and 30: %s", response.Code, response.Header().Get("Retry-After"), response.Body.String())
+	}
+}

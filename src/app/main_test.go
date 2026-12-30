@@ -169,16 +169,31 @@ func TestParseMaintenanceBackupOptions(t *testing.T) {
 }
 
 func TestMaintenanceBackupTestTargetsIncludeRollingIncrementals(t *testing.T) {
-	directory := t.TempDir()
-	config.SetBackupDirOverride(directory)
-	defer config.SetBackupDirOverride("")
-	filenames := []string{
-		config.InternalName + "_backup_2026-11-27.tar.gz",
-		config.InternalName + "-daily.tar.gz.enc",
-		config.InternalName + "-hourly.tar.gz",
+	root := t.TempDir()
+	directory := filepath.Join(root, "primary")
+	fallback := filepath.Join(root, "data", "backup")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	for _, filename := range filenames {
-		if err := os.WriteFile(filepath.Join(directory, filename), []byte("fixture"), 0o600); err != nil {
+	if err := os.MkdirAll(fallback, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	config.SetBackupDirOverride(directory)
+	config.SetDataDirOverride(filepath.Join(root, "data"))
+	defer func() {
+		config.SetBackupDirOverride("")
+		config.SetDataDirOverride("")
+	}()
+	files := []struct {
+		directory string
+		filename  string
+	}{
+		{directory, config.InternalName + "_backup_2026-11-27.tar.gz"},
+		{fallback, config.InternalName + "-daily.tar.gz.enc"},
+		{fallback, config.InternalName + "-hourly.tar.gz"},
+	}
+	for _, file := range files {
+		if err := os.WriteFile(filepath.Join(file.directory, file.filename), []byte("fixture"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -187,9 +202,9 @@ func TestMaintenanceBackupTestTargetsIncludeRollingIncrementals(t *testing.T) {
 		t.Fatalf("maintenanceBackupTestTargets(): %v", err)
 	}
 	want := []string{
-		filepath.Join(directory, filenames[0]),
-		filepath.Join(directory, filenames[1]),
-		filepath.Join(directory, filenames[2]),
+		filepath.Join(directory, files[0].filename),
+		filepath.Join(fallback, files[1].filename),
+		filepath.Join(fallback, files[2].filename),
 	}
 	if strings.Join(targets, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("maintenanceBackupTestTargets() = %q, want %q", targets, want)

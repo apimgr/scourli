@@ -44,3 +44,22 @@ func TestRequireOperatorRecordsSuccessInAuthLog(t *testing.T) {
 		t.Fatalf("successful operator auth was mislabeled as a config change: %q", auditLog)
 	}
 }
+
+func TestStoredBearerPrefixMatchingRequiresValidStoredAndPresentedFormats(t *testing.T) {
+	for _, tokenKind := range []string{"adm_", "own_", "mtr_"} {
+		stored := tokenKind + "AAAA" + strings.Repeat("A", 28)
+		matchingPrefixDifferentToken := tokenKind + "AAAA" + strings.Repeat("B", 28)
+		if !hasMatchingStoredBearerPrefix(matchingPrefixDifferentToken, stored, tokenKind) {
+			t.Errorf("%s prefix match was not recognized", tokenKind)
+		}
+		if hasMatchingStoredBearerPrefix(matchingPrefixDifferentToken, "", tokenKind) {
+			t.Errorf("%s prefix matched with no stored token", tokenKind)
+		}
+		if hasMatchingStoredBearerPrefix(matchingPrefixDifferentToken, tokenKind+"AAAA"+strings.Repeat("!", 28), tokenKind) {
+			t.Errorf("%s prefix matched malformed stored token", tokenKind)
+		}
+		if hasMatchingStoredBearerPrefix(tokenKind+"AAAA"+strings.Repeat("!", 28), stored, tokenKind) {
+			t.Errorf("%s prefix matched malformed presented token", tokenKind)
+		}
+	}
+}

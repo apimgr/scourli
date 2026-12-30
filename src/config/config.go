@@ -903,7 +903,7 @@ type ServerSettings struct {
 	// Private ranges are always trusted; additional lists extra public proxies.
 	TrustedProxies TrustedProxiesConfig `yaml:"trusted_proxies"`
 
-	// Request Limits per AI.md PART 18
+	// Request limits per AI.md PART 12.
 	Limits LimitsConfig `yaml:"limits"`
 
 	// I18n (Internationalization)
@@ -915,12 +915,12 @@ type ServerSettings struct {
 	// Maintenance mode - when enabled, shows maintenance page to all users
 	MaintenanceMode bool `yaml:"-"`
 
-	// Backup configuration per AI.md PART 22
+	// Backup configuration per AI.md PART 21
 	Backup BackupConfig `yaml:"backup"`
 	// Restore limits per AI.md PART 21.
 	Restore RestoreConfig `yaml:"restore"`
 
-	// Compliance configuration per AI.md PART 22
+	// Compliance configuration per AI.md PART 11
 	Compliance ComplianceConfig `yaml:"compliance"`
 
 	// Maintenance mode self-healing configuration
@@ -2122,7 +2122,7 @@ func (g *GeoIPConfig) DeletePreset(name string) bool {
 }
 
 // MetricsConfig represents Prometheus-compatible metrics configuration
-// Per AI.md PART 21: Metrics configuration
+// Per AI.md PART 20: Metrics configuration
 type MetricsConfig struct {
 	Enabled bool `yaml:"enabled"`
 	// Endpoint path (default: /server/metrics)
@@ -2163,7 +2163,7 @@ type MetricsTokensConfig struct {
 }
 
 // BackupConfig represents backup configuration
-// Per AI.md PART 22: Backup & Restore configuration
+// Per AI.md PART 21: Backup & Restore configuration
 type BackupConfig struct {
 	Dir string `yaml:"dir,omitempty"`
 	// EncryptionPassword is held only in secrets.yml so scheduled backups can
@@ -2186,7 +2186,7 @@ type RestoreConfig struct {
 }
 
 // BackupEncryptionConfig represents backup encryption settings
-// Per AI.md PART 22: Password is NEVER stored - derived on-demand
+// Per AI.md PART 21: Password is NEVER stored - derived on-demand
 type BackupEncryptionConfig struct {
 	// true if password was set during setup
 	Enabled bool `yaml:"enabled"`
@@ -2195,7 +2195,7 @@ type BackupEncryptionConfig struct {
 }
 
 // BackupRetentionConfig represents backup retention policy
-// Per AI.md PART 22: Retention settings
+// Per AI.md PART 21: Retention settings
 type BackupRetentionConfig struct {
 	// Daily full backups to keep (default: 1)
 	MaxBackups int `yaml:"max_backups"`
@@ -2955,7 +2955,7 @@ func DefaultServerConfig() *ServerConfig {
 				Write:        RateLimitEndpointConfig{Requests: 10, Window: 60},
 				Health:       RateLimitEndpointConfig{Requests: 120, Window: 60},
 				Strict:       RateLimitEndpointConfig{Requests: 10, Window: 900},
-				AuthFailures: RateLimitEndpointConfig{Requests: 5, Window: 900},
+				AuthFailures: RateLimitEndpointConfig{Requests: 5, Window: 900, PrefixRequests: 20, GlobalRequests: 1000},
 				GlobalBurst:  240,
 			},
 			Logs: LogsConfig{
@@ -3334,7 +3334,7 @@ Precise location coordinates are sent only when you explicitly request current-l
 				Brotli:       false,
 				DisableProxy: false,
 			},
-			// Request limits per AI.md PART 18
+			// Request limits per AI.md PART 12
 			Limits: LimitsConfig{
 				MaxBodySize:  "10MB",
 				ReadTimeout:  "30s",
@@ -4698,7 +4698,27 @@ func sanitizeInvalidConfigNodes(node *yaml.Node, file, path string) bool {
 }
 
 func sanitizeInvalidRequestLimits(node *yaml.Node, winners map[string]string) {
+	validInteger := func(value *yaml.Node, minimum, maximum int) bool {
+		if value.Kind != yaml.ScalarNode || value.Tag != "!!int" {
+			return false
+		}
+		limit, err := strconv.Atoi(value.Value)
+		return err == nil && limit >= minimum && limit <= maximum
+	}
 	checks := map[string]func(*yaml.Node) bool{
+		"limit.read.requests":                 func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.read.window":                   func(value *yaml.Node) bool { return validInteger(value, 1, 86_400) },
+		"limit.write.requests":                func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.write.window":                  func(value *yaml.Node) bool { return validInteger(value, 1, 86_400) },
+		"limit.health.requests":               func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.health.window":                 func(value *yaml.Node) bool { return validInteger(value, 1, 86_400) },
+		"limit.strict.requests":               func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.strict.window":                 func(value *yaml.Node) bool { return validInteger(value, 1, 86_400) },
+		"limit.auth_failures.requests":        func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.auth_failures.window":          func(value *yaml.Node) bool { return validInteger(value, 1, 86_400) },
+		"limit.auth_failures.prefix_requests": func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.auth_failures.global_requests": func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
+		"limit.global_burst":                  func(value *yaml.Node) bool { return validInteger(value, 1, 1_000_000) },
 		"limit.max_body_size": func(value *yaml.Node) bool {
 			size, err := parseSizeBytes(value.Value)
 			return value.Kind == yaml.ScalarNode && value.Tag == "!!str" && err == nil && size > 0
@@ -7315,11 +7335,11 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 	// Rate limit validation — warn and apply defaults; never crash per AI.md PART 12
 	{
 		validateRequests := func(field string, value *int, fallback int) {
-			if *value > 0 {
+			if *value >= 1 && *value <= 1_000_000 {
 				return
 			}
 			warnings = append(warnings, ValidationWarning{
-				Field: field, Message: "Rate-limit request count must be positive; using default", Default: fallback,
+				Field: field, Message: "Rate-limit value must be from 1 through 1000000; using default", Default: fallback,
 			})
 			*value = fallback
 		}
@@ -7339,15 +7359,12 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 		validateRequests("server.rate_limit.strict.requests", &c.Server.RateLimit.Strict.Requests, 10)
 		validateWindow("server.rate_limit.strict.window", &c.Server.RateLimit.Strict.Window, 900)
 		validateRequests("server.rate_limit.auth_failures.requests", &c.Server.RateLimit.AuthFailures.Requests, 5)
+		validateRequests("server.rate_limit.auth_failures.prefix_requests", &c.Server.RateLimit.AuthFailures.PrefixRequests, 20)
+		validateRequests("server.rate_limit.auth_failures.global_requests", &c.Server.RateLimit.AuthFailures.GlobalRequests, 1000)
 		validateWindow("server.rate_limit.auth_failures.window", &c.Server.RateLimit.AuthFailures.Window, 900)
 		validateRequests("server.rate_limit.health.requests", &c.Server.RateLimit.Health.Requests, 120)
 		validateWindow("server.rate_limit.health.window", &c.Server.RateLimit.Health.Window, 60)
-		if c.Server.RateLimit.GlobalBurst <= 0 {
-			warnings = append(warnings, ValidationWarning{
-				Field: "server.rate_limit.global_burst", Message: "Global rate-limit burst must be positive; using default", Default: 240,
-			})
-			c.Server.RateLimit.GlobalBurst = 240
-		}
+		validateRequests("server.rate_limit.global_burst", &c.Server.RateLimit.GlobalBurst, 240)
 	}
 
 	// GeoIP configuration - ensure dir is set and country lists are canonical

@@ -48,9 +48,18 @@ func (s *Server) metricsAuth(service string, next http.Handler) http.HandlerFunc
 
 		header := r.Header.Get("Authorization")
 		const prefix = "Bearer "
+		recordFailure := func() bool {
+			allowed, retry := s.recordAuthFailure(r)
+			if !allowed {
+				setRateLimitRetryAfter(w, retry)
+				writeRateLimitResponse(w, r)
+				return false
+			}
+			return true
+		}
 		if !strings.HasPrefix(header, prefix) {
-			if s.rateLimiter != nil {
-				s.rateLimiter.RecordAuthFailure("ip:" + s.middleware.clientIdentity(r))
+			if !recordFailure() {
+				return
 			}
 			w.Header().Set("WWW-Authenticate", `Bearer realm="metrics"`)
 			localizedHTTPError(w, r, http.StatusUnauthorized, "errors.unauthorized")
@@ -62,8 +71,8 @@ func (s *Server) metricsAuth(service string, next http.Handler) http.HandlerFunc
 		presented := sha256.Sum256([]byte(strings.TrimPrefix(header, prefix)))
 		expected := sha256.Sum256([]byte(token))
 		if subtle.ConstantTimeCompare(presented[:], expected[:]) != 1 {
-			if s.rateLimiter != nil {
-				s.rateLimiter.RecordAuthFailure("ip:" + s.middleware.clientIdentity(r))
+			if !recordFailure() {
+				return
 			}
 			localizedHTTPError(w, r, http.StatusUnauthorized, "errors.invalid_token")
 			return

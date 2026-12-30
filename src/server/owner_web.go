@@ -66,44 +66,56 @@ var ownerTokenNotices = map[string]struct{}{
 	"preferences.owner_tokens.linked_updated":     {},
 }
 
-func (s *Server) ownerWebIdentity(w http.ResponseWriter, r *http.Request, requirePrimary bool) (owner.Identity, bool) {
+func (s *Server) ownerWebIdentity(w http.ResponseWriter, r *http.Request, requirePrimary bool) (owner.Identity, bool, bool) {
 	if s.currentOwnerManager() == nil {
-		return owner.Identity{}, false
+		return owner.Identity{}, false, false
 	}
 	cookie, err := r.Cookie(ownerTokenCookie)
 	if err != nil {
-		return owner.Identity{}, false
+		return owner.Identity{}, false, false
 	}
 	var identity owner.Identity
-	if isHEADOnlyRequest(r) {
+	operator := false
+	if s.config != nil {
+		identity, operator = owner.OperatorIdentity(cookie.Value, s.config.GetServerSettingsSnapshot().Token)
+	}
+	if !operator && isHEADOnlyRequest(r) {
 		identity, err = s.currentOwnerManager().ResolveReadOnly(r.Context(), cookie.Value)
-	} else {
+	} else if !operator {
 		identity, err = s.currentOwnerManager().Resolve(r.Context(), cookie.Value)
 	}
-	if err != nil {
-		if s.rateLimiter != nil {
-			s.rateLimiter.RecordAuthFailure("ip:" + s.middleware.clientIdentity(r))
+	if !operator && err != nil {
+		if allowed, retry := s.recordAuthFailure(r); !allowed {
+			setRateLimitRetryAfter(w, retry)
+			writeRateLimitResponse(w, r)
+			return owner.Identity{}, false, true
 		}
 		if !isHEADOnlyRequest(r) {
 			s.clearOwnerCookie(w, r)
 		}
-		return owner.Identity{}, false
+		return owner.Identity{}, false, false
 	}
 	if requirePrimary && !owner.ScopeAllows(identity.Scope, owner.ScopeGlobal) {
 		if !isHEADOnlyRequest(r) {
 			s.clearOwnerCookie(w, r)
 		}
-		return owner.Identity{}, false
+		return owner.Identity{}, false, false
+	}
+	if operator {
+		if err := s.currentOwnerManager().AuditResource(r.Context(), identity, "operator.web.request", "web", r.URL.Path); err != nil {
+			s.handleInternalError(w, r, "operator owner-token access audit", err)
+			return owner.Identity{}, false, false
+		}
 	}
 	if !isHEADOnlyRequest(r) {
 		s.setOwnerCookie(w, r, cookie.Value)
 	}
-	return identity, true
+	return identity, true, false
 }
 
 func (s *Server) ownerWebRequired(w http.ResponseWriter, r *http.Request) (owner.Identity, bool) {
-	identity, ok := s.ownerWebIdentity(w, r, true)
-	if !ok {
+	identity, ok, limited := s.ownerWebIdentity(w, r, true)
+	if !ok && !limited {
 		http.Error(w, i18n.RequestString(r, "errors.forbidden"), http.StatusForbidden)
 	}
 	return identity, ok
@@ -309,18 +321,23 @@ func (s *Server) renderOwnerTokensPage(w http.ResponseWriter, r *http.Request) {
 	if message := s.takeOwnerTokenNoticeCookie(w, r); message != "" {
 		page.Flash = &FlashMessage{Type: "success", Message: i18n.RequestString(r, message)}
 	}
-	if identity, ok := s.ownerWebIdentity(w, r, true); ok {
-		tokens, err := s.currentOwnerManager().List(r.Context(), identity)
+	identity, ok, limited := s.ownerWebIdentity(w, r, true)
+	if limited {
+		return
+	}
+	if ok {
+		tokens, err := s.currentOwnerManager().ListForIdentity(r.Context(), identity)
 		if err != nil {
 			s.handleInternalError(w, r, "owner token list", err)
 			return
 		}
 		data["HasOwner"] = true
+		data["OperatorOwner"] = identity.Kind == "operator"
 		data["ResourceLabelPlural"] = "alerts"
 		data["ownerPrimaryMasked"], _ = s.currentOwnerManager().Mask(r.Context(), identity, identity.TokenID)
 		data["PrimaryRevealed"] = false
 		data["PrimaryRevealedValue"] = ""
-		if viewCard == "primary" && !isHEADOnlyRequest(r) {
+		if identity.Kind != "operator" && viewCard == "primary" && !isHEADOnlyRequest(r) {
 			if token, revealErr := s.currentOwnerManager().Reveal(r.Context(), identity, identity.TokenID); revealErr == nil {
 				data["PrimaryRevealed"] = true
 				data["PrimaryRevealedValue"] = token
@@ -430,6 +447,10 @@ func (s *Server) handleOwnerPrimaryRotate(w http.ResponseWriter, r *http.Request
 	}
 	token, err := s.currentOwnerManager().Rotate(r.Context(), identity, identity.TokenID)
 	if err != nil {
+		if errors.Is(err, owner.ErrForbidden) {
+			s.handleError(w, r, http.StatusForbidden, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.forbidden"))
+			return
+		}
 		http.Error(w, i18n.RequestString(r, "errors.server_error"), http.StatusInternalServerError)
 		return
 	}
@@ -443,6 +464,10 @@ func (s *Server) handleOwnerPrimaryRevoke(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if _, err := s.currentOwnerManager().RevokeOwner(r.Context(), identity, r.FormValue("confirm"), "web"); err != nil {
+		if errors.Is(err, owner.ErrForbidden) {
+			s.handleError(w, r, http.StatusForbidden, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.forbidden"))
+			return
+		}
 		if errors.Is(err, owner.ErrConfirmation) {
 			s.handleError(w, r, http.StatusBadRequest, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.bad_request"))
 			return
@@ -461,6 +486,12 @@ func (s *Server) handleOwnerPrimaryCreate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if cookie, err := r.Cookie(ownerTokenCookie); err == nil {
+		if s.config != nil {
+			if _, operator := owner.OperatorIdentity(cookie.Value, s.config.GetServerSettingsSnapshot().Token); operator {
+				s.handleError(w, r, http.StatusConflict, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.bad_request"))
+				return
+			}
+		}
 		if _, resolveErr := s.currentOwnerManager().Resolve(r.Context(), cookie.Value); resolveErr == nil {
 			s.handleError(w, r, http.StatusConflict, i18n.RequestString(r, "errors.invalid_request_title"), i18n.RequestString(r, "errors.bad_request"))
 			return
@@ -485,7 +516,11 @@ func (s *Server) handleOwnerRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := strings.TrimSpace(r.FormValue("owner_token"))
-	if _, err := s.currentOwnerManager().Restore(r.Context(), token); err != nil {
+	operatorToken := ""
+	if s.config != nil {
+		operatorToken = s.config.GetServerSettingsSnapshot().Token
+	}
+	if _, err := s.currentOwnerManager().Restore(r.Context(), token, operatorToken); err != nil {
 		s.clearOwnerCookie(w, r)
 		http.Error(w, i18n.RequestString(r, "errors.invalid_token"), http.StatusUnauthorized)
 		return
@@ -568,7 +603,7 @@ func (s *Server) ownerLinkedAction(w http.ResponseWriter, r *http.Request, actio
 	tokenCard := id
 	switch action {
 	case "reveal":
-		listed, err := s.currentOwnerManager().List(r.Context(), identity)
+		listed, err := s.currentOwnerManager().ListForIdentity(r.Context(), identity)
 		if err != nil {
 			s.handleInternalError(w, r, "owner linked token list", err)
 			return

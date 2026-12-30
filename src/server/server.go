@@ -945,6 +945,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 				ownerMgr, ownerErr = owner.NewManagerWithDB(dbMgr.ServerDB(), cfg.Server.Security.EncryptionKey, cfg.Server.Tokens.MaxLinked)
 				if ownerErr != nil {
 					slog.Error("Owner token manager initialization failed", "err", ownerErr)
+				} else if ownerErr = ownerMgr.EnsureSystemOwner(context.Background()); ownerErr != nil {
+					slog.Error("System owner initialization failed", "err", ownerErr)
 				} else if _, ownerErr = ownerMgr.BackfillTokenLast4(context.Background()); ownerErr != nil {
 					slog.Error("Owner token display metadata migration failed", "err", ownerErr)
 				} else {
@@ -957,6 +959,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		ownerMgr, err = owner.NewManagerWithDB(dbMgr.ServerDB(), cfg.Server.Security.EncryptionKey, cfg.Server.Tokens.MaxLinked)
 		if err != nil {
 			slog.Error("Owner token manager initialization failed during schema migration outage", "err", err)
+		} else if err = ownerMgr.EnsureSystemOwner(context.Background()); err != nil {
+			slog.Error("System owner initialization failed during schema migration outage", "err", err)
 		} else {
 			apiHandler.SetOwnerManager(ownerMgr)
 		}
@@ -1258,13 +1262,14 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		}
 		return allowed, retry, rl.debugContext(identity, "strict", limits.Strict.Requests, limits.Strict.Window, retry)
 	})
-	apiHandler.SetAuthFailureRecorder(func(r *http.Request) {
-		rl.RecordAuthFailure("ip:" + mw.clientIdentity(r))
+	apiHandler.SetAuthFailureRecorder(func(r *http.Request) (bool, time.Duration) {
+		allowed, retry := s.recordAuthFailure(r)
 		if tokenHash, ok := rejectedCLITokenHash(r); ok && s.logManager != nil {
 			s.logManager.Audit().LogEventQuiet(logging.AuditAction("cli.token_rejected"), logging.AuditCategorySecurity, logging.AuditSeverityWarning,
 				logging.AuditActor{Type: "anonymous", IP: httputil.GetClientIP(r)}, nil, "failure",
 				map[string]interface{}{"token_prefix_sha256": tokenHash}, "")
 		}
+		return allowed, retry
 	})
 	if schemaMigrationErr != nil || databaseInitializationErr != nil {
 		s.schemaMigrationFailed.Store(true)
@@ -2199,6 +2204,9 @@ func (s *Server) recoverAfterSchemaMigration() error {
 		s.setOwnerManager(manager)
 		s.apiHandler.SetOwnerManager(manager)
 		s.metrics.SetOwnerManager(manager)
+	}
+	if err := s.currentOwnerManager().EnsureSystemOwner(ctx); err != nil {
+		return fmt.Errorf("system owner initialization failed after database recovery: %w", err)
 	}
 	if _, err := s.currentOwnerManager().BackfillTokenLast4(ctx); err != nil {
 		return fmt.Errorf("owner token display metadata migration failed: %w", err)

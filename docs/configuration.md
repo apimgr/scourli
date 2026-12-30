@@ -474,10 +474,15 @@ limit:
   auth_failures:
     requests: 5
     window: 900
+    prefix_requests: 20
+    global_requests: 1000
   global_burst: 240
 ```
 
 Rate limiting is always on; only its request and window limits are configurable.
+Request counts and `global_burst` accept values from 1 through 1,000,000;
+windows accept 1 through 86,400 seconds. The failed-authentication defaults
+also include `prefix_requests: 20` and `global_requests: 1000`.
 Anonymous clients are keyed by IP. Requests with a valid Bearer token are keyed
 by token, while failed authentication and strict token actions use their own
 per-IP or per-owner windows. Counters use the server database unless Valkey or
@@ -1260,8 +1265,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `limit.strict.window` | integer | `900` | No | Window in seconds of the `strict` class |
 | `limit.auth_failures.requests` | integer | `5` | No | Failed authentications per IP before lockout |
 | `limit.auth_failures.window` | integer | `900` | No | Window in seconds of the `auth_failures` class |
-| `limit.auth_failures.prefix_requests` | integer | `20` | No | Failed comparisons against one token prefix, all IPs together |
-| `limit.auth_failures.global_requests` | integer | `1000` | No | failed attempts server-wide |
+| `limit.auth_failures.prefix_requests` | integer | `20` | No | Failed comparisons against one stored `adm_`, `own_`, or `mtr_` token prefix, all IPs together |
+| `limit.auth_failures.global_requests` | integer | `1000` | No | Failed attempts server-wide |
 | `limit.global_burst` | integer | `240` | No | per minute per IP (per token when authenticated) (absolute ceiling across all endpoint types) |
 | `limit.max_body_size` | size | `10MB` | No | Largest accepted request body |
 | `limit.max_active_requests` | string | `CPU-scaled` | No | Optional override; omitted, it is `max(32, min(4096, logical CPUs × 64))` |

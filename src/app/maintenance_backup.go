@@ -176,9 +176,22 @@ func maintenanceBackupTestPassword(paths []string, environmentPassword string, p
 }
 
 func maintenanceBackupTestTargets(mgr *backup.Manager, backupDir, filename string) ([]string, error) {
+	directories := []string{backupDir}
+	fallbackDir := filepath.Join(config.GetDataDir(), "backup")
+	if filepath.Clean(fallbackDir) != filepath.Clean(backupDir) {
+		directories = append(directories, fallbackDir)
+	}
 	if filename != "" {
 		if filepath.IsAbs(filename) {
 			return []string{filename}, nil
+		}
+		for _, directory := range directories {
+			path := filepath.Join(directory, filename)
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				return []string{path}, nil
+			} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf("inspect backup test target %s: %w", filepath.Base(path), err)
+			}
 		}
 		return []string{filepath.Join(backupDir, filename)}, nil
 	}
@@ -189,12 +202,14 @@ func maintenanceBackupTestTargets(mgr *backup.Manager, backupDir, filename strin
 	paths := []string{full}
 	for _, slot := range []string{config.InternalName + "-daily", config.InternalName + "-hourly"} {
 		for _, suffix := range []string{".tar.gz", ".tar.gz.enc"} {
-			path := filepath.Join(backupDir, slot+suffix)
-			info, statErr := os.Stat(path)
-			if statErr == nil && info.Mode().IsRegular() {
-				paths = append(paths, path)
-			} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-				return nil, fmt.Errorf("inspect backup test target %s: %w", filepath.Base(path), statErr)
+			for _, directory := range directories {
+				path := filepath.Join(directory, slot+suffix)
+				info, statErr := os.Stat(path)
+				if statErr == nil && info.Mode().IsRegular() {
+					paths = append(paths, path)
+				} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+					return nil, fmt.Errorf("inspect backup test target %s: %w", filepath.Base(path), statErr)
+				}
 			}
 		}
 	}

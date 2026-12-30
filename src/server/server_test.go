@@ -34,9 +34,9 @@ import (
 	"github.com/apimgr/scourli/src/mode"
 	"github.com/apimgr/scourli/src/model"
 	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/search/bang"
 	"github.com/apimgr/scourli/src/search/engine"
 	"github.com/apimgr/scourli/src/security"
-	"github.com/apimgr/scourli/src/search/bang"
 	"github.com/apimgr/scourli/src/swagger"
 	"github.com/go-chi/chi/v5"
 )
@@ -3596,6 +3596,32 @@ func TestMetrics(t *testing.T) {
 		handler(recValid, reqValid)
 		if recValid.Code != http.StatusOK {
 			t.Errorf("Status with valid token = %d, want %d", recValid.Code, http.StatusOK)
+		}
+
+		originalLimiter := s.rateLimiter
+		limiter := NewRateLimiter(&config.RateLimitConfig{
+			AuthFailures: config.RateLimitEndpointConfig{Requests: 1, Window: 900},
+		})
+		s.rateLimiter = limiter
+		t.Cleanup(func() {
+			s.rateLimiter = originalLimiter
+			if err := limiter.Close(); err != nil {
+				t.Errorf("close temporary metrics rate limiter: %v", err)
+			}
+		})
+
+		firstFailure := httptest.NewRecorder()
+		handler(firstFailure, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		if firstFailure.Code != http.StatusUnauthorized {
+			t.Errorf("first missing-token status = %d, want %d", firstFailure.Code, http.StatusUnauthorized)
+		}
+		limitedFailure := httptest.NewRecorder()
+		handler(limitedFailure, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		if limitedFailure.Code != http.StatusTooManyRequests {
+			t.Errorf("rate-limited missing-token status = %d, want %d", limitedFailure.Code, http.StatusTooManyRequests)
+		}
+		if retryAfter := limitedFailure.Header().Get("Retry-After"); retryAfter == "" {
+			t.Error("rate-limited metrics auth response did not include Retry-After")
 		}
 	})
 }

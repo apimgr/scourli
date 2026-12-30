@@ -105,6 +105,41 @@ func TestOwnerTokenAuthRecordsBoundedMetricLabels(t *testing.T) {
 	}
 }
 
+func TestOperatorAndOwnerAuthBudgetsReturnRateLimitedResponses(t *testing.T) {
+	configValue := config.DefaultServerConfig()
+	configValue.Server.Token = "operator-token"
+	operatorHandler := NewHandler(configValue, nil, nil)
+	operatorHandler.SetAuthFailureRecorder(func(*http.Request) (bool, time.Duration) {
+		return false, 30 * time.Second
+	})
+	operatorRequest := httptest.NewRequest(http.MethodGet, "/api/v1/server/healthz", nil)
+	operatorRequest.Header.Set("Authorization", "Bearer invalid-operator-token")
+	operatorErr := operatorHandler.operatorAuthError(operatorRequest)
+	if operatorErr == nil {
+		t.Fatal("invalid operator token was accepted")
+	}
+	operatorResponse := httptest.NewRecorder()
+	operatorHandler.writeOperatorAuthError(operatorResponse, operatorRequest, operatorErr)
+	if operatorResponse.Code != http.StatusTooManyRequests || operatorResponse.Header().Get("Retry-After") != "30" {
+		t.Fatalf("operator auth response = %d, Retry-After %q; want 429 and 30", operatorResponse.Code, operatorResponse.Header().Get("Retry-After"))
+	}
+
+	ownerHandler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	ownerHandler.SetAuthFailureRecorder(func(*http.Request) (bool, time.Duration) {
+		return false, 30 * time.Second
+	})
+	ownerRequest := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/tokens", nil)
+	ownerRequest.Header.Set("Authorization", "Bearer invalid-owner-token")
+	ownerResponse := httptest.NewRecorder()
+	if _, ok := ownerHandler.ownerIdentity(ownerResponse, ownerRequest); ok {
+		t.Fatal("invalid owner token was accepted")
+	}
+	if ownerResponse.Code != http.StatusTooManyRequests || ownerResponse.Header().Get("Retry-After") != "30" {
+		t.Fatalf("owner auth response = %d, Retry-After %q; want 429 and 30", ownerResponse.Code, ownerResponse.Header().Get("Retry-After"))
+	}
+}
+
 func (testContactCaptcha) NewContactChallenge(*http.Request) (string, string) {
 	return "test-id", "1 + 1"
 }
@@ -589,6 +624,110 @@ func TestOwnerTokenAPIResponsesUseMaskedTokenObjects(t *testing.T) {
 	}
 	if len(afterRevoke.Data.Linked) != 1 || afterRevoke.Data.Linked[0]["status"] != "revoked" || afterRevoke.Data.Linked[0]["token_masked"] == "" {
 		t.Errorf("revoked token was not retained as a masked list item: %#v", afterRevoke.Data.Linked)
+	}
+}
+
+func TestOperatorOwnerTokenAPIListsMaskedPrimaryAndRejectsPrimaryActions(t *testing.T) {
+	handler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	handler.config.Server.Token = operatorToken
+	if err := handler.ownerManager.EnsureSystemOwner(context.Background()); err != nil {
+		t.Fatalf("initialize system owner: %v", err)
+	}
+	identity, ok := owner.OperatorIdentity(operatorToken, operatorToken)
+	if !ok {
+		t.Fatal("configured operator token did not resolve")
+	}
+	if _, _, err := handler.ownerManager.CreateLinked(context.Background(), identity, "moderation", nil); err != nil {
+		t.Fatalf("create system-owner linked token: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/server/preferences/tokens", nil)
+	request.Header.Set("Authorization", "Bearer "+operatorToken)
+	response := httptest.NewRecorder()
+	handler.ownerTokensList(response, request)
+	var envelope struct {
+		Data struct {
+			Primary ownerTokenResponse   `json:"primary"`
+			Linked  []ownerTokenResponse `json:"linked"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
+		t.Fatalf("decode operator token list: %v", err)
+	}
+	if response.Code != http.StatusOK || envelope.Data.Primary.ID != owner.SystemOwnerID || !strings.HasPrefix(envelope.Data.Primary.TokenMasked, "adm_••") || len(envelope.Data.Linked) != 1 {
+		t.Fatalf("operator token list = %#v, status %d", envelope.Data, response.Code)
+	}
+	for _, action := range []struct {
+		name string
+		call http.HandlerFunc
+		body string
+	}{{"reveal", handler.ownerPrimaryReveal, ""}, {"rotate", handler.ownerPrimaryRotate, ""}, {"revoke", handler.ownerPrimaryRevoke, `{"confirm":"ABCD"}`}} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences/tokens/primary", strings.NewReader(action.body))
+		req.Header.Set("Authorization", "Bearer "+operatorToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		action.call(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("operator primary %s status = %d, want %d: %s", action.name, rec.Code, http.StatusForbidden, rec.Body.String())
+		}
+	}
+	issueRequest := httptest.NewRequest(http.MethodPost, "/api/v1/server/preferences/tokens/primary", nil)
+	issueRequest.Header.Set("Authorization", "Bearer "+operatorToken)
+	issueResponse := httptest.NewRecorder()
+	handler.ownerPrimaryIssue(issueResponse, issueRequest)
+	if issueResponse.Code != http.StatusConflict {
+		t.Fatalf("issue with operator identity status = %d, want %d", issueResponse.Code, http.StatusConflict)
+	}
+}
+
+func TestSystemOwnerLinkedReadTokenCanListAlertsAndIsAudited(t *testing.T) {
+	handler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	handler.config.Server.Token = operatorToken
+	if err := handler.ownerManager.EnsureSystemOwner(context.Background()); err != nil {
+		t.Fatalf("initialize system owner: %v", err)
+	}
+	operatorIdentity, ok := owner.OperatorIdentity(operatorToken, operatorToken)
+	if !ok {
+		t.Fatal("configured operator token did not resolve")
+	}
+	_, systemReadToken, err := handler.ownerManager.CreateLinkedWithScope(context.Background(), operatorIdentity, "read-only moderation", owner.ScopeRead, nil)
+	if err != nil {
+		t.Fatalf("create system-owner read token: %v", err)
+	}
+	regularIdentity, _, err := handler.ownerManager.Issue(context.Background())
+	if err != nil {
+		t.Fatalf("issue regular owner token: %v", err)
+	}
+	_, regularReadToken, err := handler.ownerManager.CreateLinkedWithScope(context.Background(), regularIdentity, "read-only", owner.ScopeRead, nil)
+	if err != nil {
+		t.Fatalf("create regular read token: %v", err)
+	}
+	call := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/alerts", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		handler.handleAlerts(rec, req)
+		return rec
+	}
+	if response := call(systemReadToken); response.Code != http.StatusOK {
+		t.Fatalf("system-owner linked read status = %d, want %d: %s", response.Code, http.StatusOK, response.Body.String())
+	}
+	if response := call(regularReadToken); response.Code != http.StatusForbidden {
+		t.Fatalf("regular linked read status = %d, want %d: %s", response.Code, http.StatusForbidden, response.Body.String())
+	}
+	var actorID string
+	if err := db.ServerDB().QueryRow(context.Background(), `SELECT actor_id FROM audit_log WHERE action = 'resource.alerts.list' ORDER BY timestamp DESC LIMIT 1`).Scan(&actorID); err != nil {
+		t.Fatalf("read resource access audit event: %v", err)
+	}
+	identity, err := handler.ownerManager.ResolveReadOnly(context.Background(), systemReadToken)
+	if err != nil {
+		t.Fatalf("resolve system-owner linked token: %v", err)
+	}
+	if want := "operator:" + identity.Prefix; actorID != want {
+		t.Fatalf("resource access audit actor = %q, want %q", actorID, want)
 	}
 }
 

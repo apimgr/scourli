@@ -1677,6 +1677,9 @@ func TestRateLimitConfigDefaults(t *testing.T) {
 	if cfg.Server.RateLimit.Read.Requests != 120 {
 		t.Errorf("RateLimit.Read.Requests = %d, want 120", cfg.Server.RateLimit.Read.Requests)
 	}
+	if cfg.Server.RateLimit.AuthFailures.PrefixRequests != 20 || cfg.Server.RateLimit.AuthFailures.GlobalRequests != 1000 {
+		t.Errorf("AuthFailures prefix/global defaults = %d/%d, want 20/1000", cfg.Server.RateLimit.AuthFailures.PrefixRequests, cfg.Server.RateLimit.AuthFailures.GlobalRequests)
+	}
 }
 
 func TestRateLimitWindowBounds(t *testing.T) {
@@ -1696,6 +1699,92 @@ func TestRateLimitWindowBounds(t *testing.T) {
 	}
 	if !seen["server.rate_limit.read.window"] || !seen["server.rate_limit.write.window"] {
 		t.Fatalf("invalid rate-limit windows did not both emit warnings: %#v", warnings)
+	}
+}
+
+func TestRateLimitRequestBounds(t *testing.T) {
+	cfg := DefaultServerConfig()
+	cfg.Server.RateLimit.Read.Requests = 1_000_001
+	cfg.Server.RateLimit.AuthFailures.PrefixRequests = 0
+	cfg.Server.RateLimit.AuthFailures.GlobalRequests = -1
+	cfg.Server.RateLimit.GlobalBurst = 1_000_001
+	warnings := cfg.ValidateAndApplyDefaults()
+	if cfg.Server.RateLimit.Read.Requests != 120 || cfg.Server.RateLimit.GlobalBurst != 240 {
+		t.Fatalf("oversized limits = read:%d global:%d, want defaults 120/240", cfg.Server.RateLimit.Read.Requests, cfg.Server.RateLimit.GlobalBurst)
+	}
+	if cfg.Server.RateLimit.AuthFailures.PrefixRequests != 20 || cfg.Server.RateLimit.AuthFailures.GlobalRequests != 1000 {
+		t.Fatalf("invalid auth limits = prefix:%d global:%d, want defaults 20/1000", cfg.Server.RateLimit.AuthFailures.PrefixRequests, cfg.Server.RateLimit.AuthFailures.GlobalRequests)
+	}
+	seen := map[string]bool{}
+	for _, warning := range warnings {
+		seen[warning.Field] = true
+	}
+	for _, field := range []string{
+		"server.rate_limit.read.requests",
+		"server.rate_limit.auth_failures.prefix_requests",
+		"server.rate_limit.auth_failures.global_requests",
+		"server.rate_limit.global_burst",
+	} {
+		if !seen[field] {
+			t.Errorf("invalid rate-limit value %q did not emit a warning", field)
+		}
+	}
+}
+
+func TestInvalidRateLimitDropInFallsBackToValidBaseValues(t *testing.T) {
+	var base, dropIn yaml.Node
+	if err := yaml.Unmarshal([]byte(`limit:
+  read:
+    requests: 80
+    window: 45
+  auth_failures:
+    requests: 7
+    window: 600
+    prefix_requests: 17
+    global_requests: 700
+  global_burst: 180
+`), &base); err != nil {
+		t.Fatalf("decode base configuration: %v", err)
+	}
+	if err := yaml.Unmarshal([]byte(`limit:
+  read:
+    requests: 0
+    window: 86401
+  auth_failures:
+    requests: 1000001
+    window: 0
+    prefix_requests: -1
+    global_requests: 1000001
+  global_burst: 0
+`), &dropIn); err != nil {
+		t.Fatalf("decode drop-in configuration: %v", err)
+	}
+	sanitizeInvalidRequestLimits(&dropIn, map[string]string{
+		"limit.read.requests":                 "10-rate.yml",
+		"limit.read.window":                   "10-rate.yml",
+		"limit.auth_failures.requests":        "10-rate.yml",
+		"limit.auth_failures.window":          "10-rate.yml",
+		"limit.auth_failures.prefix_requests": "10-rate.yml",
+		"limit.auth_failures.global_requests": "10-rate.yml",
+		"limit.global_burst":                  "10-rate.yml",
+	})
+	mergeConfigNodes(&base, &dropIn, "", "10-rate.yml", make(map[string]string))
+	for _, test := range []struct {
+		path string
+		want string
+	}{
+		{path: "limit.read.requests", want: "80"},
+		{path: "limit.read.window", want: "45"},
+		{path: "limit.auth_failures.requests", want: "7"},
+		{path: "limit.auth_failures.window", want: "600"},
+		{path: "limit.auth_failures.prefix_requests", want: "17"},
+		{path: "limit.auth_failures.global_requests", want: "700"},
+		{path: "limit.global_burst", want: "180"},
+	} {
+		value := configPathValue(&base, test.path)
+		if value == nil || value.Value != test.want {
+			t.Errorf("merged %s = %v, want lower-layer value %s", test.path, value, test.want)
+		}
 	}
 }
 

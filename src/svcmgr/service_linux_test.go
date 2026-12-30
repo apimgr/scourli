@@ -177,6 +177,7 @@ func TestSystemdTemplate(t *testing.T) {
 		"[Service]",
 		"[Install]",
 		`ExecStart="/opt/scourli/bin/scourli"`,
+		"Environment=" + systemdEscapeExecArgument("HOME="+config.GetDataDir()),
 		"Restart=on-failure",
 		"ProtectSystem=true",
 		"ProtectHome=yes",
@@ -231,18 +232,18 @@ func TestSysVInitTemplateUsesSupervisorPIDAndPrivilegeDrop(t *testing.T) {
 		"Name":        "test-service",
 		"ProjectName": "test-project",
 		"Binary":      "'/opt/test-project'",
-		"PIDFile":     "/var/run/test-org-test-service.pid",
-		"LogFile":     "/var/log/test-org/test-service/server.log",
+		"PIDFile":     shellQuoteArgs([]string{"/var/run/test org-test-service.pid"}),
+		"LogFile":     shellQuoteArgs([]string{"/var/log/test org/test-service/server.log"}),
 	})
 	if err != nil {
 		t.Fatalf("render SysVinit template: %v", err)
 	}
 	for _, required := range []string{
 		"DAEMON_USER=test-service",
-		"PIDFILE=/var/run/test-org-test-service.pid",
+		"PIDFILE='/var/run/test org-test-service.pid'",
 		"start-stop-daemon --start --quiet --background --make-pidfile",
-		"--pidfile $PIDFILE --exec $DAEMON",
-		"chown -R $DAEMON_USER:$DAEMON_USER $(dirname $LOGFILE)",
+		`--pidfile "$PIDFILE" --exec "$DAEMON"`,
+		`chown -R "$DAEMON_USER:$DAEMON_USER" "$LOGDIR"`,
 		"exit 2",
 	} {
 		if !strings.Contains(rendered, required) {
@@ -265,6 +266,9 @@ func TestOpenRCTemplateUsesSeparateSupervisorPIDFile(t *testing.T) {
 	want := `pidfile="` + filepath.Join("/var/run", config.InternalOrg+"-"+config.InternalName+".pid") + `"`
 	if !strings.Contains(template, want) {
 		t.Fatalf("OpenRC template missing supervisor PID file %q", want)
+	}
+	if want := "export HOME=" + shellQuoteArgs([]string{config.GetDataDir()}); !strings.Contains(template, want) {
+		t.Fatalf("OpenRC template missing service data HOME assignment %q", want)
 	}
 	if strings.Contains(template, `pidfile="`+filepath.Join("/var/run", config.InternalOrg, config.InternalName, config.InternalName+".pid")+`"`) {
 		t.Fatal("OpenRC supervisor PID file must not overlap the server PID file")

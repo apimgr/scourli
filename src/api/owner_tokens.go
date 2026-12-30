@@ -19,18 +19,35 @@ func (h *Handler) ownerIdentity(w http.ResponseWriter, r *http.Request) (owner.I
 	}
 	value := strings.TrimSpace(r.Header.Get("Authorization"))
 	if !strings.HasPrefix(value, "Bearer ") {
-		h.recordAuthAttempt("owner_token", "failure", r)
+		if allowed, retry := h.recordAuthAttempt("owner_token", "failure", r); !allowed {
+			h.writeAuthRateLimited(w, r, retry)
+			return owner.Identity{}, false
+		}
 		h.errorResponseWithDebug(w, http.StatusUnauthorized, "UNAUTHORIZED", "primary owner token required", r, map[string]any{"check": "authentication", "reason": "bearer_token_missing_or_malformed"})
 		return owner.Identity{}, false
+	}
+	presented := strings.TrimSpace(strings.TrimPrefix(value, "Bearer "))
+	if h.config != nil {
+		if identity, ok := owner.OperatorIdentity(presented, h.config.GetServerSettingsSnapshot().Token); ok {
+			h.recordAuthAttempt("operator_token", "success")
+			if err := h.currentOwnerManager().AuditResource(r.Context(), identity, "operator.api.owner_tokens", "api_token_collection", r.URL.Path); err != nil {
+				h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator token access", http.StatusInternalServerError)
+				return owner.Identity{}, false
+			}
+			return identity, true
+		}
 	}
 	resolve := h.currentOwnerManager().Resolve
 	if isHEADOnlyRequest(r) {
 		resolve = h.currentOwnerManager().ResolveReadOnly
 	}
-	identity, err := resolve(r.Context(), strings.TrimSpace(strings.TrimPrefix(value, "Bearer ")))
+	identity, err := resolve(r.Context(), presented)
 	if err != nil {
 		if errors.Is(err, owner.ErrInvalidToken) {
-			h.recordAuthAttempt("owner_token", "failure", r)
+			if allowed, retry := h.recordAuthAttempt("owner_token", "failure", r); !allowed {
+				h.writeAuthRateLimited(w, r, retry)
+				return owner.Identity{}, false
+			}
 		}
 		reason := "invalid_owner_token"
 		if !errors.Is(err, owner.ErrInvalidToken) {
@@ -40,7 +57,7 @@ func (h *Handler) ownerIdentity(w http.ResponseWriter, r *http.Request) (owner.I
 		return owner.Identity{}, false
 	}
 	if !owner.ScopeAllows(identity.Scope, owner.ScopeGlobal) {
-		h.recordAuthAttempt("owner_token", "failure", r)
+		h.recordAuthAttempt("owner_token", "success")
 		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		h.errorResponseWithDebug(w, http.StatusForbidden, "FORBIDDEN", "owner token scope is insufficient", r, map[string]any{"check": "authentication", "reason": "insufficient_scope"})
 		return owner.Identity{}, false
@@ -55,6 +72,12 @@ func (h *Handler) ownerPrimaryIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if bearer := bearerToken(r); bearer != "" {
+		if h.config != nil {
+			if _, ok := owner.OperatorIdentity(bearer, h.config.GetServerSettingsSnapshot().Token); ok {
+				h.errorResponse(w, http.StatusConflict, "CONFLICT", "a valid owner token already exists for this caller", r)
+				return
+			}
+		}
 		if _, err := h.currentOwnerManager().Resolve(r.Context(), bearer); err == nil {
 			h.errorResponse(w, http.StatusConflict, "CONFLICT", "a valid owner token already exists for this caller", r)
 			return
@@ -101,7 +124,7 @@ func (h *Handler) ownerTokensList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tokens, err := h.currentOwnerManager().List(r.Context(), identity)
+	tokens, err := h.currentOwnerManager().ListForIdentity(r.Context(), identity)
 	if err != nil {
 		h.ownerTokenError(w, r, err)
 		return
@@ -277,7 +300,7 @@ func (h *Handler) ownerLinkedUpdate(w http.ResponseWriter, r *http.Request) {
 		h.errorResponse(w, http.StatusBadRequest, "BAD_REQUEST", "invalid JSON body", r)
 		return
 	}
-	tokens, err := h.currentOwnerManager().List(r.Context(), identity)
+	tokens, err := h.currentOwnerManager().ListForIdentity(r.Context(), identity)
 	if err != nil {
 		h.ownerTokenError(w, r, err)
 		return
@@ -357,10 +380,17 @@ func (h *Handler) ownerTokenByID(r *http.Request, identity owner.Identity, id st
 }
 
 func (h *Handler) ownerTokenObject(identity owner.Identity, token owner.Token) (ownerTokenResponse, error) {
-	if len(token.Last4) != 4 || !strings.HasPrefix(token.Prefix, "own_") {
+	if len(token.Last4) != 4 {
 		return ownerTokenResponse{}, errors.New("owner token display metadata is unavailable")
 	}
-	masked := "own_••••••••••••••••••••••••••••" + token.Last4
+	masked := ""
+	if identity.Kind == "operator" && token.ID == owner.SystemOwnerID && strings.HasPrefix(token.Prefix, "adm_") {
+		masked = "adm_••••••••••••••••••••••••••••" + token.Last4
+	} else if strings.HasPrefix(token.Prefix, "own_") {
+		masked = "own_••••••••••••••••••••••••••••" + token.Last4
+	} else {
+		return ownerTokenResponse{}, errors.New("owner token display metadata is unavailable")
+	}
 	status := "active"
 	if token.RevokedAt != nil {
 		status = "revoked"

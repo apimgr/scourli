@@ -17,6 +17,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -83,6 +84,25 @@ func rejectedCLITokenHash(r *http.Request) (string, bool) {
 	return fmt.Sprintf("%x", digest[:4]), true
 }
 
+func validStoredBearerToken(token, prefix string) bool {
+	if len(token) != 36 || !strings.HasPrefix(token, prefix) {
+		return false
+	}
+	for _, character := range token[4:] {
+		if !strings.ContainsRune("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", character) {
+			return false
+		}
+	}
+	return true
+}
+
+func hasMatchingStoredBearerPrefix(presented, stored, tokenKind string) bool {
+	if !validStoredBearerToken(presented, tokenKind) || !validStoredBearerToken(stored, tokenKind) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(presented[:8]), []byte(stored[:8])) == 1
+}
+
 // RequireOperator wraps an http.HandlerFunc and rejects requests that do not
 // present a valid operator token. Failed checks go to the audit log; valid
 // checks go to the authentication log.
@@ -97,9 +117,7 @@ func (s *Server) RequireOperator(next http.HandlerFunc) http.HandlerFunc {
 			} else if _, present := extractBearerToken(r); !present {
 				authReason = "bearer_token_missing_or_malformed"
 			}
-			if s.rateLimiter != nil {
-				s.rateLimiter.RecordAuthFailure("ip:" + s.middleware.clientIdentity(r))
-			}
+			authAllowed, authRetry := s.recordAuthFailure(r)
 			if s.metrics != nil {
 				s.metrics.RecordAuthAttempt("operator_token", "failure")
 			}
@@ -127,6 +145,11 @@ func (s *Server) RequireOperator(next http.HandlerFunc) http.HandlerFunc {
 					},
 				})
 			}
+			if !authAllowed {
+				setRateLimitRetryAfter(w, authRetry)
+				writeRateLimitResponse(w, r)
+				return
+			}
 			w.Header().Set("WWW-Authenticate", `Bearer realm="operator"`)
 			localizedHTTPError(w, withErrorDebugContext(r, map[string]any{"check": "authentication", "reason": authReason}), http.StatusUnauthorized, "errors.unauthorized")
 			return
@@ -146,4 +169,62 @@ func (s *Server) RequireOperator(next http.HandlerFunc) http.HandlerFunc {
 // Priority (from trusted proxy only): CF-Connecting-IP → True-Client-IP → X-Real-IP → X-Forwarded-For → X-Client-IP → RemoteAddr
 func getClientIPSimple(r *http.Request) string {
 	return httputil.GetClientIP(r)
+}
+
+func (s *Server) recordAuthFailure(r *http.Request) (bool, time.Duration) {
+	if s == nil || s.rateLimiter == nil {
+		return true, 0
+	}
+	token, ok := extractBearerToken(r)
+	if !ok {
+		if cookie, err := r.Cookie(ownerTokenCookie); err == nil {
+			token = cookie.Value
+		}
+	}
+	identity := "ip:" + s.middleware.clientIdentity(r)
+	if token != "" {
+		if ok && ValidateOperatorToken(r, s.config) {
+			return s.rateLimiter.RecordAuthFailureForValidCredential(identity)
+		}
+		if manager := s.currentOwnerManager(); manager != nil {
+			if _, err := manager.ResolveReadOnly(r.Context(), token); err == nil {
+				return s.rateLimiter.RecordAuthFailureForValidCredential(identity)
+			}
+		}
+		if ok {
+			presented := sha256.Sum256([]byte(token))
+			for _, service := range []string{metricsServicePrometheus, metricsServiceGrafana, metricsServiceLoki} {
+				expectedToken := metricsServiceToken(s, service)
+				if expectedToken == "" {
+					continue
+				}
+				expected := sha256.Sum256([]byte(expectedToken))
+				if subtle.ConstantTimeCompare(presented[:], expected[:]) == 1 {
+					return s.rateLimiter.RecordAuthFailureForValidCredential(identity)
+				}
+			}
+		}
+	}
+	prefix := ""
+	if manager := s.currentOwnerManager(); manager != nil && token != "" {
+		matched, err := manager.HasStoredTokenPrefix(r.Context(), token)
+		if err != nil {
+			slog.Warn("failed to check owner-token prefix for authentication rate limiting", "error", err)
+		} else if matched {
+			prefix = token[:8]
+		}
+	}
+	if prefix == "" && s.config != nil && token != "" {
+		if hasMatchingStoredBearerPrefix(token, s.config.GetServerSettingsSnapshot().Token, "adm_") {
+			prefix = token[:8]
+		} else {
+			for _, service := range []string{metricsServicePrometheus, metricsServiceGrafana, metricsServiceLoki} {
+				if hasMatchingStoredBearerPrefix(token, metricsServiceToken(s, service), "mtr_") {
+					prefix = token[:8]
+					break
+				}
+			}
+		}
+	}
+	return s.rateLimiter.RecordAuthFailure(identity, prefix)
 }

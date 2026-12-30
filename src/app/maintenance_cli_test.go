@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -9,7 +10,18 @@ import (
 
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/logging"
+	"github.com/apimgr/scourli/src/owner"
 )
+
+func TestSystemOwnerCannotBeDeletedByMaintenanceData(t *testing.T) {
+	dataOwner := personalDataOwner{ID: owner.SystemOwnerID}
+	if err := deletePersonalData(context.Background(), nil, dataOwner, true); err == nil {
+		t.Fatal("maintenance data deletion accepted the system owner")
+	}
+	if _, err := deleteOwnerData(context.Background(), nil, owner.SystemOwnerID); err == nil {
+		t.Fatal("owner data deletion accepted the system owner")
+	}
+}
 
 func captureMaintenanceOutput(t *testing.T, fn func()) (string, string, int) {
 	t.Helper()

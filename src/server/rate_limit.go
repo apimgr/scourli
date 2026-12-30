@@ -586,6 +586,10 @@ func rateMetricLabel(class string) string {
 		return "global"
 	case "auth_failures":
 		return "per_ip"
+	case "auth_failures_prefix":
+		return "per_ip"
+	case "auth_failures_global":
+		return "global"
 	default:
 		return "per_endpoint"
 	}
@@ -611,8 +615,40 @@ func (rl *RateLimiter) AllowStrict(identity string) (bool, time.Duration) {
 	return rl.CheckClass(identity, "strict", cfg.Strict.Requests, cfg.Strict.Window)
 }
 
-// RecordAuthFailure increments the failed-authentication window for an IP.
-func (rl *RateLimiter) RecordAuthFailure(identity string) (bool, time.Duration) {
+// RecordAuthFailure increments per-IP and server-wide failure windows, plus the
+// shared prefix window when tokenPrefix matches a stored bearer-token prefix.
+func (rl *RateLimiter) RecordAuthFailure(identity string, tokenPrefix ...string) (bool, time.Duration) {
+	cfg := rl.currentConfig()
+	if cfg == nil {
+		return true, 0
+	}
+	ipAllowed, retry := rl.CheckClass(identity, "auth_failures", cfg.AuthFailures.Requests, cfg.AuthFailures.Window)
+	globalLimit := cfg.AuthFailures.GlobalRequests
+	if globalLimit <= 0 {
+		globalLimit = 1000
+	}
+	globalAllowed, globalRetry := rl.CheckClass("auth-failures", "auth_failures_global", globalLimit, cfg.AuthFailures.Window)
+	if globalRetry > retry {
+		retry = globalRetry
+	}
+	allowed := ipAllowed && globalAllowed
+	if len(tokenPrefix) > 0 && tokenPrefix[0] != "" {
+		prefixLimit := cfg.AuthFailures.PrefixRequests
+		if prefixLimit <= 0 {
+			prefixLimit = 20
+		}
+		prefixAllowed, prefixRetry := rl.CheckClass("token-prefix:"+tokenPrefix[0], "auth_failures_prefix", prefixLimit, cfg.AuthFailures.Window)
+		allowed = allowed && prefixAllowed
+		if prefixRetry > retry {
+			retry = prefixRetry
+		}
+	}
+	return allowed, retry
+}
+
+// RecordAuthFailureForValidCredential applies only the per-IP lockout when a
+// valid credential was presented to a route requiring another credential kind.
+func (rl *RateLimiter) RecordAuthFailureForValidCredential(identity string) (bool, time.Duration) {
 	cfg := rl.currentConfig()
 	if cfg == nil {
 		return true, 0

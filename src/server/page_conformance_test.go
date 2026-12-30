@@ -1507,6 +1507,72 @@ func TestOwnerTokenPageHasPrimaryRevokeConfirmation(t *testing.T) {
 	}
 }
 
+func TestOperatorOwnerTokenPageHidesPrimaryActionsAndRestoreReplacesCookie(t *testing.T) {
+	s := newTestServer(t)
+	ctx := context.Background()
+	if err := s.ownerManager.EnsureSystemOwner(ctx); err != nil {
+		t.Fatalf("initialize system owner: %v", err)
+	}
+	previousOperatorToken := s.config.GetServerSettingsSnapshot().Token
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	s.config.Server.Token = operatorToken
+	t.Cleanup(func() { s.config.Server.Token = previousOperatorToken })
+	otherIdentity, otherToken, err := s.ownerManager.IssueWithSource(ctx, "issue")
+	if err != nil {
+		t.Fatalf("issue another owner's primary token: %v", err)
+	}
+	router := s.setupRoutes()
+	request := newHTMLPageRequest(http.MethodGet, "/server/preferences/tokens", nil)
+	request.AddCookie(&http.Cookie{Name: ownerTokenCookie, Value: operatorToken})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("operator token page status = %d, want %d", response.Code, http.StatusOK)
+	}
+	body := response.Body.String()
+	if !strings.Contains(body, "adm_••") || !strings.Contains(body, operatorToken[len(operatorToken)-4:]) {
+		t.Fatal("operator token page did not show the masked operator primary")
+	}
+	for _, action := range []string{
+		`action="/server/preferences/token/reveal"`,
+		`action="/server/preferences/token/rotate"`,
+		`action="/server/preferences/token/revoke"`,
+	} {
+		if strings.Contains(body, action) {
+			t.Errorf("operator token page exposes primary action %s", action)
+		}
+	}
+	form := url.Values{"owner_token": {operatorToken}}
+	restoreRequest := httptest.NewRequest(http.MethodPost, "/server/preferences/token/restore", strings.NewReader(form.Encode()))
+	restoreRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	restoreRequest.AddCookie(&http.Cookie{Name: ownerTokenCookie, Value: otherToken})
+	restoreResponse := httptest.NewRecorder()
+	s.handleOwnerRestore(restoreResponse, restoreRequest)
+	if restoreResponse.Code != http.StatusSeeOther {
+		t.Fatalf("operator restore status = %d, want %d", restoreResponse.Code, http.StatusSeeOther)
+	}
+	restored := false
+	for _, cookie := range restoreResponse.Result().Cookies() {
+		if cookie.Name == ownerTokenCookie && cookie.Value == operatorToken {
+			restored = true
+		}
+	}
+	if !restored {
+		t.Fatal("operator restore did not replace the saved owner cookie")
+	}
+	tokens := database.ServerTableName(s.dbManager.ServerDB(), "api_tokens")
+	var existingOwnerTokens, systemTokens int
+	if err := s.dbManager.ServerDB().QueryRow(ctx, "SELECT COUNT(*) FROM "+tokens+" WHERE owner_id = ?", otherIdentity.OwnerID).Scan(&existingOwnerTokens); err != nil {
+		t.Fatalf("count original owner's tokens: %v", err)
+	}
+	if err := s.dbManager.ServerDB().QueryRow(ctx, "SELECT COUNT(*) FROM "+tokens+" WHERE owner_id = ?", "system").Scan(&systemTokens); err != nil {
+		t.Fatalf("count system-owner tokens: %v", err)
+	}
+	if existingOwnerTokens != 1 || systemTokens != 0 {
+		t.Fatalf("owner token counts after operator restore = %d and %d; want 1 and 0", existingOwnerTokens, systemTokens)
+	}
+}
+
 func TestOwnerTokenCreationUsesOneUseViewCookie(t *testing.T) {
 	s := newTestServer(t)
 	router := s.setupRoutes()

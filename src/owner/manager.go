@@ -46,6 +46,7 @@ type Identity struct {
 	Kind    string
 	Scope   string
 	Prefix  string
+	Last4   string
 }
 
 type Token struct {
@@ -60,6 +61,33 @@ type Token struct {
 	LastUsedAt *time.Time
 	ExpiresAt  *time.Time
 	RevokedAt  *time.Time
+}
+
+const SystemOwnerID = "system"
+
+// OperatorIdentity returns the reserved system-owner identity when token is the
+// configured operator credential. The comparison uses fixed-size SHA-256 hashes.
+func OperatorIdentity(token, configured string) (Identity, bool) {
+	if !validOperatorToken(token) || !validOperatorToken(configured) {
+		return Identity{}, false
+	}
+	presented, expected := tokenHash(token), tokenHash(configured)
+	if subtle.ConstantTimeCompare([]byte(presented), []byte(expected)) != 1 {
+		return Identity{}, false
+	}
+	return Identity{OwnerID: SystemOwnerID, TokenID: SystemOwnerID, Kind: "operator", Scope: ScopeGlobal, Prefix: token[:12], Last4: token[len(token)-4:]}, true
+}
+
+func validOperatorToken(token string) bool {
+	if len(token) != 36 || !strings.HasPrefix(token, "adm_") {
+		return false
+	}
+	for _, c := range token[4:] {
+		if !strings.ContainsRune(tokenAlphabet, c) {
+			return false
+		}
+	}
+	return true
 }
 
 // OwnerRevocationCounts describes rows removed when an owner revokes the primary token.
@@ -141,6 +169,26 @@ func (m *Manager) Issue(ctx context.Context) (identity Identity, plaintext strin
 	return m.IssueWithSource(ctx, "issue")
 }
 
+// EnsureSystemOwner creates the reserved owner row if it is absent.
+func (m *Manager) EnsureSystemOwner(ctx context.Context) error {
+	var exists bool
+	if err := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT EXISTS(SELECT 1 FROM `+m.owners+` WHERE id = ?)`, SystemOwnerID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	now := m.clock().Unix()
+	_, err := m.execWrite(ctx, `INSERT INTO `+m.owners+` (id, created_at, last_seen_at) VALUES (?, ?, ?)`, SystemOwnerID, now, now)
+	if err != nil {
+		var present bool
+		if checkErr := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT EXISTS(SELECT 1 FROM `+m.owners+` WHERE id = ?)`, SystemOwnerID).Scan(&present); checkErr == nil && present {
+			return nil
+		}
+	}
+	return err
+}
+
 // IssueWithSource creates a primary token and records the issuing workflow in
 // the same durable transaction as the owner, credential, and audit event.
 func (m *Manager) IssueWithSource(ctx context.Context, source string) (identity Identity, plaintext string, err error) {
@@ -187,6 +235,46 @@ func (m *Manager) Resolve(ctx context.Context, token string) (Identity, error) {
 // ResolveReadOnly validates a token without updating last-used or owner-seen timestamps.
 func (m *Manager) ResolveReadOnly(ctx context.Context, token string) (Identity, error) {
 	return m.resolve(ctx, token, false)
+}
+
+// HasStoredTokenPrefix reports whether a well-formed owner token shares its
+// first eight characters with any stored token prefix, including revoked rows.
+func (m *Manager) HasStoredTokenPrefix(ctx context.Context, token string) (bool, error) {
+	if !validToken(token) {
+		return false, nil
+	}
+	pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(token[:8]) + "%"
+	rows, err := database.QueryContext(ctx, m.db, database.TimeoutSimpleQuery,
+		`SELECT token_prefix FROM `+m.table+` WHERE token_prefix LIKE ? ESCAPE '!'`, pattern)
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for rows.Next() {
+		var storedPrefix string
+		if err := rows.Scan(&storedPrefix); err != nil {
+			if closeErr := rows.Close(); closeErr != nil {
+				return false, errors.Join(err, fmt.Errorf("close owner-token prefix rows: %w", closeErr))
+			}
+			return false, err
+		}
+		if len(storedPrefix) != 12 || !validToken(storedPrefix+strings.Repeat("A", 24)) {
+			continue
+		}
+		if subtle.ConstantTimeCompare([]byte(storedPrefix[:8]), []byte(token[:8])) == 1 {
+			found = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		if closeErr := rows.Close(); closeErr != nil {
+			return false, errors.Join(err, fmt.Errorf("close owner-token prefix rows: %w", closeErr))
+		}
+		return false, err
+	}
+	if err := rows.Close(); err != nil {
+		return false, err
+	}
+	return found, nil
 }
 
 func (m *Manager) resolve(ctx context.Context, token string, touch bool) (Identity, error) {
@@ -322,6 +410,21 @@ func (m *Manager) List(ctx context.Context, identity Identity) (items []Token, e
 	return items, rows.Err()
 }
 
+// ListForIdentity adds the operator token as a synthetic primary token for the
+// system owner. The credential remains in secrets.yml and is never persisted.
+func (m *Manager) ListForIdentity(ctx context.Context, identity Identity) ([]Token, error) {
+	items, err := m.List(ctx, identity)
+	if err != nil || identity.OwnerID != SystemOwnerID || identity.Kind != "operator" {
+		return items, err
+	}
+	var created int64
+	if err := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT created_at FROM `+m.owners+` WHERE id = ?`, SystemOwnerID).Scan(&created); err != nil {
+		return nil, err
+	}
+	primary := Token{ID: SystemOwnerID, Kind: "primary", Scope: ScopeGlobal, Name: "primary", Prefix: identity.Prefix, Last4: identity.Last4, CreatedAt: time.Unix(created, 0).UTC()}
+	return append([]Token{primary}, items...), nil
+}
+
 func (m *Manager) ActiveCounts(ctx context.Context) (map[string]int, error) {
 	rows, err := database.QueryContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT kind, COUNT(*) FROM `+m.table+` WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?) GROUP BY kind`, m.clock().Unix())
 	if err != nil {
@@ -351,6 +454,9 @@ func (m *Manager) Reveal(ctx context.Context, identity Identity, tokenID string)
 	if !ScopeAllows(identity.Scope, ScopeGlobal) {
 		return "", ErrInsufficientScope
 	}
+	if tokenID == SystemOwnerID && identity.OwnerID == SystemOwnerID {
+		return "", ErrForbidden
+	}
 	var encrypted string
 	err := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT token_enc FROM `+m.table+` WHERE `+m.tokenIDColumn+` = ? AND owner_id = ? AND revoked_at IS NULL`, tokenID, identity.OwnerID).Scan(&encrypted)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -373,6 +479,9 @@ func (m *Manager) Reveal(ctx context.Context, identity Identity, tokenID string)
 func (m *Manager) Mask(ctx context.Context, identity Identity, tokenID string) (string, error) {
 	if !ScopeAllows(identity.Scope, ScopeGlobal) {
 		return "", ErrInsufficientScope
+	}
+	if identity.Kind == "operator" && identity.OwnerID == SystemOwnerID && tokenID == SystemOwnerID {
+		return "adm_••••••••••••••••••••••••••••" + identity.Last4, nil
 	}
 	var prefix, last4 string
 	if err := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery, `SELECT token_prefix, token_last4 FROM `+m.table+` WHERE `+m.tokenIDColumn+` = ? AND owner_id = ?`, tokenID, identity.OwnerID).Scan(&prefix, &last4); errors.Is(err, sql.ErrNoRows) {
@@ -436,6 +545,9 @@ func (m *Manager) BackfillTokenLast4(ctx context.Context) (int, error) {
 func (m *Manager) Rotate(ctx context.Context, identity Identity, tokenID string) (string, error) {
 	if !ScopeAllows(identity.Scope, ScopeGlobal) {
 		return "", ErrInsufficientScope
+	}
+	if tokenID == SystemOwnerID && identity.OwnerID == SystemOwnerID {
+		return "", ErrForbidden
 	}
 	token, err := newToken()
 	if err != nil {
@@ -532,12 +644,29 @@ func (m *Manager) UpdateLinked(ctx context.Context, identity Identity, tokenID s
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrNotFound
 	}
-	return nil
+	return m.Audit(ctx, identity, "token.updated")
 }
 
 // Audit records a credential-management action without ever storing the raw token.
 func (m *Manager) Audit(ctx context.Context, identity Identity, action string) error {
-	_, err := m.execWrite(ctx, `INSERT INTO `+m.audit+` (id, timestamp, actor_type, actor_id, action, resource_type, resource_id, details) VALUES (?, ?, 'owner', ?, ?, 'api_token', ?, ?)`, uuid.NewString(), m.clock().Unix(), identity.OwnerID, action, identity.Prefix, `{"token_prefix":"`+identity.Prefix+`"}`)
+	return m.AuditResource(ctx, identity, action, "api_token", identity.Prefix)
+}
+
+func (m *Manager) AuditResource(ctx context.Context, identity Identity, action, resourceType, resourceID string) error {
+	actorType := "owner"
+	actorID := identity.OwnerID
+	if identity.Kind == "operator" || identity.OwnerID == SystemOwnerID {
+		actorType = "operator"
+		actorID = "operator"
+		if identity.Kind == "linked" && identity.OwnerID == SystemOwnerID {
+			actorID = "operator:" + identity.Prefix
+		}
+	}
+	details, err := json.Marshal(map[string]string{"token_prefix": identity.Prefix, "owner_id": identity.OwnerID})
+	if err != nil {
+		return err
+	}
+	_, err = m.execWrite(ctx, `INSERT INTO `+m.audit+` (id, timestamp, actor_type, actor_id, action, resource_type, resource_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, uuid.NewString(), m.clock().Unix(), actorType, actorID, action, resourceType, resourceID, string(details))
 	return err
 }
 
@@ -558,7 +687,7 @@ func (m *Manager) RevokeLinked(ctx context.Context, identity Identity, tokenID s
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrNotFound
 	}
-	return m.Audit(ctx, Identity{OwnerID: identity.OwnerID, TokenID: tokenID, Kind: "linked", Prefix: prefix}, "token.revoked")
+	return m.Audit(ctx, Identity{OwnerID: identity.OwnerID, TokenID: tokenID, Kind: identity.Kind, Prefix: prefix}, "token.revoked")
 }
 
 // RevokeOwner atomically deletes an owner's resources and credentials after
@@ -567,6 +696,9 @@ func (m *Manager) RevokeOwner(ctx context.Context, identity Identity, confirmati
 	var counts OwnerRevocationCounts
 	if !ScopeAllows(identity.Scope, ScopeGlobal) {
 		return counts, ErrInsufficientScope
+	}
+	if identity.Kind == "operator" || identity.OwnerID == SystemOwnerID {
+		return counts, ErrForbidden
 	}
 	err := m.withWrite(ctx, func(tx database.Tx) error {
 		var last4 string
@@ -621,7 +753,15 @@ func (m *Manager) RevokeOwner(ctx context.Context, identity Identity, confirmati
 	return counts, err
 }
 
-func (m *Manager) Restore(ctx context.Context, token string) (Identity, error) {
+func (m *Manager) Restore(ctx context.Context, token string, operatorToken ...string) (Identity, error) {
+	if len(operatorToken) > 0 {
+		if identity, ok := OperatorIdentity(token, operatorToken[0]); ok {
+			if err := m.Audit(ctx, identity, "token.restored"); err != nil {
+				return Identity{}, err
+			}
+			return identity, nil
+		}
+	}
 	id, err := m.Resolve(ctx, token)
 	if err != nil || id.Kind != "primary" {
 		return Identity{}, ErrInvalidToken
