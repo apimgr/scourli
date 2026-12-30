@@ -2019,18 +2019,29 @@ type GeoIPConfig struct {
 	TorBehavior string `yaml:"tor_behavior"`
 }
 
-// NormalizeCountryCode validates and normalizes an ISO 3166-1 alpha-2 code.
-// Per AI.md PART 19 only two-letter codes are accepted; they are stored
-// uppercase. Returns an empty string when the input is not a valid code.
+const iso3166Alpha2Codes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB " +
+	"BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY " +
+	"BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX " +
+	"CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK " +
+	"FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS " +
+	"GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR " +
+	"IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA " +
+	"LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK " +
+	"ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE " +
+	"NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM " +
+	"PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG " +
+	"SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF " +
+	"TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY " +
+	"UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW"
+
+// NormalizeCountryCode validates and normalizes an assigned ISO 3166-1
+// alpha-2 code. Codes are stored uppercase; unassigned two-letter strings are
+// rejected so an invalid allowlist entry cannot accidentally block all other
+// known countries.
 func NormalizeCountryCode(code string) string {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	if len(code) != 2 {
+	if len(code) != 2 || !strings.Contains(" "+iso3166Alpha2Codes+" ", " "+code+" ") {
 		return ""
-	}
-	for i := 0; i < len(code); i++ {
-		if code[i] < 'A' || code[i] > 'Z' {
-			return ""
-		}
 	}
 	return code
 }
@@ -7405,7 +7416,15 @@ func (c *ServerConfig) ValidateAndApplyDefaults() []ValidationWarning {
 			})
 			continue
 		}
-		c.Server.GeoIP.Presets[name] = NormalizeCountryCodes(codes)
+		normalized := NormalizeCountryCodes(codes)
+		if len(normalized) != len(codes) {
+			warnings = append(warnings, ValidationWarning{
+				Field:   "server.geoip.presets." + name,
+				Message: "Invalid or duplicate country codes removed (ISO 3166-1 alpha-2 only)",
+				Default: normalized,
+			})
+		}
+		c.Server.GeoIP.Presets[name] = normalized
 	}
 
 	// Tor: Per AI.md PART 32, auto-enabled at runtime if binary found

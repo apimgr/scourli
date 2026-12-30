@@ -1411,8 +1411,7 @@ func TestLoadDatabasesWithExistingFiles(t *testing.T) {
 	}
 }
 
-// TestLoadDatabasesCountryOnlyExisting verifies the city and WHOIS branches
-// when those files exist.
+// TestLoadDatabasesAllExisting verifies that all canonical dataset files load.
 func TestLoadDatabasesAllExisting(t *testing.T) {
 	dir := t.TempDir()
 	writeTempMMDB(t, dir, "user-country.mmdb")

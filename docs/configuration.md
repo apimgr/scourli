@@ -1473,12 +1473,12 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `i2p.expose` | boolean | `false` | No | Publish the `.b32.i2p` address on public health, footer, help, and autodiscovery surfaces |
 | `i2p.binary` | string | `""` | No | Path of `i2pd`; empty = detect |
 | `i2p.sam_address` | string | `""` | No | External SAM bridge `host:port`, used only when no `i2pd` binary exists |
-| `geoip.deny_countries` | list | `[]` | No | Block these ISO country codes |
-| `geoip.allow_countries` | list | `[]` | No | Allow only these ISO country codes (wins over deny) |
+| `geoip.deny_countries` | list | `[]` | No | Block assigned ISO 3166-1 alpha-2 codes; invalid or unassigned codes are removed with a warning |
+| `geoip.allow_countries` | list | `[]` | No | Allow only assigned ISO 3166-1 alpha-2 codes (wins over deny); invalid or unassigned codes are removed with a warning |
 | `geoip.unknown_behavior` | string | `allow` | No | `allow` or `block` requests whose successful lookup has no country |
 | `geoip.tor_behavior` | string | `allow` | No | `allow` or `block` requests classified as Tor by the active onion Host |
 | `geoip.content_restrictions` | map | `{}` | No | Must remain empty: this project has no eligible stable public content resources; non-empty entries are removed with a warning |
-| `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny |
+| `geoip.presets` | map | `{}` | No | Named country lists reused in allow and deny; invalid or unassigned codes are removed with a warning |
 | `privacy.data.sold` | boolean | `false` | No | Declare that user data is sold (true selects the sale notice) |
 | `privacy.data.stored_on_server` | boolean | `true` | No | Where is user data stored? All data on this server (not third-party cloud) |
 | `privacy.data.sharing` | list | `[{condition: analytics, when: "Tracking configured (tracking.type set) AND user consents", data: "Page views, browser type, country; the provider also receives the visitor's IP address, because the visitor's browser contacts it"}, {condition: email, when: "SMTP configured for sending emails", data: "Email address, message content"}, {condition: user_initiated, when: "User explicitly shares content (social buttons, exports)", data: "Whatever user chooses to share"}]` | No | When data MAY be shared with third parties |

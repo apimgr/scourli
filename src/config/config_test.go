@@ -2366,6 +2366,44 @@ func TestTrustedProxyAdditionalAcceptsOnlyIPsAndCIDRs(t *testing.T) {
 	}
 }
 
+func TestNormalizeCountryCodeRequiresAssignedISO3166Alpha2(t *testing.T) {
+	for _, test := range []struct {
+		input string
+		want  string
+	}{
+		{input: "us", want: "US"},
+		{input: "BQ", want: "BQ"},
+		{input: " ZZ ", want: ""},
+		{input: "UK", want: ""},
+		{input: "U1", want: ""},
+	} {
+		if got := NormalizeCountryCode(test.input); got != test.want {
+			t.Errorf("NormalizeCountryCode(%q) = %q, want %q", test.input, got, test.want)
+		}
+	}
+
+	got := NormalizeCountryCodes([]string{"us", "US", "ZZ", "BQ"})
+	if len(got) != 2 || got[0] != "US" || got[1] != "BQ" {
+		t.Fatalf("NormalizeCountryCodes() = %v, want [US BQ]", got)
+	}
+}
+
+func TestGeoIPPresetValidationRemovesInvalidCountryCodesWithWarning(t *testing.T) {
+	cfg := DefaultServerConfig()
+	cfg.Server.GeoIP.Presets["north-america"] = []string{"us", "BQ", "ZZ", "US"}
+	warnings := cfg.ValidateAndApplyDefaults()
+	got := cfg.Server.GeoIP.Presets["north-america"]
+	if len(got) != 2 || got[0] != "US" || got[1] != "BQ" {
+		t.Fatalf("preset country codes = %v, want [US BQ]", got)
+	}
+	for _, warning := range warnings {
+		if warning.Field == "server.geoip.presets.north-america" {
+			return
+		}
+	}
+	t.Fatal("invalid preset country codes were removed without a warning")
+}
+
 func TestGeoIPUnknownAndTorBehaviorsDefaultAllow(t *testing.T) {
 	cfg := &ServerConfig{Server: ServerSettings{GeoIP: GeoIPConfig{UnknownBehavior: "invalid", TorBehavior: "deny"}}}
 	warnings := cfg.ValidateAndApplyDefaults()
