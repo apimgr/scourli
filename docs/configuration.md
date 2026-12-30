@@ -1420,6 +1420,7 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `scheduler.healthcheck_self.schedule` | string | `"@every 5m"` | No | Cron expression or `@every {duration}` |
 | `scheduler.tor_health.enabled` | boolean | `true` | No | Run the tor health task |
 | `scheduler.tor_health.schedule` | string | `"@every 10m"` | No | Cron expression or `@every {duration}` |
+| `scheduler.{id}.timeout` | duration | Smaller of `1h` and half the gap between runs, with a `10s` minimum | No | Per-task run deadline covering handler attempts and retry backoff; when it expires, the run fails with the configured timeout |
 | `scheduler.timezone` | string | `America/New_York` | No | Timezone of scheduled tasks |
 | `scheduler.catch_up_window` | duration | `1h` | No | Catch-up window |
 | `scheduler.update_check.schedule` | string | random minute from 03:00 to 05:59, saved at first run | No | Cron expression or `@every {duration}` |
