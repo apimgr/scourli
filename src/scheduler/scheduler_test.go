@@ -156,6 +156,46 @@ func TestTaskDeadlineOverridesNilHandlerResult(t *testing.T) {
 	}
 }
 
+func TestTaskDeadlineIncludesRetryBackoff(t *testing.T) {
+	s := NewScheduler(nil, "retry-deadline-test")
+	defer s.Close()
+
+	var attempts atomic.Int32
+	secondAttemptDeadline := make(chan time.Duration, 1)
+	if err := s.Register(&Task{
+		ID: "retry.deadline", Name: "Retry deadline", Schedule: "@hourly",
+		Enabled: true, MaxRetries: 1, RetryDelay: 130 * time.Millisecond,
+		Timeout: 180 * time.Millisecond,
+		Run: func(ctx context.Context) error {
+			if attempts.Add(1) == 1 {
+				return errors.New("retry requested")
+			}
+			deadline, ok := ctx.Deadline()
+			if !ok {
+				return errors.New("run context has no deadline")
+			}
+			secondAttemptDeadline <- time.Until(deadline)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	err := s.RunNowAndWait("retry.deadline")
+	if err == nil || !strings.Contains(err.Error(), "task exceeded its 180ms deadline") {
+		t.Fatalf("RunNowAndWait() error = %v, want whole-run deadline failure", err)
+	}
+	select {
+	case remaining := <-secondAttemptDeadline:
+		if remaining <= 0 || remaining > 100*time.Millisecond {
+			t.Fatalf("second attempt received %s remaining, want the original run deadline", remaining)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("second attempt did not start before the run deadline")
+	}
+}
+
 func TestOverlappingDueOccurrenceIsSkippedWithoutShiftingSchedule(t *testing.T) {
 	db, err := openSchedulerTestDB(t)
 	if err != nil {

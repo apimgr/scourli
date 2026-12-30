@@ -1189,6 +1189,12 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 
 	// Execute with retry logic
 	var lastErr error
+	timeout := task.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTaskTimeout
+	}
+	runCtx, cancelRun := context.WithTimeout(s.ctx, timeout)
+	defer cancelRun()
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		s.mu.RLock()
 		shutdownTimedOut := s.shutdownTimedOut
@@ -1215,8 +1221,8 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 
 			// Wait for backoff duration or context cancellation
 			select {
-			case <-s.ctx.Done():
-				metricsErr = s.ctx.Err()
+			case <-runCtx.Done():
+				metricsErr = runCtx.Err()
 				return
 			case <-time.After(backoffDelay):
 			}
@@ -1233,22 +1239,17 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 			s.saveTaskState(task)
 		}
 
-		// Execute task with timeout
+		// Execute task within the shared deadline for this complete run,
+		// including retries and their backoff delays.
 		attemptStart := time.Now()
-		timeout := task.Timeout
-		if timeout <= 0 {
-			timeout = DefaultTaskTimeout
-		}
-		ctx, cancel := context.WithTimeout(s.ctx, timeout)
-		deadline, hasDeadline := ctx.Deadline()
-		lastErr = task.Run(ctx)
+		deadline, hasDeadline := runCtx.Deadline()
+		lastErr = task.Run(runCtx)
 		handlerFinishedAt := time.Now()
-		deadlineExceeded := errors.Is(ctx.Err(), context.DeadlineExceeded) ||
+		deadlineExceeded := errors.Is(runCtx.Err(), context.DeadlineExceeded) ||
 			(hasDeadline && !handlerFinishedAt.Before(deadline))
 		if deadlineExceeded {
 			lastErr = fmt.Errorf("task exceeded its %s deadline", timeout)
 		}
-		cancel()
 		attemptEnd := time.Now()
 
 		s.mu.RLock()

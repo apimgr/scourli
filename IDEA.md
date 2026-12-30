@@ -278,7 +278,7 @@ This inventory records the search, alert, and project-specific preferences pages
 
 #### Built-in scheduler
 
-- The server runs configured maintenance tasks through its built-in scheduler. If a task is still running when another occurrence is due, the occurrence is recorded as skipped and later occurrences stay on the configured schedule. Task deadlines are recorded as failures with the configured timeout, and active task state is saved for recovery after an unexpected stop.
+- The server runs configured maintenance tasks through its built-in scheduler. If a task is still running when another occurrence is due, the occurrence is recorded as skipped and later occurrences stay on the configured schedule. One task deadline covers the complete run, including retry delays and attempts; deadline failures are recorded with the configured timeout. Active task state is saved for recovery after an unexpected stop.
 
 #### Core Search
 
