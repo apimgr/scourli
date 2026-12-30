@@ -276,6 +276,10 @@ This inventory records the search, alert, and project-specific preferences pages
 - Maintenance entry notifications follow `maintenance.notify.on_enter`; self-healing exhaustion sends one operator notice; maintenance recovery follows `maintenance.notify.on_exit`. All three go only to `contact.admin.email`, require no database, and have no sender or public-contact fallback. Missing administrator email is logged and, at exhaustion, recorded in the audit event.
 - Delivery is a single attempt. Failed email is reported to the caller and is not queued or retried; visitor-facing WebUI notifications remain independent of SMTP.
 
+#### Built-in scheduler
+
+- The server runs configured maintenance tasks through its built-in scheduler. If a task is still running when another occurrence is due, the occurrence is recorded as skipped and later occurrences stay on the configured schedule. Task deadlines are recorded as failures with the configured timeout, and active task state is saved for recovery after an unexpected stop.
+
 #### Core Search
 
 - **Multi-Engine Aggregation**: Query multiple engines simultaneously, merge and deduplicate results

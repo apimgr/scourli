@@ -465,7 +465,7 @@ func (s *Scheduler) SetTaskSchedule(id TaskID, schedule string) error {
 	task.NextRun = s.calculateNextRunLocked(schedule)
 
 	if s.databaseReader() != nil {
-		s.saveTaskState(task)
+		s.saveTaskStateLocked(task)
 	}
 
 	return nil
@@ -996,22 +996,44 @@ func (s *Scheduler) run() {
 // checkAndRunTasks checks and runs due tasks
 func (s *Scheduler) checkAndRunTasks(now time.Time) {
 	s.mu.Lock()
-	var dueTasks []*Task
+	type dueTask struct {
+		task      *Task
+		scheduled time.Time
+		nextRun   time.Time
+		skipped   bool
+	}
+	dueTasks := make([]dueTask, 0)
 	for _, task := range s.tasks {
-		if task.Enabled && now.After(task.NextRun) && !s.inFlight[task.ID] {
-			dueTasks = append(dueTasks, task)
+		if !task.Enabled || task.NextRun.IsZero() || !now.After(task.NextRun) {
+			continue
 		}
+		if s.stopping {
+			continue
+		}
+		if s.inFlight[task.ID] {
+			for now.After(task.NextRun) {
+				scheduled := task.NextRun
+				task.NextRun = calculateNextRunAfter(task.Schedule, s.timezone, scheduled)
+				dueTasks = append(dueTasks, dueTask{task: task, scheduled: scheduled, nextRun: task.NextRun, skipped: true})
+			}
+			continue
+		}
+		scheduled := task.NextRun
+		task.NextRun = calculateNextRunAfter(task.Schedule, s.timezone, scheduled)
+		s.inFlight[task.ID] = true
+		s.taskWG.Add(1)
+		dueTasks = append(dueTasks, dueTask{task: task, scheduled: scheduled, nextRun: task.NextRun})
 	}
 	s.mu.Unlock()
 
-	for _, task := range dueTasks {
-		// beginTask marks the task in-flight under the lock, so a lock query
-		// that blocks for several seconds can't let subsequent ticks pile up
-		// more goroutines for the same task before it finishes.
-		if !s.beginTask(task) {
+	for _, due := range dueTasks {
+		if due.skipped {
+			s.saveTaskNextRun(due.task.ID, due.nextRun)
+			s.recordHistory(due.task, due.scheduled, now, StatusSkipped, "previous run is still running")
+			slog.Debug("Task occurrence skipped - previous run is still running", "task", due.task.ID)
 			continue
 		}
-		go s.runTask(task, true)
+		go s.runTask(due.task, true)
 	}
 }
 
@@ -1103,7 +1125,6 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 			task.LastStatus = StatusFailed
 			task.LastError = fmt.Sprintf("panic: %v", r)
 			task.FailCount++
-			task.NextRun = s.calculateNextRunLocked(task.Schedule)
 			notifyFn := s.notifyFunc
 			failCount := task.FailCount
 			s.mu.Unlock()
@@ -1208,6 +1229,9 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 		task.RetryCount = attempt
 		task.NextRetry = time.Time{}
 		s.mu.Unlock()
+		if s.databaseReader() != nil {
+			s.saveTaskState(task)
+		}
 
 		// Execute task with timeout
 		attemptStart := time.Now()
@@ -1216,7 +1240,14 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 			timeout = DefaultTaskTimeout
 		}
 		ctx, cancel := context.WithTimeout(s.ctx, timeout)
+		deadline, hasDeadline := ctx.Deadline()
 		lastErr = task.Run(ctx)
+		handlerFinishedAt := time.Now()
+		deadlineExceeded := errors.Is(ctx.Err(), context.DeadlineExceeded) ||
+			(hasDeadline && !handlerFinishedAt.Before(deadline))
+		if deadlineExceeded {
+			lastErr = fmt.Errorf("task exceeded its %s deadline", timeout)
+		}
 		cancel()
 		attemptEnd := time.Now()
 
@@ -1234,7 +1265,6 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 			task.LastError = ""
 			task.RetryCount = 0
 			task.RunCount++
-			task.NextRun = s.calculateNextRunLocked(task.Schedule)
 			s.mu.Unlock()
 
 			if s.databaseReader() != nil {
@@ -1249,6 +1279,9 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 		}
 
 		slog.Warn("Task attempt failed", "task", task.ID, "attempt", attempt+1, "max_attempts", maxRetries+1, "err", lastErr)
+		if deadlineExceeded {
+			break
+		}
 	}
 
 	// All retries exhausted - task failed
@@ -1258,7 +1291,6 @@ func (s *Scheduler) runTask(task *Task, scheduled bool) {
 	task.LastError = lastErr.Error()
 	task.RetryCount = 0
 	task.FailCount++
-	task.NextRun = s.calculateNextRunLocked(task.Schedule)
 	s.mu.Unlock()
 
 	if s.databaseReader() != nil {
@@ -1536,7 +1568,12 @@ func (s *Scheduler) catchUpMissedTasks() {
 		if !s.beginTask(task) {
 			continue
 		}
-		slog.Info("Catching up missed task", "task", task.ID, "last_run", task.LastRun, "missed_run", task.NextRun)
+		missedRun := task.NextRun
+		s.mu.Lock()
+		task.NextRun = calculateNextRunAfter(task.Schedule, s.timezone, task.NextRun)
+		s.mu.Unlock()
+		s.saveTaskState(task)
+		slog.Info("Catching up missed task", "task", task.ID, "last_run", task.LastRun, "missed_run", missedRun)
 		go s.runTask(task, true)
 	}
 }
@@ -1787,7 +1824,7 @@ func (s *Scheduler) loadTaskState(task *Task) {
 
 	if err == sql.ErrNoRows {
 		// New task, insert initial state
-		s.saveTaskState(task)
+		s.saveTaskStateLocked(task)
 		return
 	}
 
@@ -1942,11 +1979,43 @@ func schedulerLockLease(task *Task) time.Duration {
 	return lease
 }
 
-// saveTaskState persists task state to database
+// saveTaskState snapshots task state under the scheduler lock before writing it.
 func (s *Scheduler) saveTaskState(task *Task) {
-	query := `INSERT OR REPLACE INTO ` + s.tableName("scheduler_tasks") + `
+	s.mu.RLock()
+	snapshot := *task
+	s.mu.RUnlock()
+	s.saveTaskStateSnapshot(snapshot)
+}
+
+// saveTaskStateLocked snapshots task state when the caller already holds s.mu.
+func (s *Scheduler) saveTaskStateLocked(task *Task) {
+	s.saveTaskStateSnapshot(*task)
+}
+
+// saveTaskNextRun updates only the next scheduled time, avoiding a stale task
+// snapshot overwriting state while the previous run is still active.
+func (s *Scheduler) saveTaskNextRun(id TaskID, nextRun time.Time) {
+	if s.databaseReader() == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), database.TimeoutWrite)
+	defer cancel()
+	query := `UPDATE ` + s.tableName("scheduler_tasks") + ` SET next_run = ? WHERE id = ?`
+	if _, err := s.execWrite(ctx, query, nextRun, string(id)); err != nil {
+		slog.Error("Failed to save next scheduler occurrence", "task", id, "err", err)
+	}
+}
+
+func (s *Scheduler) saveTaskStateSnapshot(task Task) {
+	query := `INSERT INTO ` + s.tableName("scheduler_tasks") + `
 		(id, name, schedule, last_run, last_status, last_error, next_run, run_count, fail_count, enabled, retry_count, next_retry)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+		name = excluded.name, schedule = excluded.schedule, last_run = excluded.last_run,
+		last_status = excluded.last_status, last_error = excluded.last_error,
+		next_run = excluded.next_run, run_count = excluded.run_count,
+		fail_count = excluded.fail_count, enabled = excluded.enabled,
+		retry_count = excluded.retry_count, next_retry = excluded.next_retry`
 
 	// Handle zero time for next_retry
 	var nextRetry interface{}
@@ -2219,7 +2288,7 @@ func (s *Scheduler) Enable(id TaskID) error {
 	task.NextRun = s.calculateNextRunLocked(task.Schedule)
 
 	if s.databaseReader() != nil {
-		s.saveTaskState(task)
+		s.saveTaskStateLocked(task)
 	}
 
 	return nil
@@ -2242,7 +2311,7 @@ func (s *Scheduler) Disable(id TaskID) error {
 	task.Enabled = false
 
 	if s.databaseReader() != nil {
-		s.saveTaskState(task)
+		s.saveTaskStateLocked(task)
 	}
 
 	return nil

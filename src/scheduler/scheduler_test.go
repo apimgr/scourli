@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -124,6 +125,130 @@ func TestRunNowAndWaitExecutesAndPersistsHistory(t *testing.T) {
 	}
 	if historyCount != 1 {
 		t.Fatalf("history rows = %d, want 1", historyCount)
+	}
+}
+
+func TestTaskDeadlineOverridesNilHandlerResult(t *testing.T) {
+	s := NewScheduler(nil, "deadline-test")
+	defer s.Close()
+	if err := s.Register(&Task{
+		ID: "deadline.test", Name: "Deadline test", Schedule: "@hourly",
+		Enabled: true, RetryDisabled: true, Timeout: 20 * time.Millisecond,
+		Run: func(ctx context.Context) error {
+			<-ctx.Done()
+			return nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	err := s.RunNowAndWait("deadline.test")
+	want := "task exceeded its 20ms deadline"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("RunNowAndWait() error = %v, want %q", err, want)
+	}
+	task, getErr := s.GetTask("deadline.test")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if task.LastStatus != string(StatusFailed) || task.LastError != want {
+		t.Fatalf("task status/error = %q/%q, want failed/%q", task.LastStatus, task.LastError, want)
+	}
+}
+
+func TestOverlappingDueOccurrenceIsSkippedWithoutShiftingSchedule(t *testing.T) {
+	db, err := openSchedulerTestDB(t)
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+	s := newTestScheduler(t, db, "overlap-test")
+	var runs atomic.Int32
+	if err := s.Register(&Task{
+		ID: "overlap.test", Name: "Overlap test", Schedule: "@every 1s",
+		Enabled: true, Run: func(context.Context) error { runs.Add(1); return nil },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scheduled := time.Now().Add(-2 * time.Second).Truncate(time.Second)
+	s.mu.Lock()
+	task := s.tasks[TaskID("overlap.test")]
+	task.NextRun = scheduled
+	s.inFlight[task.ID] = true
+	s.mu.Unlock()
+
+	now := scheduled.Add(500 * time.Millisecond)
+	s.checkAndRunTasks(now)
+
+	s.mu.RLock()
+	nextRun := task.NextRun
+	s.mu.RUnlock()
+	if want := scheduled.Add(time.Second); !nextRun.Equal(want) {
+		t.Fatalf("next run = %s, want anchored next occurrence %s", nextRun, want)
+	}
+	var persistedNextRun time.Time
+	if err := db.QueryRow(`SELECT next_run FROM scheduler_tasks WHERE id = ?`, "overlap.test").Scan(&persistedNextRun); err != nil {
+		t.Fatalf("read persisted next run: %v", err)
+	}
+	if !persistedNextRun.Equal(scheduled.Add(time.Second)) {
+		t.Fatalf("persisted next run = %s, want anchored next occurrence %s", persistedNextRun, scheduled.Add(time.Second))
+	}
+	if got := runs.Load(); got != 0 {
+		t.Fatalf("overlapping handler ran %d times, want 0", got)
+	}
+	history, err := s.GetHistory(task.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 || history[0].Status != string(StatusSkipped) || history[0].StartedAt.Unix() != scheduled.Unix() {
+		t.Fatalf("overlap history = %+v, want one skipped occurrence at %s", history, scheduled)
+	}
+}
+
+func TestRunningStatePersistsBeforeHandlerAndPreservesLock(t *testing.T) {
+	db, err := openSchedulerTestDB(t)
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+	s := newTestScheduler(t, db, "node-running-test")
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseHandler := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseHandler)
+	if err := s.Register(&Task{
+		ID: "running.test", Name: "Running test", Schedule: "@hourly",
+		TaskType: TaskTypeGlobal, Enabled: true,
+		Run: func(context.Context) error { close(entered); <-release; return nil },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runDone := make(chan error, 1)
+	go func() { runDone <- s.RunNowAndWait("running.test") }()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		releaseHandler()
+		t.Fatal("task handler did not start")
+	}
+
+	var status, lockedBy string
+	if err := db.QueryRow(`SELECT last_status, locked_by FROM scheduler_tasks WHERE id = ?`, "running.test").Scan(&status, &lockedBy); err != nil {
+		releaseHandler()
+		t.Fatal(err)
+	}
+	releaseHandler()
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("RunNowAndWait(): %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("task did not finish after its handler was released")
+	}
+	if status != string(StatusRunning) || lockedBy != "node-running-test" {
+		t.Fatalf("persisted state = status %q, lock %q; want running and node-running-test", status, lockedBy)
 	}
 }
 
