@@ -2224,27 +2224,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.notifyCancel()
 	}
 
-	// Stop scheduler
-	if s.scheduler != nil {
-		s.scheduler.StopTaskScheduler()
-		slog.Info("Scheduler stopped")
-	}
-	if s.metrics != nil {
-		s.metrics.StopMetricsCollection()
-	}
-
-	// Stop Tor service
-	if s.torService != nil {
-		s.torService.Shutdown()
-	}
-
-	// Stop the I2P eepsite manager per AI.md PART 31.2
-	if s.i2pManager != nil {
-		if err := s.i2pManager.Close(); err != nil {
-			slog.Warn("failed to stop I2P service during shutdown", "error", err)
-		}
-	}
-
 	// Stop HTTP->HTTPS redirect server if running
 	if s.redirectServer != nil {
 		if err := s.redirectServer.Shutdown(ctx); err != nil {
@@ -2287,6 +2266,29 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			}
 		}
 	}
+
+	// Finish draining requests before waiting for scheduler tasks or stopping
+	// child services, so their grace periods cannot consume the HTTP deadline.
+	if s.scheduler != nil {
+		s.scheduler.StopTaskScheduler()
+		slog.Info("Scheduler stopped")
+	}
+	if s.metrics != nil {
+		s.metrics.StopMetricsCollection()
+	}
+
+	// Stop Tor service
+	if s.torService != nil {
+		s.torService.Shutdown()
+	}
+
+	// Stop the I2P eepsite manager per AI.md PART 31.2
+	if s.i2pManager != nil {
+		if err := s.i2pManager.Close(); err != nil {
+			slog.Warn("failed to stop I2P service during shutdown", "error", err)
+		}
+	}
+
 	if s.rateLimiter != nil {
 		if err := s.rateLimiter.Close(); err != nil {
 			slog.Error("rate-limit counter flush failed during shutdown", "err", err)
