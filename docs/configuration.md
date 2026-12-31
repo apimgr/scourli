@@ -1006,7 +1006,7 @@ debug mode by default; an explicit `DEBUG=false` disables debug endpoints.
 
 | Variable | Read by | Description |
 |----------|---------|-------------|
-| `SCOURLI_BACKUP_PASSWORD` | `--maintenance restore`, `--maintenance backup test` | Password for a non-interactive archive operation; otherwise the CLI prompts |
+| `SCOURLI_BACKUP_PASSWORD` | `--maintenance restore`, `--maintenance backup test`, web/API backup verification | Password for non-interactive archive verification; the CLI prompts when unset, while web/API requests fail encrypted checks without it |
 | `SCOURLI_BACKUP_PASSWORD_NEW` | `--maintenance restore` | New scheduled-backup password for an encrypted restore; otherwise the CLI prompts twice |
 
 ### Backup password

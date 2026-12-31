@@ -17,8 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-acme/lego/v4/certcrypto"
-	"github.com/go-acme/lego/v4/lego"
+	"github.com/go-acme/lego/v5/lego"
 
 	"github.com/apimgr/scourli/src/config"
 )
@@ -59,7 +58,6 @@ func newFakeACMEServer(t *testing.T) (client *lego.Client, stop func()) {
 	user := &legoUser{email: "test@example.test", key: key}
 	cfg := lego.NewConfig(user)
 	cfg.CADirURL = srv.URL
-	cfg.Certificate.KeyType = certcrypto.EC256
 	// Use the test server's TLS client so certificate verification succeeds.
 	cfg.HTTPClient = srv.Client()
 
@@ -253,9 +251,11 @@ func TestMirrorCertBundleKeepsFilesPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read test key: %v", err)
 	}
-	bundle := append(append([]byte(nil), keyPEM...), certPEM...)
-	if err := mirrorCertBundle(sslDir, "example.com", bundle); err != nil {
-		t.Fatalf("mirror certificate bundle: %v", err)
+	if err := writePrivateFile(certPath, certPEM); err != nil {
+		t.Fatalf("write certificate: %v", err)
+	}
+	if err := writePrivateFile(keyPath, keyPEM); err != nil {
+		t.Fatalf("write private key: %v", err)
 	}
 
 	for _, path := range []string{certPath, keyPath} {
@@ -992,7 +992,7 @@ func TestNewManagerWithSecretDNS01DoesNotFallback(t *testing.T) {
 	if m == nil {
 		t.Fatal("NewManagerWithSecret returned nil")
 	}
-	if m.certManager != nil {
+	if m.legoClient != nil {
 		t.Error("DNS-01 initialization failure must not silently initialize HTTP-01")
 	}
 }

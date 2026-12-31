@@ -10,6 +10,7 @@ import (
 	"os/user"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"golang.org/x/term"
@@ -127,9 +128,14 @@ func availablePrivilegeEscalationMethods(order []string, privilegedGroup, graphi
 
 func hasGraphicalSession() bool {
 	if runtime.GOOS == "darwin" {
-		return os.Getenv("TERM_PROGRAM") != "" && os.Getenv("SSH_TTY") == ""
+		output, err := exec.Command("launchctl", "managername").Output()
+		return err == nil && macOSGraphicalSession(string(output), os.Getenv("SSH_TTY"))
 	}
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
+}
+
+func macOSGraphicalSession(managerName, sshTTY string) bool {
+	return strings.TrimSpace(managerName) == "Aqua" && sshTTY == ""
 }
 
 func runDetectedEscalation(args []string) error {

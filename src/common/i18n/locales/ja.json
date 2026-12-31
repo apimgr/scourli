@@ -442,13 +442,18 @@
     "home": "ホーム",
     "about": "概要",
     "privacy": "プライバシー",
+    "terms": "利用規約",
     "contact": "お問い合わせ",
     "help": "ヘルプ",
+    "api": "API",
+    "docs": "ドキュメント",
     "settings": "設定",
     "admin": "管理",
     "profile": "プロフィール",
     "search": "検索",
     "toggle_theme": "テーマを切り替え",
+    "switch_theme": "テーマを切り替え",
+    "switch_theme_current": "テーマを切り替え（現在：{theme}）",
     "preferences": "設定"
   },
   "footer": {

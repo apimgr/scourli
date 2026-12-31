@@ -442,13 +442,18 @@
     "home": "ہوم",
     "about": "ہمارے بارے میں",
     "privacy": "رازداری",
+    "terms": "شرائط",
     "contact": "رابطہ",
     "help": "مدد",
+    "api": "API",
+    "docs": "دستاویزات",
     "settings": "ترتیبات",
     "admin": "ایڈمن",
     "profile": "پروفائل",
     "search": "تلاش",
     "toggle_theme": "تھیم تبدیل کریں",
+    "switch_theme": "تھیم تبدیل کریں",
+    "switch_theme_current": "تھیم تبدیل کریں (موجودہ: {theme})",
     "preferences": "ترجیحات"
   },
   "footer": {

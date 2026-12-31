@@ -15,14 +15,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/go-acme/lego/v4/challenge"
-	legoDNS "github.com/go-acme/lego/v4/providers/dns"
-	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
-	"github.com/go-acme/lego/v4/providers/dns/digitalocean"
-	"github.com/go-acme/lego/v4/providers/dns/godaddy"
-	"github.com/go-acme/lego/v4/providers/dns/namecheap"
-	"github.com/go-acme/lego/v4/providers/dns/rfc2136"
-	"github.com/go-acme/lego/v4/providers/dns/route53"
+	"github.com/go-acme/lego/v5/challenge"
+	legoDNS "github.com/go-acme/lego/v5/providers/dns"
+	"github.com/go-acme/lego/v5/providers/dns/cloudflare"
+	"github.com/go-acme/lego/v5/providers/dns/digitalocean"
+	"github.com/go-acme/lego/v5/providers/dns/dnsupdate"
+	"github.com/go-acme/lego/v5/providers/dns/godaddy"
+	"github.com/go-acme/lego/v5/providers/dns/namecheap"
+	"github.com/go-acme/lego/v5/providers/dns/route53"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/config"
@@ -293,7 +293,7 @@ func CreateDNSProvider(providerID string, credentials map[string]string) (challe
 		if !strings.HasSuffix(algorithm, ".") {
 			algorithm += "."
 		}
-		return rfc2136.NewDNSProviderConfig(&rfc2136.Config{
+		return dnsupdate.NewDNSProviderConfig(&dnsupdate.Config{
 			Nameserver:    nameserver,
 			TSIGKey:       tsigKey,
 			TSIGSecret:    tsigSecret,

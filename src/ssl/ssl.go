@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,13 +19,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-acme/lego/v4/certcrypto"
-	"github.com/go-acme/lego/v4/certificate"
-	"github.com/go-acme/lego/v4/challenge"
-	"github.com/go-acme/lego/v4/lego"
-	"github.com/go-acme/lego/v4/registration"
-	"golang.org/x/crypto/acme"
-	"golang.org/x/crypto/acme/autocert"
+	"github.com/go-acme/lego/v5/acme"
+	"github.com/go-acme/lego/v5/certcrypto"
+	"github.com/go-acme/lego/v5/certificate"
+	"github.com/go-acme/lego/v5/challenge"
+	"github.com/go-acme/lego/v5/challenge/tlsalpn01"
+	"github.com/go-acme/lego/v5/lego"
+	"github.com/go-acme/lego/v5/registration"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/config"
@@ -62,15 +61,13 @@ type certificateCandidate struct {
 	owner    certOwner
 }
 
-type acmeHTTPChallengeContextKey struct{}
-
 // Manager handles TLS certificate management
 type Manager struct {
-	mu          sync.RWMutex
-	config      *config.SSLConfig
-	certManager *autocert.Manager
-	tlsConfig   *tls.Config
-	dataDir     string
+	mu             sync.RWMutex
+	config         *config.SSLConfig
+	tlsConfig      *tls.Config
+	challengeState *acmeChallengeState
+	dataDir        string
 	// Root of the app-managed certificate tree ({config_dir}/ssl)
 	sslDir string
 	// FQDN the active certificate is tracked under
@@ -84,7 +81,11 @@ type Manager struct {
 	// port configuration, independently of the ssl.enabled setting.
 	httpsListenerActive bool
 	// For DNS-01 challenges
-	legoClient *lego.Client
+	legoClient   *lego.Client
+	legoUser     *legoUser
+	acmeGateMu   sync.Mutex
+	acmeGate     chan struct{}
+	certificates map[string]tls.Certificate
 	// For credential decryption
 	secretKey            string
 	encryptionKey        string
@@ -95,13 +96,13 @@ type Manager struct {
 // legoUser implements registration.User for lego ACME client
 type legoUser struct {
 	email        string
-	registration *registration.Resource
-	key          crypto.PrivateKey
+	registration *acme.ExtendedAccount
+	key          crypto.Signer
 }
 
-func (u *legoUser) GetEmail() string                        { return u.email }
-func (u *legoUser) GetRegistration() *registration.Resource { return u.registration }
-func (u *legoUser) GetPrivateKey() crypto.PrivateKey        { return u.key }
+func (u *legoUser) GetEmail() string                       { return u.email }
+func (u *legoUser) GetRegistration() *acme.ExtendedAccount { return u.registration }
+func (u *legoUser) GetPrivateKey() crypto.Signer           { return u.key }
 
 // NewManager creates a new TLS manager
 func NewManager(cfg *config.SSLConfig, dataDir string) *Manager {
@@ -263,6 +264,7 @@ func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secre
 		httpsListenerActive: httpsListenerActive,
 		secretKey:           secretKey,
 		encryptionKey:       encryptionKey,
+		certificates:        make(map[string]tls.Certificate),
 	}
 
 	// Normalize the challenge type. AI.md PART 15 supports exactly http-01,
@@ -304,9 +306,23 @@ func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secre
 		m.mu.Lock()
 		m.owner = owner
 		m.tlsConfig = m.createTLSConfig(cert)
+		if m.certificates == nil {
+			m.certificates = make(map[string]tls.Certificate)
+		}
+		m.certificates[strings.ToLower(m.fqdn)] = cert
 		m.mu.Unlock()
 		if owner == certOwnerApp && !cfg.LetsEncrypt.Enabled {
 			slog.Warn("App-managed certificate found but Let's Encrypt is disabled; automatic renewal is not possible", "fqdn", m.fqdn)
+		} else if owner == certOwnerApp {
+			var initErr error
+			if m.challenge == "dns-01" {
+				initErr = m.initDNS01()
+			} else {
+				initErr = m.initLetsEncrypt()
+			}
+			if initErr != nil {
+				slog.Error("Let's Encrypt renewal client initialization failed", "err", initErr)
+			}
 		}
 		return m
 	}
@@ -325,7 +341,6 @@ func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secre
 				slog.Error("DNS-01 initialization failed", "err", err)
 			}
 		default:
-			// http-01 and tls-alpn-01 are both served by autocert
 			if err := m.initLetsEncrypt(); err != nil {
 				slog.Error("Let's Encrypt initialization failed", "err", err)
 			}
@@ -411,64 +426,62 @@ func (m *Manager) certificateDomains() []string {
 // appCertPaths returns the AI.md PART 15 storage location for an app-managed
 // certificate: {config_dir}/ssl/letsencrypt/{fqdn}/{fullchain.pem,privkey.pem}.
 func (m *Manager) appCertPaths() (string, string) {
-	dir := filepath.Join(m.sslDir, "letsencrypt", m.fqdn)
+	return m.appCertPathsFor(m.fqdn)
+}
+
+func (m *Manager) appCertPathsFor(domain string) (string, string) {
+	dir := filepath.Join(m.sslDir, "letsencrypt", domain)
 	return filepath.Join(dir, "fullchain.pem"), filepath.Join(dir, "privkey.pem")
 }
 
 // initLetsEncrypt initializes Let's Encrypt certificate manager
 func (m *Manager) initLetsEncrypt() error {
+	return m.initACMEClient(nil)
+}
+
+func (m *Manager) initACMEClient(dnsProvider challenge.Provider) error {
 	cacheDir := filepath.Join(m.dataDir, "certs")
 	if err := os.MkdirAll(cacheDir, 0700); err != nil {
 		return fmt.Errorf("create certificate cache directory: %w", err)
 	}
-
-	domains := m.certificateDomains()
-
-	// Create autocert manager. The cache mirrors every issued certificate into
-	// the AI.md PART 15 layout {config_dir}/ssl/letsencrypt/{fqdn}/.
-	cache := specMirrorCache{DirCache: autocert.DirCache(cacheDir), sslDir: m.sslDir}
-	m.customOrderLimiter = newCertificateOrderLimiter(time.Minute, time.Hour, 10)
-	m.certManager = &autocert.Manager{
-		Prompt: autocert.AcceptTOS,
-		Cache:  cache,
-		HostPolicy: func(ctx context.Context, host string) error {
-			for _, domain := range domains {
-				if strings.EqualFold(strings.TrimSuffix(host, "."), domain) {
-					return nil
-				}
-			}
-			if m.challenge != "dns-01" && commonhttputil.IsAcceptedCustomDomain(host) {
-				if ctx.Value(acmeHTTPChallengeContextKey{}) == true {
-					return nil
-				}
-				if cache.hasValidCertificate(ctx, host, time.Now()) || m.customOrderLimiter.Allow(host, time.Now()) {
-					return nil
-				}
-				return fmt.Errorf("new custom-domain certificate order is rate limited")
-			}
-			return fmt.Errorf("certificate host is not an accepted server domain")
-		},
-		Email: m.config.LetsEncrypt.Email,
+	key, err := m.loadOrCreateAccountKey()
+	if err != nil {
+		return fmt.Errorf("load ACME account key: %w", err)
 	}
-	// Use staging endpoint for testing
+	signer, ok := key.(crypto.Signer)
+	if !ok {
+		return fmt.Errorf("ACME account key does not implement crypto.Signer")
+	}
+	user := &legoUser{email: m.config.LetsEncrypt.Email, key: signer}
+	legoConfig := lego.NewConfig(user)
+	legoConfig.HTTPClient = commonhttputil.RetryingClient(legoConfig.HTTPClient)
 	if m.config.LetsEncrypt.Staging {
-		m.certManager.Client = &acme.Client{
-			DirectoryURL: "https://acme-staging-v02.api.letsencrypt.org/directory",
+		legoConfig.CADirURL = "https://acme-staging-v02.api.letsencrypt.org/directory"
+	}
+	client, err := lego.NewClient(legoConfig)
+	if err != nil {
+		return fmt.Errorf("create ACME client: %w", err)
+	}
+	if m.challenge == "dns-01" {
+		if dnsProvider == nil {
+			dnsProvider, err = m.configuredDNSProvider()
+			if err != nil {
+				return err
+			}
 		}
+		if err := client.Challenge.SetDNS01Provider(dnsProvider); err != nil {
+			return fmt.Errorf("set DNS-01 provider: %w", err)
+		}
+	} else if err := m.installACMEChallengeProvider(client.Challenge); err != nil {
+		return err
 	}
-
-	m.tlsConfig = m.certManager.TLSConfig()
-	m.tlsConfig.MinVersion = tls.VersionTLS12
-	m.tlsConfig.CipherSuites = []uint16{
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+	m.legoClient = client
+	m.legoUser = user
+	m.customOrderLimiter = newCertificateOrderLimiter(time.Minute, time.Hour, 10)
+	if m.tlsConfig == nil {
+		m.tlsConfig = m.createTLSConfig(tls.Certificate{})
 	}
-
-	slog.Info("Let's Encrypt enabled", "domains", domains, "challenge", m.challenge)
+	slog.Info("Let's Encrypt enabled", "domains", m.certificateDomains(), "challenge", m.challenge)
 	if m.config.LetsEncrypt.Staging {
 		slog.Info("Using Let's Encrypt STAGING environment")
 	}
@@ -530,108 +543,6 @@ func (l *certificateOrderLimiter) Allow(host string, now time.Time) bool {
 	return true
 }
 
-// specMirrorCache is an autocert.Cache that keeps autocert's own cache layout
-// and additionally mirrors issued certificates into the AI.md PART 15 tree
-// {config_dir}/ssl/letsencrypt/{fqdn}/{fullchain.pem,privkey.pem}, which is
-// also where startup discovery and renewal look for app-managed certificates.
-type specMirrorCache struct {
-	autocert.DirCache
-	sslDir string
-}
-
-func (c specMirrorCache) hasValidCertificate(ctx context.Context, host string, now time.Time) bool {
-	for _, key := range []string{host, host + "+rsa"} {
-		data, err := c.DirCache.Get(ctx, key)
-		if err != nil {
-			continue
-		}
-		block, rest := pem.Decode(data)
-		if block == nil || !strings.Contains(block.Type, "PRIVATE") {
-			continue
-		}
-		for len(rest) > 0 {
-			block, rest = pem.Decode(rest)
-			if block == nil {
-				break
-			}
-			if block.Type != "CERTIFICATE" {
-				continue
-			}
-			cert, err := x509.ParseCertificate(block.Bytes)
-			if err == nil && !now.Before(cert.NotBefore) && now.Before(cert.NotAfter) && cert.VerifyHostname(host) == nil {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// Put stores the entry in autocert's cache and mirrors certificate entries into
-// the PART 15 layout.
-func (c specMirrorCache) Put(ctx context.Context, key string, data []byte) error {
-	if err := c.DirCache.Put(ctx, key, data); err != nil {
-		return err
-	}
-	if err := mirrorCertBundle(c.sslDir, key, data); err != nil {
-		return fmt.Errorf("failed to mirror certificate to app-managed directory: %w", err)
-	}
-	return nil
-}
-
-// Get repairs the on-disk PART 15 certificate mirror when a cached bundle is
-// found after a prior mirror write failed.
-func (c specMirrorCache) Get(ctx context.Context, key string) ([]byte, error) {
-	data, err := c.DirCache.Get(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	if err := mirrorCertBundle(c.sslDir, key, data); err != nil {
-		return nil, fmt.Errorf("failed to mirror cached certificate to app-managed directory: %w", err)
-	}
-	return data, nil
-}
-
-// mirrorCertBundle splits an autocert PEM bundle (private key first, then the
-// certificate chain) into the PART 15 file layout. Cache entries that are not
-// certificates — account keys and challenge tokens — are ignored.
-func mirrorCertBundle(sslDir, key string, data []byte) error {
-	if sslDir == "" {
-		return nil
-	}
-	domain := strings.TrimSuffix(key, "+rsa")
-	if strings.Contains(domain, "+") || !strings.Contains(domain, ".") {
-		return nil
-	}
-
-	var certPEM, keyPEM []byte
-	rest := data
-	for {
-		var block *pem.Block
-		block, rest = pem.Decode(rest)
-		if block == nil {
-			break
-		}
-		switch {
-		case strings.HasSuffix(block.Type, "PRIVATE KEY"):
-			keyPEM = append(keyPEM, pem.EncodeToMemory(block)...)
-		case block.Type == "CERTIFICATE":
-			certPEM = append(certPEM, pem.EncodeToMemory(block)...)
-		}
-	}
-	if len(certPEM) == 0 || len(keyPEM) == 0 {
-		return nil
-	}
-
-	dir := filepath.Join(sslDir, "letsencrypt", domain)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	if err := writePrivateFile(filepath.Join(dir, "fullchain.pem"), certPEM); err != nil {
-		return err
-	}
-	return writePrivateFile(filepath.Join(dir, "privkey.pem"), keyPEM)
-}
-
 // writePrivateFile makes an existing or new file private before replacing its contents.
 func writePrivateFile(path string, data []byte) error {
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)
@@ -656,6 +567,8 @@ func writePrivateFile(path string, data []byte) error {
 // initDNS01 initializes Let's Encrypt with DNS-01 challenge using lego
 // Per AI.md PART 17: DNS-01 challenge for wildcard certs and firewalled servers
 func (m *Manager) initDNS01() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
 	cacheDir := filepath.Join(m.dataDir, "certs")
 	if err := os.MkdirAll(cacheDir, 0700); err != nil {
 		return fmt.Errorf("create certificate cache directory: %w", err)
@@ -671,16 +584,19 @@ func (m *Manager) initDNS01() error {
 	if err != nil {
 		return fmt.Errorf("failed to load/create account key: %w", err)
 	}
+	signer, ok := privateKey.(crypto.Signer)
+	if !ok {
+		return fmt.Errorf("ACME account key does not implement crypto.Signer")
+	}
 
 	// Create lego user
 	user := &legoUser{
 		email: m.config.LetsEncrypt.Email,
-		key:   privateKey,
+		key:   signer,
 	}
 
 	// Configure lego client
 	legoConfig := lego.NewConfig(user)
-	legoConfig.Certificate.KeyType = certcrypto.EC256
 	legoConfig.HTTPClient = commonhttputil.RetryingClient(legoConfig.HTTPClient)
 
 	if m.config.LetsEncrypt.Staging {
@@ -700,7 +616,7 @@ func (m *Manager) initDNS01() error {
 
 	// Register with ACME server if needed
 	if user.registration == nil {
-		reg, err := client.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
+		reg, err := client.Registration.Register(ctx, registration.RegisterOptions{TermsOfServiceAgreed: true})
 		if err != nil {
 			return fmt.Errorf("failed to register with ACME: %w", err)
 		}
@@ -710,7 +626,7 @@ func (m *Manager) initDNS01() error {
 	m.legoClient = client
 
 	// Try to obtain certificate
-	if err := m.obtainCertificateDNS01(); err != nil {
+	if err := m.obtainCertificateDNS01Context(ctx); err != nil {
 		return fmt.Errorf("failed to obtain certificate: %w", err)
 	}
 
@@ -815,6 +731,15 @@ func (m *Manager) loadOrCreateAccountKey() (crypto.PrivateKey, error) {
 
 // obtainCertificateDNS01 obtains a certificate using DNS-01 challenge
 func (m *Manager) obtainCertificateDNS01() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	return m.obtainCertificateDNS01Context(ctx)
+}
+
+func (m *Manager) obtainCertificateDNS01Context(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if m.legoClient == nil {
 		return fmt.Errorf("lego client not initialized")
 	}
@@ -858,9 +783,10 @@ func (m *Manager) obtainCertificateDNS01() error {
 	request := certificate.ObtainRequest{
 		Domains: domains,
 		Bundle:  true,
+		KeyType: certcrypto.EC256,
 	}
 
-	certificates, err := m.legoClient.Certificate.Obtain(request)
+	certificates, err := m.legoClient.Certificate.Obtain(ctx, request)
 	if err != nil {
 		return fmt.Errorf("failed to obtain certificate: %w", err)
 	}
@@ -896,6 +822,89 @@ func (m *Manager) obtainCertificateDNS01() error {
 	return nil
 }
 
+func (m *Manager) obtainACMECertificate(ctx context.Context, domains []string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if m.legoClient == nil {
+		return fmt.Errorf("ACME client not initialized")
+	}
+	if len(domains) == 0 {
+		return fmt.Errorf("no certificate domains configured")
+	}
+	gate := m.acquireACMEGate(ctx)
+	if gate == nil {
+		return ctx.Err()
+	}
+	defer func() { gate <- struct{}{} }()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if m.legoUser == nil {
+		return fmt.Errorf("ACME account is not initialized")
+	}
+	if m.legoUser.registration == nil {
+		registrationResource, err := m.legoClient.Registration.Register(ctx, registration.RegisterOptions{TermsOfServiceAgreed: true})
+		if err != nil {
+			return fmt.Errorf("register ACME account: %w", err)
+		}
+		m.legoUser.registration = registrationResource
+	}
+	request := certificate.ObtainRequest{Domains: domains, Bundle: true, KeyType: certcrypto.EC256}
+	certificates, err := m.legoClient.Certificate.Obtain(ctx, request)
+	if err != nil {
+		return fmt.Errorf("obtain certificate: %w", err)
+	}
+	storageDomain := m.fqdn
+	if len(domains) == 1 && !containsDomain(m.certificateDomains(), domains[0]) {
+		storageDomain = domains[0]
+	}
+	certPath, keyPath := m.appCertPathsFor(storageDomain)
+	if err := os.MkdirAll(filepath.Dir(certPath), 0700); err != nil {
+		return fmt.Errorf("create certificate directory: %w", err)
+	}
+	if err := writePrivateFile(certPath, certificates.Certificate); err != nil {
+		return fmt.Errorf("save certificate: %w", err)
+	}
+	if err := writePrivateFile(keyPath, certificates.PrivateKey); err != nil {
+		return fmt.Errorf("save private key: %w", err)
+	}
+	cert, err := tls.X509KeyPair(certificates.Certificate, certificates.PrivateKey)
+	if err != nil {
+		return fmt.Errorf("parse issued certificate: %w", err)
+	}
+	m.mu.Lock()
+	if m.certificates == nil {
+		m.certificates = make(map[string]tls.Certificate)
+	}
+	for _, domain := range domains {
+		m.certificates[strings.TrimSuffix(strings.ToLower(domain), ".")] = cert
+	}
+	if m.tlsConfig == nil || containsDomain(domains, m.fqdn) {
+		m.tlsConfig = m.createTLSConfig(cert)
+	}
+	m.owner = certOwnerApp
+	m.mu.Unlock()
+	slog.Info("Obtained new certificate via ACME", "domains", domains, "path", certPath)
+	return nil
+}
+
+func (m *Manager) acquireACMEGate(ctx context.Context) chan struct{} {
+	m.acmeGateMu.Lock()
+	if m.acmeGate == nil {
+		m.acmeGate = make(chan struct{}, 1)
+		m.acmeGate <- struct{}{}
+	}
+	gate := m.acmeGate
+	m.acmeGateMu.Unlock()
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-gate:
+		return gate
+	}
+}
+
 // createTLSConfig creates a TLS config with the given certificate.
 // GetCertificate resolves the active certificate at handshake time from the
 // live manager state, so a *tls.Config captured by an already-running
@@ -903,9 +912,14 @@ func (m *Manager) obtainCertificateDNS01() error {
 // after startup without requiring a process restart. Certificates is still
 // populated so GetCertInfo and manual reload continue to work.
 func (m *Manager) createTLSConfig(cert tls.Certificate) *tls.Config {
+	nextProtos := []string{"h2", "http/1.1"}
+	if m.challenge == "tls-alpn-01" {
+		nextProtos = append(nextProtos, tlsalpn01.ACMETLS1Protocol)
+	}
 	return &tls.Config{
 		Certificates:   []tls.Certificate{cert},
 		GetCertificate: m.getCertificate,
+		NextProtos:     nextProtos,
 		MinVersion:     tls.VersionTLS12,
 		CurvePreferences: []tls.CurveID{
 			tls.X25519,
@@ -946,7 +960,10 @@ func (m *Manager) RenewIfNeeded(ctx context.Context) error {
 		// No usable certificate on disk. Only an app-managed setup may obtain
 		// one; anything else is the owner's responsibility.
 		if m.owner == certOwnerApp && m.legoClient != nil {
-			return m.obtainCertificateDNS01()
+			if m.challenge == "dns-01" {
+				return m.obtainCertificateDNS01Context(ctx)
+			}
+			return m.obtainACMECertificate(ctx, m.certificateDomains())
 		}
 		return nil
 	}
@@ -967,20 +984,11 @@ func (m *Manager) RenewIfNeeded(ctx context.Context) error {
 	}
 
 	if m.legoClient != nil {
-		slog.Info("Certificate expiring soon, renewing via DNS-01", "expires", info.NotAfter)
-		return m.obtainCertificateDNS01()
-	}
-
-	if m.certManager != nil {
-		// autocert renews on demand during the handshake for HTTP-01 and
-		// TLS-ALPN-01; force a refresh now so renewal is not deferred to the
-		// first request after expiry.
-		for _, domain := range m.certificateDomains() {
-			if _, err := m.certManager.GetCertificate(&tls.ClientHelloInfo{ServerName: domain}); err != nil {
-				slog.Warn("Certificate renewal failed", "domain", domain, "err", err)
-			}
+		slog.Info("Certificate expiring soon, renewing via ACME", "expires", info.NotAfter)
+		if m.challenge == "dns-01" {
+			return m.obtainCertificateDNS01Context(ctx)
 		}
-		return nil
+		return m.obtainACMECertificate(ctx, m.certificateDomains())
 	}
 
 	slog.Warn("Certificate is expiring but no ACME client is configured to renew it",
@@ -1016,25 +1024,89 @@ func (m *Manager) GetTLSConfig() *tls.Config {
 // the live manager state. It is wired into every *tls.Config via
 // createTLSConfig so an already-running http.Server picks up certificates
 // renewed (DNS-01) or reloaded (manual) after startup without a restart.
-func (m *Manager) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+func (m *Manager) getCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	if challengeCert, ok := m.getACMEChallengeCertificate(hello); ok {
+		return challengeCert, nil
+	}
+	if hello != nil {
+		host := strings.TrimSuffix(strings.ToLower(hello.ServerName), ".")
+		staticDomain := containsDomain(m.certificateDomains(), host)
+		acceptedCustomDomain := !staticDomain && m.challenge != "dns-01" && commonhttputil.IsAcceptedCustomDomain(host)
+		if !staticDomain && !acceptedCustomDomain {
+			return nil, fmt.Errorf("certificate host is not an accepted server domain")
+		}
+		m.mu.RLock()
+		cert, ok := m.certificates[host]
+		if !ok {
+			for _, candidate := range m.certificates {
+				leaf, err := leafOf(candidate)
+				if err == nil && leaf.VerifyHostname(host) == nil {
+					cert, ok = candidate, true
+					break
+				}
+			}
+		}
+		m.mu.RUnlock()
+		if ok {
+			leaf, err := leafOf(cert)
+			if err == nil && leaf.VerifyHostname(host) == nil && time.Until(leaf.NotAfter) > renewalThreshold {
+				return &cert, nil
+			}
+		}
+		if m.legoClient != nil && m.challenge != "dns-01" && (staticDomain || acceptedCustomDomain) {
+			ctx, cancel := context.WithTimeout(hello.Context(), 5*time.Minute)
+			defer cancel()
+			if !ok && !m.customOrderLimiter.Allow(host, time.Now()) {
+				return nil, fmt.Errorf("new custom-domain certificate order is rate limited")
+			}
+			if err := m.obtainACMECertificate(ctx, []string{host}); err != nil {
+				return nil, err
+			}
+			m.mu.RLock()
+			cert, ok = m.certificates[host]
+			m.mu.RUnlock()
+			if ok {
+				return &cert, nil
+			}
+		}
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if m.tlsConfig == nil || len(m.tlsConfig.Certificates) == 0 {
 		return nil, fmt.Errorf("no certificate available")
 	}
 	cert := m.tlsConfig.Certificates[0]
+	if len(cert.Certificate) == 0 {
+		return nil, fmt.Errorf("no certificate available")
+	}
+	if hello != nil {
+		leaf, err := leafOf(cert)
+		if err != nil || leaf.VerifyHostname(hello.ServerName) != nil {
+			return nil, fmt.Errorf("no certificate available for %s", hello.ServerName)
+		}
+	}
 	return &cert, nil
+}
+
+func containsDomain(domains []string, host string) bool {
+	for _, domain := range domains {
+		if hostMatchesPattern(domain, host) {
+			return true
+		}
+	}
+	return false
 }
 
 // GetHTTPChallengeHandler answers HTTP-01 challenges on the cleartext listener.
 func (m *Manager) GetHTTPChallengeHandler(fallback http.Handler) http.Handler {
-	if m.certManager == nil || m.challenge != "http-01" {
+	if m.challengeState == nil || m.challenge != "http-01" {
 		return fallback
 	}
-	handler := m.certManager.HTTPHandler(fallback)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), acmeHTTPChallengeContextKey{}, true)
-		handler.ServeHTTP(w, r.WithContext(ctx))
+		if m.serveHTTP01Challenge(w, r) {
+			return
+		}
+		fallback.ServeHTTP(w, r)
 	})
 }
 

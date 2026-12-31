@@ -80,6 +80,25 @@ func TestAvailablePrivilegeEscalationMethods(t *testing.T) {
 	}
 }
 
+func TestMacOSGraphicalSessionDetection(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		manager    string
+		sshTTY     string
+		wantAccess bool
+	}{
+		{name: "Aqua manager", manager: "Aqua\n", wantAccess: true},
+		{name: "background manager", manager: "Background", wantAccess: false},
+		{name: "remote terminal", manager: "Aqua", sshTTY: "/dev/pts/3", wantAccess: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := macOSGraphicalSession(test.manager, test.sshTTY); got != test.wantAccess {
+				t.Fatalf("macOSGraphicalSession() = %v, want %v", got, test.wantAccess)
+			}
+		})
+	}
+}
+
 func TestEscalationMethodOrder(t *testing.T) {
 	tests := []struct {
 		goos string

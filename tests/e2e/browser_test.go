@@ -179,7 +179,7 @@ func TestBrowserHomeSearchFlow(t *testing.T) {
 		chromedp.OuterHTML("html", &html),
 		chromedp.Evaluate(`document.querySelectorAll('.result-item').length`, &resultCount),
 		chromedp.Evaluate(`Array.from(document.querySelectorAll('.result-title')).map(node => node.innerText.trim())`, &titles),
-		chromedp.Evaluate(`Array.from(document.querySelectorAll('.category-link')).map(node => new URL(node.href).searchParams.get('category'))`, &categories),
+		chromedp.Evaluate(`Array.from(document.querySelectorAll('.search-category-picker input[name="category"]')).map(node => node.value)`, &categories),
 		chromedp.Evaluate(`document.querySelector('meta[name="referrer"]')?.content || ''`, &referrerPolicy),
 	); err != nil {
 		t.Fatalf("read homepage search results at %q: %v", pageURL, err)
@@ -2384,7 +2384,7 @@ func TestBrowserMobileSearchAndNavigationControls(t *testing.T) {
 		chromedp.Evaluate(`document.querySelector('.search-form')?.getBoundingClientRect().width || 0`, &searchWidth),
 		chromedp.Evaluate(`(() => { const card = document.querySelector('.section-card'); if (!card) return 0; const style = getComputedStyle(card); return card.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd) })()`, &searchContentWidth),
 		chromedp.Evaluate(`!!document.querySelector('label[for="nav-toggle"]')`, &navToggle),
-		chromedp.Evaluate(`!!document.querySelector('.search-form select[name="category"]')`, &categoriesAvailable),
+		chromedp.Evaluate(`!!document.querySelector('.category-tabs input[name="category"]')`, &categoriesAvailable),
 		chromedp.Evaluate(`!!document.querySelector('.site-header-actions a[href="/server/preferences"]')`, &preferencesLinkAvailable),
 		chromedp.Evaluate(`(() => { const els = Array.from(document.querySelectorAll('.nav-toggle, .search-form button, .category-tab')); const sizes = els.map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0).map(r => Math.min(r.width, r.height)); return sizes.length ? Math.min(...sizes) : 0 })()`, &minTarget),
 		chromedp.Navigate(site.URL+"/search?q=mobile+layout"),

@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -8,10 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,6 +24,21 @@ import (
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 )
+
+func TestWebhookFailureLoggingRateLimitIsPerRoleAndTransport(t *testing.T) {
+	var output bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	manager := NewManager(nil, nil, logger)
+	manager.logFailure("error", "security", "generic", "first delivery failure")
+	manager.logFailure("error", "security", "generic", "second delivery failure")
+	if got := strings.Count(output.String(), `event=notify.webhook_failed`); got != 1 {
+		t.Fatalf("logged %d failure records, want one per role and transport", got)
+	}
+	manager.logFailure("error", "security", "slack", "other transport failure")
+	if got := strings.Count(output.String(), `event=notify.webhook_failed`); got != 2 {
+		t.Fatalf("logged %d records across two transports, want two", got)
+	}
+}
 
 func TestWebhookAppURLUsesConfiguredResolver(t *testing.T) {
 	t.Setenv("DOMAIN", "public.example.com")
@@ -191,6 +210,15 @@ func TestWebhookRetryClassificationAndRetryAfter(t *testing.T) {
 		if got := retryableWebhookError(err); got != test.want {
 			t.Errorf("retryableWebhookError(%d) = %t, want %t", test.status, got, test.want)
 		}
+	}
+	if retryableWebhookError(errors.New("invalid webhook configuration")) {
+		t.Fatal("configuration errors must not be retried")
+	}
+	if !retryableWebhookError(context.DeadlineExceeded) {
+		t.Fatal("network timeouts must be retried")
+	}
+	if !retryableWebhookError(&net.DNSError{Err: "temporary lookup failure", IsTemporary: true}) {
+		t.Fatal("DNS failures must be retried")
 	}
 
 	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)

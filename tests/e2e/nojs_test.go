@@ -296,9 +296,9 @@ func TestNoJSSearchCategoryCanBeSelectedNatively(t *testing.T) {
 	var pageURL, category, html, referrerPolicy string
 	runNoJS(t,
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#categoryInput`, chromedp.ByQuery),
-		chromedp.OuterHTML(`#categoryInput`, &html, chromedp.ByQuery),
-		chromedp.SetValue(`#categoryInput`, "images", chromedp.ByQuery),
+		chromedp.WaitVisible(`.category-tabs`, chromedp.ByQuery),
+		chromedp.OuterHTML(`.category-tabs`, &html, chromedp.ByQuery),
+		chromedp.Click(`label[for="category-images"]`, chromedp.ByQuery),
 		chromedp.SendKeys(`#searchQuery`, "mountain landscape"),
 		chromedp.Click(`.search-btn`, chromedp.ByQuery),
 		chromedp.WaitVisible(`[data-search-results]`, chromedp.ByQuery),
@@ -324,7 +324,8 @@ func TestNoJSAdvancedSearchUsesNativeForm(t *testing.T) {
 	var pageURL, query, language, region, timeRange string
 	runNoJS(t,
 		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#advanced-search-fallback form`, chromedp.ByQuery),
+		chromedp.Click(`.advanced-search-trigger`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#advanced-search-fallback`, chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-allwords`, "golang testing", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-exactphrase`, "unit tests", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-anywords`, "fast secure", chromedp.ByQuery),
@@ -334,7 +335,7 @@ func TestNoJSAdvancedSearchUsesNativeForm(t *testing.T) {
 		chromedp.SetValue(`#nojs-as-time`, "week", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-lang`, "fr", chromedp.ByQuery),
 		chromedp.SetValue(`#nojs-as-region`, "uk", chromedp.ByQuery),
-		chromedp.Click(`#advanced-search-fallback form button[type=submit]`, chromedp.ByQuery),
+		chromedp.Click(`#advanced-search-fallback button[type=submit]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`[data-search-results]`, chromedp.ByQuery),
 		chromedp.Location(&pageURL),
 		chromedp.AttributeValue(`[data-search-results]`, `data-query`, &query, nil, chromedp.ByQuery),
@@ -1123,10 +1124,10 @@ func TestNoJSCookieConsentSettingsSaveFromPreferences(t *testing.T) {
 	if err := chromedp.Run(ctx, chromedp.Navigate(site.URL+"/server/preferences"), chromedp.WaitVisible(`#general-settings`, chromedp.ByQuery), chromedp.OuterHTML("html", &preferencesHTML)); err != nil {
 		t.Fatalf("read no-JS cookie consent settings: %v", err)
 	}
-	if !strings.Contains(preferencesHTML, `id="consent-preferences" name="consent_preferences" value="on" form="general-settings" role="switch" aria-checked="true" checked`) {
+	if !strings.Contains(preferencesHTML, `id="consent-preferences" name="consent_preferences" value="on" form="general-settings" role="switch" checked`) {
 		t.Errorf("saved preference-cookie consent is not checked: %s", snippet(preferencesHTML, `id="consent-preferences"`))
 	}
-	if !strings.Contains(preferencesHTML, `id="consent-analytics" name="consent_analytics" value="on" form="general-settings" role="switch" aria-checked="false"`) {
+	if !strings.Contains(preferencesHTML, `id="consent-analytics" name="consent_analytics" value="on" form="general-settings" role="switch"`) || strings.Contains(snippet(preferencesHTML, `id="consent-analytics"`), `checked`) {
 		t.Errorf("saved analytics consent is not unchecked: %s", snippet(preferencesHTML, `id="consent-analytics"`))
 	}
 }

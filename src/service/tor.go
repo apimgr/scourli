@@ -113,6 +113,7 @@ type TorService struct {
 	addressLogged     atomic.Bool
 	eventFailed       atomic.Bool
 	recoveryExhausted atomic.Bool
+	restartRequested  atomic.Bool
 	monitorStarted    atomic.Bool
 }
 
@@ -823,6 +824,24 @@ func (t *TorService) BackendPort() int {
 func (t *TorService) RestartTorService() error {
 	t.recoveryExhausted.Store(false)
 	return t.restartTorService()
+}
+
+// RequestRestart starts service recovery in the manager's lifecycle context
+// and returns immediately so scheduled work does not wait for Tor bootstrap.
+func (t *TorService) RequestRestart() bool {
+	if t == nil || t.ctx == nil || t.ctx.Err() != nil || !t.restartRequested.CompareAndSwap(false, true) {
+		return false
+	}
+	go func() {
+		defer t.restartRequested.Store(false)
+		if t.ctx.Err() != nil {
+			return
+		}
+		if err := t.RestartTorService(); err != nil && t.ctx.Err() == nil {
+			slog.Error("scheduled Tor recovery failed", "err", err)
+		}
+	}()
+	return true
 }
 
 func (t *TorService) restartTorService() error {

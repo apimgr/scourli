@@ -11,13 +11,17 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/apimgr/scourli/src/common/requestid"
+	"html"
 	"net/http"
+	"net/http/httptrace"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/closeutil"
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
+	"github.com/apimgr/scourli/src/common/requestid"
 	"github.com/apimgr/scourli/src/common/version"
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/database"
@@ -690,26 +694,56 @@ func (m *Manager) recordAlertSent(ctx context.Context, alertID string, sentAt ti
 }
 
 func (m *Manager) sendDigestEmail(ctx context.Context, alert *Alert, results []AlertResult) error {
+	manageURL, _ := m.manageURL(ctx, alert)
+	bodyHTML := renderAlertDigestHTML(alert, results, manageURL)
+	msg := email.NewMessage([]string{alert.Email}, fmt.Sprintf("Search alert: %s", alert.Query), "New search results are available.")
+	msg.SetHTML(bodyHTML)
+	return m.mailer.Send(msg)
+}
+
+func renderAlertDigestHTML(alert *Alert, results []AlertResult, manageURL string) string {
 	var body strings.Builder
 	body.WriteString("<!DOCTYPE html><html><body style=\"font-family: sans-serif; max-width: 700px; margin: 0 auto; padding: 20px;\">")
-	fmt.Fprintf(&body, "<h1>New results for %q</h1>", alert.Query)
+	fmt.Fprintf(&body, "<h1>New results for %q</h1>", html.EscapeString(alert.Query))
 	body.WriteString("<ul>")
 	for _, result := range results {
-		fmt.Fprintf(&body, "<li><a href=\"%s\">%s</a><br><small>%s</small></li>", result.URL, result.Title, result.Engine)
+		title := html.EscapeString(result.Title)
+		if safeAlertResultURL(result.URL) {
+			fmt.Fprintf(&body, "<li><a href=\"%s\">%s</a><br><small>%s</small></li>", html.EscapeString(result.URL), title, html.EscapeString(result.Engine))
+		} else {
+			fmt.Fprintf(&body, "<li>%s<br><small>%s</small></li>", title, html.EscapeString(result.Engine))
+		}
 	}
 	body.WriteString("</ul>")
-	if manageURL, err := m.manageURL(ctx, alert); err == nil && manageURL != "" {
-		fmt.Fprintf(&body, "<p>Manage this alert: <a href=\"%s\">%s</a></p>", manageURL, manageURL)
+	if manageURL != "" && safeAlertResultURL(manageURL) {
+		escapedURL := html.EscapeString(manageURL)
+		fmt.Fprintf(&body, "<p>Manage this alert: <a href=\"%s\">%s</a></p>", escapedURL, escapedURL)
 	} else {
 		body.WriteString("<p>Manage this alert from the link you saved when it was created.</p>")
 	}
 	body.WriteString("</body></html>")
-	msg := email.NewMessage([]string{alert.Email}, fmt.Sprintf("Search alert: %s", alert.Query), "New search results are available.")
-	msg.SetHTML(body.String())
-	return m.mailer.Send(msg)
+	return body.String()
+}
+
+func safeAlertResultURL(value string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(value))
+	return err == nil && parsed.Host != "" && parsed.User == nil &&
+		(strings.EqualFold(parsed.Scheme, "http") || strings.EqualFold(parsed.Scheme, "https"))
 }
 
 func (m *Manager) sendWebhook(ctx context.Context, alert *Alert, results []AlertResult) error {
+	retries := m.serverConfig.Search.Alerts.WebhookMaxRetries
+	if retries < 1 {
+		retries = 3
+	}
+	delay := time.Duration(m.serverConfig.Search.Alerts.WebhookRetryDelayMinutes)
+	if delay < 1 {
+		delay = 5
+	}
+	return m.sendWebhookWithRetryPolicy(ctx, alert, results, retries, delay*time.Minute)
+}
+
+func (m *Manager) sendWebhookWithRetryPolicy(ctx context.Context, alert *Alert, results []AlertResult, retries int, delay time.Duration) error {
 	secret, err := m.webhookSecret(ctx, alert)
 	if err != nil {
 		return err
@@ -744,21 +778,20 @@ func (m *Manager) sendWebhook(ctx context.Context, alert *Alert, results []Alert
 	mac.Write(data)
 	signature := hex.EncodeToString(mac.Sum(nil))
 
-	retries := m.serverConfig.Search.Alerts.WebhookMaxRetries
-	if retries < 1 {
-		retries = 3
-	}
-	delay := time.Duration(m.serverConfig.Search.Alerts.WebhookRetryDelayMinutes)
-	if delay < 1 {
-		delay = 5
-	}
-	delay = delay * time.Minute
-
 	for attempt := 0; attempt < retries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := validateWebhookURL(alert.WebhookURL); err != nil {
 			return fmt.Errorf("webhook destination is no longer permitted")
 		}
-		req, err := requestid.NewRequestWithContext(context.Background(), http.MethodPost, alert.WebhookURL, strings.NewReader(string(data)))
+		var wroteRequest atomic.Bool
+		requestContext := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			WroteRequest: func(httptrace.WroteRequestInfo) {
+				wroteRequest.Store(true)
+			},
+		})
+		req, err := requestid.NewRequestWithContext(requestContext, http.MethodPost, alert.WebhookURL, strings.NewReader(string(data)))
 		if err != nil {
 			return err
 		}
@@ -772,9 +805,19 @@ func (m *Manager) sendWebhook(ctx context.Context, alert *Alert, results []Alert
 		if err == nil && resp != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			return nil
 		}
-		if attempt < retries-1 {
-			time.Sleep(delay)
+		if err != nil && !wroteRequest.Load() && attempt < retries-1 {
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				if !timer.Stop() {
+					<-timer.C
+				}
+				return ctx.Err()
+			case <-timer.C:
+			}
+			continue
 		}
+		return fmt.Errorf("webhook delivery failed")
 	}
 	return fmt.Errorf("webhook delivery failed")
 }

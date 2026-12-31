@@ -31,10 +31,10 @@ func stopService() error {
 	return nil
 }
 
-// serviceManaged reports whether an rc.d script started this process.
-// rc.d exports RC_PID into the environment of the services it launches.
+// serviceManaged reports whether this process is known to be rc.d-managed.
+// Installed rc.d services are detected by serviceInstalled.
 func serviceManaged() bool {
-	return os.Getenv("RC_PID") != ""
+	return false
 }
 
 // serviceInstalled reports whether the rc.d script exists

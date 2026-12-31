@@ -1116,16 +1116,16 @@ func fetchMatchingOfficialRelease(version string, client *http.Client) (*Release
 }
 
 func writeStagedFile(path string, content []byte) (result error) {
-	temporary := path + ".tmp"
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("create staged update metadata: %w", err)
+	}
+	temporary := file.Name()
 	defer func() {
 		if err := os.Remove(temporary); err != nil && !errors.Is(err, os.ErrNotExist) {
 			result = errors.Join(result, fmt.Errorf("remove staged update metadata: %w", err))
 		}
 	}()
-	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
-	if err != nil {
-		return fmt.Errorf("create staged update metadata: %w", err)
-	}
 	if err := file.Chmod(0600); err != nil {
 		return errors.Join(fmt.Errorf("secure staged update metadata: %w", err), file.Close())
 	}

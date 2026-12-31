@@ -15,11 +15,13 @@ import (
 	"github.com/apimgr/scourli/src/common/retryhttp"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/apimgr/scourli/src/common/httputil"
@@ -143,7 +145,7 @@ func (m *Manager) dispatch(ctx context.Context, event Event, fallback bool) erro
 			continue
 		}
 		if endpoint.secret == "" {
-			m.logFailure("error", event.Role, "unknown", event.SourceIP, "configured webhook has no signing secret")
+			m.logFailure("error", event.Role, "unknown", "configured webhook has no signing secret")
 			return errors.New("configured webhook is missing its signing secret")
 		}
 	}
@@ -161,7 +163,7 @@ func (m *Manager) dispatch(ctx context.Context, event Event, fallback bool) erro
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
-			m.logFailure("error", event.Role, transport, event.SourceIP, "webhook delivery queue is full")
+			m.logFailure("error", event.Role, transport, "webhook delivery queue is full")
 			return errors.New("webhook delivery queue is full")
 		}
 	}
@@ -266,11 +268,11 @@ func (m *Manager) run(ctx context.Context) {
 					return
 				}
 				if !retryableWebhookError(err) {
-					m.logFailure("error", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery permanently failed")
+					m.logFailure("error", job.event.Role, job.transport, "webhook delivery permanently failed")
 					continue
 				}
 				if job.attempt >= len(webhookRetryDelays) {
-					m.logFailure("error", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery permanently failed")
+					m.logFailure("error", job.event.Role, job.transport, "webhook delivery permanently failed")
 					continue
 				}
 				m.retry(ctx, job, retryAfterFromError(err))
@@ -285,7 +287,7 @@ func (m *Manager) retry(ctx context.Context, job delivery, retryAfter time.Durat
 		delay = retryAfter
 	}
 	job.attempt++
-	m.logFailure("warn", job.event.Role, job.transport, job.event.SourceIP, "webhook delivery will retry", "attempt", job.attempt, "delay", delay)
+	m.logFailure("warn", job.event.Role, job.transport, "webhook delivery will retry", "attempt", job.attempt, "delay", delay)
 	timer := time.NewTimer(delay)
 	go func() {
 		defer timer.Stop()
@@ -301,11 +303,18 @@ func (m *Manager) retry(ctx context.Context, job delivery, retryAfter time.Durat
 }
 
 func retryableWebhookError(err error) bool {
+	if err == nil {
+		return false
+	}
 	var statusError *retryhttp.HTTPStatusError
 	if errors.As(err, &statusError) {
 		return statusError.Status == http.StatusRequestTimeout || statusError.Status == http.StatusTooManyRequests || statusError.Status >= 500 && statusError.Status <= 599
 	}
-	return true
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) {
+		return true
+	}
+	var networkError net.Error
+	return errors.As(err, &networkError)
 }
 
 func retryAfterFromError(err error) time.Duration {
@@ -329,14 +338,8 @@ func parseWebhookRetryAfter(value string, now time.Time) time.Duration {
 	return 0
 }
 
-func (m *Manager) logFailure(level, role, transport, sourceIP, message string, details ...any) {
-	key := role + ":" + transport + ":"
-	if sourceIP != "" {
-		sourceHash := sha256.Sum256([]byte(sourceIP))
-		key += hex.EncodeToString(sourceHash[:])
-	} else {
-		key += "system"
-	}
+func (m *Manager) logFailure(level, role, transport, message string, details ...any) {
+	key := role + ":" + transport
 	now := time.Now()
 	m.logMu.Lock()
 	if len(m.lastLog) >= 8192 {

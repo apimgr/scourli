@@ -10,7 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
-	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -25,8 +25,8 @@ import (
 
 	"github.com/apimgr/scourli/src/config"
 	"github.com/apimgr/scourli/src/security"
+	"github.com/go-acme/lego/v5/challenge/tlsalpn01"
 	"github.com/miekg/dns"
-	"golang.org/x/crypto/acme/autocert"
 )
 
 func TestNewManager(t *testing.T) {
@@ -82,8 +82,8 @@ func TestNewManagerWithLetsEncryptEnabled(t *testing.T) {
 	if m == nil {
 		t.Fatal("NewManager() returned nil")
 	}
-	if m.certManager == nil {
-		t.Error("certManager should be initialized for Let's Encrypt")
+	if m.legoClient == nil {
+		t.Error("lego client should be initialized for Let's Encrypt")
 	}
 }
 
@@ -107,44 +107,6 @@ func TestCertificateOrderLimiterEnforcesHostAndGlobalWindows(t *testing.T) {
 	}
 }
 
-func TestSpecMirrorCacheFindsValidCustomCertificate(t *testing.T) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(44),
-		DNSNames:     []string{"alias.example.org"},
-		NotBefore:    now.Add(-time.Minute),
-		NotAfter:     now.Add(time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	privateDER, err := x509.MarshalECPrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := append(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: privateDER}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
-	cache := specMirrorCache{DirCache: autocert.DirCache(t.TempDir())}
-	if err := cache.Put(context.Background(), "alias.example.org", data); err != nil {
-		t.Fatal(err)
-	}
-	if !cache.hasValidCertificate(context.Background(), "alias.example.org", now) {
-		t.Fatal("valid cached custom-domain certificate was not found")
-	}
-	if cache.hasValidCertificate(context.Background(), "other.example.org", now) {
-		t.Fatal("certificate for another hostname was treated as valid")
-	}
-	if cache.hasValidCertificate(context.Background(), "alias.example.org", now.Add(2*time.Hour)) {
-		t.Fatal("expired cached certificate was treated as valid")
-	}
-}
-
 func TestNewManagerWithLetsEncryptStaging(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "tls-test-le-staging-")
 	if err != nil {
@@ -165,8 +127,8 @@ func TestNewManagerWithLetsEncryptStaging(t *testing.T) {
 	if m == nil {
 		t.Fatal("NewManager() returned nil")
 	}
-	if m.certManager == nil {
-		t.Error("certManager should be initialized for Let's Encrypt staging")
+	if m.legoClient == nil {
+		t.Error("lego client should be initialized for Let's Encrypt staging")
 	}
 }
 
@@ -191,7 +153,7 @@ func TestNewManagerWithDNS01ChallengeDoesNotFallback(t *testing.T) {
 	if m == nil {
 		t.Fatal("NewManager() returned nil")
 	}
-	if m.certManager != nil {
+	if m.legoClient != nil {
 		t.Error("DNS-01 configuration failure must not silently initialize HTTP-01")
 	}
 }
@@ -313,7 +275,7 @@ func TestManagerGetHTTPChallengeHandlerWithoutCertManager(t *testing.T) {
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 
-	// Should use fallback when certManager is nil
+	// Should use fallback when no ACME client is configured
 	if w.Code != http.StatusOK {
 		t.Errorf("Handler returned status %d, want %d", w.Code, http.StatusOK)
 	}
@@ -352,20 +314,68 @@ func TestManagerGetHTTPChallengeHandlerWithCertManager(t *testing.T) {
 
 func TestHTTPChallengeBypassesCustomOrderCooldown(t *testing.T) {
 	manager := &Manager{challenge: "http-01"}
-	manager.certManager = &autocert.Manager{
-		HostPolicy: func(ctx context.Context, host string) error {
-			if host != "alias.example.org" || ctx.Value(acmeHTTPChallengeContextKey{}) != true {
-				return fmt.Errorf("HTTP challenge context was not marked")
-			}
-			return nil
-		},
-	}
+	manager.challengeState = newACMEChallengeState()
+	manager.challengeState.http["token"] = acmeHTTPChallenge{domain: "alias.example.org", value: "token.key"}
 	handler := manager.GetHTTPChallengeHandler(http.NotFoundHandler())
 	request := httptest.NewRequest(http.MethodGet, "http://alias.example.org/.well-known/acme-challenge/token", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusNotFound {
-		t.Fatalf("HTTP challenge handler status = %d, want 404 after host policy accepted", response.Code)
+	if response.Code != http.StatusOK || response.Body.String() != "token.key" {
+		t.Fatalf("HTTP challenge response = %d %q, want 200 token.key", response.Code, response.Body.String())
+	}
+}
+
+func TestListenerChallengeProvidersHonorCancellation(t *testing.T) {
+	state := newACMEChallengeState()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := (inProcessHTTP01Provider{state: state}).Present(ctx, "example.org", "token", "key-auth"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("HTTP-01 Present() error = %v, want context.Canceled", err)
+	}
+	if err := (inProcessTLSALPN01Provider{state: state}).Present(ctx, "example.org", "token", "key-auth"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("TLS-ALPN-01 Present() error = %v, want context.Canceled", err)
+	}
+	if len(state.http) != 0 || len(state.alpn) != 0 {
+		t.Fatalf("cancelled provider calls installed challenge state: HTTP=%d TLS=%d", len(state.http), len(state.alpn))
+	}
+}
+
+func TestTLSALPNChallengeUsesApplicationTLSConfig(t *testing.T) {
+	manager := &Manager{challenge: "tls-alpn-01", challengeState: newACMEChallengeState()}
+	provider := inProcessTLSALPN01Provider{state: manager.challengeState}
+	if err := provider.Present(context.Background(), "example.org", "token", "token.key-auth"); err != nil {
+		t.Fatalf("Present(): %v", err)
+	}
+	config := manager.createTLSConfig(tls.Certificate{})
+	if !containsString(config.NextProtos, tlsalpn01.ACMETLS1Protocol) {
+		t.Fatalf("TLS NextProtos = %v, missing ACME ALPN", config.NextProtos)
+	}
+	certificate, err := manager.getCertificate(&tls.ClientHelloInfo{
+		ServerName: "example.org", SupportedProtos: []string{tlsalpn01.ACMETLS1Protocol},
+	})
+	if err != nil {
+		t.Fatalf("getCertificate(): %v", err)
+	}
+	if certificate == nil || len(certificate.Certificate) == 0 {
+		t.Fatal("getCertificate() returned no ACME challenge certificate")
+	}
+}
+
+func containsString(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+func TestObtainACMECertificateHonorsSchedulerContext(t *testing.T) {
+	manager := &Manager{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := manager.obtainACMECertificate(ctx, []string{"example.org"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("obtainACMECertificate() error = %v, want context.Canceled", err)
 	}
 }
 
@@ -862,6 +872,15 @@ func TestManagerObtainCertificateDNS01NoClient(t *testing.T) {
 	err := m.obtainCertificateDNS01()
 	if err == nil {
 		t.Error("obtainCertificateDNS01() should error when legoClient is nil")
+	}
+}
+
+func TestManagerObtainCertificateDNS01ContextCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	manager := &Manager{config: &config.SSLConfig{Enabled: true}}
+	if err := manager.obtainCertificateDNS01Context(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("obtainCertificateDNS01Context() = %v, want context.Canceled", err)
 	}
 }
 
@@ -2054,10 +2073,10 @@ func TestRFC2136SignedUpdatesInsertThenRemoveChallengeTXT(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create RFC 2136 provider: %v", err)
 	}
-	if err := provider.Present("www.example.test", "token", "key-auth"); err != nil {
+	if err := provider.Present(context.Background(), "www.example.test", "token", "key-auth"); err != nil {
 		t.Fatalf("present challenge: %v", err)
 	}
-	if err := provider.CleanUp("www.example.test", "token", "key-auth"); err != nil {
+	if err := provider.CleanUp(context.Background(), "www.example.test", "token", "key-auth"); err != nil {
 		t.Fatalf("clean up challenge: %v", err)
 	}
 
@@ -2122,7 +2141,7 @@ func TestRFC2136RejectsBadSignatureWithoutLeakingSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create RFC 2136 provider: %v", err)
 	}
-	presentErr := provider.Present("www.example.test", "token", "key-auth")
+	presentErr := provider.Present(context.Background(), "www.example.test", "token", "key-auth")
 	select {
 	case err := <-responseWritten:
 		if err != nil {
@@ -2170,7 +2189,7 @@ func TestRFC2136UnsignedUpdateIsAcceptedByTrustedServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create unsigned RFC 2136 provider: %v", err)
 	}
-	if err := provider.Present("www.example.test", "token", "key-auth"); err != nil {
+	if err := provider.Present(context.Background(), "www.example.test", "token", "key-auth"); err != nil {
 		t.Fatalf("unsigned Present(): %v", err)
 	}
 	if acceptedUnsigned := <-updates; !acceptedUnsigned {

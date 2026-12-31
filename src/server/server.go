@@ -3002,6 +3002,8 @@ func (s *Server) setupRoutes() http.Handler {
 	r.HandleFunc("/server/preferences", s.csrfProtect(s.handlePreferences))
 	r.Get("/server/preferences/tools", s.handlePreferencesTools)
 	r.Get("/server/preferences/tokens", s.handleOwnerTokensPage)
+	r.Get("/server/backup/test", s.strictRateLimit(s.handleBackupTestPage))
+	r.Post("/server/backup/test", s.strictRateLimit(s.csrfProtect(s.handleBackupTestSubmit)))
 	// Preferences-page widget selection and homepage widget ordering both use
 	// native forms protected by the same CSRF middleware.
 	r.Post("/server/preferences/widgets", s.csrfProtect(s.handleWidgetOrderSave))

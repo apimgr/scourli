@@ -849,6 +849,36 @@ func TestSchedulerRegister(t *testing.T) {
 	}
 }
 
+func TestTaskDefaultTimeoutTracksScheduleUntilExplicitlyConfigured(t *testing.T) {
+	s := NewScheduler(nil, "timeout-default-test")
+	t.Cleanup(s.Close)
+	task := &Task{
+		ID: "timeout.default", Name: "Timeout default", Schedule: "@every 30s",
+		Run: func(context.Context) error { return nil },
+	}
+	if err := s.Register(task); err != nil {
+		t.Fatalf("Register(): %v", err)
+	}
+	if task.Timeout != 15*time.Second {
+		t.Fatalf("default timeout = %s, want 15s for a 30s interval", task.Timeout)
+	}
+	if err := s.SetTaskSchedule(task.ID, "@every 15m"); err != nil {
+		t.Fatalf("SetTaskSchedule(): %v", err)
+	}
+	if task.Timeout != 7*time.Minute+30*time.Second {
+		t.Fatalf("updated default timeout = %s, want 7m30s for a 15m interval", task.Timeout)
+	}
+	if err := s.SetTaskTimeout(task.ID, 2*time.Minute); err != nil {
+		t.Fatalf("SetTaskTimeout(): %v", err)
+	}
+	if err := s.SetTaskSchedule(task.ID, "@every 30s"); err != nil {
+		t.Fatalf("SetTaskSchedule() after explicit timeout: %v", err)
+	}
+	if task.Timeout != 2*time.Minute {
+		t.Fatalf("explicit timeout changed with schedule: got %s, want 2m", task.Timeout)
+	}
+}
+
 func TestSchedulerRegisterMissingID(t *testing.T) {
 	s := NewScheduler(nil, "node1")
 

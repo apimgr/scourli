@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="container container-lg">
+  <header class="page-header">
+    <nav class="breadcrumb" aria-label="{{t "accessibility.breadcrumb"}}"><a href="{{ path "/server/preferences/tokens" }}">← {{t "preferences.owner_tokens.heading"}}</a></nav>
+    <h1 class="page-title">{{t "server_cli.completions.verify_backup"}}</h1>
+  </header>
+  <section class="section-card" aria-labelledby="backup-test-heading">
+    <h2 class="section-card-title" id="backup-test-heading">{{t "server_cli.completions.verify_backup"}}</h2>
+    <form action="{{ path "/server/backup/test" }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label for="backup-file">{{t "admin.backup_page.filename"}}</label>
+      <input class="input" id="backup-file" name="backup_file" value="{{index .Data "BackupFile"}}" maxlength="255" autocomplete="off">
+      <div class="actions"><button class="btn btn-primary" type="submit">{{t "server_cli.completions.verify_backup"}}</button></div>
+    </form>
+    {{if index .Data "Error"}}
+    <p role="alert">{{index .Data "Error"}}</p>
+    {{end}}
+    {{if index .Data "HasResults"}}
+    {{if index .Data "Passed"}}
+    <p role="status">{{t "server_cli.maintenance.backup_test_passed"}}</p>
+    {{else}}
+    <p role="alert">{{t "server_cli.maintenance.backup_check_failed"}}</p>
+    {{end}}
+    {{range index .Data "Archives"}}
+    <section class="section-card" aria-label="{{.Filename}}">
+      <h3>{{.Filename}}</h3>
+      {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+      <dl>
+        {{range .Checks}}
+        <div><dt>{{.Label}}</dt><dd>{{if .Passed}}{{t "server_cli.maintenance.backup_check_ok"}}{{else}}{{t "server_cli.maintenance.backup_check_failed"}}{{end}}</dd></div>
+        {{end}}
+      </dl>
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

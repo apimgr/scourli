@@ -442,13 +442,18 @@
     "home": "Home",
     "about": "About",
     "privacy": "Privacy",
+    "terms": "Terms",
     "contact": "Contact",
     "help": "Help",
+    "api": "API",
+    "docs": "Docs",
     "settings": "Settings",
     "admin": "Admin",
     "profile": "Profile",
     "search": "Search",
     "toggle_theme": "Toggle theme",
+    "switch_theme": "Switch theme",
+    "switch_theme_current": "Switch theme (currently {theme})",
     "preferences": "Preferences"
   },
   "footer": {

@@ -235,7 +235,9 @@ func TestBrowserLayoutContract(t *testing.T) {
 								const visibleElements = Array.from(document.body.querySelectorAll('*')).filter(visible);
 							const rawPattern = /^(accessibility|admin|alerts|common|contact|direct|errors|health|help|home|mcp|nav|preferences|privacy|search|security|terms|widgets)\.[a-z0-9_]+(?:\.[a-z0-9_]+)*$/;
 							const rawText = visibleElements.flatMap(e => Array.from(e.childNodes).filter(n => n.nodeType === Node.TEXT_NODE && (rawPattern.test(n.textContent.trim()) || /\b(?:undefined|null|NaN)\b|\[object Object\]|{{|TODO/.test(n.textContent))).map(n => { const match = n.textContent.match(/\b(?:undefined|null|NaN)\b|\[object Object\]|{{|TODO/); return describe(e) + ':match=' + (match ? match[0] : 'translation-key') + ':' + n.textContent.trim().slice(0, 300); })).slice(0, 12);
-							const smallHit = Array.from(document.querySelectorAll('a,button,input,select,textarea,summary,label.check,label.toggle,label.widget-toggle,[role="button"],[role="switch"],[role="radio"],[role="tab"]')).filter(visible).filter(e => !e.matches('.nav-checkbox,.check-box') && !(e.matches('input[type="checkbox"]') && e.closest('label.check,label.toggle,label.widget-toggle'))).filter(e => {
+							const controls = Array.from(document.querySelectorAll('a,button,input,select,textarea,summary,label.check,label.toggle,label.widget-toggle,[role="button"],[role="switch"],[role="radio"],[role="tab"]')).filter(e => !e.matches('.nav-checkbox,.check-box,input[type="radio"].visually-hidden') && !(e.matches('input[type="checkbox"]') && e.closest('label.check,label.toggle,label.widget-toggle')));
+							const radioLabels = Array.from(document.querySelectorAll('input[type="radio"].visually-hidden')).map(input => input.labels?.[0]).filter(Boolean);
+							const smallHit = Array.from(new Set([...controls, ...radioLabels])).filter(visible).filter(e => {
 								const r = e.getBoundingClientRect();
 								const required = innerWidth < 768 || e.matches('[role="switch"],[role="radio"],[role="tab"]') ? 44 : 24;
 								return Math.min(r.width, r.height) < required;

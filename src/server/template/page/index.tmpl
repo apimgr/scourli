@@ -1,7 +1,16 @@
 {{define "content"}}
 {{$root := .}}
 <div class="container stack">
-  <header class="page-header text-center stack">
+  <header class="page-header page-header--hero text-center stack">
+    <div class="cluster text-center">
+      <a class="site-brand" href="{{ path "/" }}">
+        {{if .BrandingLogo}}
+        <img src="{{.BrandingLogo}}" srcset="{{.BrandingLogoMobile}} 50w, {{.BrandingLogo}} 200w" sizes="(max-width: 600px) 50px, 200px" alt="{{default (t "home.brand_fallback") .Config.Branding.Title}}" class="site-brand-image">
+        {{else}}
+        {{default (t "home.brand_fallback") .Config.Branding.Title}}
+        {{end}}
+      </a>
+    </div>
     {{if .Homepage.Badge}}
     <p><span class="badge badge-{{.Homepage.Badge.Status}}">{{.Homepage.Badge.Label}}</span></p>
     {{end}}

@@ -462,6 +462,25 @@ func TestTorServiceRestartNotRunning(t *testing.T) {
 	_ = err
 }
 
+func TestTorServiceRequestRestartReturnsBeforeManagerWork(t *testing.T) {
+	cfg := config.DefaultServerConfig()
+	ts := newTestTorService(t, cfg)
+	t.Cleanup(ts.cancel)
+	ts.mu.Lock()
+	result := make(chan bool, 1)
+	go func() { result <- ts.RequestRestart() }()
+	select {
+	case accepted := <-result:
+		if !accepted {
+			t.Fatal("RequestRestart() did not accept a new request")
+		}
+	case <-time.After(100 * time.Millisecond):
+		ts.mu.Unlock()
+		t.Fatal("scheduled restart request waited for manager work")
+	}
+	ts.mu.Unlock()
+}
+
 // =====================================================
 // Additional tests for 100% coverage
 // =====================================================

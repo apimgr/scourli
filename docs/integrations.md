@@ -130,7 +130,10 @@ The request includes `X-Search-Alert-Signature: sha256=<hex>`, an HMAC-SHA256
 signature over the exact JSON request body using the alert's webhook secret.
 Webhook requests use the configured retry count and retry delay from
 `search.alerts.webhook_max_retries` and
-`search.alerts.webhook_retry_delay_minutes`.
+`search.alerts.webhook_retry_delay_minutes`. Those settings apply only when a
+transport error proves the request was never written to the peer. HTTP
+responses and ambiguous or post-write errors are final because alert webhook
+POSTs do not have a receiver-honored idempotency key.
 
 ## Alert RSS Feeds
 

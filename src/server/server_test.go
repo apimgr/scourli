@@ -1900,8 +1900,9 @@ func TestHomepageHTMLUsesLocalizedHomepageModel(t *testing.T) {
 	for _, required := range []string{
 		`class="page-home"`,
 		`class="container stack"`,
-		`class="page-header text-center stack"`,
-		`<form action="/search" method="GET" class="search-form home-search"`,
+		`class="page-header page-header--hero text-center stack"`,
+		`class="search-form home-search search-form--lead"`,
+		`action="/search"`,
 		`id="homepage-section-history"`,
 	} {
 		if !strings.Contains(body, required) {
@@ -1940,6 +1941,15 @@ func TestCustomFooterExtendsDefaultFooter(t *testing.T) {
 	}
 	if !strings.Contains(body[footer:], "Made with") {
 		t.Fatal("custom footer content replaced the built-in application branding row")
+	}
+	for _, link := range []string{
+		`href="/server/terms"`,
+		`href="/server/docs/swagger"`,
+		`href="` + NewPageData(server.config, "", "home").DocsURL + `"`,
+	} {
+		if !strings.Contains(body[footer:], link) {
+			t.Errorf("default footer is missing required link %q", link)
+		}
 	}
 }
 
@@ -6143,6 +6153,13 @@ func TestPreferencesPageKeepsSingleFormActionsAndMovesTools(t *testing.T) {
 		if !strings.Contains(page, marker) {
 			t.Errorf("preferences page is missing %q", marker)
 		}
+	}
+	actions := strings.Index(page, `class="form-actions preferences-actions"`)
+	save := strings.Index(page, `id="save-preferences"`)
+	cancel := strings.Index(page, `id="cancel-preferences"`)
+	reset := strings.Index(page, `id="reset-prefs"`)
+	if actions < 0 || save < actions || cancel < save || reset < cancel {
+		t.Errorf("preferences actions are not ordered Save, Cancel, Reset: actions=%d save=%d cancel=%d reset=%d", actions, save, cancel, reset)
 	}
 	for _, marker := range []string{`id="clear-search-history"`, `id="save-custom-css"`, `id="add-custom-bang"`, `id="copy-opensearch"`} {
 		if strings.Contains(page, marker) {

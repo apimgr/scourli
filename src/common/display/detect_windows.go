@@ -4,10 +4,8 @@
 package display
 
 import (
-	"os"
-	"strings"
-
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc"
 )
 
 // detectPlatformDisplay detects display availability on Windows
@@ -39,22 +37,10 @@ func platformSupportsUTF8() bool {
 
 // isWindowsService attempts to detect if running as a Windows Service
 func isWindowsService() bool {
-	// Check for common service indicators
-	// Services typically don't have SESSIONNAME or it's "Services"
-	sessionName := os.Getenv("SESSIONNAME")
-	if sessionName == "" || strings.EqualFold(sessionName, "Services") {
-		// Could be a service, check for interactive
-		// If no USERDOMAIN_ROAMINGPROFILE, likely a service
-		if os.Getenv("USERDOMAIN_ROAMINGPROFILE") == "" {
-			return true
-		}
-	}
+	inService, err := svc.IsWindowsService()
+	return windowsServiceState(inService, err)
+}
 
-	// Check parent process - services are typically spawned by services.exe
-	// This is a heuristic check
-	if os.Getppid() == 1 {
-		return true
-	}
-
-	return false
+func windowsServiceState(inService bool, err error) bool {
+	return err == nil && inService
 }

@@ -46,7 +46,7 @@
   <div class="modal-content">
     <div class="dialog-header modal-header">
       <h2 id="cookie-preferences-title" class="modal-title">{{t "privacy.cookies_heading"}}</h2>
-      <button type="button" class="modal-close" data-action="cookie-preferences-close" aria-label="{{t "common.close"}}">×</button>
+      <form method="dialog"><button type="submit" class="modal-close" aria-label="{{t "common.close"}}">×</button></form>
     </div>
     <form id="cookie-preferences-form" method="post" action="{{ path "/server/consent" }}">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -78,8 +78,8 @@
           <p class="modal-body-text">{{if .Config.Server.Tracking.Type}}{{tf "privacy.analytics_provider" "provider" .Config.Server.Tracking.Type}}{{else}}{{t "privacy.analytics_none"}}{{end}}</p>
         </div>
       </div>
-      <div class="dialog-actions modal-footer">
-        <button type="button" class="btn btn-secondary" data-action="cookie-preferences-close">{{t "common.cancel"}}</button>
+      <div class="modal-actions">
+        <button type="submit" formmethod="dialog" class="btn btn-secondary">{{t "common.cancel"}}</button>
         <button type="submit" class="btn btn-primary">{{t "common.save"}}</button>
       </div>
     </form>

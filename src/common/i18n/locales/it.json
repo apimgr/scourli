@@ -442,13 +442,18 @@
     "home": "Home",
     "about": "Chi siamo",
     "privacy": "Privacy",
+    "terms": "Termini",
     "contact": "Contatti",
     "help": "Aiuto",
+    "api": "API",
+    "docs": "Documentazione",
     "settings": "Impostazioni",
     "admin": "Admin",
     "profile": "Profilo",
     "search": "Cerca",
     "toggle_theme": "Cambia tema",
+    "switch_theme": "Cambia tema",
+    "switch_theme_current": "Cambia tema (attuale: {theme})",
     "preferences": "Preferenze"
   },
   "footer": {

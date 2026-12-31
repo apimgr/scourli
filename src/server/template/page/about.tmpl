@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="container container-md">
   <header class="page-header">
-    <h1 class="page-title">{{.Config.Branding.Title}}</h1>
+    <h1 class="page-title">{{t "nav.about"}}</h1>
     {{if .Config.Branding.Tagline}}<p class="tagline">{{.Config.Branding.Tagline}}</p>{{end}}
     <p class="page-lead">{{if .Config.Branding.Description}}{{.Config.Branding.Description}}{{else}}{{.Config.Server.Description}}{{end}}</p>
     <div class="version-info">

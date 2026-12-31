@@ -442,13 +442,18 @@
     "home": "الرئيسية",
     "about": "حول",
     "privacy": "الخصوصية",
+    "terms": "الشروط",
     "contact": "اتصل بنا",
     "help": "مساعدة",
+    "api": "API",
+    "docs": "التوثيق",
     "settings": "الإعدادات",
     "admin": "الإدارة",
     "profile": "الملف الشخصي",
     "search": "بحث",
     "toggle_theme": "تبديل السمة",
+    "switch_theme": "تبديل السمة",
+    "switch_theme_current": "تبديل السمة (الحالية: {theme})",
     "preferences": "التفضيلات"
   },
   "footer": {

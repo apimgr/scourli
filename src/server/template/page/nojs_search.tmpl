@@ -1,24 +1,32 @@
 {{define "content"}}
 <div class="container container-lg">
-  <h1 class="page-title">{{.Title}}</h1>
+  <header class="page-header">
+    <h1 class="page-title">{{.Title}}</h1>
+  </header>
   <form class="search-form" method="GET" action="{{ path "/search" }}" role="search">
     <div class="search-form-row">
       <label class="visually-hidden" for="q">{{index .Labels "search.placeholder"}}</label>
       <input class="search-form-input search-input input" id="q" type="search" name="q" value="{{.Search.Query}}" list="nojs-search-suggestions" enterkeyhint="search" required autofocus>
       <datalist id="nojs-search-suggestions">{{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}</datalist>
-      <button class="search-btn btn btn-primary" type="submit" data-loading-text="{{index .Labels "common.loading"}}">{{index .Labels "search.button"}}</button>
+      <button class="search-btn btn btn-primary" type="submit" data-loading-text="{{index .Labels "common.loading"}}">{{index .Labels "common.apply"}}</button>
     </div>
-    <input type="hidden" name="category" value="{{.Search.Category}}">
+    <input type="hidden" name="per_page" value="{{.Search.PerPage}}">
+    <input type="hidden" name="safe_search" value="{{.Search.SafeSearch}}">
+    {{range .Search.FilterFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    {{if .Search.PrefsQuery}}<input type="hidden" name="prefs" value="{{.Search.PrefsQuery}}">{{end}}
+    <div class="filter-bar">
+      <fieldset class="filter-bar-field search-category-picker" role="radiogroup" aria-labelledby="nojs-search-category-label">
+        <legend class="form-group-label" id="nojs-search-category-label">{{index .Labels "search.categories_label"}}</legend>
+        <div class="search-category-tiles">
+          {{range .Categories}}
+          <input class="category-tile-radio visually-hidden" type="radio" name="category" id="nojs-search-category-{{.Key}}" value="{{.Key}}"{{if or (eq .Key $.Search.Category) (and (eq .Key "general") (not $.Search.Category))}} checked{{end}}>
+          <label class="tile tile-sm category-tile" for="nojs-search-category-{{.Key}}"><span class="tile-label">{{.Label}}</span></label>
+          {{end}}
+        </div>
+      </fieldset>
+      <a class="btn btn-ghost" href="{{ path "/search" }}">{{index .Labels "common.clear"}}</a>
+    </div>
   </form>
-  <nav aria-label="{{index .Labels "search.categories_label"}}">
-    <ul class="hub-list">
-      {{range .Categories}}
-      <li class="hub-item">
-        <a class="hub-link" href="{{ path "/search" }}?q={{urlquery $.Search.Query}}&amp;category={{.Key}}"{{if eq .Key $.Search.Category}} aria-current="page"{{end}}>{{.Label}}</a>
-      </li>
-      {{end}}
-    </ul>
-  </nav>
   {{if .Answer}}
   <section class="instant-answer-box" data-type="{{.Answer.Type}}">
     <h2>{{.Answer.Title}}</h2>

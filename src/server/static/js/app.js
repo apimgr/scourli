@@ -36,7 +36,7 @@ async function fetchWithTimeout(input, init = {}) {
     const responseBuild = response.headers.get('X-Build');
     if (responseBuild && buildStamp && responseBuild !== buildStamp) {
       if (!hasDirtyForm()) recoverForNewBuild();
-      else showToast(document.documentElement.dataset.updateAvailable || 'Update available. Reload when ready.', 'info');
+      else showToast(document.documentElement.dataset.updateAvailable, 'info');
     }
     if (response.status === 503) {
       const delay = Number(response.headers.get('Retry-After'));
@@ -109,9 +109,15 @@ function copyValue(button) {
   if (!value || !navigator.clipboard || !navigator.clipboard.writeText) return;
 
   navigator.clipboard.writeText(value).then(() => {
+    const feedback = button.querySelector('.copy-text');
+    const originalFeedback = feedback?.textContent;
     button.setAttribute('aria-label', button.dataset.copiedLabel || button.textContent.trim());
+    if (feedback) feedback.textContent = button.dataset.copiedLabel || originalFeedback;
     button.classList.add('is-copied');
-    window.setTimeout(() => button.classList.remove('is-copied'), 1600);
+    window.setTimeout(() => {
+      button.classList.remove('is-copied');
+      if (feedback) feedback.textContent = originalFeedback;
+    }, 1600);
   }).catch(() => {
     button.setAttribute('aria-label', button.dataset.copyErrorLabel || button.textContent.trim());
   });
@@ -202,13 +208,16 @@ const TOAST_DURATIONS = Object.freeze({
 window.showToast = showToast;
 
 function setupDialogTriggers() {
+  document.querySelectorAll('dialog.modal').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog && dialog.matches(':modal')) dialog.close();
+    });
+  });
+
   document.querySelectorAll('[data-js-gallery-open-dialog][aria-controls]').forEach((trigger) => {
     const dialog = document.getElementById(trigger.getAttribute('aria-controls'));
     if (!dialog || typeof dialog.showModal !== 'function') return;
     trigger.addEventListener('click', () => dialog.showModal());
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog && dialog.matches(':modal')) dialog.close();
-    });
   });
 
   document.querySelectorAll('[data-action="cookie-preferences"]').forEach((trigger) => {

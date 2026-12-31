@@ -124,6 +124,26 @@ func TestSearchResultsExposeEditableSearchToolbar(t *testing.T) {
 	if value := htmlNodeAttributeValue(query, "value"); value != "cats & dogs" {
 		t.Errorf("query input value = %q, want prior query", value)
 	}
+	if got := countHTMLNodesByAttribute(document, "form", "action", "/search"); got != 1 {
+		t.Errorf("search results render %d /search forms, want one combined GET filter form", got)
+	}
+	categoryGroup := findHTMLNode(form, "fieldset", "role", "radiogroup")
+	if categoryGroup == nil {
+		t.Fatal("search results form is missing its category radio group")
+	}
+	if got := countHTMLNodesByAttribute(categoryGroup, "input", "name", "category"); got != 10 {
+		t.Errorf("search results category group has %d radios, want 10", got)
+	}
+	selectedCategory := findHTMLNode(categoryGroup, "input", "value", "general")
+	if selectedCategory == nil || !hasHTMLAttribute(selectedCategory, "checked", "") {
+		t.Error("search results category group must select the current category")
+	}
+	if findHTMLClassNode(document, "search-categories") != nil || findHTMLClassNode(document, "category-link") != nil {
+		t.Error("search results still render the obsolete category-link block")
+	}
+	if findHTMLClassNode(form, "filter-bar") == nil {
+		t.Error("search results category radios are outside the filter bar")
+	}
 	if findHTMLClassNode(toolbar, "create-alert-link") == nil {
 		t.Error("search results toolbar is missing the create-alert action")
 	}
@@ -134,6 +154,53 @@ func TestSearchResultsExposeEditableSearchToolbar(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), `name="page" value="3"`) {
 		t.Error("new query form retained the previous page number")
+	}
+}
+
+func TestNoJSSearchCategoriesShareGETForm(t *testing.T) {
+	server := newTestServer(t)
+	response := httptest.NewRecorder()
+	request := newHTMLPageRequest(http.MethodGet, "/search?q=cats&category=images", nil)
+	server.renderNoJSSearch(response, request, &SearchPageData{
+		PageData:     PageData{Lang: "en", PrefsQuery: "lang=fr"},
+		Query:        "cats",
+		Category:     "images",
+		PerPage:      10,
+		SafeSearch:   2,
+		FilterFields: []SearchFilterField{{Name: "lang", Value: "fr"}, {Name: "engines", Value: "alpha"}},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("render no-JavaScript search page: status = %d", response.Code)
+	}
+	document, err := xhtml.Parse(strings.NewReader(response.Body.String()))
+	if err != nil {
+		t.Fatalf("parse no-JavaScript search page: %v", err)
+	}
+	form := findHTMLNode(document, "form", "action", "/search")
+	if form == nil || htmlNodeAttributeValue(form, "method") != "GET" {
+		t.Fatal("no-JavaScript search page is missing its GET search form")
+	}
+	if got := countHTMLNodesByAttribute(document, "form", "action", "/search"); got != 1 {
+		t.Errorf("no-JavaScript search page renders %d /search forms, want one combined filter form", got)
+	}
+	categoryGroup := findHTMLNode(form, "fieldset", "role", "radiogroup")
+	if categoryGroup == nil {
+		t.Fatal("no-JavaScript search page is missing its category radio group")
+	}
+	if got := countHTMLNodesByAttribute(categoryGroup, "input", "name", "category"); got != 10 {
+		t.Errorf("no-JavaScript search page has %d category radios, want 10", got)
+	}
+	selectedCategory := findHTMLNode(categoryGroup, "input", "value", "images")
+	if selectedCategory == nil || !hasHTMLAttribute(selectedCategory, "checked", "") {
+		t.Error("no-JavaScript search page must select the current category")
+	}
+	for _, filter := range []string{`name="per_page" value="10"`, `name="safe_search" value="2"`, `name="lang" value="fr"`, `name="engines" value="alpha"`, `name="prefs" value="lang=fr"`} {
+		if !strings.Contains(response.Body.String(), filter) {
+			t.Errorf("no-JavaScript GET form did not preserve filter %q", filter)
+		}
+	}
+	if findHTMLNode(document, "nav", "aria-label", "Search categories") != nil {
+		t.Error("no-JavaScript search page still renders an external category navigation block")
 	}
 }
 
@@ -149,9 +216,29 @@ func TestHomepageAdvancedSearchIsOutsidePrimarySearchRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse homepage: %v", err)
 	}
+	if got := countHTMLNodesByAttribute(document, "form", "action", "/search"); got != 1 {
+		t.Errorf("homepage renders %d search forms, want exactly one coherent GET form", got)
+	}
+	if findHTMLNode(document, "dialog", "id", "advancedSearchModal") != nil {
+		t.Error("homepage renders the obsolete separate advanced-search form")
+	}
 	form := findHTMLClassNode(document, "home-search")
 	if form == nil {
 		t.Fatal("homepage is missing its search form")
+	}
+	if !hasClass(htmlNodeAttributeValue(form, "class"), "search-form--lead") {
+		t.Error("homepage search form is missing the constrained lead variant")
+	}
+	if got := countDescendants(form, "form"); got != 1 {
+		t.Errorf("homepage search form subtree contains %d forms, want only its root form", got)
+	}
+	if findHTMLClassNode(form, "category-tabs") == nil {
+		t.Fatal("homepage search form is missing its category tabs")
+	}
+	for _, name := range []string{"q", "category", "as_allwords", "as_exactphrase", "as_anywords", "as_nonewords", "as_site", "as_filetype", "as_time", "as_lang", "as_region"} {
+		if findHTMLNode(form, "input", "name", name) == nil && findHTMLNode(form, "select", "name", name) == nil {
+			t.Errorf("homepage GET form is missing filter %q", name)
+		}
 	}
 	searchBox := findHTMLClassNode(form, "search-box")
 	if searchBox == nil {
@@ -171,6 +258,19 @@ func TestHomepageAdvancedSearchIsOutsidePrimarySearchRow(t *testing.T) {
 	submit := findHTMLNode(primaryRow, "button", "type", "submit")
 	if submit == nil {
 		t.Error("primary search row is missing its submit button")
+	} else if label := htmlNodeAttributeValue(submit, "aria-label"); label == "" || htmlNodeAttributeValue(submit, "title") != label {
+		t.Error("primary search icon must have matching aria-label and title")
+	}
+	if label := htmlNodeAttributeValue(advanced, "aria-label"); label == "" || htmlNodeAttributeValue(advanced, "title") != label {
+		t.Error("advanced-search icon must have matching aria-label and title")
+	}
+	advancedPanel := findHTMLClassNode(form, "advanced-search-fallback")
+	if advancedPanel == nil {
+		t.Fatal("homepage is missing the advanced-search panel")
+	}
+	advancedSubmit := findHTMLNode(advancedPanel, "button", "type", "submit")
+	if advancedSubmit == nil || !nodeHasAttribute(advancedSubmit, "formnovalidate") {
+		t.Error("advanced search submit must allow an empty primary query")
 	}
 }
 

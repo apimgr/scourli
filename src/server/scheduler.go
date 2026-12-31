@@ -769,7 +769,7 @@ func (s *Server) createTaskHandlers() *scheduler.TaskHandlers {
 					return nil
 				}
 				slog.Warn("Tor is down, attempting restart")
-				return s.torService.RestartTorService()
+				s.torService.RequestRestart()
 			}
 			return nil
 		},

@@ -31,6 +31,7 @@ type I2PManager struct {
 	cancel               context.CancelFunc
 	lifecycle            atomic.Value
 	addressLogged        atomic.Bool
+	scheduledHealthCheck atomic.Bool
 	retryDelay           time.Duration
 	nextRetry            time.Time
 	retryNeeded          bool
@@ -370,10 +371,19 @@ func (im *I2PManager) CheckAndRestart() error {
 	return im.checkAndRestart(false)
 }
 
-// CheckScheduledHealth lets the ten-minute i2p_health task retry a Model A
-// startup that exhausted its three short backoff attempts.
+// CheckScheduledHealth queues a scheduled retry without making the scheduler
+// wait for provider startup or its retry backoff.
 func (im *I2PManager) CheckScheduledHealth() error {
-	return im.checkAndRestart(true)
+	if im == nil || !im.scheduledHealthCheck.CompareAndSwap(false, true) {
+		return nil
+	}
+	go func() {
+		defer im.scheduledHealthCheck.Store(false)
+		if err := im.checkAndRestart(true); err != nil && im.ctx.Err() == nil {
+			slog.Error("scheduled I2P health recovery failed", "err", err)
+		}
+	}()
+	return nil
 }
 
 func (im *I2PManager) checkAndRestart(scheduled bool) error {

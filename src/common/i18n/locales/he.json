@@ -442,13 +442,18 @@
     "home": "דף הבית",
     "about": "אודות",
     "privacy": "פרטיות",
+    "terms": "תנאים",
     "contact": "צור קשר",
     "help": "עזרה",
+    "api": "API",
+    "docs": "תיעוד",
     "settings": "הגדרות",
     "admin": "ניהול",
     "profile": "פרופיל",
     "search": "חיפוש",
     "toggle_theme": "החלפת ערכת נושא",
+    "switch_theme": "החלפת ערכת נושא",
+    "switch_theme_current": "החלפת ערכת נושא (כעת: {theme})",
     "preferences": "העדפות"
   },
   "footer": {

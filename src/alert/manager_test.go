@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +32,12 @@ type testEngine struct {
 	searchErr error
 	searches  int
 	lastQuery *model.Query
+}
+
+type alertRoundTripper func(*http.Request) (*http.Response, error)
+
+func (roundTrip alertRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return roundTrip(request)
 }
 
 var alertTestDatabasePaths sync.Map
@@ -1399,8 +1406,10 @@ func TestSendWebhookFailsAndReturnsError(t *testing.T) {
 	allowLoopbackWebhooks = true
 	defer func() { allowLoopbackWebhooks = false }()
 
-	// Server that always returns 500
+	var requestCount atomic.Int32
+	// A response means the receiver got the POST, so PART 9 forbids retrying it.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestCount.Add(1)
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
@@ -1410,7 +1419,7 @@ func TestSendWebhookFailsAndReturnsError(t *testing.T) {
 	defer db.Close()
 
 	cfg := config.DefaultServerConfig()
-	cfg.Search.Alerts.WebhookMaxRetries = 1
+	cfg.Search.Alerts.WebhookMaxRetries = 3
 	cfg.Search.Alerts.WebhookRetryDelayMinutes = 0
 
 	resp, err := manager.CreateAlert(context.Background(), CreateRequest{
@@ -1437,7 +1446,7 @@ func TestSendWebhookFailsAndReturnsError(t *testing.T) {
 	}
 
 	// Override client retries to avoid slow sleep
-	manager.serverConfig.Search.Alerts.WebhookMaxRetries = 1
+	manager.serverConfig.Search.Alerts.WebhookMaxRetries = 3
 	manager.serverConfig.Search.Alerts.WebhookRetryDelayMinutes = 0
 
 	err = manager.sendWebhook(context.Background(), alertRow, []AlertResult{
@@ -1445,6 +1454,83 @@ func TestSendWebhookFailsAndReturnsError(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("sendWebhook() to failing server should return error")
+	}
+	if got := requestCount.Load(); got != 1 {
+		t.Fatalf("HTTP 500 request count = %d, want one attempt", got)
+	}
+}
+
+func TestSendWebhookRetriesOnlyBeforeRequestWrite(t *testing.T) {
+	allowLoopbackWebhooks = true
+	defer func() { allowLoopbackWebhooks = false }()
+	manager, db := newTestManager(t)
+	defer db.Close()
+	response, err := manager.CreateAlert(context.Background(), CreateRequest{
+		Query: "retry", Category: "general", Frequency: FrequencyDaily,
+		Email: "test@example.com", DeliverWebhook: true,
+		WebhookURL: "http://127.0.0.1:1/alerts", BaseURL: "https://search.test",
+	})
+	if err != nil {
+		t.Fatalf("CreateAlert() error: %v", err)
+	}
+	alertRow, err := manager.GetByManageToken(context.Background(), response.ManageToken)
+	if err != nil {
+		t.Fatalf("GetByManageToken() error: %v", err)
+	}
+	var attempts atomic.Int32
+	manager.client = &http.Client{Transport: alertRoundTripper(func(*http.Request) (*http.Response, error) {
+		attempts.Add(1)
+		return nil, errors.New("connection refused before request write")
+	})}
+
+	err = manager.sendWebhookWithRetryPolicy(context.Background(), alertRow, []AlertResult{{ID: "r1", Title: "Result"}}, 3, 0)
+	if err == nil {
+		t.Fatal("sendWebhook() error = nil, want pre-write failure")
+	}
+	if got := attempts.Load(); got != 3 {
+		t.Fatalf("pre-write attempt count = %d, want configured maximum 3", got)
+	}
+}
+
+func TestSendWebhookCancellationStopsRequest(t *testing.T) {
+	allowLoopbackWebhooks = true
+	defer func() { allowLoopbackWebhooks = false }()
+	manager, db := newTestManager(t)
+	defer db.Close()
+	response, err := manager.CreateAlert(context.Background(), CreateRequest{
+		Query: "cancel", Category: "general", Frequency: FrequencyDaily,
+		Email: "test@example.com", DeliverWebhook: true,
+		WebhookURL: "http://127.0.0.1:1/alerts", BaseURL: "https://search.test",
+	})
+	if err != nil {
+		t.Fatalf("CreateAlert() error: %v", err)
+	}
+	alertRow, err := manager.GetByManageToken(context.Background(), response.ManageToken)
+	if err != nil {
+		t.Fatalf("GetByManageToken() error: %v", err)
+	}
+	manager.serverConfig.Search.Alerts.WebhookMaxRetries = 3
+	manager.serverConfig.Search.Alerts.WebhookRetryDelayMinutes = 5
+	requestStarted := make(chan struct{})
+	manager.client = &http.Client{Transport: alertRoundTripper(func(request *http.Request) (*http.Response, error) {
+		close(requestStarted)
+		<-request.Context().Done()
+		return nil, request.Context().Err()
+	})}
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() {
+		result <- manager.sendWebhook(ctx, alertRow, []AlertResult{{ID: "r1", Title: "Result"}})
+	}()
+	<-requestStarted
+	cancel()
+	select {
+	case sendErr := <-result:
+		if !errors.Is(sendErr, context.Canceled) {
+			t.Fatalf("sendWebhook() error = %v, want context.Canceled", sendErr)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("sendWebhook() did not stop after context cancellation")
 	}
 }
 
@@ -1738,6 +1824,25 @@ func TestProcessDueEmailSendFailurePropagates(t *testing.T) {
 	}
 	if stored.LastError == "" {
 		t.Fatal("LastError should be recorded after a failed email delivery")
+	}
+}
+
+func TestAlertDigestEscapesUntrustedHTMLAndRejectsUnsafeLinks(t *testing.T) {
+	alert := &Alert{Query: `</h1><script>alert("q")</script>`}
+	body := renderAlertDigestHTML(alert, []AlertResult{{
+		URL:    `javascript:alert("url")`,
+		Title:  `<img src=x onerror="alert('title')">`,
+		Engine: `<svg onload="alert('engine')">`,
+	}}, "")
+	for _, unsafe := range []string{"<script>", "<img src=x", "<svg", `href="javascript:`} {
+		if strings.Contains(body, unsafe) {
+			t.Errorf("digest HTML contains unescaped or unsafe content %q: %s", unsafe, body)
+		}
+	}
+	for _, escaped := range []string{"&lt;script&gt;", "&lt;img src=x", "&lt;svg"} {
+		if !strings.Contains(body, escaped) {
+			t.Errorf("digest HTML is missing escaped content %q: %s", escaped, body)
+		}
 	}
 }
 

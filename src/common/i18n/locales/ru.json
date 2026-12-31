@@ -442,13 +442,18 @@
     "home": "Главная",
     "about": "О нас",
     "privacy": "Конфиденциальность",
+    "terms": "Условия",
     "contact": "Контакты",
     "help": "Помощь",
+    "api": "API",
+    "docs": "Документация",
     "settings": "Настройки",
     "admin": "Админ",
     "profile": "Профиль",
     "search": "Поиск",
     "toggle_theme": "Сменить тему",
+    "switch_theme": "Сменить тему",
+    "switch_theme_current": "Сменить тему (сейчас: {theme})",
     "preferences": "Настройки"
   },
   "footer": {

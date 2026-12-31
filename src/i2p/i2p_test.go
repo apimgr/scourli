@@ -1046,6 +1046,28 @@ func TestManagerDefersExhaustedManagedStartupToScheduledHealth(t *testing.T) {
 	}
 }
 
+func TestManagerScheduledHealthRequestReturnsBeforeManagerWork(t *testing.T) {
+	cfg := DefaultI2PConfig()
+	cfg.Enabled = false
+	manager := NewI2PManager(context.Background(), &cfg, "127.0.0.1:8080")
+	manager.mu.Lock()
+	result := make(chan error, 1)
+	go func() { result <- manager.CheckScheduledHealth() }()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatalf("CheckScheduledHealth() = %v, want nil", err)
+		}
+	case <-time.After(100 * time.Millisecond):
+		manager.mu.Unlock()
+		t.Fatal("scheduled health request waited for manager work")
+	}
+	manager.mu.Unlock()
+	if err := manager.Close(); err != nil {
+		t.Fatalf("Close(): %v", err)
+	}
+}
+
 func TestManagerRetryBackoffIsCapped(t *testing.T) {
 	manager := NewI2PManager(context.Background(), &I2PConfig{Enabled: true}, "127.0.0.1:8080")
 	for _, want := range []time.Duration{5, 10, 20, 40, 80, 160, 300, 300} {

@@ -9,7 +9,7 @@
   <p class="footer-onion">
     <a href="{{ path "/server/help" }}#tor-access" aria-label="{{t "about.tor_support_title"}}">🧅</a>
     <code class="onion-address">{{.OnionAddress}}</code>
-    <button type="button" class="copy-btn" data-js-copy data-copy="{{.OnionAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}">📋</button>
+    <button type="button" class="copy-btn" data-js-copy data-copy="{{.OnionAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}"><span class="copy-text">{{t "common.copy"}}</span></button>
   </p>
   {{end}}
 
@@ -17,7 +17,7 @@
   <p class="footer-i2p">
     <a href="{{ path "/server/help" }}#i2p-access" aria-label="{{t "help.i2p.heading"}}">🔗</a>
     <code class="i2p-address">{{.I2PAddress}}</code>
-    <button type="button" class="copy-btn" data-js-copy data-copy="{{.I2PAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}">📋</button>
+    <button type="button" class="copy-btn" data-js-copy data-copy="{{.I2PAddress}}" data-copied-label="{{t "common.copied"}}" aria-live="polite" aria-label="{{t "accessibility.copy_to_clipboard"}}"><span class="copy-text">{{t "common.copy"}}</span></button>
   </p>
   {{end}}
 
@@ -27,7 +27,13 @@
     <span class="footer-separator">•</span>
     <a href="{{ path "/server/privacy" }}">{{t "nav.privacy"}}</a>
     <span class="footer-separator">•</span>
+    <a href="{{ path "/server/terms" }}">{{t "nav.terms"}}</a>
+    <span class="footer-separator">•</span>
     <a href="{{ path "/server/help" }}">{{t "nav.help"}}</a>
+    <span class="footer-separator">•</span>
+    <a href="{{ path "/server/docs/swagger" }}">{{t "nav.api"}}</a>
+    {{if .DocsURL}}<span class="footer-separator">•</span>
+    <a href="{{.DocsURL}}">{{t "nav.docs"}}</a>{{end}}
     <span class="footer-separator">•</span>
     <a href="{{ path "/server/preferences" }}">{{t "preferences.title"}}</a>
     <span class="footer-separator">•</span>

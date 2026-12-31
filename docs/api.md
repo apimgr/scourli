@@ -35,6 +35,7 @@ over client detection.
 | `/api/mcp`, `/mcp` | POST | MCP direct aliases |
 | `/api/{api_version}/server/mcp` | POST | Versioned MCP endpoint |
 | `/api/{api_version}/cli/binaries/{filename}` | GET | Verified, operator-provisioned CLI binary; optional operator Bearer auth |
+| `/api/{api_version}/server/backup/test` | POST | Verify one named archive or the default backup set; operator Bearer auth |
 | `/server/metrics[/{service}]` | GET | Internal metrics services (per-service bearer token required) |
 
 ### Public docs routes
@@ -75,6 +76,7 @@ These endpoints are for clients and operators, not browser navigation:
 |----------|--------|-------------|
 | `/api/{api_version}/server/auth/check` | GET | Validate a bearer token and return its kind; requires `Authorization: Bearer` |
 | `/api/{api_version}/server/source-details` | GET | List sanitized remote data source failures; requires the operator Bearer token |
+| `/api/{api_version}/server/backup/test` | POST | Verify backup archives without restoring; requires the operator Bearer token |
 | `/api/{api_version}/server/healthz.txt` | GET | Health status as flat `key: value` text; also accepts `Accept: text/plain` on the JSON route |
 | `/api/autodiscover` | GET | Machine-readable server metadata (see [Integrations](integrations.md)) |
 
@@ -437,6 +439,61 @@ curl -q -LSsf -H "Authorization: Bearer YOUR_OPERATOR_TOKEN" \
 bearer credential. A valid credential returns `200` with `data.kind` set to
 `operator` or `owner`; a missing or invalid credential returns `401`. This
 endpoint identifies the credential class but does not grant operator access.
+
+### Backup verification
+
+#### `POST /api/{api_version}/server/backup/test`
+
+Requires the operator Bearer token. The request body may name one archive with
+`backup_file`; the value must be a filename in the configured primary or
+fallback backup directory. If omitted, the server verifies the newest full
+backup and each present daily and hourly incremental, including each
+incremental's base. A named archive is the only archive tested. The endpoint
+never restores or changes live data.
+
+Encrypted archives use `{PROJECT_NAME}_BACKUP_PASSWORD` from the server
+environment. The request body does not accept a password, and the response
+does not expose one. Results use HTTP `200` when verification ran, with
+`data.passed` indicating whether every archive passed and `data.archives`
+containing each filename and verification check. An unsafe filename returns
+`422`; a missing named archive or missing default full backup returns `404`.
+Responses use `Cache-Control: private, no-store`.
+
+**Request:**
+
+```json
+{"backup_file":"scourli_backup_2026-12-30.tar.gz"}
+```
+
+Use `{}` to verify the default backup set.
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "data": {
+    "passed": true,
+    "archives": [
+      {
+        "filename": "scourli_backup_2026-12-30.tar.gz",
+        "verification": {
+          "file_exists": true,
+          "size_valid": true,
+          "checksum_valid": true,
+          "manifest_valid": true,
+          "content_valid": true,
+          "database_valid": true,
+          "base_valid": true,
+          "decrypt_valid": true,
+          "all_passed": true
+        }
+      }
+    ]
+  },
+  "meta": {"version":"v1"}
+}
+```
 
 ### Health
 

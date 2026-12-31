@@ -36,12 +36,10 @@ func restartService() error {
 	return nil
 }
 
-// serviceManaged reports whether launchd started this process.
-// launchd sets XPC_SERVICE_NAME to the job label; interactive shells inherit
-// the placeholder "0" instead.
+// serviceManaged reports whether this process is known to be launchd-managed.
+// Installed launch agents and daemons are detected by serviceInstalled.
 func serviceManaged() bool {
-	name := os.Getenv("XPC_SERVICE_NAME")
-	return name != "" && name != "0"
+	return false
 }
 
 // serviceInstalled reports whether the LaunchDaemon plist exists

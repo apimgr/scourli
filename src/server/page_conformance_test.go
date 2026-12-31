@@ -95,8 +95,8 @@ func TestSearchFormUsesShareableGETResults(t *testing.T) {
 		}
 	}
 	checkForms(document)
-	if searchForms == 0 {
-		t.Fatal("homepage rendered no search forms")
+	if searchForms != 1 {
+		t.Fatalf("homepage rendered %d search forms for /search, want one unified GET form", searchForms)
 	}
 
 	request := newHTMLPageRequest(http.MethodGet, "/search?category=general&q=privacy+search", nil)
@@ -936,7 +936,19 @@ func TestSearchEmptyStatePageConformance(t *testing.T) {
 			t.Errorf("empty search state is missing required markup %q", required)
 		}
 	}
-	got := conformanceLinkPath(t, html, "/search")
+	document, err := xhtml.Parse(strings.NewReader(html))
+	if err != nil {
+		t.Fatalf("parse empty search page: %v", err)
+	}
+	emptyState := findHTMLClassNode(document, "empty-state")
+	if emptyState == nil {
+		t.Fatal("search page is missing the empty state")
+	}
+	clearLink := findHTMLTag(emptyState, "a")
+	if clearLink == nil {
+		t.Fatal("empty search state is missing its clear action")
+	}
+	got := htmlNodeAttributeValue(clearLink, "href")
 	parsed, err := url.Parse(got)
 	if err != nil || parsed.Path != "/search" || parsed.Query().Get("q") != "missing page" || parsed.Query().Get("engines") != "" || parsed.Query().Get("time_range") != "" {
 		t.Errorf("empty search action = %q, want query-preserving link with filters cleared", got)
@@ -975,6 +987,9 @@ func TestSearchResultCategoryRendering(t *testing.T) {
 			}
 			if !strings.Contains(body, want) || !strings.Contains(body, "Fixture result") {
 				t.Fatalf("search category %s omitted its result layout %q: %s", category, want, body)
+			}
+			if !strings.Contains(body, `id="search-category-`+category+`" value="`+category+`" checked`) {
+				t.Errorf("search category %s is not selected in the GET filter form", category)
 			}
 			for _, detail := range []string{"class=\"result-details\"", "Fixture author", "example.test", "https://example.test/result?full=destination", "1.5 kilobytes"} {
 				if !strings.Contains(body, detail) {
@@ -1258,6 +1273,9 @@ func TestAboutPageKeepsTaglineAndDescriptionDistinct(t *testing.T) {
 		t.Fatalf("GET /server/about status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body := response.Body.String()
+	if !strings.Contains(body, `<h1 class="page-title">About</h1>`) {
+		t.Fatal("about page heading must name the page instead of repeating the brand")
+	}
 	if !strings.Contains(body, `<p class="tagline">Concise tagline</p>`) || !strings.Contains(body, `<p class="page-lead">Long-form product description.</p>`) {
 		t.Fatal("about page must render configured tagline and description in distinct elements")
 	}
@@ -2089,6 +2107,20 @@ func findHTMLTag(root *xhtml.Node, tag string) *xhtml.Node {
 	return nil
 }
 
+func nodeText(node *xhtml.Node) string {
+	if node == nil {
+		return ""
+	}
+	if node.Type == xhtml.TextNode {
+		return node.Data
+	}
+	var text strings.Builder
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		text.WriteString(nodeText(child))
+	}
+	return text.String()
+}
+
 func assertHealthPageStructure(t *testing.T, html string) {
 	t.Helper()
 	if strings.Contains(html, "health.check.unknown") {
@@ -2117,17 +2149,6 @@ func assertHealthPageStructure(t *testing.T, html string) {
 	document, err := xhtml.Parse(strings.NewReader(html))
 	if err != nil {
 		t.Fatalf("parse health page: %v", err)
-	}
-	var nodeText func(*xhtml.Node) string
-	nodeText = func(node *xhtml.Node) string {
-		if node.Type == xhtml.TextNode {
-			return node.Data
-		}
-		var text strings.Builder
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			text.WriteString(nodeText(child))
-		}
-		return text.String()
 	}
 	table := findHTMLClassNode(document, "data-table")
 	if table == nil {
@@ -2202,7 +2223,7 @@ func assertSharedPageComponents(t *testing.T, path, html string) {
 	var required []string
 	switch path {
 	case "/":
-		required = []string{`class="search-form home-search"`, `class="search-box"`}
+		required = []string{`class="search-form home-search search-form--lead"`, `class="search-box"`, `class="category-tabs"`, `id="advanced-search-fallback"`}
 		document, err := xhtml.Parse(strings.NewReader(html))
 		if err != nil {
 			t.Fatalf("parse homepage for tool placement: %v", err)
@@ -2235,6 +2256,60 @@ func assertSharedPageComponents(t *testing.T, path, html string) {
 		if !strings.Contains(html, component) {
 			t.Errorf("GET %s is missing shared component %q", path, component)
 		}
+	}
+}
+
+func TestDefaultPublicFooterIncludesRequiredLinks(t *testing.T) {
+	server := newTestServer(t)
+	response := httptest.NewRecorder()
+	server.setupRoutes().ServeHTTP(response, newHTMLPageRequest(http.MethodGet, "/", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("render homepage: status = %d, want %d", response.Code, http.StatusOK)
+	}
+	document, err := xhtml.Parse(strings.NewReader(response.Body.String()))
+	if err != nil {
+		t.Fatalf("parse homepage: %v", err)
+	}
+	for _, link := range []struct {
+		path  string
+		label string
+	}{
+		{path: "/server/about", label: "About"},
+		{path: "/server/privacy", label: "Privacy Policy"},
+		{path: "/server/terms", label: "Terms"},
+		{path: "/server/help", label: "Help"},
+		{path: "/server/docs/swagger", label: "API"},
+		{path: NewPageData(server.config, "", "home").DocsURL, label: "Docs"},
+	} {
+		anchor := findHTMLNode(document, "a", "href", link.path)
+		label := ""
+		if anchor != nil {
+			label = strings.TrimSpace(nodeText(anchor))
+		}
+		if label != link.label {
+			t.Errorf("footer link %q = %q, want %q", link.path, label, link.label)
+		}
+	}
+}
+
+func TestPublicFooterOmitsDocsWithoutCanonicalURL(t *testing.T) {
+	server := newTestServer(t)
+	data := NewPageData(server.config, "", "home")
+	data.DocsURL = ""
+
+	var rendered strings.Builder
+	if err := server.renderer.RenderContext(context.Background(), &rendered, "index", data); err != nil {
+		t.Fatalf("render homepage without a docs URL: %v", err)
+	}
+	document, err := xhtml.Parse(strings.NewReader(rendered.String()))
+	if err != nil {
+		t.Fatalf("parse homepage without a docs URL: %v", err)
+	}
+	if anchor := findHTMLNode(document, "a", "href", "https://apimgr.github.io/scourli/"); anchor != nil {
+		t.Fatal("footer rendered a Docs link without a canonical docs URL")
+	}
+	if strings.Contains(nodeText(findHTMLNode(document, "footer", "class", "site-footer")), "Docs") {
+		t.Fatal("footer rendered Docs text without a canonical docs URL")
 	}
 }
 
@@ -3133,6 +3208,13 @@ func assertHeaderConformance(t *testing.T, path string, document *xhtml.Node, ha
 		}
 		if len(fields) != 2 || fields[0] != "csrf_token" || fields[1] != "theme" {
 			t.Errorf("%s theme form fields = %v, want csrf_token then theme", path, fields)
+		}
+		themeButton := findHTMLClassNode(actions[1], "theme-button")
+		if themeButton == nil || strings.TrimSpace(htmlNodeAttributeValue(themeButton, "aria-label")) == "" || htmlNodeAttributeValue(themeButton, "title") == "" {
+			t.Errorf("%s theme toggle needs a translated accessible name and title", path)
+		}
+		if themeButton != nil && htmlNodeAttributeValue(themeButton, "title") == htmlNodeAttributeValue(themeButton, "aria-label") {
+			t.Errorf("%s theme toggle accessible name must include the current theme", path)
 		}
 	}
 	if hasConfiguredFragment && len(children) >= 4 && !hasHTMLAttribute(children[3], "id", "configured-header-fragment") {

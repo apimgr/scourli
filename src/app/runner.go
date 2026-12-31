@@ -826,6 +826,8 @@ func runRootStartupSetup(containerMode bool, createServiceUser, createSystemDire
 }
 
 func runServerServiceBody() {
+	var updateFailure string
+	var failedVersion string
 	if err := maybeEscalateForPrivilegedPort(); err != nil {
 		if errors.Is(err, svcmgr.ErrEscalationHandled) {
 			exitFunc(0)
@@ -878,14 +880,10 @@ func runServerServiceBody() {
 		applied, err := updateManager.ApplyStagedUpdate()
 		if err != nil {
 			slog.Error("staged update could not be applied; continuing with current binary", "err", err)
-			if setErr := os.Setenv("_SCOURLI_UPDATE_FAILED", err.Error()); setErr != nil {
-				slog.Error("failed to record staged update error for notification", "err", setErr)
-			}
+			updateFailure = err.Error()
 			var failedUpdate *update.StagedUpdateFailure
 			if errors.As(err, &failedUpdate) && failedUpdate.Version != "" {
-				if setErr := os.Setenv("_SCOURLI_UPDATE_FAILED_VERSION", failedUpdate.Version); setErr != nil {
-					slog.Error("failed to record staged update version for notification", "err", setErr)
-				}
+				failedVersion = failedUpdate.Version
 			}
 		} else if applied {
 			return
@@ -1132,11 +1130,8 @@ func runServerServiceBody() {
 	if updateCandidate && updateRecovery.PreviousVersion != "" && updateRecovery.AttemptedVersion != "" {
 		srv.NotifyUpdateInstalled(updateRecovery.PreviousVersion, updateRecovery.AttemptedVersion)
 	}
-	if updateFailure := os.Getenv("_SCOURLI_UPDATE_FAILED"); updateFailure != "" {
-		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED")
-		failedVersion := os.Getenv("_SCOURLI_UPDATE_FAILED_VERSION")
-		_ = os.Unsetenv("_SCOURLI_UPDATE_FAILED_VERSION")
-		srv.NotifyUpdateFailed(failedVersion, updateFailure)
+	if updateFailure != "" {
+		notifyUpdateFailure(srv, failedVersion, updateFailure)
 	}
 	if updateRecovery.FailureStage != "" {
 		srv.NotifyUpdateRollback(updateRecovery.PreviousVersion, updateRecovery.AttemptedVersion, updateRecovery.FailureStage, updateRecovery.Reason, updateRecovery.FailureStage == "rollback")
@@ -1184,6 +1179,17 @@ func runServerServiceBody() {
 	if !cancelled {
 		exitFunc(sigsvc.ShutdownExitCode())
 	}
+}
+
+type updateFailureNotifier interface {
+	NotifyUpdateFailed(version, reason string)
+}
+
+func notifyUpdateFailure(notifier updateFailureNotifier, version, reason string) {
+	if notifier == nil || reason == "" {
+		return
+	}
+	notifier.NotifyUpdateFailed(version, reason)
 }
 
 func checkLocalUpdateReadiness(cfg *config.ServerConfig) error {

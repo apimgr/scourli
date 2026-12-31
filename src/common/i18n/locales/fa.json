@@ -442,13 +442,18 @@
     "home": "خانه",
     "about": "درباره",
     "privacy": "حریم خصوصی",
+    "terms": "شرایط",
     "contact": "تماس",
     "help": "راهنما",
+    "api": "API",
+    "docs": "مستندات",
     "settings": "تنظیمات",
     "admin": "مدیریت",
     "profile": "پروفایل",
     "search": "جستجو",
     "toggle_theme": "تغییر پوسته",
+    "switch_theme": "تغییر پوسته",
+    "switch_theme_current": "تغییر پوسته (فعلی: {theme})",
     "preferences": "ترجیحات"
   },
   "footer": {

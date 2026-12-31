@@ -42,10 +42,8 @@ func stopService() error {
 }
 
 // serviceManaged reports whether systemd started this process.
-// systemd exports INVOCATION_ID (and JOURNAL_STREAM when logging is captured)
-// into every unit it launches.
 func serviceManaged() bool {
-	return os.Getenv("INVOCATION_ID") != "" || os.Getenv("JOURNAL_STREAM") != ""
+	return os.Getenv("INVOCATION_ID") != ""
 }
 
 // serviceInstalled reports whether a unit or init script exists for the project

@@ -12,52 +12,45 @@
           <option data-suggestion-template value=""></option>
           {{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}
         </datalist>
-        <button class="btn btn-primary" type="submit" data-loading-text="{{t "common.loading"}}">{{t "search.button"}}</button>
+        <button class="btn btn-primary" type="submit" data-loading-text="{{t "common.loading"}}">{{t "common.apply"}}</button>
       </div>
-      <input type="hidden" name="category" value="{{.Category}}">
       <input type="hidden" name="per_page" value="{{.PerPage}}">
       <input type="hidden" name="safe_search" value="{{.SafeSearch}}">
       {{range .FilterFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
+      <div class="filter-bar">
+        <fieldset class="filter-bar-field search-category-picker" role="radiogroup" aria-labelledby="search-category-label">
+          <legend class="form-group-label" id="search-category-label">{{t "search.categories_label"}}</legend>
+          <div class="search-category-tiles">
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-general" value="general"{{if or (eq .Category "general") (not .Category)}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-general"><span class="tile-icon" aria-hidden="true">🌐</span><span class="tile-label">{{t "preferences.default_category_general"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-images" value="images"{{if eq .Category "images"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-images"><span class="tile-icon" aria-hidden="true">🖼️</span><span class="tile-label">{{t "search.categories.images"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-videos" value="videos"{{if eq .Category "videos"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-videos"><span class="tile-icon" aria-hidden="true">🎥</span><span class="tile-label">{{t "search.categories.videos"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-news" value="news"{{if eq .Category "news"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-news"><span class="tile-icon" aria-hidden="true">📰</span><span class="tile-label">{{t "search.categories.news"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-maps" value="maps"{{if eq .Category "maps"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-maps"><span class="tile-icon" aria-hidden="true">🗺️</span><span class="tile-label">{{t "search.categories.maps"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-files" value="files"{{if eq .Category "files"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-files"><span class="tile-icon" aria-hidden="true">📁</span><span class="tile-label">{{t "search.categories.files"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-music" value="music"{{if eq .Category "music"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-music"><span class="tile-icon" aria-hidden="true">🎵</span><span class="tile-label">{{t "preferences.default_category_music"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-science" value="science"{{if eq .Category "science"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-science"><span class="tile-icon" aria-hidden="true">🔬</span><span class="tile-label">{{t "search.categories.science"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-it" value="it"{{if eq .Category "it"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-it"><span class="tile-icon" aria-hidden="true">💻</span><span class="tile-label">{{t "search.categories.it"}}</span></label>
+            <input class="category-tile-radio visually-hidden" type="radio" name="category" id="search-category-social" value="social"{{if eq .Category "social"}} checked{{end}}>
+            <label class="tile tile-sm category-tile" for="search-category-social"><span class="tile-icon" aria-hidden="true">💬</span><span class="tile-label">{{t "search.categories.social"}}</span></label>
+          </div>
+        </fieldset>
+        <a class="btn btn-ghost" href="{{ path "/search" }}">{{t "common.clear"}}</a>
+      </div>
     </form>
     <div class="search-actions">
       <a class="create-alert-link" href="{{ path "/alerts/new" }}?q={{urlquery .Query}}&category={{.Category}}&safe_search={{.SafeSearch}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}">{{t "alerts.create_title"}}</a>
     </div>
   </div>
-  {{/* Category tabs */}}
-  <div class="search-categories">
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=general&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "general"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🌐</span> {{t "preferences.default_category_general"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=images&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "images"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🖼️</span> {{t "search.categories.images"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=videos&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "videos"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🎥</span> {{t "search.categories.videos"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=news&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "news"}} aria-current="page"{{end}}>
-      <span class="cat-icon">📰</span> {{t "search.categories.news"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=maps&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "maps"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🗺️</span> {{t "search.categories.maps"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=files&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "files"}} aria-current="page"{{end}}>
-      <span class="cat-icon">📁</span> {{t "search.categories.files"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=music&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "music"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🎵</span> {{t "preferences.default_category_music"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=science&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "science"}} aria-current="page"{{end}}>
-      <span class="cat-icon">🔬</span> {{t "search.categories.science"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=it&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "it"}} aria-current="page"{{end}}>
-      <span class="cat-icon">💻</span> {{t "search.categories.it"}}
-    </a>
-    <a href="{{ path "/search" }}?q={{urlquery .Query}}&category=social&per_page={{.PerPage}}&safe_search={{.SafeSearch}}{{if .FilterQuery}}&{{.FilterQuery}}{{end}}{{if .PrefsQuery}}&prefs={{urlquery .PrefsQuery}}{{end}}" class="category-link"{{if eq .Category "social"}} aria-current="page"{{end}}>
-      <span class="cat-icon">💬</span> {{t "search.categories.social"}}
-    </a>
-  </div>
-
   {{/* Instant Answer Box */}}
   {{if .InstantAnswer}}
   <div class="instant-answer-box" data-type="{{.InstantAnswer.Type}}">

@@ -12,7 +12,7 @@ func TestWindowsDirectoryPathsResolveKnownFolders(t *testing.T) {
 		t.Setenv(name, "")
 	}
 	t.Setenv("ProgramData", `C:\ProgramData`)
-	t.Setenv("ProgramFiles", `C:\Program Files`)
+	t.Setenv("ProgramFiles", `Z:\Untrusted\Program Files`)
 	t.Setenv("AppData", `C:\Users\tester\AppData\Roaming`)
 	t.Setenv("LocalAppData", `C:\Users\tester\AppData\Local`)
 
@@ -50,7 +50,7 @@ func TestWindowsDirectoryPathsResolveKnownFolders(t *testing.T) {
 		wantLogs = filepath.Join(base, "logs")
 		wantCache = filepath.Join(base, "cache")
 		wantDatabase = filepath.Join(base, "data", "db")
-		wantBinary = filepath.Join(`C:\Program Files`, ProjectOrg, ProjectName, ProjectName+".exe")
+		wantBinary = filepath.Join(programFilesDirectory(), ProjectOrg, ProjectName, ProjectName+".exe")
 	}
 
 	checks := []struct {

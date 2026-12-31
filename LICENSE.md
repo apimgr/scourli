@@ -297,7 +297,7 @@ The MIME registry includes `Copyright (c) 2014 Jonathan Ong` and
 | charm.land/lipgloss/v2 | v2.1.1 | MIT | 2021-present Charmbracelet Inc. |
 | github.com/cretz/bine | v0.2.0 | MIT | 2018 Chad Retz |
 | github.com/fsnotify/fsnotify | v1.10.1 | BSD-3-Clause | 2012 The Go Authors, 2012-2019 fsnotify Authors |
-| github.com/go-acme/lego/v4 | v4.35.2 | MIT | 2015-2019 Sebastian Erhart |
+| github.com/go-acme/lego/v5 | v5.8.2 | MIT | 2015-2019 Sebastian Erhart |
 | github.com/go-chi/chi/v5 | v5.3.0 | MIT | 2015-present Peter Kieltyka, Google Inc. |
 | github.com/go-playground/validator/v10 | v10.30.3 | MIT | 2015 Dean Karn |
 | github.com/gogpu/gg | v0.52.3 | MIT | 2025 Andrey Kolkov and GoGPU Contributors |
@@ -363,10 +363,12 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 | `github.com/ProtonMail/go-mime` | MIT | [license file](https://github.com/ProtonMail/go-mime/blob/7d82a3887f2f/LICENSE) |
 | `github.com/ProtonMail/gopenpgp/v2` | MIT | [license file](https://github.com/ProtonMail/gopenpgp/blob/v2.10.0/LICENSE) |
 | `github.com/akamai/AkamaiOPEN-edgegrid-golang/v13/pkg` | Apache-2.0 | [license file](https://github.com/akamai/AkamaiOPEN-edgegrid-golang/blob/v13.1.0/LICENSE) |
+| `github.com/alibabacloud-go/alibabacloud-gateway-pop/client` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/alibabacloud-gateway-pop/blob/v0.1.8/LICENSE) |
 | `github.com/alibabacloud-go/alibabacloud-gateway-spi/client` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/alibabacloud-gateway-spi/blob/v0.0.5/LICENSE) |
-| `github.com/alibabacloud-go/darabonba-openapi/v2` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/darabonba-openapi/blob/v2.1.16/LICENSE) |
+| `github.com/alibabacloud-go/darabonba-openapi/v2` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/darabonba-openapi/blob/v2.2.5/LICENSE) |
 | `github.com/alibabacloud-go/debug/debug` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/debug/blob/v1.0.1/LICENSE) |
-| `github.com/alibabacloud-go/tea` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/tea/blob/v1.4.0/LICENSE) |
+| `github.com/alibabacloud-go/openapi-util/service` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/openapi-util/blob/v0.1.2/LICENSE) |
+| `github.com/alibabacloud-go/tea` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/tea/blob/v1.5.4/LICENSE) |
 | `github.com/alibabacloud-go/tea-utils/v2/service` | Apache-2.0 | [license file](https://github.com/alibabacloud-go/tea-utils/blob/v2.0.9/LICENSE) |
 | `github.com/aliyun/credentials-go/credentials` | Apache-2.0 | [license file](https://github.com/aliyun/credentials-go/blob/v1.4.7/LICENSE) |
 | `github.com/andybalholm/brotli` | MIT | [license file](https://github.com/andybalholm/brotli/blob/v1.2.7/LICENSE) |
@@ -431,11 +433,11 @@ The following package-level inventory is generated from `go-licenses csv ./src/.
 | `github.com/fsnotify/fsnotify` | BSD-3-Clause | [license file](https://github.com/fsnotify/fsnotify/blob/v1.10.1/LICENSE) |
 | `github.com/gabriel-vasile/mimetype` | MIT | [license file](https://github.com/gabriel-vasile/mimetype/blob/v1.4.13/LICENSE) |
 | `github.com/ghodss/yaml` | MIT | [license file](https://github.com/ghodss/yaml/blob/v1.0.0/LICENSE) |
-| `github.com/go-acme/alidns-20150109/v4/client` | Apache-2.0 | [license file](https://github.com/go-acme/alidns-20150109/blob/v4.7.0/LICENSE) |
-| `github.com/go-acme/esa-20240910/v2/client` | Apache-2.0 | [license file](https://github.com/go-acme/esa-20240910/blob/v2.48.0/LICENSE) |
+| `github.com/go-acme/alidns-20150109/v5/client` | Apache-2.0 | [license file](https://github.com/go-acme/alidns-20150109/blob/v5.6.1/LICENSE) |
+| `github.com/go-acme/esa-20240910/v3/client` | Apache-2.0 | [license file](https://github.com/go-acme/esa-20240910/blob/v3.14.2/LICENSE) |
 | `github.com/go-acme/jdcloud-sdk-go` | Apache-2.0 | [license file](https://github.com/go-acme/jdcloud-sdk-go/blob/v1.64.0/LICENSE) |
 | `github.com/go-acme/jdcloud-sdk-go/services/domainservice/models` | Apache-2.0 | [license file](https://github.com/go-acme/jdcloud-sdk-go/blob/v1.64.0/services/domainservice/models/Notice.go) |
-| `github.com/go-acme/lego/v4` | MIT | [license file](https://github.com/go-acme/lego/blob/v4.35.2/LICENSE) |
+| `github.com/go-acme/lego/v5` | MIT | [license file](https://github.com/go-acme/lego/blob/v5.8.2/LICENSE) |
 | `github.com/go-acme/tencentclouddnspod/v20210323` | Apache-2.0 | [license file](https://github.com/go-acme/tencentclouddnspod/blob/v1.3.24/LICENSE) |
 | `github.com/go-acme/tencentedgdeone/v20220901` | Apache-2.0 | [license file](https://github.com/go-acme/tencentedgdeone/blob/v1.3.38/LICENSE) |
 | `github.com/go-chi/chi/v5` | MIT | [license file](https://github.com/go-chi/chi/blob/v5.3.0/LICENSE) |

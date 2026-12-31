@@ -442,13 +442,18 @@
     "home": "Home",
     "about": "Over ons",
     "privacy": "Privacy",
+    "terms": "Voorwaarden",
     "contact": "Contact",
     "help": "Help",
+    "api": "API",
+    "docs": "Documentatie",
     "settings": "Instellingen",
     "admin": "Admin",
     "profile": "Profiel",
     "search": "Zoeken",
     "toggle_theme": "Thema wisselen",
+    "switch_theme": "Thema wijzigen",
+    "switch_theme_current": "Thema wijzigen (momenteel: {theme})",
     "preferences": "Voorkeuren"
   },
   "footer": {

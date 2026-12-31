@@ -1,5 +1,5 @@
 {{define "homepage_search"}}
-<form action="{{ path "/search" }}" method="GET" class="search-form home-search" id="searchForm" role="search">
+<form action="{{ path "/search" }}" method="GET" class="search-form home-search search-form--lead" id="searchForm" role="search">
   {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
   <div class="search-box">
     <div class="search-form-row">
@@ -9,14 +9,14 @@
         <option data-suggestion-template value=""></option>
         {{range .InstantAnswerCompletions}}<option value="{{.}}"></option>{{end}}
       </datalist>
-      <button type="submit" class="btn btn-primary search-btn" aria-label="{{t "search.button"}}" data-loading-text="{{t "common.loading"}}">
+      <button type="submit" class="btn btn-primary search-btn" aria-label="{{t "search.button"}}" title="{{t "search.button"}}" data-loading-text="{{t "common.loading"}}">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
           <circle cx="11" cy="11" r="8"></circle>
           <path d="m21 21-4.35-4.35"></path>
         </svg>
       </button>
     </div>
-    <button type="button" class="advanced-search-trigger" aria-label="{{t "search.advanced"}}" popovertarget="advanced-search-fallback">
+    <button type="button" class="advanced-search-trigger" aria-label="{{t "search.advanced"}}" title="{{t "search.advanced"}}" popovertarget="advanced-search-fallback">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
         <circle cx="11" cy="8" r="2"></circle>
         <path d="M11 10v5"></path>
@@ -30,27 +30,37 @@
     </button>
   </div>
 
-  <label class="form-group" for="categoryInput">{{t "search.category"}}
-    <select class="input" name="category" id="categoryInput">
-      <option value="general"{{if eq .Category "general"}} selected{{end}}>{{t "preferences.default_category_general"}}</option>
-      <option value="images"{{if eq .Category "images"}} selected{{end}}>{{t "search.categories.images"}}</option>
-      <option value="videos"{{if eq .Category "videos"}} selected{{end}}>{{t "search.categories.videos"}}</option>
-      <option value="news"{{if eq .Category "news"}} selected{{end}}>{{t "search.categories.news"}}</option>
-      <option value="maps"{{if eq .Category "maps"}} selected{{end}}>{{t "search.categories.maps"}}</option>
-      <option value="files"{{if eq .Category "files"}} selected{{end}}>{{t "search.categories.files"}}</option>
-      <option value="music"{{if eq .Category "music"}} selected{{end}}>{{t "preferences.default_category_music"}}</option>
-      <option value="science"{{if eq .Category "science"}} selected{{end}}>{{t "search.categories.science"}}</option>
-      <option value="it"{{if eq .Category "it"}} selected{{end}}>{{t "search.categories.it"}}</option>
-      <option value="social"{{if eq .Category "social"}} selected{{end}}>{{t "search.categories.social"}}</option>
-    </select>
-  </label>
-</form>
+  <fieldset class="category-tabs">
+    <legend class="visually-hidden">{{t "search.category"}}</legend>
+    <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-general" value="general"{{if or (eq .Category "general") (not .Category)}} checked{{end}}>
+    <label class="category-tab" for="category-general">{{t "preferences.default_category_general"}}</label>
+    <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-images" value="images"{{if eq .Category "images"}} checked{{end}}>
+    <label class="category-tab" for="category-images">{{t "search.categories.images"}}</label>
+    <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-videos" value="videos"{{if eq .Category "videos"}} checked{{end}}>
+    <label class="category-tab" for="category-videos">{{t "search.categories.videos"}}</label>
+    <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-news" value="news"{{if eq .Category "news"}} checked{{end}}>
+    <label class="category-tab" for="category-news">{{t "search.categories.news"}}</label>
+    <details{{if or (eq .Category "maps") (eq .Category "files") (eq .Category "music") (eq .Category "science") (eq .Category "it") (eq .Category "social")}} open{{end}}>
+      <summary class="category-tab">{{t "common.more"}}</summary>
+      <div class="cluster">
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-maps" value="maps"{{if eq .Category "maps"}} checked{{end}}>
+        <label class="category-tab" for="category-maps">{{t "search.categories.maps"}}</label>
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-files" value="files"{{if eq .Category "files"}} checked{{end}}>
+        <label class="category-tab" for="category-files">{{t "search.categories.files"}}</label>
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-music" value="music"{{if eq .Category "music"}} checked{{end}}>
+        <label class="category-tab" for="category-music">{{t "preferences.default_category_music"}}</label>
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-science" value="science"{{if eq .Category "science"}} checked{{end}}>
+        <label class="category-tab" for="category-science">{{t "search.categories.science"}}</label>
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-it" value="it"{{if eq .Category "it"}} checked{{end}}>
+        <label class="category-tab" for="category-it">{{t "search.categories.it"}}</label>
+        <input class="visually-hidden category-tab-radio" type="radio" name="category" id="category-social" value="social"{{if eq .Category "social"}} checked{{end}}>
+        <label class="category-tab" for="category-social">{{t "search.categories.social"}}</label>
+      </div>
+    </details>
+  </fieldset>
 
-<div id="advanced-search-fallback" class="advanced-search-fallback" popover>
-  <form action="{{ path "/search" }}" method="GET">
+  <div id="advanced-search-fallback" class="advanced-search-fallback" popover>
     <h2 class="advanced-search-fallback-title">{{t "search.advanced"}}</h2>
-    <input type="hidden" name="category" value="general">
-    {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
     <label class="advanced-search-fallback-label" for="nojs-as-allwords">{{t "search.advanced_modal.all_words"}}</label>
     <input class="advanced-search-fallback-control" id="nojs-as-allwords" type="text" name="as_allwords" placeholder="{{t "search.advanced_modal.all_words_placeholder"}}">
     <label class="advanced-search-fallback-label" for="nojs-as-exactphrase">{{t "search.advanced_modal.exact_phrase"}}</label>
@@ -106,8 +116,8 @@
       <option value="ca">{{t "search.advanced_modal.region_ca"}}</option>
       <option value="in">{{t "search.advanced_modal.region_in"}}</option>
     </select>
-    <button type="submit" class="btn btn-primary">{{t "search.button"}}</button>
+    <button type="submit" class="btn btn-primary" formnovalidate>{{t "search.button"}}</button>
     <button type="button" class="btn btn-secondary" popovertarget="advanced-search-fallback" popovertargetaction="hide">{{t "common.close"}}</button>
-  </form>
-</div>
+  </div>
+</form>
 {{end}}

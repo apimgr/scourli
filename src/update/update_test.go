@@ -39,6 +39,30 @@ func newTestManager(t *testing.T, version string) *Manager {
 	}
 }
 
+func TestWriteStagedFileDoesNotFollowPredictableTempSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation may require Windows developer mode or elevation")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "scourli.new.version")
+	target := filepath.Join(dir, "outside")
+	if err := os.WriteFile(target, []byte("unchanged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path+".tmp"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeStagedFile(path, []byte("1.2.3\n")); err != nil {
+		t.Fatalf("writeStagedFile(): %v", err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "unchanged" {
+		t.Fatalf("symlink target = %q, %v; want unchanged", got, err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "1.2.3\n" {
+		t.Fatalf("staged file = %q, %v; want version selector", got, err)
+	}
+}
+
 func TestConsumeUpdateAttemptMarker(t *testing.T) {
 	name := updateAttemptEnvironmentName()
 	t.Setenv(name, "1.2.3")

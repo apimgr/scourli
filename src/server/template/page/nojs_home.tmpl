@@ -1,9 +1,18 @@
 {{define "content"}}
 <div class="container stack">
-  <header class="page-header text-center stack">
+  <header class="page-header page-header--hero text-center stack">
+    <div class="cluster text-center">
+      <a class="site-brand" href="{{ path "/" }}">
+        {{if .BrandingLogo}}
+        <img src="{{.BrandingLogo}}" srcset="{{.BrandingLogoMobile}} 50w, {{.BrandingLogo}} 200w" sizes="(max-width: 600px) 50px, 200px" alt="{{default (index .Labels "home.brand_fallback") .Config.Branding.Title}}" class="site-brand-image">
+        {{else}}
+        {{default (index .Labels "home.brand_fallback") .Config.Branding.Title}}
+        {{end}}
+      </a>
+    </div>
     <h1 class="page-title">{{.Homepage.Title}}</h1>
     <p class="page-lead">{{.Homepage.Description}}</p>
-    <form class="search-form home-search" method="get" action="{{ path "/search" }}" role="search">
+    <form class="search-form home-search search-form--lead" method="get" action="{{ path "/search" }}" role="search">
       <div class="search-form-row">
         <label class="visually-hidden" for="home-search-q">{{index .Labels "search.placeholder"}}</label>
         <input class="search-form-input search-input input" id="home-search-q" type="search" name="q" list="nojs-search-suggestions" placeholder="{{index .Labels "search.placeholder"}}" enterkeyhint="search" required autofocus>

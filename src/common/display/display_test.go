@@ -556,7 +556,8 @@ func TestDetectMacOSDisplay(t *testing.T) {
 	origSSHTTY := os.Getenv("SSH_TTY")
 	origSSHConnection := os.Getenv("SSH_CONNECTION")
 	origMosh := os.Getenv("MOSH")
-	origMoshConn := os.Getenv("MOSH_CONNECTION")
+	origMoshIP := os.Getenv("MOSH_IP")
+	origMoshKey := os.Getenv("MOSH_KEY")
 
 	// Cleanup after tests
 	defer func() {
@@ -564,7 +565,8 @@ func TestDetectMacOSDisplay(t *testing.T) {
 		restoreEnv("SSH_TTY", origSSHTTY)
 		restoreEnv("SSH_CONNECTION", origSSHConnection)
 		restoreEnv("MOSH", origMosh)
-		restoreEnv("MOSH_CONNECTION", origMoshConn)
+		restoreEnv("MOSH_IP", origMoshIP)
+		restoreEnv("MOSH_KEY", origMoshKey)
 	}()
 	oldGUIAvailable := macOSGUIAvailableFunc
 	t.Cleanup(func() { macOSGUIAvailableFunc = oldGUIAvailable })
@@ -621,7 +623,8 @@ func TestDetectMacOSDisplay(t *testing.T) {
 			os.Unsetenv("SSH_TTY")
 			os.Unsetenv("SSH_CONNECTION")
 			os.Unsetenv("MOSH")
-			os.Unsetenv("MOSH_CONNECTION")
+			os.Unsetenv("MOSH_IP")
+			os.Unsetenv("MOSH_KEY")
 			env := &DisplayEnv{
 				IsSSH:  tt.isSSH,
 				IsMosh: tt.isMosh,
@@ -720,7 +723,8 @@ func TestDetectWithEnvironment(t *testing.T) {
 	origSSHTTY := os.Getenv("SSH_TTY")
 	origSSHConnection := os.Getenv("SSH_CONNECTION")
 	origMosh := os.Getenv("MOSH")
-	origMoshConn := os.Getenv("MOSH_CONNECTION")
+	origMoshIP := os.Getenv("MOSH_IP")
+	origMoshKey := os.Getenv("MOSH_KEY")
 	origSTY := os.Getenv("STY")
 	origTMUX := os.Getenv("TMUX")
 
@@ -730,7 +734,8 @@ func TestDetectWithEnvironment(t *testing.T) {
 		restoreEnv("SSH_TTY", origSSHTTY)
 		restoreEnv("SSH_CONNECTION", origSSHConnection)
 		restoreEnv("MOSH", origMosh)
-		restoreEnv("MOSH_CONNECTION", origMoshConn)
+		restoreEnv("MOSH_IP", origMoshIP)
+		restoreEnv("MOSH_KEY", origMoshKey)
 		restoreEnv("STY", origSTY)
 		restoreEnv("TMUX", origTMUX)
 	}()
@@ -773,7 +778,8 @@ func TestDetectWithEnvironment(t *testing.T) {
 
 	t.Run("Mosh detection via MOSH", func(t *testing.T) {
 		os.Unsetenv("MOSH")
-		os.Unsetenv("MOSH_CONNECTION")
+		os.Unsetenv("MOSH_IP")
+		os.Unsetenv("MOSH_KEY")
 		os.Setenv("MOSH", "1")
 
 		env := DetectDisplayEnv()
@@ -782,14 +788,25 @@ func TestDetectWithEnvironment(t *testing.T) {
 		}
 	})
 
-	t.Run("Mosh detection via MOSH_CONNECTION", func(t *testing.T) {
+	t.Run("Mosh detection via MOSH_IP", func(t *testing.T) {
 		os.Unsetenv("MOSH")
-		os.Unsetenv("MOSH_CONNECTION")
-		os.Setenv("MOSH_CONNECTION", "192.168.1.1:60001")
+		os.Unsetenv("MOSH_IP")
+		os.Setenv("MOSH_IP", "192.168.1.1")
 
 		env := DetectDisplayEnv()
 		if !env.IsMosh {
-			t.Error("IsMosh should be true when MOSH_CONNECTION is set")
+			t.Error("IsMosh should be true when MOSH_IP is set")
+		}
+	})
+
+	t.Run("Mosh detection via MOSH_KEY", func(t *testing.T) {
+		os.Unsetenv("MOSH")
+		os.Unsetenv("MOSH_IP")
+		os.Setenv("MOSH_KEY", "session-key")
+
+		env := DetectDisplayEnv()
+		if !env.IsMosh {
+			t.Error("IsMosh should be true when MOSH_KEY is set")
 		}
 	})
 
@@ -818,7 +835,8 @@ func TestDetectWithEnvironment(t *testing.T) {
 		os.Unsetenv("SSH_TTY")
 		os.Unsetenv("SSH_CONNECTION")
 		os.Unsetenv("MOSH")
-		os.Unsetenv("MOSH_CONNECTION")
+		os.Unsetenv("MOSH_IP")
+		os.Unsetenv("MOSH_KEY")
 		os.Unsetenv("STY")
 		os.Unsetenv("TMUX")
 

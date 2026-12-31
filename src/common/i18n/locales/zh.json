@@ -442,13 +442,18 @@
     "home": "首页",
     "about": "关于",
     "privacy": "隐私",
+    "terms": "条款",
     "contact": "联系",
     "help": "帮助",
+    "api": "API",
+    "docs": "文档",
     "settings": "设置",
     "admin": "管理",
     "profile": "个人资料",
     "search": "搜索",
     "toggle_theme": "切换主题",
+    "switch_theme": "切换主题",
+    "switch_theme_current": "切换主题（当前：{theme}）",
     "preferences": "偏好设置"
   },
   "footer": {

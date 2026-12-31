@@ -1,51 +1,15 @@
 {{define "public/page_dialogs"}}
-{{if eq .Page "home"}}
-<dialog id="advancedSearchModal" class="advanced-search-modal" aria-labelledby="advanced-search-title">
-  <div class="dialog-header advanced-search-header">
-    <h2 class="advanced-search-fallback-title" id="advanced-search-title">{{t "search.advanced"}}</h2>
-    <form method="dialog"><button type="submit" class="close-btn" aria-label="{{t "common.close"}}">&times;</button></form>
-  </div>
-  <form action="{{ path "/search" }}" method="GET" class="dialog-body advanced-search-content">
-    <input type="hidden" name="category" value="general">
-    {{if .PrefsQuery}}<input type="hidden" name="prefs" value="{{.PrefsQuery}}">{{end}}
-    <div class="advanced-search-group">
-      <label for="as-allwords">{{t "search.advanced_modal.all_words"}}</label>
-      <input class="input" type="text" id="as-allwords" name="as_allwords" placeholder="{{t "search.advanced_modal.all_words_placeholder"}}">
-    </div>
-    <div class="advanced-search-group">
-      <label for="as-exactphrase">{{t "search.advanced_modal.exact_phrase"}}</label>
-      <input class="input" type="text" id="as-exactphrase" name="as_exactphrase" placeholder="{{t "search.advanced_modal.exact_phrase_placeholder"}}">
-    </div>
-    <div class="advanced-search-group">
-      <label for="as-anywords">{{t "search.advanced_modal.any_words"}}</label>
-      <input class="input" type="text" id="as-anywords" name="as_anywords" placeholder="{{t "search.advanced_modal.any_words_placeholder"}}">
-    </div>
-    <div class="advanced-search-group">
-      <label for="as-nonewords">{{t "search.advanced_modal.exclude_words"}}</label>
-      <input class="input" type="text" id="as-nonewords" name="as_nonewords" placeholder="{{t "search.advanced_modal.exclude_words_placeholder"}}">
-    </div>
-    <div class="advanced-search-group">
-      <label for="as-site">{{t "search.advanced_modal.site"}}</label>
-      <input class="input" type="text" id="as-site" name="as_site">
-    </div>
-    <div class="dialog-actions advanced-search-actions">
-      <button class="btn btn-secondary" type="reset">{{t "common.clear"}}</button>
-      <button class="btn btn-primary" type="submit">{{t "search.button"}}</button>
-    </div>
-  </form>
-</dialog>
-{{end}}
-<dialog id="image-preview-dialog" class="image-preview-dialog" aria-labelledby="image-preview-title">
-  <div class="dialog-header image-preview-header">
+<dialog id="image-preview-dialog" class="modal image-preview-dialog" aria-labelledby="image-preview-title">
+  <div class="modal-header image-preview-header">
     <h2 class="image-preview-title" id="image-preview-title" data-image-preview-title></h2>
     <form method="dialog"><button type="submit" class="close-btn" aria-label="{{t "common.close"}}">&times;</button></form>
   </div>
-  <div class="dialog-body image-preview-body">
+  <div class="modal-body image-preview-body">
     <figure class="image-preview-figure">
       <img class="image-preview-image" data-image-preview-image alt="">
       <figcaption class="image-preview-caption" data-image-preview-dimensions></figcaption>
     </figure>
-    <div class="dialog-actions image-preview-actions">
+    <div class="modal-actions image-preview-actions">
       <a class="image-preview-link" href="#" target="_blank" rel="noopener noreferrer" data-image-preview-source>{{t "search.source_label"}}</a>
       <a class="image-preview-link" href="#" download data-image-preview-download>{{t "common.download"}}</a>
     </div>

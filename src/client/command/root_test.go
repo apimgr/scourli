@@ -182,7 +182,8 @@ func TestHeadlessWithoutCommandReturnsUsageError(t *testing.T) {
 	t.Setenv("SSH_TTY", "")
 	t.Setenv("SSH_CONNECTION", "")
 	t.Setenv("MOSH", "")
-	t.Setenv("MOSH_CONNECTION", "")
+	t.Setenv("MOSH_IP", "")
+	t.Setenv("MOSH_KEY", "")
 	t.Cleanup(clicfg.Reset)
 	if env := display.DetectDisplayEnv(); env.HasDisplay || env.IsTerminal {
 		t.Skip("test requires a headless, non-interactive environment")

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -440,6 +439,7 @@ func TestCSSMediaQueriesUseNamedMobileFirstBreakpoints(t *testing.T) {
 		"static/css/public.css",
 	}
 	labels := map[string]string{"640px": "sm", "768px": "md", "1024px": "lg", "1280px": "xl"}
+	breakpointOrder := map[string]int{"640px": 1, "768px": 2, "1024px": 3, "1280px": 4}
 	query := regexp.MustCompile(`^\s*@media\s*\(min-width:\s*(\d+px)\)\s*\{\s*$`)
 	for _, file := range files {
 		t.Run(file, func(t *testing.T) {
@@ -448,7 +448,7 @@ func TestCSSMediaQueriesUseNamedMobileFirstBreakpoints(t *testing.T) {
 				t.Fatalf("read stylesheet: %v", err)
 			}
 			lines := strings.Split(string(data), "\n")
-			lastWidth := 0
+			lastBreakpointOrder := 0
 			for index, line := range lines {
 				trimmed := strings.TrimSpace(line)
 				if !strings.HasPrefix(trimmed, "@media") || strings.Contains(trimmed, "prefers-color-scheme") || strings.Contains(trimmed, "prefers-reduced-motion") || strings.Contains(trimmed, "display-mode") || strings.HasPrefix(trimmed, "@media print") {
@@ -464,16 +464,14 @@ func TestCSSMediaQueriesUseNamedMobileFirstBreakpoints(t *testing.T) {
 					t.Errorf("line %d uses unsupported breakpoint %q", index+1, match[1])
 					continue
 				}
-				width, err := strconv.Atoi(strings.TrimSuffix(match[1], "px"))
-				if err != nil {
-					t.Fatalf("parse breakpoint width %q: %v", match[1], err)
-				}
-				if width < lastWidth {
-					t.Errorf("line %d breaks ascending named-breakpoint order: %s follows %dpx", index+1, match[1], lastWidth)
-				}
-				lastWidth = width
 				if index == 0 || strings.TrimSpace(lines[index-1]) != "/* "+label+" */" {
 					t.Errorf("line %d must have the named %s breakpoint comment immediately above it", index+1, label)
+				}
+				order := breakpointOrder[match[1]]
+				if order < lastBreakpointOrder {
+					t.Errorf("line %d uses %s after a larger breakpoint; queries must be ordered sm, md, lg, xl", index+1, label)
+				} else {
+					lastBreakpointOrder = order
 				}
 			}
 		})
@@ -544,7 +542,6 @@ func TestComponentLayoutUsesContainerQueries(t *testing.T) {
 		"container: widgets / inline-size;",
 		"@container widgets (min-width: 40rem)",
 		".widget {\n    container-type: inline-size;",
-		".advanced-search-modal {\n    container-type: inline-size;",
 	} {
 		if !strings.Contains(componentCSS, required) {
 			t.Errorf("components.css is missing container-query rule %q", required)
@@ -623,9 +620,9 @@ func TestToastProgressUsesConfiguredStylesheetVariables(t *testing.T) {
 	for _, required := range []string{
 		".toast-success .toast-progress",
 		".toast-info .toast-progress",
-		"animation-duration: var(--toast-duration, 3s)",
+		"animation-duration: var(--toast-duration)",
 		".toast-warning .toast-progress",
-		"animation-duration: var(--toast-duration-warning, 5s)",
+		"animation-duration: var(--toast-duration-warning)",
 	} {
 		if !strings.Contains(css, required) {
 			t.Errorf("components stylesheet is missing configured toast rule %q", required)

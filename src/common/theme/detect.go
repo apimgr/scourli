@@ -1,7 +1,6 @@
 package theme
 
 import (
-	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -9,6 +8,11 @@ import (
 
 // goos is the operating system for detection (allows testing)
 var goos = runtime.GOOS
+
+var readLinuxColorScheme = func() (string, error) {
+	output, err := exec.Command("gsettings", "get", "org.gnome.desktop.interface", "color-scheme").Output()
+	return string(output), err
+}
 
 // DetectSystemDark attempts to detect if the system prefers dark mode
 func DetectSystemDark() bool {
@@ -38,45 +42,14 @@ func detectMacOSDark() bool {
 
 // detectLinuxDark checks Linux dark mode preference
 func detectLinuxDark() bool {
-	// Check GNOME/GTK dark mode
-	cmd := exec.Command("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
-	output, err := cmd.Output()
+	schemeOutput, err := readLinuxColorScheme()
 	if err == nil {
-		scheme := strings.TrimSpace(string(output))
+		scheme := strings.TrimSpace(schemeOutput)
 		if strings.Contains(scheme, "dark") {
 			return true
 		}
 		if strings.Contains(scheme, "light") {
 			return false
-		}
-	}
-
-	// Check GTK theme name
-	cmd = exec.Command("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme")
-	output, err = cmd.Output()
-	if err == nil {
-		theme := strings.ToLower(strings.TrimSpace(string(output)))
-		if strings.Contains(theme, "dark") {
-			return true
-		}
-	}
-
-	// Check environment variable
-	if gtkTheme := os.Getenv("GTK_THEME"); gtkTheme != "" {
-		if strings.Contains(strings.ToLower(gtkTheme), "dark") {
-			return true
-		}
-	}
-
-	// Check KDE Plasma
-	if os.Getenv("KDE_SESSION_VERSION") != "" {
-		cmd = exec.Command("kreadconfig5", "--group", "General", "--key", "ColorScheme")
-		output, err = cmd.Output()
-		if err == nil {
-			scheme := strings.ToLower(strings.TrimSpace(string(output)))
-			if strings.Contains(scheme, "dark") {
-				return true
-			}
 		}
 	}
 

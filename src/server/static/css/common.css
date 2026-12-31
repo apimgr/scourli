@@ -40,6 +40,7 @@ html.theme-dark,
     --font-size-5xl:  2.5rem;
     --font-size-6xl:  3rem;
     --font-size-7xl:  4rem;
+    --font-size-hero: clamp(var(--font-size-2xl), 6vw, var(--font-size-4xl));
     --font-size-print: 12pt;
     --line-height-tight: 1.25;
     --line-height-normal: 1.5;
@@ -355,6 +356,8 @@ html {
     :root {
         --border-width: 1px;
         --tap-target: 2.75rem;
+        --component-site-header-control-size: max(44px, min(var(--tap-target), 12vw));
+        --component-site-header-inline-padding: clamp(8px, 2vw, var(--space-4));
         --opacity-disabled: 0.5;
         --container-xs: 28rem;
         --container-sm: 40rem;
@@ -375,6 +378,33 @@ html {
         --icon-lg: 1.5rem;
         --icon-xl: 2rem;
         --icon-hero: 4rem;
+        --footer-container-width: 75rem;
+        --modal-backdrop-blur: 0.1875rem;
+        --duration-submit-busy: 2.4s;
+        --transition-progress: 200ms ease;
+        --result-favicon-size: 1.75rem;
+        --mobile-dialog-width: 25rem;
+        --image-result-height: 10rem;
+        --image-result-height-small: 8.75rem;
+        --image-result-height-large: 11.25rem;
+        --video-play-icon-size: 1.75rem;
+        --video-play-icon-size-large: 1.875rem;
+        --video-play-target-size: 3.125rem;
+        --captcha-input-width: 7.5rem;
+        --calculator-max-width: 13.75rem;
+        --notes-textarea-height: 7.5rem;
+        --toast-progress-height: 0.1875rem;
+        --autocomplete-max-height: 25rem;
+        --autocomplete-max-height-mobile: 18.75rem;
+        --autocomplete-prefix-width: 3.125rem;
+        --popover-max-width: 31.25rem;
+        --modal-panel-max-width: 37.5rem;
+        --qr-canvas-size: 9.375rem;
+        --lorem-output-max-height: 9.375rem;
+        --color-picker-height: 3.75rem;
+        --color-field-label-width: 2.5rem;
+        --password-strength-height: var(--space-1);
+        --spinner-size: var(--space-10);
     }
 
     /* md */
@@ -530,6 +560,12 @@ a:hover {
 }
 
 @layer utilities {
+    .text-start { text-align: start; }
+    .text-center { text-align: center; --cluster-justify: center; }
+    .text-end { text-align: end; }
+    .text-muted { color: var(--color-muted); }
+    .text-mono { color: var(--color-muted); font-family: var(--font-mono); font-size: var(--font-size-sm); }
+
     [hidden] {
         display: none;
     }

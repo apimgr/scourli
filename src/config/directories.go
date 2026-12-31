@@ -931,7 +931,7 @@ func GetBinaryPath() string {
 
 	case "windows":
 		if startedElevated {
-			return filepath.Join(os.Getenv("ProgramFiles"), InternalOrg, InternalName, ProjectName+".exe")
+			return filepath.Join(programFilesDirectory(), InternalOrg, InternalName, ProjectName+".exe")
 		}
 		return filepath.Join(os.Getenv("LocalAppData"), InternalOrg, InternalName, ProjectName+".exe")
 

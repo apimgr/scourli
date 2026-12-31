@@ -172,6 +172,7 @@ type Task struct {
 	RetryDelay time.Duration
 	// Timeout bounds one handler attempt. The default is one hour.
 	Timeout time.Duration
+	timeoutConfigured bool
 	// RetryDisabled disables retries for this task when configured.
 	RetryDisabled bool
 
@@ -492,6 +493,9 @@ func (s *Scheduler) SetTaskSchedule(id TaskID, schedule string) error {
 
 	task.Schedule = schedule
 	task.NextRun = s.calculateNextRunLocked(schedule)
+	if !task.timeoutConfigured {
+		task.Timeout = DefaultTaskTimeoutForSchedule(schedule, s.timezone)
+	}
 
 	if s.databaseReader() != nil {
 		s.saveTaskStateLocked(task)
@@ -547,6 +551,7 @@ func (s *Scheduler) SetTaskTimeout(id TaskID, timeout time.Duration) error {
 		return fmt.Errorf("task not found: %s", id)
 	}
 	task.Timeout = timeout
+	task.timeoutConfigured = true
 	return nil
 }
 
@@ -580,6 +585,12 @@ func (s *Scheduler) Register(task *Task) error {
 	// Load persisted state if available
 	if s.databaseReader() != nil {
 		s.loadTaskState(task)
+	}
+	if task.Timeout > 0 {
+		task.timeoutConfigured = true
+	}
+	if !task.timeoutConfigured {
+		task.Timeout = DefaultTaskTimeoutForSchedule(task.Schedule, s.timezone)
 	}
 
 	return nil

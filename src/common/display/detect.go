@@ -186,7 +186,7 @@ func DetectDisplayEnv() DisplayEnv {
 
 	// Remote session detection
 	env.IsSSH = os.Getenv("SSH_CLIENT") != "" || os.Getenv("SSH_TTY") != "" || os.Getenv("SSH_CONNECTION") != ""
-	env.IsMosh = os.Getenv("MOSH") != "" || os.Getenv("MOSH_CONNECTION") != ""
+	env.IsMosh = os.Getenv("MOSH") != "" || os.Getenv("MOSH_IP") != "" || os.Getenv("MOSH_KEY") != ""
 	env.IsScreen = os.Getenv("STY") != ""
 	env.IsTmux = os.Getenv("TMUX") != ""
 

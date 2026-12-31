@@ -48,6 +48,8 @@ import (
 //go:embed template/layout/*.tmpl template/partial/*.tmpl template/partial/public/*.tmpl template/component/*.tmpl template/page/*.tmpl static/*
 var EmbeddedFS embed.FS
 
+const canonicalDocsURL = "https://apimgr.github.io/scourli/"
+
 // TemplateRenderer handles template rendering
 type TemplateRenderer struct {
 	templates   map[string]map[string]*template.Template
@@ -684,6 +686,7 @@ func GetStaticFile(path string) ([]byte, error) {
 type PageData struct {
 	Title                   string
 	Description             string
+	DocsURL                 string
 	BrandingLogo            string
 	BrandingLogoMobile      string
 	BrandingFavicon         string
@@ -1161,6 +1164,7 @@ func NewPageData(cfg *config.ServerConfig, title, page string) *PageData {
 	pd := &PageData{
 		Title:              title,
 		Description:        cfg.Server.Description,
+		DocsURL:            canonicalDocsURL,
 		BrandingLogo:       assetURL("/static/images/logo.svg"),
 		BrandingLogoMobile: assetURL("/static/images/logo.svg"),
 		APIBasePath:        api.APIBasePath(cfg),
