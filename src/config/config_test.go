@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
@@ -104,7 +105,6 @@ func TestI18nConfigLanguageKeys(t *testing.T) {
 		yaml string
 	}{
 		{name: "canonical", yaml: "available_languages: [en, es]"},
-		{name: "legacy alias", yaml: "supported: [en, es]"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var cfg I18nConfig
@@ -151,7 +151,7 @@ func TestPIDFileConfigAcceptsBooleanAndDefaultsInvalidValues(t *testing.T) {
 		value string
 		want  string
 		warn  bool
-	}{{"true", "true", false}, {"false", "false", false}, {"always", "true", false}, {"none", "false", false}, {"/custom/scourli.pid", "true", true}} {
+	}{{"true", "true", false}, {"false", "false", false}, {"yes", "true", false}, {"no", "false", false}, {"/custom/scourli.pid", "true", true}} {
 		cfg := DefaultServerConfig()
 		cfg.Server.PIDFile = test.value
 		warnings := cfg.ValidateAndApplyDefaults()
@@ -160,13 +160,13 @@ func TestPIDFileConfigAcceptsBooleanAndDefaultsInvalidValues(t *testing.T) {
 		}
 		found := false
 		for _, warning := range warnings {
-			if warning.Field == "server.pidfile" {
+			if warning.Field == "server.pid_file" {
 				found = true
 				break
 			}
 		}
 		if found != test.warn {
-			t.Errorf("server.pidfile warning for %q = %t, want %t", test.value, found, test.warn)
+			t.Errorf("server.pid_file warning for %q = %t, want %t", test.value, found, test.warn)
 		}
 	}
 }
@@ -214,11 +214,11 @@ func TestConfigSecretURLPathDetectsCredentialSources(t *testing.T) {
 	}{
 		{name: "userinfo", path: "db.url", value: postgresScheme + postgresUserInfo, want: true},
 		{name: "password query", path: "db.url", value: postgresScheme + "db/search?" + postgresPassword, want: true},
-		{name: "pwd query case insensitive", path: "server.cache.url", value: "redis://cache?PWD=secret", want: true},
-		{name: "token query", path: "server.cache.url", value: "redis://cache?token=secret", want: true},
+		{name: "pwd query case insensitive", path: "db.cache.url", value: "redis://cache?PWD=secret", want: true},
+		{name: "token query", path: "db.cache.url", value: "redis://cache?token=secret", want: true},
 		{name: "auth token query", path: "db.url", value: "libsql://db?authToken=secret", want: true},
-		{name: "unix socket password", path: "server.cache.url", value: "unix://:secret@/run/valkey.sock", want: true},
-		{name: "unix socket reserved password", path: "server.cache.url", value: "unix://:pa/ss?word#secret@/run/valkey.sock", want: true},
+		{name: "unix socket password", path: "db.cache.url", value: "unix://:secret@/run/valkey.sock", want: true},
+		{name: "unix socket reserved password", path: "db.cache.url", value: "unix://:pa/ss?word#secret@/run/valkey.sock", want: true},
 		{name: "empty credential query", path: "db.url", value: "postgres://db/search?password=", want: false},
 		{name: "unrelated URL", path: "db.url", value: "postgres://db/search?sslmode=require", want: false},
 		{name: "other setting", path: "db.name", value: postgresScheme + postgresUserInfo, want: false},
@@ -460,32 +460,6 @@ func TestSafeDirPath(t *testing.T) {
 	}
 }
 
-func TestLoadMigratesLegacySectionBeforeReportingUnknownKey(t *testing.T) {
-	configPath := filepath.Join(t.TempDir(), "server.yml")
-	contents := []byte("server:\n  port: 64580\n  compliance:\n    enabled: true\n")
-	if err := os.WriteFile(configPath, contents, 0o600); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-
-	var logs bytes.Buffer
-	previousLogger := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previousLogger) })
-	if _, err := LoadServerConfigFromFile(configPath); err != nil {
-		t.Fatalf("LoadServerConfigFromFile() error = %v, want unknown key to be ignored", err)
-	}
-	if !strings.Contains(logs.String(), "compliance.enabled") || strings.Contains(logs.String(), "server.compliance.enabled") {
-		t.Fatalf("LoadServerConfigFromFile() did not warn about unknown key: %s", logs.String())
-	}
-	retained, err := os.ReadFile(configPath)
-	if err != nil {
-		t.Fatalf("read config after Load: %v", err)
-	}
-	if !bytes.Contains(retained, []byte("enabled: true")) {
-		t.Fatalf("LoadServerConfigFromFile() removed unknown key from config: %s", retained)
-	}
-}
-
 func TestTorConfigurationChangesDoNotRequireServerRestart(t *testing.T) {
 	if requiresRestart("tor.") {
 		t.Fatal("Tor configuration changes should restart Tor in-process, not require a server restart")
@@ -676,7 +650,7 @@ func TestLoadInvalidScalarMapAndListTypesDefaultIndependently(t *testing.T) {
 	}{
 		{
 			name:    "scalar type",
-			content: "  title: 123\n",
+			content: "branding:\n  title: 123\n",
 			key:     "branding.title",
 			check: func(got, defaults *ServerConfig) bool {
 				return got.Branding.Title == defaults.Branding.Title
@@ -684,15 +658,15 @@ func TestLoadInvalidScalarMapAndListTypesDefaultIndependently(t *testing.T) {
 		},
 		{
 			name:    "mapping type",
-			content: "  cache: false\n",
-			key:     "cache",
+			content: "ssl: false\n",
+			key:     "ssl",
 			check: func(got, defaults *ServerConfig) bool {
-				return got.Server.Cache == defaults.Server.Cache
+				return reflect.DeepEqual(got.Server.SSL, defaults.Server.SSL)
 			},
 		},
 		{
 			name:    "list type",
-			content: "  cors:\n    - https://example.test\n",
+			content: "web:\n  cors:\n    - https://example.test\n",
 			key:     "web.cors",
 			check: func(got, defaults *ServerConfig) bool {
 				if len(got.Server.CORS.AllowedOrigins) != len(defaults.Server.CORS.AllowedOrigins) {
@@ -772,7 +746,7 @@ func TestLoadInvalidPrivacyValuesFallBackIndependently(t *testing.T) {
 	}
 }
 
-func TestLoadIgnoresAndPreservesUnknownEngineSetting(t *testing.T) {
+func TestLoadBacksUpAndRemovesUnknownEngineSetting(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "server.yml")
 	contents := []byte("server:\n  port: 64580\nengines:\n  google:\n    enabled: false\n")
 	if err := os.WriteFile(configPath, contents, 0o600); err != nil {
@@ -787,9 +761,6 @@ func TestLoadIgnoresAndPreservesUnknownEngineSetting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadServerConfigFromFile() error = %v, want unknown engine setting to be ignored", err)
 	}
-	if count := strings.Count(logs.String(), "engines.google.enabled"); count != 1 {
-		t.Errorf("LoadServerConfigFromFile() warnings for engines.google.enabled = %d, want 1: %s", count, logs.String())
-	}
 	if _, ok := cfg.Engines["google"]; !ok {
 		t.Fatal("Google engine config was not retained")
 	}
@@ -800,8 +771,15 @@ func TestLoadIgnoresAndPreservesUnknownEngineSetting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read config after Load: %v", err)
 	}
-	if !bytes.Contains(retained, []byte("enabled: false")) {
-		t.Fatalf("LoadServerConfigFromFile() removed unknown engine setting: %s", retained)
+	if bytes.Contains(retained, []byte("enabled: false")) {
+		t.Fatalf("LoadServerConfigFromFile() retained unknown engine setting: %s", retained)
+	}
+	backup, err := os.ReadFile(configPath + ".bak")
+	if err != nil {
+		t.Fatalf("read unknown-key backup: %v", err)
+	}
+	if !bytes.Equal(backup, contents) {
+		t.Fatalf("unknown-key backup differs from original: %q", backup)
 	}
 }
 
@@ -864,7 +842,7 @@ func TestLoadRejectsMalformedAdminTokenWithoutEchoingIt(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte("server:\n  port: 64580\n"), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
-	if err := os.WriteFile(secretPath, []byte("server:\n  token: "+malformedToken+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(secretPath, []byte("server:\n  operator_token: "+malformedToken+"\n"), 0o600); err != nil {
 		t.Fatalf("write secrets: %v", err)
 	}
 	loaded, err := LoadServerConfigFromFile(configPath)
@@ -1446,7 +1424,7 @@ func TestConfigApplyEnv(t *testing.T) {
 	// Per AI.md PART 5: First-run seed variables
 	env := &EnvConfig{
 		ApplicationName: "TestApp",
-		DatabaseDriver:  "sqlite3",
+		DatabaseType:    "sqlite",
 		DatabaseURL:     "file:/tmp/search-test.db",
 		CacheURL:        "valkey://cache.example.com:6379",
 	}
@@ -1632,7 +1610,7 @@ func TestCacheTypeForConnectionURL(t *testing.T) {
 
 func TestCacheConnectionURLSelectsConfiguredType(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "server.yml")
-	content := []byte("server:\n  cache:\n    type: memory\n    url: unix:///run/valkey/valkey.sock?db=0\n")
+	content := []byte("db:\n  cache:\n    type: memory\n    url: unix:///run/valkey/valkey.sock?db=0\n")
 	if err := os.WriteFile(configPath, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1647,7 +1625,7 @@ func TestCacheConnectionURLSelectsConfiguredType(t *testing.T) {
 
 func TestCacheTLSFileKeysLoadFromServerYAML(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "server.yml")
-	content := []byte("server:\n  cache:\n    tls: true\n    tls_skip_verify: false\n    tls_ca: ca.pem\n    tls_cert: client.pem\n    tls_key: client-key.pem\n")
+	content := []byte("db:\n  cache:\n    tls:\n      mode: verify-full\n      ca: ca.pem\n      cert: client.pem\n      key: client-key.pem\n")
 	if err := os.WriteFile(configPath, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1972,7 +1950,8 @@ func TestConfigReloadInvalidYAML(t *testing.T) {
 	configPath := tmpDir + "/server.yml"
 
 	// Write invalid YAML
-	err = os.WriteFile(configPath, []byte("invalid: yaml: content: ["), 0o600)
+	malformed := []byte("invalid: yaml: content: [")
+	err = os.WriteFile(configPath, malformed, 0o600)
 	if err != nil {
 		t.Fatalf("WriteFile error = %v", err)
 	}
@@ -1986,6 +1965,13 @@ func TestConfigReloadInvalidYAML(t *testing.T) {
 	}
 	if cfg.GetServerSettingsSnapshot().Mode == "" {
 		t.Error("Reload() did not keep a usable server configuration")
+	}
+	current, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatalf("read malformed config after reload: %v", err)
+	}
+	if !bytes.Equal(current, malformed) {
+		t.Fatalf("Reload() changed malformed config: %q", current)
 	}
 }
 
@@ -2649,55 +2635,13 @@ func TestLogValidationWarningsEmpty(t *testing.T) {
 	LogValidationWarnings([]ValidationWarning{})
 }
 
-func TestMigrateYamlToYml(t *testing.T) {
-	tmpDir, err := os.MkdirTemp("", "migrate-test-*")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	yamlPath := tmpDir + "/server.yaml"
-	ymlPath := tmpDir + "/server.yml"
-
-	// Create .yaml file
-	content := "server:\n  title: Test\n"
-	err = os.WriteFile(yamlPath, []byte(content), 0o600)
-	if err != nil {
-		t.Fatalf("Failed to create yaml file: %v", err)
-	}
-
-	// Call LoadOrCreateServerConfig with .yml path (should trigger migration)
-	cfg, created, err := LoadOrCreateServerConfig(ymlPath)
-	if err != nil {
-		t.Fatalf("LoadOrCreateServerConfig() error = %v", err)
-	}
-
-	// Should not be "created" since it loaded from existing .yaml
-	if created {
-		t.Error("LoadOrCreateServerConfig() should return created=false after migration")
-	}
-	if cfg == nil {
-		t.Fatal("LoadOrCreateServerConfig() returned nil config")
-	}
-
-	// .yml file should exist
-	if _, err := os.Stat(ymlPath); os.IsNotExist(err) {
-		t.Error(".yml file was not created")
-	}
-
-	// .yaml.bak should exist
-	if _, err := os.Stat(yamlPath + ".bak"); os.IsNotExist(err) {
-		t.Error(".yaml.bak file was not created")
-	}
-}
-
 func TestApplyEnvComprehensive(t *testing.T) {
 	cfg := DefaultServerConfig()
 	// Per AI.md PART 5: First-run seed variables are applied by ApplyEnv.
 	env := &EnvConfig{
 		ApplicationName:    "TestInstance",
 		ApplicationTagline: "Test tagline",
-		DatabaseDriver:     "sqlite",
+		DatabaseType:       "sqlite",
 		DatabaseURL:        "file:/data/db/server.db",
 		CacheURL:           "redis://cache.example.com:6379",
 	}
@@ -3372,7 +3316,7 @@ func TestPrivacySharingDefaultMatchesAIContract(t *testing.T) {
 }
 
 // TestAdminConfigDefaults removed: Admin web UI was removed per spec.
-// The operator credential is server.token (auto-generated on first run).
+// The operator credential is server.operator_token (auto-generated on first run).
 func TestServerTokenDefault(t *testing.T) {
 	cfg := DefaultServerConfig()
 	if cfg.Server.Token == "" {
@@ -3385,13 +3329,13 @@ func TestServerTokenRegeneratedSignal(t *testing.T) {
 	cfg.Server.Token = ""
 	cfg.ValidateAndApplyDefaults()
 	if !cfg.ServerTokenRegenerated() {
-		t.Fatal("generating a replacement server.token did not set the regeneration signal")
+		t.Fatal("generating a replacement server.operator_token did not set the regeneration signal")
 	}
 
 	stable := DefaultServerConfig()
 	stable.ValidateAndApplyDefaults()
 	if stable.ServerTokenRegenerated() {
-		t.Fatal("an existing server.token incorrectly set the regeneration signal")
+		t.Fatal("an existing server.operator_token incorrectly set the regeneration signal")
 	}
 }
 
@@ -3417,36 +3361,6 @@ func TestTorContactEmailConfigKey(t *testing.T) {
 	}
 }
 
-func TestLoadNormalizesLegacyUpdateChannels(t *testing.T) {
-	for _, test := range []struct {
-		branch string
-		want   string
-	}{
-		{branch: "daily", want: "devel"},
-		{branch: "rolling", want: "devel"},
-		{branch: "dev", want: "devel"},
-		{branch: "development", want: "devel"},
-		{branch: "devel", want: "devel"},
-		{branch: "beta", want: "beta"},
-		{branch: "", want: "stable"},
-	} {
-		t.Run(test.branch, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "server.yml")
-			content := "server:\n  update:\n    branch: " + strconv.Quote(test.branch) + "\n"
-			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			cfg, err := LoadServerConfigFromFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if cfg.Server.Update.Branch != test.want {
-				t.Fatalf("normalized branch = %q, want %q", cfg.Server.Update.Branch, test.want)
-			}
-		})
-	}
-}
-
 func TestDebugBodyLogSizeIsBounded(t *testing.T) {
 	for _, test := range []struct {
 		value string
@@ -3463,7 +3377,7 @@ func TestDebugBodyLogSizeIsBounded(t *testing.T) {
 	}
 }
 
-func TestConfigDropInPathsIgnoresSymlinkOutsideYAMLDirectory(t *testing.T) {
+func TestConfigDropInPathsUsesSymlinkOutsideYAMLDirectory(t *testing.T) {
 	root := t.TempDir()
 	configDir := filepath.Join(root, "config")
 	dropInDir := filepath.Join(configDir, "server.d")
@@ -3486,8 +3400,8 @@ func TestConfigDropInPathsIgnoresSymlinkOutsideYAMLDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("configDropInPaths() error = %v", err)
 	}
-	if len(paths) != 1 || paths[0] != inside {
-		t.Fatalf("configDropInPaths() = %v, want only %s", paths, inside)
+	if len(paths) != 2 || paths[0] != inside || paths[1] != filepath.Join(dropInDir, "20-outside.yml") {
+		t.Fatalf("configDropInPaths() = %v, want the regular file and symlink", paths)
 	}
 }
 

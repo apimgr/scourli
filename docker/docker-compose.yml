@@ -22,8 +22,8 @@ services:
       DOMAIN: ${DOMAIN:-}
       TZ: ${TZ:-America/New_York}
       CACHE_URL: valkey://scourli-cache:6379
-      # For remote libsql/Turso: set DATABASE_DRIVER=libsql and DATABASE_URL
-      # DATABASE_DRIVER: libsql
+      # For remote libsql/Turso: set DB_TYPE=libsql and DATABASE_URL
+      # DB_TYPE: libsql
       # DATABASE_URL: libsql://your-db.turso.io?authToken=${TURSO_AUTH_TOKEN}
     volumes:
       - ${CONFIG_PATH:-./volumes/config}:/config:z

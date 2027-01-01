@@ -211,9 +211,13 @@ func TestServerPageConformance(t *testing.T) {
 					`datetime="` + version.HealthBuildDate() + `"`,
 					`class="key-points"`, `class="key-point"`, `aria-hidden="true">🔒`,
 					`id="cookie-preferences-modal"`,
+					`id="cookie-preferences"`,
+					`href="/server/privacy#cookie-preferences"`,
 					`data-action="cookie-preferences"`,
 					`id="pref-preferences"`,
 					`id="pref-analytics"`,
+					`name="consent_preferences"`,
+					`name="consent_analytics"`,
 					`action="/server/consent"`,
 				} {
 					if !strings.Contains(response.Body.String(), required) {
@@ -2322,10 +2326,13 @@ func assertPreferenceSectionsVisible(t *testing.T, html string) {
 	sections := 0
 	var walk func(*xhtml.Node)
 	walk = func(node *xhtml.Node) {
-		if node.Type == xhtml.ElementNode && node.Data == "section" && nodeHasAttribute(node, "data-preference-tab") {
+		if node.Type == xhtml.ElementNode && node.Data == "section" && hasClass(nodeAttribute(node, "class"), "section-card") {
 			sections++
 			if nodeHasAttribute(node, "hidden") {
 				t.Errorf("preferences section %q is hidden in the rendered page", nodeAttribute(node, "aria-labelledby"))
+			}
+			if nodeAttribute(node, "aria-hidden") == "true" {
+				t.Errorf("preferences section %q is hidden from assistive technology", nodeAttribute(node, "aria-labelledby"))
 			}
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
@@ -2333,11 +2340,13 @@ func assertPreferenceSectionsVisible(t *testing.T, html string) {
 		}
 	}
 	walk(document)
-	if sections < 3 {
-		t.Errorf("preferences page renders %d tabbed sections, want at least 3 visible sections", sections)
+	if sections < 7 {
+		t.Errorf("preferences page renders %d visible sections, want at least 7", sections)
 	}
-	if strings.Contains(html, `class="preferences-tabs`) {
-		t.Error("preferences page still renders tabs that hide preference sections")
+	for _, staleHook := range []string{"data-preference-tabs", "data-preference-tab-panel", "preferences-tab-"} {
+		if strings.Contains(html, staleHook) {
+			t.Errorf("preferences page still renders obsolete tab hook %q", staleHook)
+		}
 	}
 }
 
@@ -2618,7 +2627,6 @@ func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
 	}
 	for _, marker := range []string{
 		"openWidgetNotes('scourli-offline-data')",
-		"openWidgetNotes('search-offline-data', false)",
 		"createObjectStore('widgets')",
 		"objectStore('widgets').get('notes')",
 		"put(value, 'notes')",
@@ -2628,8 +2636,8 @@ func TestNotesUseIndexedDBForOfflineStorage(t *testing.T) {
 			t.Errorf("homepage widget notes script is missing IndexedDB storage contract %q", marker)
 		}
 	}
-	if strings.Contains(string(app), "localStorage.setItem('notes'") {
-		t.Fatal("homepage widget notes script persists note content in localStorage")
+	if strings.Contains(string(app), "localStorage") || strings.Contains(string(app), "search-offline-data") {
+		t.Fatal("homepage widget notes script reads previous localStorage or IndexedDB storage")
 	}
 }
 
@@ -3196,10 +3204,17 @@ func assertHeaderConformance(t *testing.T, path string, document *xhtml.Node, ha
 	}
 	basePath := renderedPageBasePath(document)
 	preferencesPath := prefixPagePath(basePath, "/server/preferences")
-	if len(actions) != 2 || actions[0].Data != "a" || !hasHTMLAttribute(actions[0], "href", preferencesPath) || actions[1].Data != "form" || !hasHTMLAttribute(actions[1], "class", "theme-toggle-form") || !hasHTMLAttribute(actions[1], "action", preferencesPath) {
+	wantActions := 2
+	if path == "/server/preferences" {
+		wantActions = 1
+	}
+	if len(actions) != wantActions || actions[0].Data != "a" || !hasHTMLAttribute(actions[0], "href", preferencesPath) {
+		t.Errorf("%s header actions must begin with the preferences link and include a theme form only outside the preferences page", path)
+	}
+	if wantActions == 2 && (actions[1].Data != "form" || !hasHTMLAttribute(actions[1], "class", "theme-toggle-form") || !hasHTMLAttribute(actions[1], "action", preferencesPath)) {
 		t.Errorf("%s header actions must contain only the preferences link followed by the theme form", path)
 	}
-	if len(actions) == 2 {
+	if wantActions == 2 && len(actions) == 2 {
 		var fields []string
 		for child := actions[1].FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == xhtml.ElementNode && child.Data == "input" {

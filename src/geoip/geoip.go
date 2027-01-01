@@ -35,12 +35,6 @@ const (
 	cityIPv6File = "dbip-city-ipv6.mmdb"
 )
 
-// legacyFiles are database files written by earlier revisions of this package.
-// They are removed on load so the data directory never keeps a stale database
-// around, notably the retired "whois" pseudo-database that AI.md PART 19
-// forbids: no such dataset exists in ip-location-db.
-var legacyFiles = []string{"whois.mmdb", "city.mmdb", "asn.mmdb", "country.mmdb", "city-ipv4.mmdb", "city-ipv6.mmdb"}
-
 // Lookup represents a GeoIP lookup service using MMDB format
 type Lookup struct {
 	mu        sync.RWMutex
@@ -172,10 +166,6 @@ func (l *Lookup) LoadDatabases() error {
 		return fmt.Errorf("failed to create geoip directory: %w", err)
 	}
 
-	if err := l.removeLegacyFiles(); err != nil {
-		return err
-	}
-
 	var loadErrors []string
 
 	// Databases enabled in config, in load order
@@ -254,19 +244,6 @@ func (l *Lookup) LoadDatabases() error {
 	}
 
 	return nil
-}
-
-// removeLegacyFiles deletes database files written by earlier revisions so a
-// retired dataset is never left behind in the GeoIP directory.
-func (l *Lookup) removeLegacyFiles() error {
-	var removeErrors []error
-	for _, name := range legacyFiles {
-		path := filepath.Join(l.dbDir, name)
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			removeErrors = append(removeErrors, fmt.Errorf("remove legacy GeoIP database %s: %w", name, err))
-		}
-	}
-	return errors.Join(removeErrors...)
 }
 
 // downloadDatabase downloads and validates an MMDB database before publication.
@@ -394,9 +371,6 @@ func (l *Lookup) UpdateDatabases(ctx context.Context) error {
 	}
 
 	var updateErrors []string
-	if err := l.removeLegacyFiles(); err != nil {
-		updateErrors = append(updateErrors, err.Error())
-	}
 
 	databases := []struct {
 		enabled bool

@@ -221,9 +221,12 @@ function setupDialogTriggers() {
   });
 
   document.querySelectorAll('[data-action="cookie-preferences"]').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
+    trigger.addEventListener('click', (event) => {
       const dialog = document.getElementById('cookie-preferences-modal');
-      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+      if (dialog && typeof dialog.showModal === 'function') {
+        event.preventDefault();
+        dialog.showModal();
+      }
     });
   });
 }
@@ -330,6 +333,7 @@ async function storeOfflineStrings() {
   const strings = {
     lang: document.documentElement.lang || 'en',
     dir: document.documentElement.dir || 'ltr',
+    theme: Array.from(document.documentElement.classList).find((name) => /^theme-(dark|light|auto)$/u.test(name))?.slice(6) || 'dark',
     title: read('title'),
     heading: read('heading'),
     message: read('message'),

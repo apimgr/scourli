@@ -143,6 +143,12 @@ type securityThanksItemResponse struct {
 type alertListResponse struct {
 	Alerts []*alert.Alert `json:"alerts"`
 }
+
+type alertListQuery struct {
+	Page  int `query:"page" description:"Page number (default: 1)"`
+	Limit int `query:"limit" description:"Items per page (default: 250, maximum: 250)"`
+}
+
 type alertDataResponse struct {
 	Alert         *alert.Alert `json:"alert"`
 	ManageURL     string       `json:"manage_url,omitempty"`

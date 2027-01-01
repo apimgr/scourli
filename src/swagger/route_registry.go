@@ -56,7 +56,7 @@ func (registry *RouteRegistry) Add(route Route) error {
 	if route.OperationID == "" || !routeOperationIDPattern.MatchString(route.OperationID) {
 		return fmt.Errorf("route %s %s has invalid operationId %q", route.Method, route.Path, route.OperationID)
 	}
-	if route.Auth != "none" && route.Auth != "owner" && route.Auth != "operator" && route.Auth != "token" && route.Auth != "service" {
+	if route.Auth != "none" && route.Auth != "owner" && route.Auth != "operator" && route.Auth != "operator_or_owner" && route.Auth != "token" && route.Auth != "service" {
 		return fmt.Errorf("route %s %s has invalid auth class %q", route.Method, route.Path, route.Auth)
 	}
 	if strings.TrimSpace(route.Summary) == "" {
@@ -459,6 +459,8 @@ func OpenAPIOperation(route Route) *Operation {
 		operation.Security = ownerSecurity()
 	case "operator":
 		operation.Security = operatorSecurity()
+	case "operator_or_owner":
+		operation.Security = append(operatorSecurity(), ownerSecurity()...)
 	case "token":
 		operation.Security = []map[string][]string{{"bearerToken": {}}}
 	case "service":

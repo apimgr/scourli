@@ -175,6 +175,23 @@ func TestFrontendContentNegotiation(t *testing.T) {
 	}
 }
 
+func TestServerHealthFrontendJSONNegotiation(t *testing.T) {
+	server := newTestServer(t)
+	request := contentNegotiationRequest(http.MethodGet, "/server/healthz", nil)
+	request.Header.Set("Accept", "application/json")
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK && response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("frontend health JSON status = %d, want 200 or 503: %s", response.Code, response.Body.String())
+	}
+	if contentType := response.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "application/json") {
+		t.Fatalf("frontend health JSON content type = %q, want application/json", contentType)
+	}
+	if !json.Valid(response.Body.Bytes()) {
+		t.Fatalf("frontend health response is not JSON: %q", response.Body.String())
+	}
+}
+
 func TestHomeExplicitHTMLAcceptOverridesHTTPToolUserAgent(t *testing.T) {
 	server := newTestServer(t)
 	request := contentNegotiationRequest(http.MethodGet, "/", nil)

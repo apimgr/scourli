@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -61,7 +60,6 @@ type RateLimiter struct {
 	reportBuckets      map[string]reportTokenBucket
 	floodCounters      map[string]requestFloodCounter
 	temporaryIPBlocks  map[string]time.Time
-	legacyTable        bool
 	config             *config.RateLimitConfig
 	db                 *database.DB
 	external           cache.AtomicRateLimitCache
@@ -726,73 +724,19 @@ func (rl *RateLimiter) load(ctx context.Context) error {
 		return nil
 	}
 	table := database.ServerTableName(rl.db, "rate_limits")
-	columns := make(map[string]bool)
-	columnRows, err := rl.db.Query(ctx, "PRAGMA table_info("+table+")")
-	if err != nil {
-		return err
-	}
-	for columnRows.Next() {
-		var index, notNull, primary int
-		var name, kind string
-		var defaultValue any
-		if err := columnRows.Scan(&index, &name, &kind, &notNull, &defaultValue, &primary); err != nil {
-			_ = columnRows.Close()
-			return err
-		}
-		columns[name] = true
-	}
-	if err := columnRows.Err(); err != nil {
-		_ = columnRows.Close()
-		return err
-	}
-	if err := columnRows.Close(); err != nil {
-		return err
-	}
-	legacy := columns["ip"] && columns["endpoint"]
-	rl.legacyTable = legacy
-	query := "SELECT key, count, prev_count, window_start, updated_at FROM " + table
-	if legacy {
-		windowEpoch := "CASE WHEN typeof(window_start) IN ('integer','real') THEN CAST(window_start AS INTEGER) ELSE COALESCE(CAST(strftime('%s',window_start) AS INTEGER),0) END"
-		query = "SELECT key, ip, endpoint, count, prev_count, " + windowEpoch + ", CASE WHEN updated_at > 0 THEN updated_at ELSE " + windowEpoch + " END FROM " + table
-	}
-	rows, err := rl.db.Query(ctx, query)
+	rows, err := rl.db.Query(ctx, "SELECT key, count, prev_count, window_start, updated_at FROM "+table)
 	if err != nil {
 		return err
 	}
 	loaded := make(map[string]rateCounter)
-	var migrations []struct {
-		ip, endpoint, key string
-		counter           rateCounter
-	}
 	for rows.Next() {
-		var key sql.NullString
+		var key string
 		var counter rateCounter
-		var oldIP, oldEndpoint sql.NullString
-		var scanErr error
-		if legacy {
-			scanErr = rows.Scan(&key, &oldIP, &oldEndpoint, &counter.Count, &counter.Previous, &counter.WindowStart, &counter.UpdatedAt)
-		} else {
-			scanErr = rows.Scan(&key, &counter.Count, &counter.Previous, &counter.WindowStart, &counter.UpdatedAt)
+		if err := rows.Scan(&key, &counter.Count, &counter.Previous, &counter.WindowStart, &counter.UpdatedAt); err != nil {
+			return errors.Join(err, rows.Close())
 		}
-		if scanErr != nil {
-			return errors.Join(scanErr, rows.Close())
-		}
-		resolvedKey := key.String
-		if legacy && oldIP.Valid && oldEndpoint.Valid {
-			if key.Valid && key.String == oldIP.String && len(key.String) == 64 {
-				resolvedKey = key.String
-			} else {
-				resolvedKey = rl.counterKey("ip:"+oldIP.String, oldEndpoint.String)
-			}
-			if key.String != resolvedKey {
-				migrations = append(migrations, struct {
-					ip, endpoint, key string
-					counter           rateCounter
-				}{ip: oldIP.String, endpoint: oldEndpoint.String, key: resolvedKey, counter: counter})
-			}
-		}
-		if resolvedKey != "" && counter.WindowStart > rl.now().Unix()-rateLimitRetentionSeconds {
-			loaded[resolvedKey] = counter
+		if key != "" && counter.WindowStart > rl.now().Unix()-rateLimitRetentionSeconds {
+			loaded[key] = counter
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -800,17 +744,6 @@ func (rl *RateLimiter) load(ctx context.Context) error {
 	}
 	if err := rows.Close(); err != nil {
 		return err
-	}
-	for _, migration := range migrations {
-		if _, err := rl.db.ExecWithTimeout(ctx, database.TimeoutWrite, "UPDATE "+table+" SET key=?,ip=?,endpoint=?,window_start=?,updated_at=? WHERE ip=? AND endpoint=?", migration.key, migration.key, migration.endpoint, migration.counter.WindowStart, migration.counter.UpdatedAt, migration.ip, migration.endpoint); err != nil {
-			return err
-		}
-	}
-	if legacy {
-		index := database.ServerTableName(rl.db, "idx_rate_limits_key")
-		if _, err := rl.db.ExecWithTimeout(ctx, database.TimeoutMigration, "CREATE UNIQUE INDEX IF NOT EXISTS "+index+" ON "+table+"(key)"); err != nil {
-			return err
-		}
 	}
 	rl.mu.Lock()
 	rl.entries = loaded
@@ -881,10 +814,6 @@ func (rl *RateLimiter) flush(ctx context.Context) error {
 		for key, counter := range snapshot {
 			query := "INSERT INTO " + table + " (key,count,prev_count,window_start,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET count=excluded.count,prev_count=excluded.prev_count,window_start=excluded.window_start,updated_at=excluded.updated_at"
 			args := []any{key, counter.Count, counter.Previous, counter.WindowStart, counter.UpdatedAt}
-			if rl.legacyTable {
-				query = "INSERT INTO " + table + " (ip,endpoint,key,count,prev_count,window_start,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET ip=excluded.ip,endpoint=excluded.endpoint,count=excluded.count,prev_count=excluded.prev_count,window_start=excluded.window_start,updated_at=excluded.updated_at"
-				args = []any{key, "keyed", key, counter.Count, counter.Previous, counter.WindowStart, counter.UpdatedAt}
-			}
 			if _, err := tx.Exec(query, args...); err != nil {
 				return err
 			}

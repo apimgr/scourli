@@ -70,58 +70,6 @@ func TestAppSecretsBackupExportAndImport(t *testing.T) {
 	}
 }
 
-func TestLegacyAppSecretRotationColumnsMigrateToRows(t *testing.T) {
-	ctx := context.Background()
-	manager, err := NewDatabaseManager(&DatabaseConfig{Driver: "sqlite", DataDir: t.TempDir(), MaxOpen: 2, MaxIdle: 1})
-	if err != nil {
-		t.Fatalf("NewDatabaseManager(): %v", err)
-	}
-	t.Cleanup(func() {
-		if err := manager.Close(); err != nil {
-			t.Errorf("close database manager: %v", err)
-		}
-	})
-	db := manager.ServerDB()
-	if _, err := db.Exec(ctx, `CREATE TABLE app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL, previous_value TEXT, previous_expires_at DATETIME, created_at DATETIME, rotated_at DATETIME)`); err != nil {
-		t.Fatalf("create legacy app_secrets table: %v", err)
-	}
-	if _, err := db.Exec(ctx, `INSERT INTO app_secrets (name, value, previous_value, previous_expires_at, created_at, rotated_at) VALUES (?, ?, ?, ?, ?, ?)`, SecretCookieSigning, "current", "previous", "2026-12-01T00:00:00Z", "2026-11-01T00:00:00Z", "2026-11-24T00:00:00Z"); err != nil {
-		t.Fatalf("insert legacy app secret: %v", err)
-	}
-	if err := InitSchema(ctx, manager); err != nil {
-		t.Fatalf("InitSchema(): %v", err)
-	}
-	for name, want := range map[string]string{
-		SecretCookieSigning:                     "current",
-		SecretCookieSigning + "_previous":       "previous",
-		SecretCookieSigning + "_previous_until": "2026-12-01T00:00:00.000Z",
-	} {
-		var got, updated string
-		if err := db.QueryRow(ctx, `SELECT value, updated_at FROM app_secrets WHERE name = ?`, name).Scan(&got, &updated); err != nil {
-			t.Fatalf("query migrated row %s: %v", name, err)
-		}
-		if got != want || updated == "" {
-			t.Errorf("migrated row %s = (%q, %q), want value %q and timestamp", name, got, updated, want)
-		}
-	}
-	if err := InitSchema(ctx, manager); err != nil {
-		t.Fatalf("second InitSchema(): %v", err)
-	}
-	if _, err := db.Exec(ctx, `DELETE FROM app_secrets WHERE name = ?`, SecretCookieSigning+"_previous_until"); err != nil {
-		t.Fatalf("retire migrated previous expiry: %v", err)
-	}
-	if err := InitSchema(ctx, manager); err != nil {
-		t.Fatalf("InitSchema() after grace-row retirement: %v", err)
-	}
-	var count int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM app_secrets`).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	if count != 2 {
-		t.Fatalf("migration produced %d rows after expiry retirement, want 2", count)
-	}
-}
-
 func TestRotateSecretToPersistsSuppliedValueAndCanonicalGraceRows(t *testing.T) {
 	ctx := context.Background()
 	manager, err := NewDatabaseManager(&DatabaseConfig{Driver: "sqlite", DataDir: t.TempDir(), MaxOpen: 2, MaxIdle: 1})
@@ -205,6 +153,6 @@ func TestEnsureCSRFSecretRotatesAtAgeAndWhenServerTokenRegenerates(t *testing.T)
 		t.Fatalf("EnsureCSRFSecret(server token regenerated): %v", err)
 	}
 	if regenerated.Value == aged.Value {
-		t.Fatal("CSRF secret did not rotate when server.token was regenerated")
+		t.Fatal("CSRF secret did not rotate when server.operator_token was regenerated")
 	}
 }

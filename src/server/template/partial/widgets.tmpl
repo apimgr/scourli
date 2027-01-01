@@ -8,8 +8,8 @@
       <span class="panel-chevron" aria-hidden="true">⌄</span>
     </summary>
     <div class="panel-actions">
-      <button class="btn btn-icon" type="submit" form="widget-order-up-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{t "widgets_ui.move_up"}}" title="{{t "widgets_ui.move_up"}}" {{if eq $index 0}}disabled{{end}}>↑</button>
-      <button class="btn btn-icon" type="submit" form="widget-order-down-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{t "widgets_ui.move_down"}}" title="{{t "widgets_ui.move_down"}}" {{if eq $index (sub (len $.EnabledWidgets) 1)}}disabled{{end}}>↓</button>
+      <button class="btn btn-icon" type="submit" form="widget-order-up-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{widgetName $widget}}: {{t "widgets_ui.move_up"}}" title="{{widgetName $widget}}: {{t "widgets_ui.move_up"}}" {{if eq $index 0}}disabled{{end}}>↑</button>
+      <button class="btn btn-icon" type="submit" form="widget-order-down-{{$widget}}" data-loading-text="{{t "common.loading"}}" aria-label="{{widgetName $widget}}: {{t "widgets_ui.move_down"}}" title="{{widgetName $widget}}: {{t "widgets_ui.move_down"}}" {{if eq $index (sub (len $.EnabledWidgets) 1)}}disabled{{end}}>↓</button>
     </div>
     <form id="widget-order-up-{{$widget}}" class="visually-hidden" method="post" action="{{path "/server/preferences/widgets"}}">
       <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">

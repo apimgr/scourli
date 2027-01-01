@@ -1153,8 +1153,7 @@
     "degraded_reason_label": "原因",
     "degraded_reasons": {
       "server_token_invalid": "服务器操作员令牌无效。",
-      "secrets_unreadable": "无法读取密钥文件。",
-      "config_conflict": "冲突的旧版配置键已保留。"
+      "secrets_unreadable": "无法读取密钥文件。"
     },
     "refresh": "刷新",
     "pause": "暂停",
@@ -3093,6 +3092,7 @@
       "fetch_a_direct_answer_by_slug_3b8ad6a43396": "通过 slug 获取直接答案",
       "fetch_an_instant_answer_abf65f80fd88": "获取即时答案",
       "fetch_data_for_one_widget_66b6a8e2a939": "获取一个小部件的数据",
+      "format_must_be_table_json_or_plain_f7c9ad2d75da": "--format 必须是 table、json 或 plain",
       "field_2e9729bdfa9d": "场地",
       "flags_f38d9950af4f": "旗帜",
       "id_3843971dcfde": "ID",
@@ -3410,7 +3410,7 @@
     "message": "无法加载此页面，也没有可用的缓存副本。请检查网络连接后重试。",
     "unavailable_title": "网站暂不可用",
     "unavailable_heading": "无法加载此页面",
-    "unavailable_message": "网站未响应，可能正在重启；此页面会自动重试。",
+    "unavailable_message": "网站未响应，可能正在重启；请重新加载此页面再试一次。",
     "reload": "重新加载页面"
   },
   "mcp": {
@@ -3545,7 +3545,6 @@
       "keypair_deleted": "密钥对已删除",
       "keypair_generated": "生成密钥对",
       "keypair_rotated": "密钥对轮换",
-      "legacy_report_migration_failed": "旧版安全报告迁移失败：{error}",
       "metadata_database_unavailable": "打开数据库失败，未记录密钥对元数据：{error}",
       "no_keypair_to_delete": "没有要删除的密钥对。",
       "no_keypair_to_rotate": "没有可供轮换的现有密钥对。首先使用“pgp生成”。",
@@ -3708,7 +3707,7 @@
       "backup_flags_only": "--include-ssl 和 --include-data 仅可与 --maintenance backup 一起使用",
       "backup_options_failed": "{error}",
       "backup_compliance_encryption_required": "合规模式要求加密备份",
-      "backup_compliance_password_hint": "请在 secrets.yml 中设置 server.backup.encryption_password，然后重试。",
+      "backup_compliance_password_hint": "请在 secrets.yml 中设置 backup.encryption.password，然后重试。",
       "backup_config_failed": "无法加载备份配置：{error}",
       "backup_created": "已创建并验证备份：{path}",
       "backup_creating": "正在创建备份...",
@@ -3912,7 +3911,7 @@
       "stdout_write_failed": "错误：无法写入标准输出：{reason}"
     },
     "help": {
-      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的server.backup.encryption_password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_DRIVER 数据库驱动程序\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/scourli --data /var/lib/scourli 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/scourli"
+      "full": "{binary} - 尊重隐私的元搜索引擎\n\n用途：\n  {binary} [选项] 使用可选标志启动服务器\n  {binary} [命令] 执行命令\n\n运行时标志：\n  --mode <mode> 设置应用模式（生产|开发|调试）\n  --data <dir> 设置数据目录\n  --config <dir> 设置配置目录\n  --cache <dir> 设置缓存目录\n  --log <dir> 设置日志目录\n  --backup <dir> 设置备份目录\n  --pid <file> 设置 PID 文件路径\n  --address <addr> 设置监听地址\n  --port <port[,https]> 设置监听端口\n  --baseurl <path> 设置反向代理的 URL 路径前缀（默认：/）\n  --color <mode> 设置颜色输出模式（自动|是|否）\n  --lang <code> 设置输出语言（默认：自动，来自 LANG env）\n  --daemon 守护进程（从终端分离，仅限 Unix）\n  --debug 启用调试模式（详细日志记录、调试端点）\n\n信息：\n  --help, -h 显示此帮助消息\n  --version, -v 显示版本信息\n  --status 显示服务器状态和运行状况\n\n外壳集成：\n  --shell 完成 [SHELL] 打印 shell 完成脚本\n  --shell init [SHELL] 打印 eval 的 shell init 命令\n  --shell --help 显示 shell 帮助\n\n服务管理：\n  --service <action> 服务管理（需要权限）：\n    --install 安装、启用和启动系统服务\n    --uninstall 停止、禁用和删除系统服务\n    启动 启动服务\n    stop 停止服务\n    restart 重启服务\n    重新加载 重新加载配置（SIGHUP）\n    --disable 停止并禁用服务自动启动\n    --help 显示服务命令和当前状态\n\n保养：--maintenance <action> 维护命令：\n    backup [文件] 创建备份存档\n    备份测试 [文件] 验证备份而不恢复它\n                           配置secrets.yml中的backup.encryption.password进行加密\n    恢复 <file> 从备份恢复\n                           如果已加密，则在提示时输入密码\n    更新 --update 的别名 是\n    模式 切换维护模式\n    setup 将配置重置为默认值\n    pgp <action> PGP 密钥对管理（生成/导出/导入）\n    秘密轮换 <name> 轮换安装或加密秘密\n    代币列表|撤销<prefix> 管理API代币\n    数据导出 --owner <prefix> [--output FILE]\n                             导出一个所有者的数据（FILE 可能是 - 用于标准输出）\n    数据删除 --owner <prefix> [--yes]\n                             删除一位所有者及其资源\n    合规报告 打印合规摘要\n    电子邮件测试 [--to ADDRESS] [--dry-run]\n                           发送或预览电子邮件模板\n    调度程序列表|显示|运行|启用|禁用|历史记录\n                           检查和控制计划任务\n    --help 显示维护命令\n\n更新：\n  --update [子命令] 更新管理：\n    check 检查可用更新\n    是 下载并安装更新（默认）\n    分支 <name> 设置更新分支（stable|beta|devel；别名：daily、rolling、dev、development）\n\nTor 隐藏服务：\n  --maintenance Tor <subcommand> Tor 隐藏服务管理（与正在运行的\n                           服务器通过其环回控制端点）：\n    status 查看 Tor 隐藏服务状态\n    验证 验证 Tor 配置\n    restart 重新启动 Tor 进程\n    regenerate 重新生成.onion地址\n    个性启动 <prefix> 启动个性地址搜索\n    虚荣申请 应用找到的虚荣地址import-keys <path> 导入现有的 Tor 密钥文件\n\n环境变量：\n  DOMAIN 公共主机名覆盖\n  MODE 应用模式（生产|开发|调试）\n  DATABASE_URL 数据库连接字符串\n  SMTP_HOST、SMTP_PORT SMTP 服务器连接\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP认证\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 发送方身份和传输\n  I2P_ENABLED 启用或禁用 I2P 深度站点\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           配置、数据和日志目录\n  DATABASE_DIR、BACKUP_DIR 数据库和备份目录\n  PORT、LISTEN 服务器端口和监听地址，每次启动时检查\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           首轮标题和说明\n  DEBUG 启用调试功能\n  NO_COLOR、TERM 标准终端行为\n\n示例：\n  {binary} 使用默认值启动服务器\n  {binary} --port 8080 在端口 8080 上启动\n  {binary} --mode 开发 在开发模式下启动\n  {binary} --config /etc/scourli --data /var/lib/scourli 自定义目录\n  {binary} --service --install 作为系统服务安装\n  {binary} --service 重新加载 重新加载配置\n  {binary} --update 检查 检查更新\n\n欲了解更多信息：https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",
@@ -3992,7 +3991,6 @@
       "help_export": "  export TRACKING_ID [--output FILE]",
       "help_update": "  update TRACKING_ID [--status STATUS] [--comment TEXT] [--disclosure-date YYYY-MM-DD] [--severity LEVEL]",
       "database_open_failed": "错误：无法打开安全报告数据库：{error}",
-      "report_migration_failed": "错误：无法迁移旧安全报告：{error}",
       "invalid_status": "错误：状态无效",
       "list_failed": "错误：无法列出安全报告：{error}",
       "read_failed": "错误：无法读取安全报告：{error}",

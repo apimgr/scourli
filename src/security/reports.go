@@ -7,12 +7,9 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -20,24 +17,13 @@ import (
 	"github.com/apimgr/scourli/src/database"
 )
 
-var reportEmailPattern = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}`)
-
-// EnsurePreviousEncryptionKey migrates legacy plaintext previous-key values
-// into the canonical wrapped app_secrets rows and returns the active grace key.
-func EnsurePreviousEncryptionKey(ctx context.Context, db *database.DB, currentKey, legacyPrevious, legacyUntil string) (string, time.Time, error) {
+// EnsurePreviousEncryptionKey returns the canonical encrypted grace key when it
+// is present and unexpired.
+func EnsurePreviousEncryptionKey(ctx context.Context, db *database.DB, currentKey string) (string, time.Time, error) {
 	if db == nil || currentKey == "" {
 		return "", time.Time{}, fmt.Errorf("encryption key metadata requires the database and active key")
 	}
 	previousRow, err := database.GetSecret(ctx, db, database.SecretEncryptionKeyPrevious)
-	if errors.Is(err, sql.ErrNoRows) && legacyPrevious != "" {
-		if legacyUntil == "" {
-			return "", time.Time{}, fmt.Errorf("legacy previous encryption key has no expiry")
-		}
-		if err := StorePreviousEncryptionKey(ctx, db, currentKey, legacyPrevious, legacyUntil); err != nil {
-			return "", time.Time{}, err
-		}
-		previousRow, err = database.GetSecret(ctx, db, database.SecretEncryptionKeyPrevious)
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, nil
 	}
@@ -45,18 +31,6 @@ func EnsurePreviousEncryptionKey(ctx context.Context, db *database.DB, currentKe
 		return "", time.Time{}, err
 	}
 	untilRow, err := database.GetSecret(ctx, db, database.SecretEncryptionKeyPreviousUntil)
-	if errors.Is(err, sql.ErrNoRows) {
-		// Older releases stored the expiry with the *_expires suffix.
-		untilRow, err = database.GetSecret(ctx, db, "encryption_key_previous_expires")
-		if err == nil {
-			if err := database.SetAppSecretValue(ctx, db, database.SecretEncryptionKeyPreviousUntil, untilRow.Value); err != nil {
-				return "", time.Time{}, err
-			}
-			if err := database.DeleteAppSecretValue(ctx, db, "encryption_key_previous_expires"); err != nil {
-				return "", time.Time{}, err
-			}
-		}
-	}
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -66,20 +40,7 @@ func EnsurePreviousEncryptionKey(ctx context.Context, db *database.DB, currentKe
 	}
 	previous, err := DecryptAESGCM(currentKey, previousRow.Value)
 	if err != nil {
-		// Older versions stored the previous AES key as a base64-encoded 32-byte
-		// value. Convert it before any consumer relies on the grace fallback.
-		decoded, decodeErr := base64.StdEncoding.DecodeString(previousRow.Value)
-		if decodeErr != nil || len(decoded) != 32 {
-			return "", time.Time{}, fmt.Errorf("previous encryption key cannot be unwrapped")
-		}
-		legacy := previousRow.Value
-		if legacyPrevious != "" && legacyPrevious != legacy {
-			return "", time.Time{}, fmt.Errorf("legacy previous encryption key does not match stored value")
-		}
-		if err := StorePreviousEncryptionKey(ctx, db, currentKey, legacy, until.UTC().Format(time.RFC3339)); err != nil {
-			return "", time.Time{}, err
-		}
-		previous = []byte(legacy)
+		return "", time.Time{}, fmt.Errorf("previous encryption key cannot be unwrapped")
 	}
 	if !time.Now().UTC().Before(until) {
 		return "", until, nil
@@ -218,232 +179,6 @@ func nullableReportCipher(value []byte) interface{} {
 		return nil
 	}
 	return value
-}
-
-// MigrateLegacyReportPlaintext decrypts legacy report bodies using their
-// recorded algorithm, folds plaintext fields into the body, and then encrypts
-// the complete body and extracted contact under the current project keys.
-func MigrateLegacyReportPlaintext(ctx context.Context, db *database.DB, encryptionKey, previousEncryptionKey, publicKey, encryptedPrivateKey, installationSecret string) (int, error) {
-	if db == nil || encryptionKey == "" {
-		return 0, fmt.Errorf("security report migration requires the database and encryption key")
-	}
-	table := database.ServerTableName(db, "security_reports")
-	columns := map[string]bool{}
-	rows, err := db.QueryWithTimeout(ctx, database.TimeoutMigration, "PRAGMA table_info("+table+")")
-	if err != nil {
-		return 0, err
-	}
-	for rows.Next() {
-		var cid, notNull, primaryKey int
-		var name, typ string
-		var def interface{}
-		if err := rows.Scan(&cid, &name, &typ, &notNull, &def, &primaryKey); err != nil {
-			return 0, errors.Join(err, rows.Close())
-		}
-		columns[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		return 0, errors.Join(err, rows.Close())
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-	if !columns["summary"] && !columns["affected_endpoint"] && !columns["encrypted_body"] {
-		return 0, nil
-	}
-	legacyExpr := func(name string) string {
-		if columns[name] {
-			return name
-		}
-		return "''"
-	}
-	type legacyRow struct {
-		id                     string
-		body                   []byte
-		alg, summary, endpoint string
-	}
-	var migrated int
-	err = db.Write(ctx, func(tx database.Tx) error {
-		legacyBodyCondition := "0"
-		if columns["encrypted_body"] {
-			legacyBodyCondition = "(encrypted_body IS NOT NULL AND body_enc = encrypted_body)"
-		}
-		query := fmt.Sprintf("SELECT tracking_id,body_enc,body_alg,%s,%s FROM %s WHERE COALESCE(%s,'')<>'' OR COALESCE(%s,'')<>'' OR %s", legacyExpr("summary"), legacyExpr("affected_endpoint"), table, legacyExpr("summary"), legacyExpr("affected_endpoint"), legacyBodyCondition)
-		rows, err := database.QueryContext(ctx, tx, database.TimeoutMigration, query)
-		if err != nil {
-			return err
-		}
-		var pending []legacyRow
-		for rows.Next() {
-			var r legacyRow
-			if err := rows.Scan(&r.id, &r.body, &r.alg, &r.summary, &r.endpoint); err != nil {
-				return errors.Join(err, rows.Close())
-			}
-			pending = append(pending, r)
-		}
-		if err := rows.Err(); err != nil {
-			return errors.Join(err, rows.Close())
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-		var oldPrivate *openpgp.Entity
-		for _, r := range pending {
-			body := string(r.body)
-			if len(r.body) > 0 {
-				switch r.alg {
-				case EncryptionMethodAESGCM:
-					plain, decErr := DecryptAESGCM(encryptionKey, body)
-					if decErr != nil && previousEncryptionKey != "" {
-						plain, decErr = DecryptAESGCM(previousEncryptionKey, body)
-					}
-					if decErr != nil {
-						return fmt.Errorf("decrypt legacy AES report %s: %w", r.id, decErr)
-					}
-					body = string(plain)
-				case EncryptionMethodPGP:
-					if oldPrivate == nil {
-						if encryptedPrivateKey == "" || installationSecret == "" {
-							return fmt.Errorf("legacy PGP report %s cannot be decrypted without the project private key", r.id)
-						}
-						var unlockErr error
-						oldPrivate, unlockErr = UnlockPrivateKey(encryptedPrivateKey, installationSecret)
-						if unlockErr != nil {
-							return fmt.Errorf("unlock legacy PGP private key: %w", unlockErr)
-						}
-					}
-					plain, decErr := DecryptArmoredMessage(oldPrivate, body)
-					if decErr != nil {
-						return fmt.Errorf("decrypt legacy PGP report %s: %w", r.id, decErr)
-					}
-					body = string(plain)
-				default:
-					return fmt.Errorf("legacy security report %s has unsupported body algorithm %q", r.id, r.alg)
-				}
-			}
-			if r.summary != "" {
-				body += "\n\nLegacy summary:\n" + r.summary
-			}
-			if r.endpoint != "" {
-				body += "\n\nLegacy affected endpoint:\n" + r.endpoint
-			}
-			var contact struct {
-				Email         string `json:"email,omitempty"`
-				ResearcherGPG string `json:"researcher_gpg,omitempty"`
-			}
-			if match := reportEmailPattern.FindString(body); match != "" {
-				contact.Email = match
-			}
-			if start := strings.Index(body, "-----BEGIN PGP PUBLIC KEY BLOCK-----"); start >= 0 {
-				if end := strings.Index(body[start:], "-----END PGP PUBLIC KEY BLOCK-----"); end >= 0 {
-					contact.ResearcherGPG = body[start : start+end+len("-----END PGP PUBLIC KEY BLOCK-----")]
-				}
-			}
-			var encrypted, algorithm string
-			if publicKey != "" {
-				encrypted, err = EncryptMessageToArmoredKey(publicKey, []byte(body))
-				algorithm = EncryptionMethodPGP
-			} else {
-				encrypted, err = EncryptAESGCM(encryptionKey, []byte(body))
-				algorithm = EncryptionMethodAESGCM
-			}
-			if err != nil {
-				return fmt.Errorf("encrypt migrated report %s: %w", r.id, err)
-			}
-			var contactCipher interface{}
-			if contact.Email != "" || contact.ResearcherGPG != "" {
-				data, marshalErr := json.Marshal(contact)
-				if marshalErr != nil {
-					return marshalErr
-				}
-				cipher, encryptErr := EncryptAESGCM(encryptionKey, data)
-				if encryptErr != nil {
-					return fmt.Errorf("encrypt migrated contact %s: %w", r.id, encryptErr)
-				}
-				contactCipher = []byte(cipher)
-			}
-			clearSQL := ""
-			if columns["summary"] {
-				clearSQL += ", summary = ''"
-			}
-			if columns["affected_endpoint"] {
-				clearSQL += ", affected_endpoint = ''"
-			}
-			if columns["encrypted_body"] {
-				clearSQL += ", encrypted_body = NULL"
-			}
-			if columns["encryption_method"] {
-				clearSQL += ", encryption_method = ''"
-			}
-			if _, err := database.ExecContext(ctx, tx, fmt.Sprintf("UPDATE %s SET body_enc=?,body_alg=?,contact_enc=COALESCE(contact_enc,?),updated_at=CURRENT_TIMESTAMP%s WHERE tracking_id=?", table, clearSQL), []byte(encrypted), algorithm, contactCipher, r.id); err != nil {
-				return fmt.Errorf("migrate legacy report %s: %w", r.id, err)
-			}
-			migrated++
-		}
-		return nil
-	})
-	if err != nil {
-		return migrated, err
-	}
-	return migrated, nil
-}
-
-// MigrateSecurityThanks fills missing durable acknowledgment rows for reports
-// that were already disclosed before the security_thanks table existed.
-func MigrateSecurityThanks(ctx context.Context, db *database.DB) (int, error) {
-	if db == nil {
-		return 0, fmt.Errorf("security report database is unavailable")
-	}
-	reports := database.ServerTableName(db, "security_reports")
-	thanks := database.ServerTableName(db, "security_thanks")
-	inserted := 0
-	err := db.Write(ctx, func(tx database.Tx) error {
-		rows, err := database.QueryContext(ctx, tx, database.TimeoutReport, fmt.Sprintf(`SELECT r.tracking_id,r.credit_pref,r.credit_name,r.severity,COALESCE(date(r.closed_at),date(r.created_at),date('now'))
-			FROM %s r LEFT JOIN %s t ON t.tracking_id=r.tracking_id
-			WHERE r.status='disclosed' AND r.credit_pref<>'no' AND t.tracking_id IS NULL
-			ORDER BY COALESCE(r.closed_at,r.created_at),r.tracking_id`, reports, thanks))
-		if err != nil {
-			return err
-		}
-		type row struct{ id, pref, name, severity, date string }
-		var pending []row
-		for rows.Next() {
-			var item row
-			if err := rows.Scan(&item.id, &item.pref, &item.name, &item.severity, &item.date); err != nil {
-				return errors.Join(err, rows.Close())
-			}
-			pending = append(pending, item)
-		}
-		if err := rows.Err(); err != nil {
-			return errors.Join(err, rows.Close())
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-		for _, item := range pending {
-			credit := item.name
-			if item.pref == "anon" {
-				var count int
-				countQuery := "SELECT COUNT(*) FROM " + thanks + " WHERE credit LIKE 'Anonymous Researcher #%'"
-				if err := database.QueryRowContext(ctx, tx, database.TimeoutReport, countQuery).Scan(&count); err != nil {
-					return err
-				}
-				credit = fmt.Sprintf("Anonymous Researcher #%d", count+1)
-			}
-			if credit == "" {
-				continue
-			}
-			if _, err := database.ExecContext(ctx, tx, fmt.Sprintf("INSERT INTO %s (tracking_id,credit,severity,disclosed_on) VALUES (?,?,?,?) ON CONFLICT(tracking_id) DO NOTHING", thanks), item.id, credit, item.severity, item.date); err != nil {
-				return err
-			}
-			inserted++
-		}
-		return nil
-	})
-	if err != nil {
-		return inserted, fmt.Errorf("migrate security acknowledgments: %w", err)
-	}
-	return inserted, nil
 }
 
 // TrackingIDPrefix is the fixed prefix for coordinated-disclosure tracking

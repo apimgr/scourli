@@ -101,10 +101,9 @@ func TestNewClientWithRetryUsesConfiguredPolicy(t *testing.T) {
 
 func TestClientStruct(t *testing.T) {
 	client := &Client{
-		BaseURL:     "https://api.example.com",
-		Token:       "test-token",
-		UserContext: "testuser",
-		HTTPClient:  http.DefaultClient,
+		BaseURL:    "https://api.example.com",
+		Token:      "test-token",
+		HTTPClient: http.DefaultClient,
 	}
 
 	if client.BaseURL != "https://api.example.com" {
@@ -112,9 +111,6 @@ func TestClientStruct(t *testing.T) {
 	}
 	if client.Token != "test-token" {
 		t.Errorf("Token = %q", client.Token)
-	}
-	if client.UserContext != "testuser" {
-		t.Errorf("UserContext = %q", client.UserContext)
 	}
 }
 
@@ -264,27 +260,6 @@ func TestAutodiscoverResponseStruct(t *testing.T) {
 	}
 	if response.API.CurrentVersion != "v1" || len(response.URLs) != 1 {
 		t.Errorf("API/URLs = %#v/%#v", response.API, response.URLs)
-	}
-}
-
-// Tests for SetUserContext
-
-func TestSetUserContext(t *testing.T) {
-	client := NewClient("https://api.example.com", "", 30)
-
-	client.SetUserContext("testuser")
-	if client.UserContext != "testuser" {
-		t.Errorf("UserContext = %q, want 'testuser'", client.UserContext)
-	}
-
-	client.SetUserContext("@forced")
-	if client.UserContext != "@forced" {
-		t.Errorf("UserContext = %q, want '@forced'", client.UserContext)
-	}
-
-	client.SetUserContext("+orgname")
-	if client.UserContext != "+orgname" {
-		t.Errorf("UserContext = %q, want '+orgname'", client.UserContext)
 	}
 }
 
@@ -896,16 +871,6 @@ func TestGetVersionEmptyVersion(t *testing.T) {
 	}
 	if version != "" {
 		t.Errorf("GetVersion() = %q, want empty string", version)
-	}
-}
-
-// Test SetUserContext with empty string
-func TestSetUserContextEmpty(t *testing.T) {
-	client := NewClient("https://api.example.com", "", 30)
-
-	client.SetUserContext("")
-	if client.UserContext != "" {
-		t.Errorf("UserContext = %q, want empty string", client.UserContext)
 	}
 }
 

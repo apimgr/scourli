@@ -59,7 +59,7 @@ func NewResultCache(backend cache.Cache, ttl time.Duration) *ResultCache {
 	}
 }
 
-// SetMetrics attaches cache outcome metrics. The cache name is always the
+// SetMetrics attaches cache outcome metric. The cache name is always the
 // fixed "search" label; keys and query values are never exported.
 func (c *ResultCache) SetMetrics(metrics CacheMetrics) {
 	c.metrics = metrics

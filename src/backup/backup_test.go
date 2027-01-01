@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -246,7 +247,7 @@ func TestExternalServerTLSFilesRestoreToConfigSSLPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	configText := fmt.Sprintf("ssl:\n  cert: %q\n  key: %q\nlog:\n  syslog:\n    tls_ca_file: collector-ca.pem\n    tls_client_cert_file: client.pem\n    tls_client_key_file: client-key.pem\n", certPath, keyPath)
+	configText := fmt.Sprintf("ssl:\n  cert: %q\n  key: %q\nlogging:\n  syslog:\n    tls:\n      ca: collector-ca.pem\n      cert: client.pem\n      key: client-key.pem\n", certPath, keyPath)
 	if err := os.WriteFile(filepath.Join(configDir, "server.yml"), []byte(configText), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -810,13 +811,10 @@ func TestBackupMetadataStruct(t *testing.T) {
 		CreatedBy:        "admin",
 		AppVersion:       "2.0.0",
 		Contents:         []string{"config/server.yml", "data/database.db"},
-		Checksums:        map[string]string{"config/server.yml": "abc123"},
-		Checksum:         "overall_checksum",
 		Encrypted:        true,
 		EncryptionMethod: "AES-256-GCM",
 		ServerTitle:      "My Search",
 		Size:             1024,
-		Files:            []string{"file1.txt"},
 	}
 
 	if metadata.Version != "1.0.0" {
@@ -1169,8 +1167,6 @@ func TestBackupMetadataJSON(t *testing.T) {
 		CreatedBy:        "admin",
 		AppVersion:       "2.0.0",
 		Contents:         []string{"config/server.yml"},
-		Checksums:        map[string]string{"config/server.yml": "abc123"},
-		Checksum:         "sha256:overall",
 		Encrypted:        false,
 		EncryptionMethod: "",
 	}
@@ -1217,7 +1213,6 @@ func TestBackupMetadataLegacyFields(t *testing.T) {
 		Contents:    []string{"config/server.yml"},
 		ServerTitle: "My Search",
 		Size:        1024,
-		Files:       []string{"file1.txt"},
 	}
 
 	if metadata.ServerTitle != "My Search" {
@@ -1225,9 +1220,6 @@ func TestBackupMetadataLegacyFields(t *testing.T) {
 	}
 	if metadata.Size != 1024 {
 		t.Errorf("Size = %d", metadata.Size)
-	}
-	if len(metadata.Files) != 1 {
-		t.Errorf("Files length = %d", len(metadata.Files))
 	}
 }
 
@@ -1408,27 +1400,6 @@ func TestDecryptFileEmptyPassword(t *testing.T) {
 	err := DecryptFile(inputPath, outputPath, "")
 	if err == nil {
 		t.Error("DecryptFile() should error with empty password")
-	}
-}
-
-// Test BackupMetadata checksums
-
-func TestBackupMetadataChecksums(t *testing.T) {
-	metadata := BackupMetadata{
-		Version: "1.0.0",
-		Checksums: map[string]string{
-			"config/server.yml":  "abc123def456",
-			"data/database.db":   "789ghi012jkl",
-			"data/uploads/1.jpg": "mno345pqr678",
-		},
-		Checksum: "sha256:overall_checksum_here",
-	}
-
-	if len(metadata.Checksums) != 3 {
-		t.Errorf("Checksums count = %d, want 3", len(metadata.Checksums))
-	}
-	if metadata.Checksums["config/server.yml"] != "abc123def456" {
-		t.Errorf("Checksum for config/server.yml = %q", metadata.Checksums["config/server.yml"])
 	}
 }
 
@@ -1836,17 +1807,6 @@ func TestBackupMetadataEmptyContents(t *testing.T) {
 	}
 }
 
-func TestBackupMetadataEmptyChecksums(t *testing.T) {
-	metadata := BackupMetadata{
-		Version:   "1.0.0",
-		Checksums: map[string]string{},
-	}
-
-	if len(metadata.Checksums) != 0 {
-		t.Errorf("Checksums should be empty, got %d items", len(metadata.Checksums))
-	}
-}
-
 // Tests for Manager.Create with real directories
 
 func TestManagerCreate(t *testing.T) {
@@ -2153,7 +2113,7 @@ func TestManagerRestore(t *testing.T) {
 	// Create initial files
 	os.MkdirAll(configDir, 0755)
 	os.MkdirAll(dataDir, 0755)
-	originalContent := []byte("server:\n  title: Original\n")
+	originalContent := []byte("branding:\n  title: Original\n")
 	os.WriteFile(filepath.Join(configDir, "server.yml"), originalContent, 0644)
 	os.WriteFile(filepath.Join(dataDir, "test.db"), []byte("original data"), 0644)
 
@@ -2432,7 +2392,7 @@ func TestManagerVerifyBackupDetectsContentTampering(t *testing.T) {
 	if err := os.MkdirAll(m.dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), []byte("server:\n  title: Original\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), []byte("branding:\n  title: Original\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	backupPath, err := m.CreateBackup("")
@@ -2443,7 +2403,7 @@ func TestManagerVerifyBackupDetectsContentTampering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive = rewriteTarEntry(t, archive, "config/server.yml", []byte(strings.Repeat("x", len("server:\n  title: Original\n"))))
+	archive = rewriteTarEntry(t, archive, "config/server.yml", []byte(strings.Repeat("x", len("branding:\n  title: Original\n"))))
 	if err := os.WriteFile(backupPath, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -2609,7 +2569,7 @@ func TestManagerRestoreEncrypted(t *testing.T) {
 
 	os.MkdirAll(m.configDir, 0755)
 	os.MkdirAll(m.dataDir, 0755)
-	originalContent := []byte("server:\n  title: Original\n")
+	originalContent := []byte("branding:\n  title: Original\n")
 	if err := os.WriteFile(filepath.Join(m.configDir, "server.yml"), originalContent, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -3170,42 +3130,14 @@ func TestManagerRestoreSkipsUnknownPaths(t *testing.T) {
 	os.MkdirAll(configDir, 0755)
 	os.MkdirAll(dataDir, 0755)
 
-	// Create a tar.gz with an unknown path prefix
 	backupPath := filepath.Join(backupDir, "test.tar.gz")
-	file, _ := os.Create(backupPath)
-	gzWriter := gzip.NewWriter(file)
-	tarWriter := tar.NewWriter(gzWriter)
-
-	// Add manifest.json (should be skipped)
-	manifest := []byte(`{"version":"1.0.0"}`)
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "manifest.json",
-		Size: int64(len(manifest)),
-		Mode: 0644,
+	archive := createTarGzWithFiles(t, map[string][]byte{
+		"unknown/file.txt": []byte("unknown"),
+		"config/test.yml":  []byte("config content"),
 	})
-	tarWriter.Write(manifest)
-
-	// Add file with unknown prefix (should be skipped)
-	unknownData := []byte("unknown")
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "unknown/file.txt",
-		Size: int64(len(unknownData)),
-		Mode: 0644,
-	})
-	tarWriter.Write(unknownData)
-
-	// Add config file (should be restored)
-	configData := []byte("config content")
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "config/test.yml",
-		Size: int64(len(configData)),
-		Mode: 0644,
-	})
-	tarWriter.Write(configData)
-
-	tarWriter.Close()
-	gzWriter.Close()
-	file.Close()
+	if err := os.WriteFile(backupPath, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	m := &Manager{
 		backupDir: backupDir,
@@ -3243,40 +3175,12 @@ func TestManagerRestoreDirectory(t *testing.T) {
 	os.MkdirAll(configDir, 0755)
 	os.MkdirAll(dataDir, 0755)
 
-	// Create a tar.gz with a directory entry
 	backupPath := filepath.Join(backupDir, "test.tar.gz")
-	file, _ := os.Create(backupPath)
-	gzWriter := gzip.NewWriter(file)
-	tarWriter := tar.NewWriter(gzWriter)
-
-	// Add manifest
-	manifest := []byte(`{"version":"1.0.0"}`)
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "manifest.json",
-		Size: int64(len(manifest)),
-		Mode: 0644,
-	})
-	tarWriter.Write(manifest)
-
-	// Add directory entry
-	tarWriter.WriteHeader(&tar.Header{
-		Name:     "config/subdir/",
-		Typeflag: tar.TypeDir,
-		Mode:     0755,
-	})
-
-	// Add file in that directory
 	fileData := []byte("file in subdir")
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "config/subdir/file.txt",
-		Size: int64(len(fileData)),
-		Mode: 0644,
-	})
-	tarWriter.Write(fileData)
-
-	tarWriter.Close()
-	gzWriter.Close()
-	file.Close()
+	archive := createTarGzWithFiles(t, map[string][]byte{"config/subdir/file.txt": fileData})
+	if err := os.WriteFile(backupPath, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	m := &Manager{
 		backupDir: backupDir,
@@ -3312,33 +3216,12 @@ func TestManagerRestoreDataFiles(t *testing.T) {
 	os.MkdirAll(configDir, 0755)
 	os.MkdirAll(dataDir, 0755)
 
-	// Create a tar.gz with data files
 	backupPath := filepath.Join(backupDir, "test.tar.gz")
-	file, _ := os.Create(backupPath)
-	gzWriter := gzip.NewWriter(file)
-	tarWriter := tar.NewWriter(gzWriter)
-
-	// Add manifest
-	manifest := []byte(`{"version":"1.0.0"}`)
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "manifest.json",
-		Size: int64(len(manifest)),
-		Mode: 0644,
-	})
-	tarWriter.Write(manifest)
-
-	// Add data file
 	dataContent := []byte("database content")
-	tarWriter.WriteHeader(&tar.Header{
-		Name: "data/database.db",
-		Size: int64(len(dataContent)),
-		Mode: 0644,
-	})
-	tarWriter.Write(dataContent)
-
-	tarWriter.Close()
-	gzWriter.Close()
-	file.Close()
+	archive := createTarGzWithFiles(t, map[string][]byte{"data/database.db": dataContent})
+	if err := os.WriteFile(backupPath, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	m := &Manager{
 		backupDir: backupDir,
@@ -3361,7 +3244,7 @@ func TestManagerRestoreDataFiles(t *testing.T) {
 	}
 }
 
-func TestManagerRestoreLegacyBackupJson(t *testing.T) {
+func TestManagerRestoreRejectsLegacyBackupJson(t *testing.T) {
 	tempDir := t.TempDir()
 	backupDir := filepath.Join(tempDir, "backups")
 	configDir := filepath.Join(tempDir, "config")
@@ -3406,13 +3289,8 @@ func TestManagerRestoreLegacyBackupJson(t *testing.T) {
 	}
 
 	err := m.Restore(backupPath)
-	if err != nil {
-		t.Fatalf("Restore() error = %v", err)
-	}
-
-	// backup.json should not be restored as a file
-	if _, err := os.Stat(filepath.Join(configDir, "backup.json")); !os.IsNotExist(err) {
-		t.Error("backup.json should be skipped during restore")
+	if err == nil {
+		t.Fatal("Restore() accepted an archive containing only legacy backup.json")
 	}
 }
 
@@ -3587,9 +3465,8 @@ func TestManagerListWithBrokenMetadata(t *testing.T) {
 	}
 }
 
-// Tests for GetMetadata with legacy backup.json
-
-func TestManagerGetMetadataLegacy(t *testing.T) {
+// GetMetadata accepts only the current manifest entry name.
+func TestManagerGetMetadataRejectsLegacyBackupJson(t *testing.T) {
 	tempDir := t.TempDir()
 
 	// Create a tar.gz with legacy backup.json
@@ -3612,16 +3489,8 @@ func TestManagerGetMetadataLegacy(t *testing.T) {
 	file.Close()
 
 	m := NewManager()
-	metadata, err := m.GetMetadata(backupPath)
-	if err != nil {
-		t.Fatalf("GetMetadata() error = %v", err)
-	}
-
-	if metadata.Version != "0.9.0" {
-		t.Errorf("Version = %q, want 0.9.0", metadata.Version)
-	}
-	if metadata.ServerTitle != "Legacy Server" {
-		t.Errorf("ServerTitle = %q, want Legacy Server", metadata.ServerTitle)
+	if _, err := m.GetMetadata(backupPath); err == nil {
+		t.Fatal("GetMetadata() accepted legacy backup.json")
 	}
 }
 
@@ -3721,7 +3590,7 @@ func TestManagerVerifyBackupChecksumMismatch(t *testing.T) {
 	}
 }
 
-func TestManagerVerifyBackupLegacyNoChecksum(t *testing.T) {
+func TestManagerVerifyBackupRejectsMissingChecksum(t *testing.T) {
 	tempDir := t.TempDir()
 
 	// Create a backup with legacy format (no checksums)
@@ -3746,7 +3615,7 @@ func TestManagerVerifyBackupLegacyNoChecksum(t *testing.T) {
 	m := NewManager()
 	result, _ := m.VerifyBackup(backupPath)
 
-	// Legacy backups should pass with warning
+	// The archive and manifest parse, but the checksum is required.
 	if !result.FileExists {
 		t.Error("FileExists should be true")
 	}
@@ -3756,9 +3625,8 @@ func TestManagerVerifyBackupLegacyNoChecksum(t *testing.T) {
 	if !result.ManifestValid {
 		t.Error("ManifestValid should be true for valid manifest")
 	}
-	// ChecksumValid should be true for legacy (no checksums to verify)
-	if !result.ChecksumValid {
-		t.Error("ChecksumValid should be true for legacy backup")
+	if result.ChecksumValid {
+		t.Error("ChecksumValid should be false when sha256 and files are missing")
 	}
 }
 
@@ -4941,7 +4809,6 @@ func TestBackupMetadataAllFields(t *testing.T) {
 		FileManifest:     []BackupFileMetadata{{Path: "file1", Size: 1, ModifiedAt: time.Unix(1, 0).UTC(), SHA256: "hash1"}},
 		Encrypted:        true,
 		EncryptionMethod: "AES-256-GCM",
-		ServerTitle:      "Test Server",
 		Size:             1024,
 	}
 
@@ -4958,9 +4825,6 @@ func TestBackupMetadataAllFields(t *testing.T) {
 	// Verify all fields roundtrip correctly
 	if decoded.EncryptionMethod != "AES-256-GCM" {
 		t.Errorf("EncryptionMethod = %q", decoded.EncryptionMethod)
-	}
-	if decoded.ServerTitle != "Test Server" {
-		t.Errorf("ServerTitle = %q", decoded.ServerTitle)
 	}
 	if len(decoded.FileManifest) != 1 || decoded.FileManifest[0].ModifiedAt.Unix() != 1 {
 		t.Errorf("file manifest did not roundtrip: %+v", decoded.FileManifest)
@@ -5003,17 +4867,17 @@ func TestBackupManifestUsesCanonicalPART21Schema(t *testing.T) {
 	}
 }
 
-func TestBackupMetadataReadsLegacyManifestFields(t *testing.T) {
-	var metadata BackupMetadata
-	legacy := []byte(`{"files":["config/server.yml"],"file_manifest":[{"path":"config/server.yml","size":1,"modified_at":"2025-01-15T10:30:00Z","sha256":"filehash"}],"checksums":{"config/server.yml":"filehash"},"checksum":"sha256:old-digest"}`)
-	if err := json.Unmarshal(legacy, &metadata); err != nil {
-		t.Fatal(err)
-	}
-	if len(metadata.Files) != 1 || len(metadata.FileManifest) != 1 {
-		t.Fatalf("legacy files were not retained: files=%v manifest=%v", metadata.Files, metadata.FileManifest)
-	}
-	if metadata.Checksum != "sha256:old-digest" || metadata.Checksums["config/server.yml"] != "filehash" {
-		t.Fatalf("legacy checksums were not retained: checksum=%q checksums=%v", metadata.Checksum, metadata.Checksums)
+func TestBackupManifestRejectsLegacyFileEncodings(t *testing.T) {
+	for name, raw := range map[string]string{
+		"string files": `{"files":["config/server.yml"]}`,
+		"file_manifest and modified_at": `{"files":[{"path":"config/server.yml","size":1,"modified_at":"2025-01-15T10:30:00Z","sha256":"filehash"}],"file_manifest":[{"path":"config/server.yml","size":1,"modified_at":"2025-01-15T10:30:00Z","sha256":"filehash"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var metadata BackupMetadata
+			if err := json.Unmarshal([]byte(raw), &metadata); err == nil {
+				t.Fatal("legacy file encoding was accepted")
+			}
+		})
 	}
 }
 
@@ -5223,7 +5087,25 @@ func createTarGzWithFiles(t *testing.T, files map[string][]byte) []byte {
 	gzWriter := gzip.NewWriter(&buf)
 	tarWriter := tar.NewWriter(gzWriter)
 
-	manifest := []byte(`{"version":"1.0.0"}`)
+	manifestFiles := make([]BackupFileMetadata, 0, len(files))
+	contents := make([]string, 0, len(files))
+	for name, content := range files {
+		digest := sha256.Sum256(content)
+		manifestFiles = append(manifestFiles, BackupFileMetadata{
+			Path: name, Size: int64(len(content)), ModifiedAt: time.Unix(1_735_689_600, 0).UTC(), SHA256: hex.EncodeToString(digest[:]),
+		})
+		contents = append(contents, name)
+	}
+	sort.Slice(manifestFiles, func(i, j int) bool { return manifestFiles[i].Path < manifestFiles[j].Path })
+	sort.Strings(contents)
+	manifestMetadata := BackupMetadata{
+		Version: "1.0.0", Type: "full", CreatedAt: time.Unix(1_735_689_600, 0).UTC(), CreatedBy: "test", AppVersion: "test",
+		Contents: contents, FileManifest: manifestFiles, SHA256: checksumFromManifest(manifestFiles),
+	}
+	manifest, err := json.Marshal(manifestMetadata)
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
 	if err := tarWriter.WriteHeader(&tar.Header{Name: "manifest.json", Size: int64(len(manifest)), Mode: 0644}); err != nil {
 		t.Fatalf("WriteHeader(manifest.json) error = %v", err)
 	}
@@ -5247,6 +5129,23 @@ func createTarGzWithFiles(t *testing.T, files map[string][]byte) []byte {
 		t.Fatalf("gzWriter.Close() error = %v", err)
 	}
 	return buf.Bytes()
+}
+
+func TestEmptyIncrementalManifestUsesCanonicalChecksum(t *testing.T) {
+	manifest := BackupMetadata{
+		Version: "1.0.0", Type: "incremental", FileManifest: []BackupFileMetadata{}, SHA256: checksumFromManifest(nil),
+	}
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatalf("marshal empty incremental manifest: %v", err)
+	}
+	var decoded BackupMetadata
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("unmarshal empty incremental manifest: %v", err)
+	}
+	if decoded.Type != "incremental" || decoded.FileManifest == nil || len(decoded.FileManifest) != 0 || decoded.SHA256 != checksumFromManifest(nil) {
+		t.Fatalf("empty incremental manifest round trip = %+v", decoded)
+	}
 }
 
 func TestManagerVerifyBackupContentAndDatabaseChecks(t *testing.T) {

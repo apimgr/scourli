@@ -2764,7 +2764,7 @@ func TestAuditRetentionPolicyFromKeep(t *testing.T) {
 	}
 }
 
-func TestAuditLoggerSyncsAppendsAndHonorsEnabledSetting(t *testing.T) {
+func TestAuditLoggerSyncsEveryAppend(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "audit.log")
 	logger := NewAuditLogger(path)
 	t.Cleanup(func() { _ = logger.Close() })
@@ -2781,18 +2781,15 @@ func TestAuditLoggerSyncsAppendsAndHonorsEnabledSetting(t *testing.T) {
 		return nil
 	})
 	logger.LogConfigChange("operator", "", "first", "enabled")
-	logger.SetEnabled(false)
-	logger.LogConfigChange("operator", "", "disabled", "omitted")
-	logger.SetEnabled(true)
 	logger.LogConfigChange("operator", "", "second", "enabled")
 	if syncCalls != 2 {
-		t.Fatalf("audit fsync calls = %d, want two successful appends", syncCalls)
+		t.Fatalf("audit fsync calls = %d, want two appends", syncCalls)
 	}
 	if len(mirrored) != 2 || mirrored[0].Target.Name != "first" || mirrored[1].Target.Name != "second" || mirrored[0].ID == "" || mirrored[1].ID == "" {
-		t.Fatalf("audit mirror entries = %#v, want only the two synchronized entries", mirrored)
+		t.Fatalf("audit mirror entries = %#v, want both synchronized entries", mirrored)
 	}
 	if _, issue, err := VerifyAuditLog(path); err != nil || issue != nil {
-		t.Fatalf("VerifyAuditLog after disabled interval = (%#v, %v)", issue, err)
+		t.Fatalf("VerifyAuditLog() = (%#v, %v)", issue, err)
 	}
 	contents, err := os.ReadFile(path)
 	if err != nil {

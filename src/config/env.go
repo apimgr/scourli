@@ -69,8 +69,6 @@ type EnvConfig struct {
 	DatabaseUser     string
 	DatabasePassword string
 	DatabaseToken    string
-	// Deprecated first-run database driver alias.
-	DatabaseDriver string
 	// First-run database connection URL.
 	DatabaseURL string
 	// First-run cache connection URL.
@@ -102,7 +100,6 @@ func LoadFromEnv() *EnvConfig {
 	cfg.SMTPFromEmail = initValues.SMTPFromEmail
 	cfg.SMTPTLS = initValues.SMTPTLS
 	cfg.I2PEnabled = initValues.I2PEnabled
-	cfg.DatabaseDriver = initValues.DatabaseDriver
 	cfg.DatabaseType = initValues.DatabaseType
 	cfg.DatabaseHost = initValues.DatabaseHost
 	cfg.DatabasePort = initValues.DatabasePort
@@ -176,7 +173,6 @@ func LoadInitFromEnv() *EnvConfig {
 	cfg.DatabaseUser = os.Getenv("DB_USER")
 	cfg.DatabasePassword = os.Getenv("DB_PASSWORD")
 	cfg.DatabaseToken = os.Getenv("DB_TOKEN")
-	cfg.DatabaseDriver = os.Getenv("DATABASE_DRIVER")
 	cfg.DatabaseURL = os.Getenv("DATABASE_URL")
 	cfg.CacheURL = os.Getenv("CACHE_URL")
 	cfg.CacheType = strings.ToLower(strings.TrimSpace(os.Getenv("CACHE_TYPE")))

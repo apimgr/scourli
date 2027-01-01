@@ -62,13 +62,13 @@ layer.
 |-----|------------------|
 | `server.port` | Pick a free port in the 64xxx range on first run, then keep it. |
 | `server.baseurl` | Serve from the root path. |
-| `server.token` | Generate the operator token at first run and keep it in `secrets.yml`. |
+| `server.operator_token` | Generate the operator token at first run and keep it in `secrets.yml`. |
 | `db.driver` | Keep the SQLite default. |
 | `db.url` | Use SQLite at `{db_dir}/server.db`. |
-| `log.level` | Follow the configured mode. |
-| `log.syslog.address` | Disable syslog forwarding. |
-| `log.audit.group` | Do not grant a separate group access to the audit log. |
-| `metrics.loki.url` | Disable Loki forwarding. |
+| `logging.level` | Follow the configured mode. |
+| `logging.syslog.address` | Disable syslog forwarding. |
+| `logging.audit_log.group` | Do not grant a separate group access to the audit log. |
+| `metric.loki.url` | Disable Loki forwarding. |
 | `ssl.key` | Use the key in `ssl.cert`. |
 | `ssl.letsencrypt.email` | Use `contact.admin.email`. |
 | `web.cors` | Send no CORS headers. |
@@ -90,6 +90,23 @@ layer.
 
 ## Where changes are saved
 
+### First-start reset
+
+This build has the reset enabled by `SPEC.md`, with cutoff
+`202612311937`. On server startup, an application database or node record
+that is missing or older than the cutoff triggers the reset. A first-time
+configuration with no saved install record is left intact.
+
+The reset drops every application table in the database and removes cache
+keys, then wipes app-owned config, data, database, cache, log, and backup
+directories. It deletes drop-ins, backups, and mirror or sync state.
+Connection settings (`db.*` and `db.cache.*`) are retained in `server.yml`
+and `secrets.yml`. Config SSL files, the Tor and I2P directories under the
+config and data directories, and the audit log (`audit.log`, its
+`.anchor`, and `{log_dir}/audit/`) are also retained. Paths outside the
+app-owned directory tree are left alone. The reset makes no backup, so
+deleted application data cannot be recovered from this operation.
+
 The server watches `server.yml`, `server.d/`, `secrets.yml`, and branding
 assets for changes. A reload re-merges the layers. The server never splits
 `server.yml` or moves ordinary settings between files. When it changes a
@@ -99,12 +116,6 @@ always go to `secrets.yml`. Writes preserve the rest of the file, including key
 order and comments, and use a 0600 temporary file, fsync, and atomic rename.
 If the supplying file cannot be written, the change fails rather than being
 saved to another layer. The first run never creates a `server.d/` file.
-
-Earlier releases used `yaml.d/`. At startup, if `server.d/` is absent and
-`yaml.d/` exists, it is renamed once to `server.d/`. If both exist,
-`server.d/` wins and one warning is logged. If the config directory is
-read-only, the old directory remains and is read as the drop-in directory with
-one warning.
 
 Drop-ins accept only `*.yml` and `*.yaml` files in byte-wise filename order.
 Hidden files, backups (`*.bak`, `*~`, `*.orig`), other extensions, and
@@ -146,11 +157,12 @@ and always resolve to plain HTTP without a port.
 Cache connections accept `redis://`, `rediss://`, `valkey://`, `valkeys://`,
 and Unix-socket URLs such as `unix:///run/valkey/valkey.sock?db=0`. A Unix
 socket URL may include a password without a username, has no TLS options, and
-selects the Valkey-compatible protocol. TCP URL scheme or its `tls=true|false` query option
-determines TLS when a URL is set; otherwise `cache.tls` controls it.
-TLS defaults to accepting an unverified certificate. Set
-`cache.tls_skip_verify: false` or configure `tls_ca` to verify the
-certificate chain and host. `tls_cert` and `tls_key` configure a client
+selects the Valkey-compatible protocol. TCP URL scheme or its `tls=true|false`
+query option determines TLS when a URL is set; otherwise
+`db.cache.tls.mode` controls it. TLS defaults to accepting an unverified
+certificate. Set the mode to `verify-full` or configure
+`db.cache.tls.ca` to verify the certificate chain and host.
+`db.cache.tls.cert` and `db.cache.tls.key` configure a client
 certificate; relative TLS file paths resolve inside `{config_dir}/ssl/`.
 The CA, client certificate, and client key files are included in backups when
 referenced, even if `--include-ssl` is omitted.
@@ -288,8 +300,7 @@ server. `PORT` and `LISTEN` are also checked at every startup; only
 
 Reddit search uses Reddit's OAuth API. It becomes available automatically when
 all required credentials are present; operators cannot manually enable or
-disable a search engine. A legacy `engines.<id>.enabled` key is ignored with
-one warning and preserved in its source file. Register an application with
+disable a search engine. Register an application with
 Reddit. Put the public client ID and contact username in `server.yml` or a
 `server.d/` drop-in:
 
@@ -408,13 +419,15 @@ ssl:
     email: "operator@example.com"
     staging: false
     challenge: http-01
-    dns_provider: ""
-    dns_credentials: {}
+    dns:
+      provider: ""
+      credentials: {}
 ```
 
-For DNS-01, set `dns_provider` to any provider supported by lego and put its
-flat environment-variable-to-string credential map in `dns_credentials`.
-Credential values are encrypted at rest in `secrets.yml`.
+For DNS-01, set `ssl.letsencrypt.dns.provider` to any provider supported by
+lego and put its flat environment-variable-to-string credential map in
+`ssl.letsencrypt.dns.credentials`. Credential values are encrypted at rest in
+`secrets.yml`.
 
 Scourli validates the provider credentials when the TLS manager starts and
 reconstructs the provider immediately before each DNS-01 issuance. A startup
@@ -551,7 +564,7 @@ Each supported standard is independently disabled by default. Enabling any
 standard requires encrypted backups and makes the compliance report show its
 effective retention controls.
 
-Audit log retention uses `log.audit.keep` (or the shared log default
+Audit log retention uses `logging.audit_logging.retention` (or the shared log default
 when unset). Enabling GDPR, CCPA, SOC 2, or PCI DSS raises retention to at
 least one year; HIPAA raises it to six years; ISO 27001 raises it to three
 years. The longest minimum among enabled standards applies, even when the
@@ -690,18 +703,20 @@ Retries reuse the same `X-Webhook-ID`, and each attempt gets a fresh
 
 ### Cache Settings
 
-Search-result cache settings use the root `cache:` section:
+The root `cache:` section configures only the filesystem cache directory.
+The Valkey/Redis backend belongs under `db.cache`:
 
 ```yaml
 cache:
-  type: memory
-  ttl: 1h
+  dir: /var/cache/scourli
+db:
+  cache:
+    type: memory
 ```
 
-Set `cache.type` to `none` to disable search-result caching. The health
-endpoint still probes a small in-process cache so its required cache check
-remains available; rate-limit counters continue to use `db` unless a
-configured Redis or Valkey backend is temporarily unavailable.
+Set `db.cache.type` to `none` to disable the backend. The health endpoint
+still probes a small in-process cache so its required cache check remains
+available.
 
 The REST API uses its own `limit` parameter (default 250, maximum 250),
 independent of browser result preferences.
@@ -744,7 +759,7 @@ Metrics are enabled by default. Prometheus, Grafana, and Loki status each use a
 generated bearer token from `secrets.yml`; send it only in `Authorization: Bearer ...`.
 Query-string tokens are rejected.
 The root `/metrics` aliases are enabled by default. Set
-`metrics.root.enabled: false` to disable them. The
+`metric.root.enabled: false` to disable them. The
 `allow_unauthenticated` option is only for a firewalled internal network.
 
 See [Integrations](integrations.md) for a Prometheus scrape example.
@@ -891,14 +906,13 @@ configuration. Saved values take precedence on later starts; change them in
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DB_TYPE` | `sqlite`, `libsql`, `postgres`, `mysql` (`mariadb`), or `mssql`; used with the separate `DB_*` fields | `sqlite` |
+| `DB_TYPE` | `sqlite` (`sqlite2`, `sqlite3`), `libsql` (`turso`), `postgres` (`pgsql`, `postgresql`), `mysql` (`mariadb`), or `mssql`; used with the separate `DB_*` fields | `sqlite` |
 | `DB_HOST` | Host for a remote database, or an absolute SQLite file path / `file:` URL | `localhost` |
 | `DB_PORT` | Remote database port; empty uses the selected driver's default | unset |
 | `DB_NAME` | Remote database name | `scourli` |
 | `DB_USER` | Remote database username | `scourli` |
 | `DB_PASSWORD` | Remote database password; saved to `secrets.yml` | unset |
 | `DB_TOKEN` | libSQL authentication token; saved to `secrets.yml` | unset |
-| `DATABASE_DRIVER` | Deprecated alias for `DB_TYPE`; used when `DB_TYPE` is unset | deprecated |
 | `DATABASE_URL` | SQLite, libSQL, PostgreSQL, MySQL/MariaDB, or MSSQL connection string; the URL scheme selects the driver | `{data_dir}/db/server.db` |
 | `CACHE_URL` | Valkey (`valkey://`, `valkeys://`, `unix://`) or Redis (`redis://`, `rediss://`) connection URL | unset (in-memory cache) |
 | `CACHE_TYPE` | `valkey`, `redis`, `memory`, or `none`; defaults to Valkey when `CACHE_HOST` is set | unset |
@@ -917,8 +931,7 @@ configuration. Saved values take precedence on later starts; change them in
 | `APPLICATION_NAME` | Application title | `Scourli` |
 | `APPLICATION_TAGLINE` | Application tagline | project default |
 
-`DB_TYPE` takes precedence over its deprecated `DATABASE_DRIVER` alias. The
-separate `DB_*` values seed their matching `db.*` settings only when
+The separate `DB_*` values seed their matching `db.*` settings only when
 `DATABASE_URL` is unset; a connection URL takes precedence over the separate
 host, port, name, username, and password fields. `DB_PASSWORD` and `DB_TOKEN`
 are saved to `secrets.yml`.
@@ -940,14 +953,14 @@ names use the `srv_` prefix on remote backends; SQL Server places them in the
 `dbo` schema. Configuration and application queries use the same logical
 names as SQLite.
 
-PostgreSQL, MySQL/MariaDB, and MSSQL TLS behavior follows `db.sslmode` and the
-connection-string options documented above. `db.ssl_ca`, `db.ssl_cert`, and
-`db.ssl_key` configure a private CA or client certificate; relative paths
+PostgreSQL, MySQL/MariaDB, and MSSQL TLS behavior follows `db.tls.mode` and the
+connection-string options documented above. `db.tls.ca`, `db.tls.cert`, and
+`db.tls.key` configure a private CA or client certificate; relative paths
 resolve inside `{config_dir}/ssl/`. These files are included in backups when
 referenced. LibSQL always verifies TLS against the system trust store and has
 no per-connection CA setting, so install a private CA in the host's trust
-store for a self-hosted sqld certificate. Cache TLS uses its separate
-`cache.tls_ca`, `cache.tls_cert`, and `cache.tls_key` settings.
+store for a self-hosted sqld certificate. Cache TLS uses `db.cache.tls.ca`,
+`db.cache.tls.cert`, and `db.cache.tls.key`.
 
 The server creates and updates its schema automatically at startup. Schema
 changes are idempotent and additive; an unsuccessful update leaves the server
@@ -980,15 +993,17 @@ db:
     max_lifetime: 5m
     max_idle_time: 1m
   cache:
-    path: /var/lib/scourli/db/cache.db
-    sync_interval: 30s
-    max_age: 1h
+    type: valkey
+    host: cache.example.com
+    port: 6379
+    tls:
+      mode: verify-full
 ```
 
-The SQLite mirror is always enabled with a remote primary. It is ignored when
-the primary is local SQLite. The default mirror path is `cache.db` in the
-database directory; set `path` only when the mirror needs a different local
-location.
+The SQLite mirror is always enabled with a remote primary and uses the fixed
+path `{data_dir}/db/cache.db`. It is ignored when the primary is local SQLite.
+Its synchronization interval and freshness limit are internal behavior and
+have no configuration keys.
 
 ```yaml
 # secrets.yml
@@ -1050,22 +1065,6 @@ Client-side (`scourli-cli` talking to a remote server):
 | `SCOURLI_OUTPUT_COLOR` | Color output mode (`auto`, `on`, `off`, or another truthy/falsey value) |
 | `SCOURLI_OUTPUT_EMOJI` | Emoji output override (`true` or `false`) |
 
-## Upgrading
-
-Earlier releases used `yaml.d/`; when `server.d/` is absent, Scourli renames
-that directory once. If both directories exist, `server.d/` wins. A read-only
-configuration directory keeps using `yaml.d/` with a warning.
-
-At startup, legacy configuration keys are renamed or removed in place in the
-file where they were found; Scourli does not move ordinary settings between
-files. Before changing a file, it writes a byte-for-byte `.bak` beside it
-(for example, `server.yml.bak`). The backup is owner-only, replaced when that
-file is migrated again, and never loaded as configuration. When migration
-cannot write a source file, Scourli leaves it unchanged and reads supported
-legacy aliases for that run with a warning. Examples include `server.tor.*`
-to `tor.*`, `server.rate_limit.*` to `limit.*`, `server.logging.*` to `log.*`,
-and `server.pages.*` to `page.*`.
-
 ## CLI Flags
 
 ```bash
@@ -1122,7 +1121,7 @@ dedicated email templates instead of `scheduler_error`.
 The table below lists the canonical configuration keys and defaults from
 AI.md PART 5. Secrets are never printed here; set them only through the
 documented secret-management workflow. This index complements the operational
-explanations above and follows the specification rather than legacy aliases.
+explanations above and follows the specification.
 
 Scheduler settings are in the root `scheduler:` section. It contains `timezone`,
 `catch_up_window`, and one direct entry per task (there is no `tasks:` wrapper).
@@ -1145,105 +1144,99 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `server.pid` | boolean | `true` | Yes | Create and check the PID file at start (false: none outside containers) |
 | `server.daemonize` | boolean | `false` | Yes | Detach from the terminal at start (a service manager is the normal way) |
 | `server.baseurl` | string | `/` | No | Path prefix when served below a sub-path; empty or `/` serves from the root |
-| `server.token` | string | `(generated)` | No | Operator token (secret): generated at first run when empty, kept in `secrets.yml` |
+| `server.operator_token` | string | `(generated)` | No | Operator token (secret): generated at first run when empty, kept in `secrets.yml` |
 | `config.dir` | string | `{config_dir}` | Yes | Configuration directory (`--config`, then `CONFIG_DIR`, then the platform default; the file locates itself through these, so the app never writes this key to the file, and a value an operator writes here is accepted but informational and never used to find the file) |
 | `data.dir` | string | `{data_dir}` | Yes | Data directory (`--data`, then `DATA_DIR`, then this key) |
 | `data.cve.source` | string | `"https://nvd.nist.gov/feeds/json/cve/2.0"` | No | Base URL of the NVD JSON 2.0 data feeds; the server verifies feed metadata and checksums and does not use an NVD API key |
 | `data.trivy.enabled` | boolean | `false` | No | Aqua Trivy vulnerability database (optional, for container scanning) |
 | `data.trivy.source` | string | `"ghcr.io/aquasecurity/trivy-db:2"` | No | Trivy database source (OCI layer, schema version 2) |
 | `cache.dir` | string | `{cache_dir}` | Yes | Cache directory (`--cache`, then `CACHE_DIR`, then this key) |
-| `cache.type` | string | `memory` | No | `none`, `memory`, `valkey` or `redis` (valkey or redis for an external cache) |
-| `cache.url` | string | `""` | No | Connection URL; when set it wins over host, port, password and db |
-| `cache.host` | string | `localhost` | No | Individual connection settings (alternative to url) |
-| `cache.port` | integer | `6379` | No | Cache port |
-| `cache.username` | string | `""` | No | ACL username (Redis 6+) |
-| `cache.password` | string | `""` | No | Cache password (secret) |
-| `cache.db` | integer | `0` | No | Cache database number |
-| `cache.tls` | boolean | `false` | No | TLS settings (for secure connections) |
-| `cache.tls_skip_verify` | boolean | `true` | No | true = accept any certificate (self-signed); a set `cache.tls_ca` with no mode stated verifies the certificate instead ("TLS", `verify-full`) |
-| `cache.tls_ca` | string | `""` | No | Private CA and client certificate |
-| `cache.tls_cert` | string | `""` | No | Client certificate for TLS |
-| `cache.tls_key` | string | `""` | No | Client key for TLS |
-| `cache.pool_size` | integer | `10` | No | Connection pool |
-| `cache.min_idle` | integer | `2` | No | Minimum idle connections |
-| `cache.timeout` | duration | `5s` | No | Operation timeout |
-| `cache.prefix` | string | `"{project_name}:"` | No | Key prefix to avoid collisions (use unique prefix per app) |
-| `cache.ttl` | duration | `1h` | No | Default TTL |
-| `db.driver` | string | `sqlite` | Yes | `sqlite`, `libsql`/`turso`, `postgres`/`pgsql`/`postgresql`, `mysql`/`mariadb`, or `mssql`; empty keeps the SQLite default |
-| `db.url` | string | `""` | Yes | Full connection URL; empty uses SQLite at `{db_dir}/server.db`; when set it wins over host, port, name, username and password; `${DATABASE_URL}` ties it to the environment |
+| `db.cache.type` | string | `memory` | No | `none`, `memory`, `valkey` or `redis` |
+| `db.cache.url` | string | `""` | No | Cache connection URL |
+| `db.cache.host` | string | `localhost` | No | Cache server host |
+| `db.cache.port` | integer | `6379` | No | Cache server port |
+| `db.cache.user` | string | `""` | No | Cache ACL user |
+| `db.cache.password` | string | `""` | No | Cache password (secret) |
+| `db.cache.db` | integer | `0` | No | Numbered cache database |
+| `db.cache.tls.mode` | string | `""` | No | `off`, `require`, `verify-ca` or `verify-full` |
+| `db.cache.tls.ca` | string | `""` | No | CA file to trust for the cache server |
+| `db.cache.tls.cert` | string | `""` | No | Client certificate |
+| `db.cache.tls.key` | string | `""` | No | Client key |
+| `db.cache.pool_size` | integer | `10` | No | Maximum cache connections |
+| `db.cache.timeout` | duration | `5s` | No | Cache operation timeout |
+| `db.cache.key_prefix` | string | `"{project_name}:"` | No | Prefix for cache keys |
+| `db.driver` | string | `sqlite` | Yes | `sqlite` (`sqlite2`, `sqlite3`), `libsql` (`turso`), `postgres` (`pgsql`, `postgresql`), `mysql` (`mariadb`), or `mssql`; aliases are normalized; empty keeps the SQLite default |
+| `db.url` | string | `""` | Yes | Full connection URL; empty uses SQLite at `{db_dir}/server.db`; when set it wins over host, port, name, user and password; `${DATABASE_URL}` ties it to the environment |
 | `db.token` | string | `""` | Yes | libSQL auth token (secret, kept in `secrets.yml`; "Secrets File") |
 | `db.host` | string | `localhost` | Yes | Database host for remote drivers |
 | `db.port` | string | `""` | Yes | Database port; empty uses the driver default (PostgreSQL `5432`, MySQL and MariaDB `3306`, SQL Server `1433`) |
 | `db.name` | string | `{project_name}` | Yes | Database name |
-| `db.username` | string | `{project_name}` | Yes | Database user |
+| `db.user` | string | `{project_name}` | Yes | Database user |
 | `db.password` | string | `""` | Yes | Database password (secret); `${DB_PASSWORD}` ties it to the environment |
-| `db.sslmode` | string | `""` | Yes | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`; empty: TLS only when the connection string asks for it |
-| `db.ssl_ca` | string | `""` | Yes | Private CA file (not used by `libsql`) |
-| `db.ssl_cert` | string | `""` | Yes | Client certificate file for mutual TLS |
-| `db.ssl_key` | string | `""` | Yes | Client private key file for mutual TLS |
-| `db.cache.path` | string | `{data_dir}/db/cache.db` | Yes | Local SQLite mirror file kept beside a remote primary database |
-| `db.cache.sync_interval` | duration | `30s` | Yes | How often the mirror pulls changes from the remote |
-| `db.cache.max_age` | duration | `1h` | Yes | Mirror age after which a read goes to the remote while it is reachable |
+| `db.tls.mode` | string | `""` | Yes | `disable`, `prefer`, `require`, `verify-ca` or `verify-full`; empty: TLS only when the connection string asks for it |
+| `db.tls.ca` | string | `""` | Yes | Private CA file (not used by `libsql`) |
+| `db.tls.cert` | string | `""` | Yes | Client certificate file for mutual TLS |
+| `db.tls.key` | string | `""` | Yes | Client private key file for mutual TLS |
 | `db.pool.max_open` | integer | `25` | Yes | Max open connections |
 | `db.pool.max_idle` | integer | `5` | Yes | Max idle connections |
 | `db.pool.max_lifetime` | duration | `5m` | Yes | Max connection lifetime |
 | `db.pool.max_idle_time` | duration | `1m` | Yes | Max idle time before close |
-| `log.dir` | string | `{log_dir}` | Yes | Log directory (`--log`, then `LOG_DIR`, then this key) |
-| `log.level` | string | `""` | No | `debug`, `info`, `warn` or `error`; empty follows the mode |
-| `log.access.type` | string | `apache` | No | Access log layout: `apache` (Combined), `apache_common`, `nginx`, `json` or `custom` |
-| `log.access.file` | string | `access.log` | No | Access log file name inside `log.dir` |
-| `log.access.custom` | string | `""` | No | Custom access layout using the `{...}` variables in AI.md PART 11; selecting `{query}` opts into logging the query string after sensitive parameter values are removed. This key takes precedence over `log.custom`, and the server appends the request ID if omitted |
-| `log.error.file` | string | `error.log` | No | Error log file name inside `log.dir` |
-| `log.custom` | string | `""` | No | Fallback custom access layout when `log.access.type` is `custom` and `log.access.custom` is empty |
-| `log.rotate` | string | `weekly,50MB` | No | Rotation policy for every log: `never`, `daily`, `weekly`, `monthly`, `yearly`, `NMB`, `NGB`, or a time and size combined; the first reached trigger rotates |
-| `log.keep` | string | `none` | No | Rotated files kept: `none` deletes immediately, `N` keeps N files, `Nd`, `Nw` and `Nm` keep by age, and `forever` never deletes |
-| `log.compress` | boolean | `false` | No | Gzip rotated files for every log kind when retention keeps them; `log.audit.compress` overrides this for audit only |
-| `log.access.rotate` | string | `monthly` | No | Rotation policy of the access log, overriding `log.rotate` |
-| `log.server.type` | string | `text` | No | Server log format |
-| `log.error.type` | string | `text` | No | Error log format |
-| `log.audit.enabled` | boolean | `true` | No | Write the audit log |
-| `log.audit.type` | string | `json` | No | Audit log format |
-| `log.audit.rotate` | string | `daily` | No | Rotation policy of the audit log |
-| `log.audit.compress` | boolean or empty | `""` | No | `true` or `false` overrides compression for the audit log; empty follows `log.compress` (only useful when audit retention keeps rotated files) |
-| `log.security.type` | string | `fail2ban` | No | Security log format |
-| `log.debug.enabled` | boolean | `false` | No | Debug log has an enabled flag since it's for troubleshooting only |
-| `log.debug.type` | string | `text` | No | Debug log format |
-| `log.protocol.{service_id}.{log_id}.file` | string | service-conventional filename | No | Unique safe basename inside `log.dir` for a declared service and stream; no path separators or traversal |
-| `log.protocol.{service_id}.{log_id}.type` | string | service format default | No | Declared service-stream format; accepted values are the formats documented for that stream |
-| `log.syslog.enabled` | boolean | `false` | No | requires a valid address when enabled |
-| `log.syslog.forward_debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
-| `log.syslog.address` | string | `""` | No | Syslog target: `host`, `host:port` (IPv6 literals use brackets), or an absolute Unix socket path; a missing port defaults to UDP/TCP `514` or TLS `6514`. Unix sockets support UDP datagrams and TCP streams only; empty disables syslog |
-| `log.syslog.transport` | string | `udp` | No | `udp`, `tcp` or `tls` |
-| `log.syslog.app_name` | string | `"{project_name}"` | No | Syslog APP-NAME |
-| `log.syslog.facility` | string | `user` | No | Syslog facility |
-| `log.syslog.tls_verify_peer` | boolean | `true` | No | Verify the syslog server certificate (TLS only) |
-| `log.syslog.tls_ca_file` | string | `""` | No | CA bundle for the syslog server |
-| `log.syslog.tls_client_cert_file` | string | `""` | No | Client certificate for mutual TLS to syslog |
-| `log.syslog.tls_client_key_file` | string | `""` | No | Client key for mutual TLS to syslog |
-| `log.audit.file` | string | `audit.log` | Yes | Audit log file name inside `log.dir` |
-| `log.audit.keep` | string | `none` | No | Overrides `log.keep` for audit: `none`, `N`, `Nd`, `Nw`, `Nm`, or `forever` |
-| `log.audit.group` | string | `""` | Yes | System mode: an existing group that may read the audit log; empty = none |
-| `log.audit.include_user_agent` | boolean | `true` | No | Include request User-Agent values after removing controls and limiting to 256 UTF-8 bytes; omit them for system actors |
+| `logging.dir` | string | `{log_dir}` | Yes | Log directory (`--log`, then `LOG_DIR`, then this key) |
+| `logging.level` | string | `""` | No | `debug`, `info`, `warn` or `error`; empty follows the mode |
+| `logging.access_log.type` | string | `apache` | No | Access log layout: `apache` (Combined), `apache_common`, `nginx`, `json` or `custom` |
+| `logging.access_log.file` | string | `access.log` | No | Access log file name inside `logging.dir` |
+| `logging.access_logging.access_log.pattern` | string | `""` | No | Custom access layout using the `{...}` variables in AI.md PART 11; selecting `{query}` opts into logging the query string after sensitive parameter values are removed. This key takes precedence over `logging.access_log.pattern`, and the server appends the request ID if omitted |
+| `logging.error_log.file` | string | `error.log` | No | Error log file name inside `logging.dir` |
+| `logging.access_log.pattern` | string | `""` | No | Fallback custom access layout when `logging.access_log.type` is `custom` and `logging.access_logging.access_log.pattern` is empty |
+| `logging.rotate` | string | `weekly,50MB` | No | Rotation policy for every log: `never`, `daily`, `weekly`, `monthly`, `yearly`, `NMB`, `NGB`, or a time and size combined; the first reached trigger rotates |
+| `logging.retention` | string | `none` | No | Rotated files kept: `none` deletes immediately, `N` keeps N files, `Nd`, `Nw` and `Nm` keep by age, and `forever` never deletes |
+| `logging.compress` | boolean | `false` | No | Gzip rotated files for every log kind when retention keeps them; `logging.audit_logging.compress` overrides this for audit only |
+| `logging.access_logging.rotate` | string | `monthly` | No | Rotation policy of the access log, overriding `logging.rotate` |
+| `logging.server_log.type` | string | `text` | No | Server log format |
+| `logging.error_log.type` | string | `text` | No | Error log format |
+| `logging.audit_log.enabled` | boolean | `true` | No | Write the audit log |
+| `logging.audit_log.type` | string | `json` | No | Audit log format |
+| `logging.audit_logging.rotate` | string | `daily` | No | Rotation policy of the audit log |
+| `logging.audit_logging.compress` | boolean or empty | `""` | No | `true` or `false` overrides compression for the audit log; empty follows `logging.compress` (only useful when audit retention keeps rotated files) |
+| `logging.security_log.type` | string | `fail2ban` | No | Security log format |
+| `logging.debug_log.enabled` | boolean | `false` | No | Debug log has an enabled flag since it's for troubleshooting only |
+| `logging.debug_log.type` | string | `text` | No | Debug log format |
+| `logging.protocol.{service_id}.{log_id}.file` | string | service-conventional filename | No | Unique safe basename inside `logging.dir` for a declared service and stream; no path separators or traversal |
+| `logging.protocol.{service_id}.{log_id}.type` | string | service format default | No | Declared service-stream format; accepted values are the formats documented for that stream |
+| `logging.syslog.enabled` | boolean | `false` | No | requires a valid address when enabled |
+| `logging.syslog.forward_debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
+| `logging.syslog.address` | string | `""` | No | Syslog target: `host`, `host:port` (IPv6 literals use brackets), or an absolute Unix socket path; a missing port defaults to UDP/TCP `514` or TLS `6514`. Unix sockets support UDP datagrams and TCP streams only; empty disables syslog |
+| `logging.syslog.transport` | string | `udp` | No | `udp`, `tcp` or `tls` |
+| `logging.syslog.app_name` | string | `"{project_name}"` | No | Syslog APP-NAME |
+| `logging.syslog.facility` | string | `user` | No | Syslog facility |
+| `logging.syslog.tls_verify_peer` | boolean | `true` | No | Verify the syslog server certificate (TLS only) |
+| `logging.syslog.tls_ca_file` | string | `""` | No | CA bundle for the syslog server |
+| `logging.syslog.tls_client_cert_file` | string | `""` | No | Client certificate for mutual TLS to syslog |
+| `logging.syslog.tls_client_key_file` | string | `""` | No | Client key for mutual TLS to syslog |
+| `logging.audit_log.file` | string | `audit.log` | Yes | Audit log file name inside `logging.dir` |
+| `logging.audit_logging.retention` | string | `none` | No | Overrides `logging.retention` for audit: `none`, `N`, `Nd`, `Nw`, `Nm`, or `forever` |
+| `logging.audit_log.group` | string | `""` | Yes | System mode: an existing group that may read the audit log; empty = none |
+| `logging.audit_log.include_user_agent` | boolean | `true` | No | Include request User-Agent values after removing controls and limiting to 256 UTF-8 bytes; omit them for system actors |
 | `output.color` | string | `auto` | No | Color of the server's own terminal output: `auto`, or any truthy or falsey value (`--color`, `{PROJECT_NAME}_OUTPUT_COLOR`); a non-empty `NO_COLOR` overrides it (PART 8) |
 | `output.emoji` | string | unset | No | Truthy or falsey forces emojis on or off; unset is automatic (`{PROJECT_NAME}_OUTPUT_EMOJI`); a non-empty `NO_COLOR` overrides it (PART 8) |
-| `metrics.loki.url` | string | `""` | No | Loki push URL; empty = no Loki forwarding |
-| `metrics.loki.token.push` | string | `""` | No | Bearer token sent to Loki on every push (secret, set by the operator, never generated) |
-| `metrics.loki.token.pull` | string | `""` | No | Token that protects `/server/metrics/loki` (secret, generated into `secrets.yml` when unset) |
-| `metrics.loki.enabled` | boolean | `false` | No | Forward logs to Loki; requires a valid `metrics.loki.url` |
-| `metrics.loki.debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
-| `metrics.loki.tenant` | string | `""` | No | Loki tenant ID (`X-Scope-OrgID`) |
-| `metrics.loki.username` | string | `""` | No | secret for Basic authentication |
-| `metrics.loki.password` | string | `""` | No | secret for Basic authentication |
-| `metrics.loki.environment` | string | `""` | No | Value of the `environment` label |
-| `metrics.enabled` | boolean | `true` | No | Serve the metrics endpoint |
-| `metrics.root.enabled` | boolean | `true` | No | Also serve metrics at the root path |
-| `metrics.allow_unauthenticated` | boolean | `false` | No | Skip metrics token checks, for firewalled internal networks only |
-| `metrics.prometheus.token` | string | `""` | No | Per-service bearer tokens - generated into secrets.yml when unset |
-| `metrics.grafana.token` | string | `""` | No | Bearer token for Grafana scrapes (secret) |
-| `metrics.include_system` | boolean | `true` | No | Include system metrics (CPU, memory, disk) |
-| `metrics.include_runtime` | boolean | `true` | No | Include runtime metrics |
-| `metrics.duration_buckets` | list | `[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]` | No | Histogram buckets for request duration (seconds) |
-| `metrics.size_buckets` | list | `[100, 1000, 10000, 100000, 1000000, 10000000]` | No | Histogram buckets for request size (bytes) |
+| `metric.loki.url` | string | `""` | No | Loki push URL; empty = no Loki forwarding |
+| `metric.loki.push_token` | string | `""` | No | Bearer token sent to Loki on every push (secret, set by the operator, never generated) |
+| `metric.loki.status_token` | string | `""` | No | Token that protects `/server/metrics/loki` (secret, generated into `secrets.yml` when unset) |
+| `metric.loki.enabled` | boolean | `false` | No | Forward logs to Loki; requires a valid `metric.loki.url` |
+| `metric.loki.debug` | boolean | `false` | No | true also forwards the debug stream to this sink only |
+| `metric.loki.tenant` | string | `""` | No | Loki tenant ID (`X-Scope-OrgID`) |
+| `metric.loki.username` | string | `""` | No | secret for Basic authentication |
+| `metric.loki.password` | string | `""` | No | secret for Basic authentication |
+| `metric.loki.environment` | string | `""` | No | Value of the `environment` label |
+| `metric.enabled` | boolean | `true` | No | Serve the metrics endpoint |
+| `metric.root.enabled` | boolean | `true` | No | Also serve metrics at the root path |
+| `metric.allow_unauthenticated` | boolean | `false` | No | Skip metrics token checks, for firewalled internal networks only |
+| `metric.prometheus.token` | string | `""` | No | Per-service bearer tokens - generated into secrets.yml when unset |
+| `metric.grafana.token` | string | `""` | No | Bearer token for Grafana scrapes (secret) |
+| `metric.include_system` | boolean | `true` | No | Include system metrics (CPU, memory, disk) |
+| `metric.include_runtime` | boolean | `true` | No | Include runtime metrics |
+| `metric.duration_buckets` | list | `[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]` | No | Histogram buckets for request duration (seconds) |
+| `metric.size_buckets` | list | `[100, 1000, 10000, 100000, 1000000, 10000000]` | No | Histogram buckets for request size (bytes) |
 | `ssl.enabled` | boolean | `false` | Yes | Serve HTTPS directly (false: plain HTTP behind a reverse proxy) |
 | `ssl.letsencrypt.enabled` | boolean | `false` | No | Obtain and renew certificates from Let's Encrypt |
 | `ssl.cert` | string | `""` | Yes | Manual certificate path (PEM, full chain; user managed, no auto-renewal); when set and loadable the pair is used INSTEAD of auto-detection |
@@ -1253,8 +1246,8 @@ Blocklist and GeoIP retries default to `1h`; CVE retries default to `5m`.
 | `ssl.letsencrypt.challenge` | string | `http-01` | No | http-01, tls-alpn-01, dns-01 |
 | `ssl.letsencrypt.staging` | boolean | `false` | No | Use staging server for testing |
 | `ssl.letsencrypt.domains` | list | `[]` | No | Certificate domains |
-| `ssl.letsencrypt.dns_provider` | string | `""` | No | DNS provider ID; used by the `dns-01` challenge only |
-| `ssl.letsencrypt.dns_credentials` | map | `{}` | No | Provider credentials as `KEY: value` pairs (secrets) |
+| `ssl.letsencrypt.dns.provider` | string | `""` | No | DNS provider ID; used by the `dns-01` challenge only |
+| `ssl.letsencrypt.dns.credentials` | map | `{}` | No | Provider credentials as `KEY: value` pairs (secrets) |
 | `limit.read.requests` | integer | `120` | No | per minute per IP (per token when authenticated) |
 | `limit.read.window` | integer | `60` | No | Window in seconds of the `read` class |
 | `limit.write.requests` | integer | `10` | No | per minute per IP (per token when authenticated) |

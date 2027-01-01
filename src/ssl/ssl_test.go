@@ -48,21 +48,6 @@ func TestNewManager(t *testing.T) {
 	}
 }
 
-func TestNewManagerWithSecret(t *testing.T) {
-	cfg := &config.SSLConfig{
-		Enabled: false,
-	}
-
-	m := NewManagerWithSecret(cfg, t.TempDir(), "secret123")
-
-	if m == nil {
-		t.Fatal("NewManagerWithSecret() returned nil")
-	}
-	if m.secretKey != "secret123" {
-		t.Errorf("secretKey = %q, want %q", m.secretKey, "secret123")
-	}
-}
-
 func TestNewManagerWithLetsEncryptEnabled(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "tls-test-le-")
 	if err != nil {
@@ -226,7 +211,7 @@ func TestManagerForHTTPSListenerDoesNotRewriteSSLSetting(t *testing.T) {
 		t.Fatalf("generate test certificate: %v", err)
 	}
 	cfg := &config.SSLConfig{Enabled: false, CertFile: certFile, KeyFile: keyFile}
-	manager := NewManagerForHTTPSListenerWithKeysAndHost(cfg, t.TempDir(), "", "", "localhost")
+	manager := NewManagerForHTTPSListenerWithEncryptionKeyAndHost(cfg, t.TempDir(), "", "localhost")
 	if !manager.IsEnabled() {
 		t.Fatal("HTTPS listener manager is disabled with a valid configured certificate")
 	}
@@ -238,7 +223,7 @@ func TestManagerForHTTPSListenerDoesNotRewriteSSLSetting(t *testing.T) {
 func TestManagerUsesTLSALPNWhenHTTP01HasNoHTTPListener(t *testing.T) {
 	cfg := &config.SSLConfig{}
 	cfg.LetsEncrypt.Challenge = "http-01"
-	manager := NewManagerForListenersWithKeysAndHost(cfg, t.TempDir(), "", "", "localhost", true, false)
+	manager := NewManagerForListenersWithEncryptionKeyAndHost(cfg, t.TempDir(), "", "localhost", true, false)
 	if manager.challenge != "tls-alpn-01" {
 		t.Fatalf("challenge = %q, want tls-alpn-01 without an HTTP listener", manager.challenge)
 	}
@@ -642,7 +627,7 @@ func TestManagerInitManualCerts(t *testing.T) {
 		KeyFile:  keyFile,
 	}
 
-	m := NewManagerWithSecretAndHost(cfg, tempDir, "", "localhost")
+	m := NewManagerWithEncryptionKeyAndHost(cfg, tempDir, "", "localhost")
 
 	if m.tlsConfig == nil {
 		t.Error("TLS config should be set after loading manual certs")
@@ -693,15 +678,15 @@ func TestDiscoveredAppCertificateValidatesDNSProviderAtStartup(t *testing.T) {
 	cfg := &config.SSLConfig{Enabled: true}
 	cfg.LetsEncrypt.Enabled = true
 	cfg.LetsEncrypt.Challenge = "dns-01"
-	cfg.LetsEncrypt.DNSProvider = "unsupported-provider"
-	cfg.LetsEncrypt.DNSCredentials = map[string]string{"CF_DNS_API_TOKEN": "enc:v1:" + ciphertext}
+	cfg.LetsEncrypt.DNS.Provider = "unsupported-provider"
+	cfg.LetsEncrypt.DNS.Credentials = map[string]string{"CF_DNS_API_TOKEN": "enc:v1:" + ciphertext}
 
 	previousLogger := slog.Default()
 	var logOutput bytes.Buffer
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logOutput, nil)))
 	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 
-	manager := NewManagerForHTTPSListenerWithKeysAndHost(cfg, t.TempDir(), "", encryptionKey, "localhost")
+	manager := NewManagerForHTTPSListenerWithEncryptionKeyAndHost(cfg, t.TempDir(), encryptionKey, "localhost")
 	if manager.owner != certOwnerApp || manager.tlsConfig == nil {
 		t.Fatalf("discovered certificate state = owner %d, TLS config %t; want app-managed certificate", manager.owner, manager.tlsConfig != nil)
 	}
@@ -884,136 +869,6 @@ func TestManagerObtainCertificateDNS01ContextCancellation(t *testing.T) {
 	}
 }
 
-func TestManagerInitDNS01MissingProvider(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "tls-test-dns01-")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-	// DNS01.Provider is empty
-
-	m := &Manager{
-		config:    cfg,
-		dataDir:   tempDir,
-		secretKey: "secret",
-	}
-
-	err = m.initDNS01()
-	if err == nil {
-		t.Error("initDNS01() should error when provider is missing")
-	}
-}
-
-func TestManagerInitDNS01MissingCredentials(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "tls-test-dns01-")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-	cfg.DNS01.Provider = "cloudflare"
-	// DNS01.CredentialsEncrypted is empty
-
-	m := &Manager{
-		config:    cfg,
-		dataDir:   tempDir,
-		secretKey: "secret",
-	}
-
-	err = m.initDNS01()
-	if err == nil {
-		t.Error("initDNS01() should error when credentials are missing")
-	}
-}
-
-func TestManagerInitDNS01MissingSecretKey(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "tls-test-dns01-")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-	cfg.DNS01.Provider = "cloudflare"
-	cfg.DNS01.CredentialsEncrypted = "encrypted_data"
-
-	m := &Manager{
-		config:  cfg,
-		dataDir: tempDir,
-		// empty
-		secretKey: "",
-	}
-
-	err = m.initDNS01()
-	if err == nil {
-		t.Error("initDNS01() should error when secret key is missing")
-	}
-}
-
-func TestManagerInitDNS01DecryptionError(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "tls-test-dns01-")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-	cfg.DNS01.Provider = "cloudflare"
-	cfg.DNS01.CredentialsEncrypted = "invalid_encrypted_data"
-
-	m := &Manager{
-		config:    cfg,
-		dataDir:   tempDir,
-		secretKey: "secret",
-	}
-
-	err = m.initDNS01()
-	if err == nil {
-		t.Error("initDNS01() should error when decryption fails")
-	}
-}
-
-func TestManagerInitDNS01InvalidProvider(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "tls-test-dns01-")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	// Encrypt valid credentials
-	creds := map[string]string{"api_token": "test"}
-	password := "secret"
-	encrypted, _ := EncryptCredentials(creds, password)
-
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-	cfg.DNS01.Provider = "unknown_provider"
-	cfg.DNS01.CredentialsEncrypted = encrypted
-
-	m := &Manager{
-		config:    cfg,
-		dataDir:   tempDir,
-		secretKey: password,
-	}
-
-	err = m.initDNS01()
-	if err == nil {
-		t.Error("initDNS01() should error when DNS provider is invalid")
-	}
-}
-
 func TestConfiguredDNSProviderRevalidatesChangedCredentials(t *testing.T) {
 	encryptionKey := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
 	ciphertext, err := security.EncryptAESGCM(encryptionKey, []byte("fixture-token"))
@@ -1021,8 +876,8 @@ func TestConfiguredDNSProviderRevalidatesChangedCredentials(t *testing.T) {
 		t.Fatalf("encrypt provider credential fixture: %v", err)
 	}
 	cfg := &config.SSLConfig{}
-	cfg.LetsEncrypt.DNSProvider = "cloudflare"
-	cfg.LetsEncrypt.DNSCredentials = map[string]string{
+	cfg.LetsEncrypt.DNS.Provider = "cloudflare"
+	cfg.LetsEncrypt.DNS.Credentials = map[string]string{
 		"CF_DNS_API_TOKEN": "enc:v1:" + ciphertext,
 	}
 	manager := &Manager{config: cfg, encryptionKey: encryptionKey}
@@ -1030,7 +885,7 @@ func TestConfiguredDNSProviderRevalidatesChangedCredentials(t *testing.T) {
 		t.Fatalf("initial DNS provider validation failed: %v", err)
 	}
 
-	cfg.LetsEncrypt.DNSCredentials["CF_DNS_API_TOKEN"] = "enc:v1:invalid"
+	cfg.LetsEncrypt.DNS.Credentials["CF_DNS_API_TOKEN"] = "enc:v1:invalid"
 	if _, err := manager.configuredDNSProvider(); err == nil {
 		t.Fatal("changed invalid DNS credentials passed revalidation")
 	}
@@ -1260,82 +1115,6 @@ func TestGetProviderByIDAllProviders(t *testing.T) {
 		if p.ID != provider.ID {
 			t.Errorf("Provider ID = %q, want %q", p.ID, provider.ID)
 		}
-	}
-}
-
-func TestEncryptDecryptCredentials(t *testing.T) {
-	credentials := map[string]string{
-		"api_token": "test_token_12345",
-		"secret":    "super_secret_value",
-	}
-	password := "test_password_123"
-
-	// Encrypt
-	encrypted, err := EncryptCredentials(credentials, password)
-	if err != nil {
-		t.Fatalf("EncryptCredentials() error = %v", err)
-	}
-	if encrypted == "" {
-		t.Error("Encrypted string should not be empty")
-	}
-
-	// Decrypt
-	decrypted, err := DecryptCredentials(encrypted, password)
-	if err != nil {
-		t.Fatalf("DecryptCredentials() error = %v", err)
-	}
-
-	// Verify
-	if decrypted["api_token"] != credentials["api_token"] {
-		t.Errorf("api_token = %q, want %q", decrypted["api_token"], credentials["api_token"])
-	}
-	if decrypted["secret"] != credentials["secret"] {
-		t.Errorf("secret = %q, want %q", decrypted["secret"], credentials["secret"])
-	}
-}
-
-func TestDecryptCredentialsWrongPassword(t *testing.T) {
-	credentials := map[string]string{"key": "value"}
-	password := "correct_password"
-	wrongPassword := "wrong_password"
-
-	encrypted, err := EncryptCredentials(credentials, password)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = DecryptCredentials(encrypted, wrongPassword)
-	if err == nil {
-		t.Error("DecryptCredentials() should error with wrong password")
-	}
-}
-
-func TestDecryptCredentialsInvalidBase64(t *testing.T) {
-	_, err := DecryptCredentials("not_valid_base64!!!", "password")
-	if err == nil {
-		t.Error("DecryptCredentials() should error with invalid base64")
-	}
-}
-
-func TestDecryptCredentialsTooShort(t *testing.T) {
-	// "test" in base64, too short
-	_, err := DecryptCredentials("dGVzdA==", "password")
-	if err == nil {
-		t.Error("DecryptCredentials() should error when data is too short")
-	}
-}
-
-func TestDecryptCredentialsMissingNonce(t *testing.T) {
-	// Create data that's exactly 16 bytes (salt only, no nonce)
-	data := make([]byte, 16)
-	for i := range data {
-		data[i] = byte(i)
-	}
-	encoded := base64.StdEncoding.EncodeToString(data)
-
-	_, err := DecryptCredentials(encoded, "password")
-	if err == nil {
-		t.Error("DecryptCredentials() should error when nonce is missing")
 	}
 }
 
@@ -1607,127 +1386,6 @@ func TestDNSProviderInfoStruct(t *testing.T) {
 	}
 	if len(info.Fields) != 1 {
 		t.Errorf("Fields length = %d", len(info.Fields))
-	}
-}
-
-func TestCreateDNSProviderMissingCredentials(t *testing.T) {
-	tests := []struct {
-		provider    string
-		credentials map[string]string
-	}{
-		{"cloudflare", map[string]string{}},
-		// missing email
-		{"cloudflare_legacy", map[string]string{"api_key": "key"}},
-		// missing api_key
-		{"cloudflare_legacy", map[string]string{"email": "test@example.com"}},
-		// missing secret
-		{"route53", map[string]string{"access_key_id": "id"}},
-		// missing id
-		{"route53", map[string]string{"secret_access_key": "secret"}},
-		{"digitalocean", map[string]string{}},
-		// missing secret
-		{"godaddy", map[string]string{"api_key": "key"}},
-		// missing key
-		{"godaddy", map[string]string{"api_secret": "secret"}},
-		// missing api_key
-		{"namecheap", map[string]string{"api_user": "user"}},
-		// missing api_user and api_key
-		{"namecheap", map[string]string{}},
-		// incomplete TSIG credentials
-		{"rfc2136", map[string]string{"nameserver": "ns", "tsig_key": "key"}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.provider, func(t *testing.T) {
-			_, err := CreateDNSProvider(tt.provider, tt.credentials)
-			if err == nil {
-				t.Errorf("CreateDNSProvider(%q) should error with missing credentials", tt.provider)
-			}
-		})
-	}
-}
-
-func TestCreateDNSProviderUnknown(t *testing.T) {
-	_, err := CreateDNSProvider("unknown_provider", map[string]string{})
-	if err == nil {
-		t.Error("CreateDNSProvider('unknown_provider') should error")
-	}
-}
-
-func TestCreateDNSProviderRfc2136AlgorithmSuffix(t *testing.T) {
-	// Test that algorithm without suffix gets suffix added
-	creds := map[string]string{
-		"nameserver":  "ns1.example.com:53",
-		"tsig_key":    "testkey",
-		"tsig_secret": "dGVzdHNlY3JldA==",
-		// without trailing dot
-		"tsig_algorithm": "hmac-sha256",
-	}
-
-	// This will fail to create (no actual server), but we're testing the algorithm handling
-	_, err := CreateDNSProvider("rfc2136", creds)
-	// Error is expected because there's no actual DNS server
-	if err == nil {
-		// If it succeeds, that's also fine - the important thing is it didn't panic
-		t.Log("CreateDNSProvider succeeded (unexpected but acceptable)")
-	}
-}
-
-func TestCreateDNSProviderRfc2136DefaultAlgorithm(t *testing.T) {
-	// Test default algorithm
-	creds := map[string]string{
-		"nameserver":  "ns1.example.com:53",
-		"tsig_key":    "testkey",
-		"tsig_secret": "dGVzdHNlY3JldA==",
-		// no tsig_algorithm - should default
-	}
-
-	_, err := CreateDNSProvider("rfc2136", creds)
-	// Error is expected because there's no actual DNS server
-	if err == nil {
-		t.Log("CreateDNSProvider succeeded (unexpected but acceptable)")
-	}
-}
-
-func TestEncryptCredentialsEmpty(t *testing.T) {
-	credentials := map[string]string{}
-	password := "password"
-
-	encrypted, err := EncryptCredentials(credentials, password)
-	if err != nil {
-		t.Fatalf("EncryptCredentials() error = %v", err)
-	}
-
-	decrypted, err := DecryptCredentials(encrypted, password)
-	if err != nil {
-		t.Fatalf("DecryptCredentials() error = %v", err)
-	}
-
-	if len(decrypted) != 0 {
-		t.Errorf("Decrypted should be empty map, got %d items", len(decrypted))
-	}
-}
-
-func TestEncryptCredentialsLargeData(t *testing.T) {
-	credentials := make(map[string]string)
-	for i := 0; i < 100; i++ {
-		key := "key" + string(rune('0'+i/10)) + string(rune('0'+i%10))
-		credentials[key] = "value_" + key + "_with_some_longer_content"
-	}
-	password := "password"
-
-	encrypted, err := EncryptCredentials(credentials, password)
-	if err != nil {
-		t.Fatalf("EncryptCredentials() error = %v", err)
-	}
-
-	decrypted, err := DecryptCredentials(encrypted, password)
-	if err != nil {
-		t.Fatalf("DecryptCredentials() error = %v", err)
-	}
-
-	if len(decrypted) != 100 {
-		t.Errorf("Decrypted length = %d, want 100", len(decrypted))
 	}
 }
 
@@ -2194,5 +1852,123 @@ func TestRFC2136UnsignedUpdateIsAcceptedByTrustedServer(t *testing.T) {
 	}
 	if acceptedUnsigned := <-updates; !acceptedUnsigned {
 		t.Fatal("trusted server did not receive an unsigned RFC 2136 update")
+	}
+}
+
+func TestEncryptDecryptCredentials(t *testing.T) {
+	credentials := map[string]string{
+		"api_token": "test_token_12345",
+		"secret":    "super_secret_value",
+	}
+	password := "test_password_123"
+
+	// Encrypt
+	encrypted, err := EncryptCredentials(credentials, password)
+	if err != nil {
+		t.Fatalf("EncryptCredentials() error = %v", err)
+	}
+	if encrypted == "" {
+		t.Error("Encrypted string should not be empty")
+	}
+
+	// Decrypt
+	decrypted, err := DecryptCredentials(encrypted, password)
+	if err != nil {
+		t.Fatalf("DecryptCredentials() error = %v", err)
+	}
+
+	// Verify
+	if decrypted["api_token"] != credentials["api_token"] {
+		t.Errorf("api_token = %q, want %q", decrypted["api_token"], credentials["api_token"])
+	}
+	if decrypted["secret"] != credentials["secret"] {
+		t.Errorf("secret = %q, want %q", decrypted["secret"], credentials["secret"])
+	}
+}
+
+func TestDecryptCredentialsWrongPassword(t *testing.T) {
+	credentials := map[string]string{"key": "value"}
+	password := "correct_password"
+	wrongPassword := "wrong_password"
+
+	encrypted, err := EncryptCredentials(credentials, password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = DecryptCredentials(encrypted, wrongPassword)
+	if err == nil {
+		t.Error("DecryptCredentials() should error with wrong password")
+	}
+}
+
+func TestDecryptCredentialsInvalidBase64(t *testing.T) {
+	_, err := DecryptCredentials("not_valid_base64!!!", "password")
+	if err == nil {
+		t.Error("DecryptCredentials() should error with invalid base64")
+	}
+}
+
+func TestDecryptCredentialsTooShort(t *testing.T) {
+	// "test" in base64, too short
+	_, err := DecryptCredentials("dGVzdA==", "password")
+	if err == nil {
+		t.Error("DecryptCredentials() should error when data is too short")
+	}
+}
+
+func TestDecryptCredentialsMissingNonce(t *testing.T) {
+	// Create data that's exactly 16 bytes (salt only, no nonce)
+	data := make([]byte, 16)
+	for i := range data {
+		data[i] = byte(i)
+	}
+	encoded := base64.StdEncoding.EncodeToString(data)
+
+	_, err := DecryptCredentials(encoded, "password")
+	if err == nil {
+		t.Error("DecryptCredentials() should error when nonce is missing")
+	}
+}
+
+func TestEncryptCredentialsEmpty(t *testing.T) {
+	credentials := map[string]string{}
+	password := "password"
+
+	encrypted, err := EncryptCredentials(credentials, password)
+	if err != nil {
+		t.Fatalf("EncryptCredentials() error = %v", err)
+	}
+
+	decrypted, err := DecryptCredentials(encrypted, password)
+	if err != nil {
+		t.Fatalf("DecryptCredentials() error = %v", err)
+	}
+
+	if len(decrypted) != 0 {
+		t.Errorf("Decrypted should be empty map, got %d items", len(decrypted))
+	}
+}
+
+func TestEncryptCredentialsLargeData(t *testing.T) {
+	credentials := make(map[string]string)
+	for i := 0; i < 100; i++ {
+		key := "key" + string(rune('0'+i/10)) + string(rune('0'+i%10))
+		credentials[key] = "value_" + key + "_with_some_longer_content"
+	}
+	password := "password"
+
+	encrypted, err := EncryptCredentials(credentials, password)
+	if err != nil {
+		t.Fatalf("EncryptCredentials() error = %v", err)
+	}
+
+	decrypted, err := DecryptCredentials(encrypted, password)
+	if err != nil {
+		t.Fatalf("DecryptCredentials() error = %v", err)
+	}
+
+	if len(decrypted) != 100 {
+		t.Errorf("Decrypted length = %d, want 100", len(decrypted))
 	}
 }

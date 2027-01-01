@@ -13,6 +13,7 @@ import (
 func TestNormalizeDriverRemoteAliases(t *testing.T) {
 	tests := map[string]string{
 		"postgres": "pgx", "pgsql": "pgx", "postgresql": "pgx",
+		"sqlite2": "sqlite", "sqlite3": "sqlite", "turso": "libsql",
 		"mysql": "mysql", "mariadb": "mysql", "mssql": "sqlserver",
 	}
 	for input, want := range tests {
@@ -295,21 +296,11 @@ func TestInitSchema_WithReadyDB(t *testing.T) {
 	}
 }
 
-// --- MigrateToRemote using two in-memory SQLite databases ---
-
-// --- createTargetTable ---
-
-// --- migrateTableData ---
-
 // --- ValidateRemoteConnection error paths ---
-
-// --- convertSchema ---
 
 // --- GetSupportedDrivers / IsRemoteDriver ---
 
 // --- BuildDSN ---
-
-// --- BackupBeforeMigration ---
 
 // --- NewDB connect ---
 

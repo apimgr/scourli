@@ -1597,9 +1597,9 @@ func (s *Server) buildHealthInfoSnapshot() *HealthResponse {
 	}
 
 	// Resolve status once, following the canonical precedence from PART 13.
-	maintenance := s.config.Server.MaintenanceMode || s.schemaMigrationFailed.Load()
+	maintenance := s.config.Server.MaintenanceMode || s.schemaInitializationFailed.Load()
 	unhealthy := checks.Database == "error" || checks.Disk == "error" || checks.Scheduler == "error" || dynamicCriticalFailure
-	degraded := databaseFallback || s.config.ConfigurationMigrationDegraded() || len(s.config.DegradedReasons()) > 0 || checks.Cache == "error" || checks.Tor == "degraded" || checks.I2P == "degraded" || dynamicDegraded
+	degraded := databaseFallback || len(s.config.DegradedReasons()) > 0 || checks.Cache == "error" || checks.Tor == "degraded" || checks.I2P == "degraded" || dynamicDegraded
 	status = resolveOverallHealthStatus(s.shuttingDown.Load(), maintenance, unhealthy, degraded, s.config.PendingRestart())
 	databaseType, databaseLocality := serverDatabaseIdentity(s.dbManager)
 
@@ -1694,11 +1694,11 @@ func serverDatabaseIdentity(manager *database.DatabaseManager) (string, string) 
 
 func healthDatabaseType(driver string) string {
 	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "sqlite", "sqlite2", "sqlite3":
+	case "sqlite":
 		return "sqlite"
-	case "libsql", "turso":
+	case "libsql":
 		return "libsql"
-	case "pgx", "postgres", "pgsql", "postgresql":
+	case "pgx", "postgres":
 		return "postgres"
 	case "mysql", "mariadb":
 		return "mysql"
@@ -1760,15 +1760,15 @@ func (s *Server) maintenanceHealthInfo() *MaintenanceInfo {
 	reason := "operator"
 	message := "Server is in maintenance mode"
 	selfHealing := SelfHealingInfo{}
-	if migrationSince := s.schemaMigrationSince.Load(); migrationSince != 0 {
-		since = time.Unix(0, migrationSince).UTC()
+	if initializationSince := s.schemaInitializationSince.Load(); initializationSince != 0 {
+		since = time.Unix(0, initializationSince).UTC()
 	}
-	if s.schemaMigrationFailed.Load() {
+	if s.schemaInitializationFailed.Load() {
 		reason = s.maintenanceReason()
 		if s.databaseInitializationFailed.Load() {
 			message = "Database connection failed"
 		} else {
-			message = "Database schema migration failed"
+			message = "Database schema initialization failed"
 		}
 		selfHealing.Attempts = 0
 		if s.schemaRetry != nil {
@@ -2554,9 +2554,9 @@ func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	choice := r.FormValue("choice")
-	// Preferences carries the optional granular field from the preferences form.
-	prefs := r.FormValue("preferences")
-	analytics := r.FormValue("analytics")
+	// Consent fields use the same names as the public preferences form.
+	prefs := r.FormValue("consent_preferences")
+	analytics := r.FormValue("consent_analytics")
 
 	essential := true
 	prefEnabled := true

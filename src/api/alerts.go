@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/apimgr/scourli/src/alert"
@@ -57,8 +58,6 @@ func parseAlertRequestBoolean(h *Handler, w http.ResponseWriter, r *http.Request
 	return parsed, true
 }
 
-var errAlertStorageUnavailable = errors.New("alert storage is unavailable")
-
 func (h *Handler) writeAlertJSONDecodeError(w http.ResponseWriter, r *http.Request, err error) {
 	var maxBytesError *http.MaxBytesError
 	if errors.As(err, &maxBytesError) {
@@ -66,55 +65,6 @@ func (h *Handler) writeAlertJSONDecodeError(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	h.writeError(w, r, "BAD_REQUEST", "Invalid JSON body", http.StatusBadRequest)
-}
-
-// AlertCreateForGraphQL creates an alert with the same request metadata and response fields as REST.
-func (h *Handler) AlertCreateForGraphQL(ctx context.Context, r *http.Request, req alert.CreateRequest) (output.FieldMap, error) {
-	if h.currentAlertManager() == nil {
-		return output.FieldMap{}, errAlertStorageUnavailable
-	}
-	if h.currentOwnerManager() == nil {
-		return output.FieldMap{}, errors.New("owner token service is unavailable")
-	}
-	req.BaseURL = baseURLFromRequest(h, r)
-	req.CreatedFromIP = clientIPForAPI(r)
-	if err := h.currentAlertManager().ValidateCreate(req); err != nil {
-		return output.FieldMap{}, err
-	}
-	ownerToken := ""
-	if header := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(header, "Bearer ") {
-		ownerToken = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
-	}
-	identity, issuedToken, err := h.resolveOrIssueAlertOwner(ctx, r, ownerToken)
-	if err != nil {
-		return output.FieldMap{}, err
-	}
-	if ownerToken != "" && !owner.ScopeAllows(identity.Scope, owner.ScopeReadWrite) {
-		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
-		return output.FieldMap{}, owner.ErrInsufficientScope
-	}
-	if ownerToken != "" {
-		h.recordAuthAttempt(alertOwnerAuthMethod(identity), "success")
-	}
-	req.OwnerID = identity.OwnerID
-	created, err := h.currentAlertManager().CreateAlert(ctx, req)
-	if err != nil {
-		return output.FieldMap{}, err
-	}
-	if identity.OwnerID == owner.SystemOwnerID {
-		if err := h.currentOwnerManager().AuditResource(ctx, identity, "resource.alert.created", "alert", created.Alert.ID); err != nil {
-			return output.FieldMap{}, err
-		}
-	}
-	baseURL := baseURLFromRequest(h, r)
-	data := map[string]interface{}{"alert": created.Alert, "manage_url": baseURL + "/alerts/manage/" + created.ManageToken, "rss_url": baseURL + "/alerts/" + created.RSSToken + ".rss", "manage_token": created.ManageToken, "rss_token": created.RSSToken}
-	if created.WebhookSecret != "" {
-		data["webhook_secret"] = created.WebhookSecret
-	}
-	if issuedToken != "" {
-		data["owner_token"] = issuedToken
-	}
-	return output.AllowFields(data, "alert", "manage_url", "rss_url", "manage_token", "rss_token", "webhook_secret", "owner_token"), nil
 }
 
 func (h *Handler) handleAlerts(w http.ResponseWriter, r *http.Request) {
@@ -135,15 +85,47 @@ func (h *Handler) handleAlerts(w http.ResponseWriter, r *http.Request) {
 
 // handleListAlerts handles GET /api/{api_version}/alerts after operator-scope authorization.
 func (h *Handler) handleListAlerts(w http.ResponseWriter, r *http.Request) {
-	alerts, err := h.currentAlertManager().ListAll(r.Context())
+	page, limit, valid := parseAlertListPagination(r)
+	if !valid {
+		h.writeError(w, r, "VALIDATION_FAILED", "Invalid pagination parameters", http.StatusUnprocessableEntity)
+		return
+	}
+	alerts, total, err := h.currentAlertManager().ListAllPage(r.Context(), page, limit)
 	if err != nil {
 		h.writeError(w, r, "INTERNAL_ERROR", "Failed to list alerts", http.StatusInternalServerError)
 		return
 	}
+	pages := total / limit
+	if total%limit != 0 {
+		pages++
+	}
 	h.writeJSON(w, http.StatusOK, routeAPIResponse[any]{
-		OK:   true,
-		Data: output.AllowFields(map[string]interface{}{"alerts": alerts}, "alerts"),
+		OK:         true,
+		Data:       output.AllowFields(map[string]interface{}{"alerts": alerts}, "alerts"),
+		Pagination: &Pagination{Page: page, Limit: limit, Total: total, Pages: pages},
 	})
+}
+
+func parseAlertListPagination(r *http.Request) (int, int, bool) {
+	page, limit := 1, 250
+	for name, target := range map[string]*int{"page": &page, "limit": &limit} {
+		values, exists := r.URL.Query()[name]
+		if !exists {
+			continue
+		}
+		if len(values) != 1 {
+			return 0, 0, false
+		}
+		parsed, err := strconv.Atoi(strings.TrimSpace(values[0]))
+		if err != nil || parsed < 1 || (name == "limit" && parsed > 250) {
+			return 0, 0, false
+		}
+		*target = parsed
+	}
+	if page-1 > int(^uint(0)>>1)/limit {
+		return 0, 0, false
+	}
+	return page, limit, true
 }
 
 // handleCreateAlert handles POST /api/{api_version}/alerts (anonymous — rate limited by middleware).

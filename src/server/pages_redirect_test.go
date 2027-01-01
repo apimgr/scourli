@@ -227,7 +227,7 @@ func TestConsentRejectsInvalidBooleanValues(t *testing.T) {
 	s := &Server{config: &config.ServerConfig{}}
 	r := httptest.NewRequest(http.MethodPost, "/server/consent", nil)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.Body = newBody("choice=save&preferences=perhaps&analytics=false")
+	r.Body = newBody("choice=save&consent_preferences=perhaps&consent_analytics=false")
 	w := httptest.NewRecorder()
 	s.handleConsent(w, r)
 	if w.Code != http.StatusUnprocessableEntity {

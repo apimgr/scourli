@@ -212,7 +212,7 @@ The following inventory records product-specific API capabilities and routes dec
 | POST | `/api/{api_version}/server/backup/test` | Operator Bearer token | Verify backup archives without restoring | Optional JSON `backup_file` must be a filename in the configured primary or fallback backup directory. Omitted means the newest full plus present daily/hourly incrementals. Encrypted archives use `{PROJECT_NAME}_BACKUP_PASSWORD`; passwords are not accepted in request bodies. `200` returns `passed` and each archive's checks; unsafe names return `422`, missing names or no full backup return `404` | `-` (operator-only REST operation) |
 | GET | `/api/{api_version}/server/preferences/tools` | None | Describe the preferences tools page | Available bangs and categories plus a declaration that user-defined tool settings remain browser-local; returns no visitor-local values | `preferenceTools` |
 | GET, POST | `/api/{api_version}/server/preferences/widgets` | None | Read or update this device's homepage widget order | GET returns the effective ordered widget IDs; POST accepts `{"widgets":[...]}` or `{"widget":"weather","direction":"up"}` and returns the order. POST changes only the `search_widgets` cookie when existing preference consent permits it; it does not add widget order to portable preference sync. Invalid direction or an unknown directional widget returns `422`; malformed JSON returns `400`; requests over 4 KiB return `413`; blocked writes return the current order and `consent_required: true` | `-` (device-cookie state) |
-| GET, POST | `/api/{api_version}/alerts` | GET: Operator or active system-owner linked token with read scope; POST: None or an active read-write owner token | List or create accountless alerts | GET filters; POST query/email/webhook settings; returns alert or signed manage link | `-` (operator read; owner token required only for managed ownership) |
+| GET, POST | `/api/{api_version}/alerts` | GET: Operator or active system-owner linked token with read scope; POST: None or an active read-write owner token | List or create accountless alerts | GET lists alerts for operator moderation with `page` and `limit` (default 1/250; maximum 250) and returns `pagination` (`page`, `limit`, `total`, `pages`); POST accepts query/email/webhook settings and returns an alert or signed manage link | `-` (operator read; owner token required only for managed ownership) |
 | GET | `/api/{api_version}/alerts/new` | None | Get alert creation form data | Query accepts `q`, `category`, `language`, `region`, `safe_search`, and `engines`; `200` returns `query`, `category`, `language`, `region`, `safe_search`, `frequency`, `email_enabled`, `default_rss`, `default_webhook`, `available_engines` (`name`, `display_name`, `selected`), and optional `error`/`success`; excludes CSRF and layout data; `503` when alert or owner storage is unavailable | `-` (REST) |
 | GET | `/api/{api_version}/alerts/created` | None | Consume the one-time alert creation result | Requires the encrypted one-use result cookie; `200` returns `manage_url`, `rss_url`, and optional `owner_token`, `owner_token_masked`, and `webhook_secret`. Missing, invalid, or consumed cookie returns generic `404`; response is `no-store` | `-` (one-time cookie) |
 | GET, DELETE | `/api/{api_version}/alerts/{token}` | Signed alert token | Read or delete an alert | GET reads; DELETE removes; returns alert state or deletion status | `-` (token-gated REST read) |
@@ -260,6 +260,7 @@ This inventory records the search, alert, and project-specific preferences pages
 #### Companion CLI
 
 - The `scourli-cli` client checks its configured server for a compatible release and can install a checksum-verified update on request.
+- Search supports project flags `--page N` (default `1`) and `--limit N` (default `20`, maximum `250`); `cli.yml` may set their defaults with `defaults.page` and `defaults.limit`.
 
 #### Server self-updates
 
@@ -2077,7 +2078,7 @@ Interactive video thumbnails without leaving search results:
 Google-like simplicity with SearXNG-style preferences:
 - Clean, minimal homepage with centered logo and search bar
 - Results page with left-aligned results, no clutter
-- Preferences accessible via gear icon, organized in tabs
+- Preferences accessible via the gear icon in one form with every settings section visible on the page
 
 #### Homepage Layout
 
@@ -2108,11 +2109,13 @@ Both rows retain usable touch targets on narrow screens.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ [Logo] ┌─────────────────────┬───┐  [Create Alert] [⚙️] [🌙] │
-│        │ query               │ 🔍│                      │
-│        └─────────────────────┴───┘                      │
-│ [Web] [Images] [Videos] [News]    [Tools ▼] [Region ▼]  │
+│ [Logo] [Navigation links]                     [⚙️] [🌙] │
 ├─────────────────────────────────────────────────────────┤
+│ Search Results                                          │
+│ ┌─────────────────────────┬───┐ [🔍] [Create Alert]      │
+│ │ query                   │   │                         │
+│ └─────────────────────────┴───┘                         │
+│ [Web] [Images] [Videos] [News]    [Tools ▼] [Region ▼]  │
 │                                                         │
 │ ┌─ Instant Answer (if applicable) ─────────────────────┐│
 │ │ 2 + 2 = 4                                            ││
@@ -2195,7 +2198,7 @@ Click → opens video in embedded player or source site
 
 #### Preferences Page
 
-The preferences page presents one form for preferences and consent. Save applies the submitted controls; Cancel returns without saving, and Reset requires confirmation before clearing preferences and local browser data. Custom CSS is included with the supported synced preferences. Available and custom bangs, filters, and OpenSearch configuration are managed on a separate tools page. Owner tokens have a separate management page.
+The preferences page presents one form for preferences and consent, with all settings sections visible together and none hidden behind tabs or disclosures. Save applies the submitted controls; Cancel returns without saving, and Reset requires confirmation before clearing preferences and local browser data. Custom CSS is included with the supported synced preferences. Available and custom bangs, filters, and OpenSearch configuration are managed on a separate tools page. Owner tokens have a separate management page.
 
 Cross-device preference export and import live on a separate preferences page. The page always shows the generated URL and short code and has an always-visible field for importing a pasted URL or code. Its form imports only; it does not save the main preferences form. Export includes only the supported theme, language, and preference values, including Custom CSS. Consent and browser-only data are not exported.
 
@@ -2206,7 +2209,7 @@ Cross-device preference export and import live on a separate preferences page. T
 - Stack results vertically
 - Touch-friendly tap targets (44px minimum)
 - Swipe gestures for video previews
-- Bottom sheet for preferences on mobile
+- Preferences sections remain visible in one scrollable page on mobile
 
 ### UI components
 

@@ -6,7 +6,7 @@ Scourli is designed with security and privacy as primary concerns. This document
 
 ### Authentication
 
-- **Operator token** (`server.token` in `secrets.yml`) — auto-generated on first run; gates operator management endpoints
+- **Operator token** (`server.operator_token` in `secrets.yml`) — auto-generated on first run; gates operator management endpoints
 - **Per-resource tokens** — for search alerts and webhooks; stored as SHA-256 hashes
 - **Owner and linked tokens** — owner-scoped credentials with persisted `read`, `read-write`, or `global` scope; linked tokens default to `read-write`, and token management requires the primary token's `global` scope
 - **Bearer token authentication** for all protected API access
@@ -33,7 +33,7 @@ CSRF values are stateless signed double-submit tokens. Each contains a 32-byte
 random nonce and a 32-byte HMAC-SHA-256, encoded as 86-character unpadded
 base64url. The HMAC uses the `csrf_token_secret` application secret and binds
 the token to the current owner-token cookie. That secret is persisted in
-`server.db`, rotates when `server.token` is regenerated, and rotates every 180
+`server.db`, rotates when `server.operator_token` is regenerated, and rotates every 180
 days.
 
 ### Security Headers
@@ -117,7 +117,7 @@ chmod 600 /etc/apimgr/scourli/secrets.yml
 ```
 
 Backups include `secrets.yml` so restored instances retain their credentials,
-but blank `server.token` and `backup.encryption.password` in the archive.
+but blank `server.operator_token` and `backup.encryption.password` in the archive.
 Restore keeps the target instance's operator token; if there is none, startup
 generates a fresh token.
 
@@ -356,8 +356,7 @@ geoip:
 ```
 
 GeoIP is always active and has no operator enable/disable setting. Its ASN,
-country, and city databases load from `{data_dir}/security/geoip/`; legacy
-`geoip.enabled` values are discarded during configuration migration.
+country, and city databases load from `{data_dir}/security/geoip/`.
 
 Use `allow_countries` instead to allow only assigned ISO 3166-1 alpha-2 codes. If both lists are configured, `allow_countries` takes precedence. Both lists are empty by default. Invalid or unassigned codes are removed with a configuration warning. Named country-list presets may be stored under `geoip.presets` for reuse, but saving a preset never applies it: copy the codes into the deny or allow list and review them before saving. Presets are edited in `server.yml`; there is no preset API or bundled regulatory list.
 

@@ -885,9 +885,9 @@ func TestHealthResponseSerializesRegisteredChecksAndStatsInOrder(t *testing.T) {
 
 func TestHealthDatabaseTypeUsesPublicEngineFamilies(t *testing.T) {
 	tests := map[string]string{
-		"sqlite": "sqlite", "sqlite2": "sqlite", "sqlite3": "sqlite",
-		"libsql": "libsql", "turso": "libsql",
-		"pgx": "postgres", "postgres": "postgres", "pgsql": "postgres", "postgresql": "postgres",
+		"sqlite": "sqlite",
+		"libsql": "libsql",
+		"pgx": "postgres", "postgres": "postgres",
 		"mysql": "mysql", "mariadb": "mysql",
 		"sqlserver": "mssql", "mssql": "mssql",
 		"unknown-driver": "unknown",
@@ -1221,7 +1221,6 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 		"let offline = self.navigator.onLine === false",
 		"return offlineFallbackResponse(request, event.clientId)",
 		"<meta name=\"color-scheme\" content=\"dark light\">",
-		"<meta http-equiv=\"refresh\" content=\"10\">",
 		"unavailable_message: 'The site did not respond.",
 		"if (response.redirected || response.type === 'opaqueredirect')",
 		"response.headers.get('X-Offline-Cache') === 'public' && validOfflineVariant(variant)",
@@ -1235,6 +1234,9 @@ func TestServiceWorkerOfflineFallbackUsesStoredTranslations(t *testing.T) {
 		if !strings.Contains(workerText, marker) {
 			t.Errorf("service worker offline fallback missing shared-shell marker %q", marker)
 		}
+	}
+	if strings.Contains(workerText, "http-equiv=\"refresh\"") {
+		t.Error("service worker offline fallback reloads automatically instead of offering manual retry")
 	}
 	if strings.Contains(workerText, "cookieStore") || strings.Contains(workerText, "__offline_pages__") {
 		t.Error("service worker derives offline variants from cookies instead of the rendered page variant")
@@ -5061,24 +5063,6 @@ func TestHealthSnapshotKeepsCacheProbeFailureDuringCounterFallback(t *testing.T)
 	}
 	if !snapshot.CacheFallback {
 		t.Fatal("cache fallback state was not preserved")
-	}
-}
-
-func TestBuildHealthInfoMarksConfigurationMigrationFailureDegraded(t *testing.T) {
-	registry := health.NewRegistry()
-	for _, key := range []string{"database", "cache", "disk", "scheduler"} {
-		if err := registry.RegisterCore(key, true, func() string { return "ok" }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	registry.RefreshCore()
-	cfg := config.DefaultServerConfig()
-	cfg.MarkConfigurationMigrationDegraded()
-	s := &Server{config: cfg, healthRegistry: registry, startTime: time.Now()}
-	s.refreshHealthResponseSnapshot()
-	response := s.buildHealthInfo()
-	if response.Status != "degraded" {
-		t.Fatalf("health status = %q, want degraded after config migration failure", response.Status)
 	}
 }
 

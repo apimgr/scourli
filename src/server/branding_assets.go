@@ -53,111 +53,23 @@ type brandingAsset struct {
 }
 
 type brandingAssetStore struct {
-	assetsDir       string
-	legacyAssetsDir string
-	cacheDir        string
+	assetsDir string
+	cacheDir  string
 	mu              sync.Mutex
 	locks           map[string]*sync.Mutex
 	retryAt         map[string]time.Time
 	warned          map[string]bool
 }
 
-func newBrandingAssetStore(dataDir, configDir, cacheDir string) *brandingAssetStore {
+func newBrandingAssetStore(dataDir, _ string, cacheDir string) *brandingAssetStore {
 	store := &brandingAssetStore{
-		assetsDir:       filepath.Join(dataDir, "assets"),
-		legacyAssetsDir: filepath.Join(configDir, "assets"),
-		cacheDir:        filepath.Join(cacheDir, "branding"),
-		locks:           make(map[string]*sync.Mutex),
-		retryAt:         make(map[string]time.Time),
-		warned:          make(map[string]bool),
-	}
-	if err := store.moveLegacyAssets(); err != nil {
-		slog.Warn("legacy branding assets were not fully moved", "error", err)
+		assetsDir: filepath.Join(dataDir, "assets"),
+		cacheDir:  filepath.Join(cacheDir, "branding"),
+		locks:     make(map[string]*sync.Mutex),
+		retryAt:   make(map[string]time.Time),
+		warned:    make(map[string]bool),
 	}
 	return store
-}
-
-func (s *brandingAssetStore) moveLegacyAssets() error {
-	if filepath.Clean(s.legacyAssetsDir) == filepath.Clean(s.assetsDir) {
-		return nil
-	}
-	info, err := os.Stat(s.legacyAssetsDir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("inspect legacy branding assets: %w", err)
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("legacy branding assets path is not a directory")
-	}
-	if err := os.MkdirAll(s.assetsDir, 0o700); err != nil {
-		return fmt.Errorf("create branding assets directory: %w", err)
-	}
-	if err := os.Chmod(s.assetsDir, 0o700); err != nil {
-		return fmt.Errorf("secure branding assets directory: %w", err)
-	}
-	entries, err := os.ReadDir(s.legacyAssetsDir)
-	if err != nil {
-		return fmt.Errorf("read legacy branding assets: %w", err)
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		oldPath := filepath.Join(s.legacyAssetsDir, name)
-		newPath := filepath.Join(s.assetsDir, name)
-		oldInfo, err := os.Lstat(oldPath)
-		if err != nil {
-			return fmt.Errorf("inspect legacy branding asset %q: %w", name, err)
-		}
-		if !oldInfo.Mode().IsRegular() {
-			slog.Warn("legacy branding asset kept for operator review", "file", name, "reason", "not a regular file")
-			continue
-		}
-		if _, err := os.Lstat(newPath); err == nil {
-			slog.Warn("legacy branding asset kept because the new asset already exists", "file", name)
-			continue
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("inspect new branding asset %q: %w", name, err)
-		}
-		oldFile, err := os.Open(oldPath)
-		if err != nil {
-			return fmt.Errorf("open legacy branding asset %q: %w", name, err)
-		}
-		data, readErr := io.ReadAll(io.LimitReader(oldFile, brandingLocalMaxBytes+1))
-		closeErr := oldFile.Close()
-		if readErr != nil || closeErr != nil {
-			return fmt.Errorf("read legacy branding asset %q: %w", name, errors.Join(readErr, closeErr))
-		}
-		if len(data) == 0 || len(data) > brandingLocalMaxBytes {
-			slog.Warn("legacy branding asset kept for operator review", "file", name, "reason", "empty or exceeds 256 KiB")
-			continue
-		}
-		newFile, err := os.OpenFile(newPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err != nil {
-			return fmt.Errorf("create new branding asset %q: %w", name, err)
-		}
-		_, writeErr := newFile.Write(data)
-		syncErr := newFile.Sync()
-		closeErr = newFile.Close()
-		if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
-			_ = os.Remove(newPath)
-			return fmt.Errorf("write new branding asset %q: %w", name, err)
-		}
-		if err := os.Chmod(newPath, 0o600); err != nil {
-			return fmt.Errorf("secure new branding asset %q: %w", name, err)
-		}
-		verified, err := os.ReadFile(newPath)
-		if err != nil || !bytes.Equal(verified, data) {
-			return fmt.Errorf("verify new branding asset %q: %w", name, errors.Join(err, errors.New("copied content differs")))
-		}
-		if err := os.Remove(oldPath); err != nil {
-			return fmt.Errorf("remove moved legacy branding asset %q: %w", name, err)
-		}
-	}
-	if err := os.Remove(s.legacyAssetsDir); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove empty legacy branding assets directory: %w", err)
-	}
-	return nil
 }
 
 func (s *brandingAssetStore) resolve(ctx context.Context, configKey, source, fallback string) string {

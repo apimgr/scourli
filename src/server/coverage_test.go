@@ -862,7 +862,7 @@ func TestGetRequestContext_Default(t *testing.T) {
 	}
 }
 
-// ---------- metrics.go ----------
+// ---------- metric.go ----------
 
 // TestMetricsGetters covers GetTotalRequests and GetActiveConnections.
 // Uses the shared server's Metrics to avoid Prometheus duplicate registration panics.
@@ -951,7 +951,7 @@ func TestGetDiskUsageUnix(t *testing.T) {
 
 // TestGetMemoryUsagePercent confirms system memory reading returns 0–100.
 func TestGetMemoryUsagePercent(t *testing.T) {
-	t.Skip("getMemoryUsagePercent was refactored in metrics.go — coverage through TestMetricsCollector")
+	t.Skip("getMemoryUsagePercent was refactored in metric.go — coverage through TestMetricsCollector")
 }
 
 // ---------- embed.go helpers ----------
@@ -1767,7 +1767,7 @@ func TestNormalizeSafeSearchAlias_EdgeCases(t *testing.T) {
 	}
 }
 
-// ---------- metrics.go: AuthenticatedHandler ----------
+// ---------- metric.go: AuthenticatedHandler ----------
 
 // TestMetricsAuth_NoToken exercises the empty-token path: an empty per-service
 // token disables that service with 403 and an empty body, per AI.md PART 20

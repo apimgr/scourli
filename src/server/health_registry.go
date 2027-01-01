@@ -45,7 +45,7 @@ func newHealthRegistry(server *Server) *health.Registry {
 		}
 	}
 	registerCore("database", func() string {
-		if server.schemaMigrationFailed.Load() || server.dbManager == nil {
+		if server.schemaInitializationFailed.Load() || server.dbManager == nil {
 			return "error"
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

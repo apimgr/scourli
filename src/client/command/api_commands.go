@@ -77,7 +77,7 @@ func newSearchCommand() *command {
 Examples:
   ` + getBinaryName() + ` search golang generics
   ` + getBinaryName() + ` search "privacy tools" category=news region=us time_range=week engines=google,bing
-  ` + getBinaryName() + ` search golang --output json --limit 25`,
+  ` + getBinaryName() + ` search golang --format json --limit 25`,
 		run: func(args []string) error {
 			options, err := parseSearchArguments(args)
 			if err != nil {
@@ -93,7 +93,7 @@ func parseSearchArguments(args []string) (api.SearchOptions, error) {
 	var queryParts []string
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
-		if arg == "--page" || arg == "--limit" || arg == "--output" {
+		if arg == "--page" || arg == "--limit" || arg == "--format" {
 			if index+1 >= len(args) {
 				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLITextf("{flag} requires a value", "flag", arg))
 			}
@@ -104,7 +104,7 @@ func parseSearchArguments(args []string) (api.SearchOptions, error) {
 			}
 			continue
 		}
-		if strings.HasPrefix(arg, "--page=") || strings.HasPrefix(arg, "--limit=") || strings.HasPrefix(arg, "--output=") {
+		if strings.HasPrefix(arg, "--page=") || strings.HasPrefix(arg, "--limit=") || strings.HasPrefix(arg, "--format=") {
 			key, value, _ := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
 			if err := applySearchOption(&options, key, value); err != nil {
 				return api.SearchOptions{}, err
@@ -151,9 +151,9 @@ func parseSearchArguments(args []string) (api.SearchOptions, error) {
 			if err := applySearchOption(&options, key, value); err != nil {
 				return api.SearchOptions{}, err
 			}
-		case "output":
+		case "format":
 			if !supportedOutputFormat(value) {
-				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--output must be table, json, or plain"))
+				return api.SearchOptions{}, fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--format must be table, json, or plain"))
 			}
 			output = value
 		default:
@@ -181,9 +181,9 @@ func applySearchOption(options *api.SearchOptions, key, value string) error {
 			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("limit must be between 1 and 250"))
 		}
 		options.Limit = parsed
-	case "output":
+	case "format":
 		if !supportedOutputFormat(value) {
-			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--output must be table, json, or plain"))
+			return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--format must be table, json, or plain"))
 		}
 		output = value
 	default:
@@ -281,7 +281,7 @@ func newEnginesCommand() *command {
 
 Examples:
   ` + getBinaryName() + ` engines
-  ` + getBinaryName() + ` engines duckduckgo --output json`,
+  ` + getBinaryName() + ` engines duckduckgo --format json`,
 		run: func(args []string) error {
 			return withClient(func(c *api.Client) error {
 				if len(args) > 0 && args[0] != "" {

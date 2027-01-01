@@ -55,6 +55,29 @@ func TestEncryptionKeyRotationRecoveryAcrossConfigWrite(t *testing.T) {
 	}
 }
 
+func TestEnsurePreviousEncryptionKeyRejectsUnwrappedPreviousKey(t *testing.T) {
+	ctx := context.Background()
+	dm, err := database.NewDatabaseManager(&database.DatabaseConfig{Driver: "sqlite", DataDir: filepath.Join(t.TempDir(), "db"), MaxOpen: 1, MaxIdle: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dm.Close()
+	if err := database.InitSchema(ctx, dm); err != nil {
+		t.Fatal(err)
+	}
+	currentKey := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x23}, 32))
+	previousKey := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x34}, 32))
+	if err := database.SetAppSecretValue(ctx, dm.ServerDB(), database.SecretEncryptionKeyPrevious, previousKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SetAppSecretValue(ctx, dm.ServerDB(), database.SecretEncryptionKeyPreviousUntil, time.Now().UTC().Add(time.Hour).Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EnsurePreviousEncryptionKey(ctx, dm.ServerDB(), currentKey); err == nil {
+		t.Fatal("EnsurePreviousEncryptionKey() accepted an unwrapped previous key")
+	}
+}
+
 func TestReencryptAESReportDataAndQRShortlinks(t *testing.T) {
 	ctx := context.Background()
 	dm, err := database.NewDatabaseManager(&database.DatabaseConfig{Driver: "sqlite", DataDir: filepath.Join(t.TempDir(), "db"), MaxOpen: 1, MaxIdle: 1})

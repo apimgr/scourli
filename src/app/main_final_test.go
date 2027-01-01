@@ -414,7 +414,7 @@ func TestRunMaintenanceRestoreFileYesError(t *testing.T) {
 // ============================================================
 
 // ============================================================
-// runMaintenance — legacy maintenance config migration path
+// runMaintenance — configured maintenance mode
 // ============================================================
 
 // TestRunMaintenanceModePersistsConfiguredMode verifies mode changes update
@@ -673,6 +673,20 @@ func TestFirstRunOperatorTokenIsStored(t *testing.T) {
 	}
 	if strings.Contains(string(mainConfig), cfg.Server.Token) {
 		t.Fatal("generated operator token was also persisted in server.yml")
+	}
+	reloaded, err := config.LoadServerConfigFromFile(cfg.GetPath())
+	if err != nil {
+		t.Fatalf("reload first-run configuration: %v", err)
+	}
+	if reloaded.Server.Token != cfg.Server.Token {
+		t.Fatal("generated operator token did not reload from secrets.yml")
+	}
+	reinitialized, err := config.InitializeServerConfig()
+	if err != nil {
+		t.Fatalf("reinitialize existing configuration: %v", err)
+	}
+	if reinitialized.Server.Token != cfg.Server.Token {
+		t.Fatal("operator token changed while reinitializing existing configuration")
 	}
 }
 

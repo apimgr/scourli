@@ -9,7 +9,7 @@ import (
 const defaultSchemaRetryInterval = 30 * time.Second
 
 // SchemaRetry runs the idempotent schema initialization again after a failed
-// startup migration, without preventing the HTTP listener from starting.
+// schema initialization failure, without preventing the HTTP listener from starting.
 type SchemaRetry struct {
 	cancel      context.CancelFunc
 	done        chan struct{}
@@ -54,7 +54,7 @@ func startSchemaRetry(
 	parent context.Context,
 	interval time.Duration,
 	maxAttempts int,
-	migrate func(context.Context) error,
+	recover func(context.Context) error,
 	onFailure func(attempt int, err error),
 	onSuccess func() error,
 ) *SchemaRetry {
@@ -69,7 +69,7 @@ func startSchemaRetry(
 	}
 	ctx, cancel := context.WithCancel(parent)
 	retry := &SchemaRetry{cancel: cancel, done: make(chan struct{})}
-	go retry.run(ctx, interval, maxAttempts, migrate, onFailure, onSuccess)
+	go retry.run(ctx, interval, maxAttempts, recover, onFailure, onSuccess)
 	return retry
 }
 
@@ -77,12 +77,12 @@ func (r *SchemaRetry) run(
 	ctx context.Context,
 	interval time.Duration,
 	maxAttempts int,
-	migrate func(context.Context) error,
+	recover func(context.Context) error,
 	onFailure func(attempt int, err error),
 	onSuccess func() error,
 ) {
 	defer close(r.done)
-	if migrate == nil {
+	if recover == nil {
 		return
 	}
 	for {
@@ -98,7 +98,7 @@ func (r *SchemaRetry) run(
 		attempt := int(r.attempts.Add(1))
 		r.lastAttempt.Store(time.Now().UnixNano())
 		r.nextAttempt.Store(0)
-		if err := migrate(ctx); err != nil {
+		if err := recover(ctx); err != nil {
 			if onFailure != nil {
 				onFailure(attempt, err)
 			}
@@ -125,7 +125,7 @@ func (r *SchemaRetry) run(
 	}
 }
 
-// Stop cancels the retry worker and waits for its current migration attempt to
+// Stop cancels the retry worker and waits for its current recovery attempt to
 // finish before returning.
 func (r *SchemaRetry) StopSchemaRetries() {
 	if r == nil {

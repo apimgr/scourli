@@ -66,15 +66,14 @@ import (
 type Server struct {
 	config                        *config.ServerConfig
 	securityReportsRecoveryFailed atomic.Bool
-	schemaMigrationFailed         atomic.Bool
+	schemaInitializationFailed    atomic.Bool
 	databaseInitializationFailed  atomic.Bool
 	maintenanceTransitionMu       sync.Mutex
-	schemaMigrationSince          atomic.Int64
+	schemaInitializationSince     atomic.Int64
 	reportedMaintenanceSince      atomic.Int64
 	schemaRetry                   *database.SchemaRetry
 	schemaRetryStartOnce          sync.Once
 	schemaRecoveryMu              sync.Mutex
-	schemaRecoveryReloadOnce      sync.Once
 	publicIPProviders             []string
 	httpServer                    *http.Server
 	httpServerReload              *reloadableHTTPServer
@@ -316,13 +315,13 @@ func configureAccessLogger(logger *logging.AccessLogger, cfg *config.ServerConfi
 		}
 		if custom == "" {
 			logger.SetFormat("apache")
-			slog.Warn("custom access log format is empty; using apache", "key", "log.access.custom")
+			slog.Warn("custom access log format is empty; using apache", "key", "logging.access_logging.access_log.pattern")
 			return
 		}
 		logger.SetCustomFormat(custom)
 	default:
 		logger.SetFormat("apache")
-		slog.Warn("invalid access log format; using apache", "key", "log.access.type", "value", format)
+		slog.Warn("invalid access log format; using apache", "key", "logging.access_log.type", "value", format)
 	}
 }
 
@@ -360,7 +359,6 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	}
 	logMgr := logging.NewManagerWithAuditFilename(logDir, config.AuditLogFilename(cfg))
 	logMgr.Audit().SetIncludeUserAgent(cfg.Server.Logs.Audit.IncludeUserAgent)
-	logMgr.Audit().SetEnabled(cfg.Server.Logs.Audit.Enabled)
 	if err := configureRemoteLogging(logMgr, cfg); err != nil {
 		logMgr.Server().Warn("remote logging configuration invalid; remote delivery disabled", map[string]interface{}{"error": err.Error()})
 	}
@@ -495,7 +493,6 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	cfg.OnReload(func(reloaded *config.ServerConfig) {
 		configureAccessLogger(logMgr.Access(), reloaded)
 		logMgr.Audit().SetIncludeUserAgent(reloaded.Server.Logs.Audit.IncludeUserAgent)
-		logMgr.Audit().SetEnabled(reloaded.Server.Logs.Audit.Enabled)
 		if err := configureAuditRetention(reloaded, logMgr.Audit()); err != nil {
 			logMgr.Server().Error("configure audit log retention", map[string]interface{}{"error": err.Error()})
 		}
@@ -645,7 +642,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	var tlsMgr *ssl.Manager
 	if requiresTLSListener(cfg) {
 		dataDir := config.GetDataDir()
-		tlsMgr = ssl.NewManagerForListenersWithKeysAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.InstallationSecret, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN, true, hasHTTPListener(cfg))
+		tlsMgr = ssl.NewManagerForListenersWithEncryptionKeyAndHost(&cfg.Server.SSL, dataDir, cfg.Server.Security.EncryptionKey, cfg.Server.FQDN, true, hasHTTPListener(cfg))
 	}
 
 	var geoLookup *geoip.Lookup
@@ -778,7 +775,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	var encryptionRotationReason string
 	var err error
 	securityReportsRecoveryFailed := false
-	var schemaMigrationErr error
+	var schemaInitializationErr error
 	var databaseInitializationErr error
 
 	dbConfig := config.DatabaseRuntimeConfig(cfg.Database, config.GetDatabaseDir())
@@ -799,8 +796,8 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 			}
 		}
 	} else {
-		if err := database.InitSchema(context.Background(), dbMgr); err != nil {
-			schemaMigrationErr = err
+		if err := database.InitializeTemplateDatabase(context.Background(), dbMgr); err != nil {
+			schemaInitializationErr = err
 			securityReportsRecoveryFailed = true
 			slog.Error("Database schema initialization failed", "err", err)
 			if mailer != nil {
@@ -814,13 +811,6 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 			if err := security.RecoverPGPRotation(config.GetConfigDir(), dbMgr.ServerDB()); err != nil {
 				securityReportsRecoveryFailed = true
 				slog.Error("PGP rotation recovery failed; security report submissions are disabled", "err", err)
-			}
-			if !securityReportsRecoveryFailed {
-				serverDB := dbMgr.ServerDB()
-				if err := cfg.ImportLegacyAppSecrets(context.Background(), serverDB); err != nil {
-					securityReportsRecoveryFailed = true
-					slog.Error("Legacy application secret migration failed; encrypted data access is disabled", "err", err)
-				}
 			}
 			if !securityReportsRecoveryFailed {
 				serverDB := dbMgr.ServerDB()
@@ -838,19 +828,6 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 						if err := cfg.SaveServerConfigToFile(config.GetConfigPath()); err != nil {
 							securityReportsRecoveryFailed = true
 							slog.Error("Encryption key recovery could not be persisted; encrypted data access is disabled", "err", err)
-						}
-					}
-					if !securityReportsRecoveryFailed {
-						var publicKey, encryptedPrivateKey string
-						if key, keyErr := security.LoadPublicKey(config.GetConfigDir()); keyErr == nil {
-							publicKey = key
-						}
-						if key, keyErr := security.LoadEncryptedPrivateKey(config.GetConfigDir()); keyErr == nil {
-							encryptedPrivateKey = key
-						}
-						if _, err := security.MigrateLegacyReportPlaintext(context.Background(), serverDB, currentKey, previousKey, publicKey, encryptedPrivateKey, cfg.Server.Security.InstallationSecret); err != nil {
-							securityReportsRecoveryFailed = true
-							slog.Error("Legacy security report migration failed; encrypted data access is disabled", "err", err)
 						}
 					}
 					if !securityReportsRecoveryFailed {
@@ -885,54 +862,21 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 					}
 				}
 			}
-			if !securityReportsRecoveryFailed {
-				var publicKey string
-				if key, keyErr := security.LoadPublicKey(config.GetConfigDir()); keyErr == nil {
-					publicKey = key
+			if !securityReportsRecoveryFailed && encryptionRotationPending {
+				auditManager := logging.NewManagerWithAuditFilename(config.GetLogDir(), config.AuditLogFilename(cfg))
+				if audit := auditManager.Audit(); audit != nil {
+					audit.LogEvent(logging.AuditActionEncryptionKeyRotated, logging.AuditCategorySecurity, logging.AuditSeverityCritical, logging.AuditActor{Type: "system", Username: "system"}, &logging.AuditTarget{Type: "secret", Name: "encryption_key"}, "success", map[string]interface{}{"recovered": true}, encryptionRotationReason)
 				}
-				var encryptedPrivateKey string
-				if key, keyErr := security.LoadEncryptedPrivateKey(config.GetConfigDir()); keyErr == nil {
-					encryptedPrivateKey = key
+				if err := auditManager.Close(); err != nil {
+					slog.Warn("close encryption rotation audit logger", "err", err)
 				}
-				previousKey, _, previousErr := security.EnsurePreviousEncryptionKey(context.Background(), dbMgr.ServerDB(), cfg.Server.Security.EncryptionKey, cfg.Server.Security.EncryptionKeyPrevious, cfg.Server.Security.EncryptionKeyPreviousExpires)
-				if previousErr != nil {
+				if err := security.CompleteEncryptionKeyRotation(context.Background(), dbMgr.ServerDB()); err != nil {
 					securityReportsRecoveryFailed = true
-					slog.Error("Previous encryption key could not be loaded", "err", previousErr)
-				}
-				migrated, migrationErr := security.MigrateLegacyReportPlaintext(context.Background(), dbMgr.ServerDB(), cfg.Server.Security.EncryptionKey, previousKey, publicKey, encryptedPrivateKey, cfg.Server.Security.InstallationSecret)
-				if migrationErr != nil {
-					securityReportsRecoveryFailed = true
-					slog.Error("Legacy security report migration failed; report submissions are disabled", "err", migrationErr)
-				} else if migrated > 0 {
-					slog.Info("legacy security report plaintext encrypted", "reports", migrated)
-				}
-				if !securityReportsRecoveryFailed {
-					if created, thanksErr := security.MigrateSecurityThanks(context.Background(), dbMgr.ServerDB()); thanksErr != nil {
-						securityReportsRecoveryFailed = true
-						slog.Error("Security acknowledgment migration failed; report submissions are disabled", "err", thanksErr)
-					} else if created > 0 {
-						slog.Info("legacy disclosed security reports added to acknowledgments", "reports", created)
-					}
-				}
-				if !securityReportsRecoveryFailed && encryptionRotationPending {
-					auditManager := logging.NewManagerWithAuditFilename(config.GetLogDir(), config.AuditLogFilename(cfg))
-					if audit := auditManager.Audit(); audit != nil {
-						audit.LogEvent(logging.AuditActionEncryptionKeyRotated, logging.AuditCategorySecurity, logging.AuditSeverityCritical, logging.AuditActor{Type: "system", Username: "system"}, &logging.AuditTarget{Type: "secret", Name: "encryption_key"}, "success", map[string]interface{}{"recovered": true}, encryptionRotationReason)
-					}
-					if err := auditManager.Close(); err != nil {
-						slog.Warn("close encryption rotation audit logger", "err", err)
-					}
-					if err := security.CompleteEncryptionKeyRotation(context.Background(), dbMgr.ServerDB()); err != nil {
-						securityReportsRecoveryFailed = true
-						slog.Error("Encryption key recovery marker could not be cleared; encrypted data access is disabled", "err", err)
-					}
+					slog.Error("Encryption key recovery marker could not be cleared; encrypted data access is disabled", "err", err)
 				}
 			}
 			if serverDB := dbMgr.ServerDB(); serverDB != nil {
 				cfg.OnReload(func(reloaded *config.ServerConfig) {
-					if err := reloaded.ImportLegacyAppSecrets(context.Background(), serverDB); err != nil {
-						slog.Error("Failed to reload application secrets", "err", err)
-					}
 					if reloaded.ServerTokenRegenerated() {
 						if _, err := database.EnsureCSRFSecret(context.Background(), serverDB, time.Now().UTC(), true); err != nil {
 							slog.Error("CSRF secret rotation after server token regeneration failed", "err", err)
@@ -947,26 +891,24 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 					slog.Error("Owner token manager initialization failed", "err", ownerErr)
 				} else if ownerErr = ownerMgr.EnsureSystemOwner(context.Background()); ownerErr != nil {
 					slog.Error("System owner initialization failed", "err", ownerErr)
-				} else if _, ownerErr = ownerMgr.BackfillTokenLast4(context.Background()); ownerErr != nil {
-					slog.Error("Owner token display metadata migration failed", "err", ownerErr)
 				} else {
 					apiHandler.SetOwnerManager(ownerMgr)
 				}
 			}
 		}
 	}
-	if schemaMigrationErr != nil && dbMgr != nil && dbMgr.ServerDB() != nil {
+	if schemaInitializationErr != nil && dbMgr != nil && dbMgr.ServerDB() != nil {
 		ownerMgr, err = owner.NewManagerWithDB(dbMgr.ServerDB(), cfg.Server.Security.EncryptionKey, cfg.Server.Tokens.MaxLinked)
 		if err != nil {
-			slog.Error("Owner token manager initialization failed during schema migration outage", "err", err)
+			slog.Error("Owner token manager initialization failed during schema setup outage", "err", err)
 		} else if err = ownerMgr.EnsureSystemOwner(context.Background()); err != nil {
-			slog.Error("System owner initialization failed during schema migration outage", "err", err)
+			slog.Error("System owner initialization failed during schema setup outage", "err", err)
 		} else {
 			apiHandler.SetOwnerManager(ownerMgr)
 		}
 	}
 	if dbMgr != nil && dbMgr.ServerDB() != nil {
-		if schemaMigrationErr == nil {
+		if schemaInitializationErr == nil {
 			if _, secretErr := database.EnsureCSRFSecret(context.Background(), dbMgr.ServerDB(), time.Now().UTC(), cfg.ServerTokenRegenerated()); secretErr != nil {
 				slog.Error("CSRF secret initialization or rotation failed", "error", secretErr)
 			}
@@ -1000,25 +942,25 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		}); err != nil {
 			slog.Error("Failed to persist DNS validation timestamp", "err", err)
 		}
-		lastProvider := cfg.Server.SSL.LetsEncrypt.DNSProvider
-		lastCredentials := cloneStringMap(cfg.Server.SSL.LetsEncrypt.DNSCredentials)
+		lastProvider := cfg.Server.SSL.LetsEncrypt.DNS.Provider
+		lastCredentials := cloneStringMap(cfg.Server.SSL.LetsEncrypt.DNS.Credentials)
 		lastEncryptionKey := cfg.Server.Security.EncryptionKey
 		cfg.OnReload(func(c *config.ServerConfig) {
 			tlsMgr.SetEncryptionKey(c.Server.Security.EncryptionKey)
 			letsencrypt := c.Server.SSL.LetsEncrypt
-			if letsencrypt.DNSProvider != lastProvider || !sameDNSCredentials(lastCredentials, lastEncryptionKey, letsencrypt.DNSCredentials, c.Server.Security.EncryptionKey) {
+			if letsencrypt.DNS.Provider != lastProvider || !sameDNSCredentials(lastCredentials, lastEncryptionKey, letsencrypt.DNS.Credentials, c.Server.Security.EncryptionKey) {
 				if err := database.DeleteAppSecretValue(context.Background(), serverDB, database.SecretDNSValidatedAt); err != nil {
 					slog.Error("Failed to clear DNS validation timestamp", "err", err)
 				}
-				lastProvider = letsencrypt.DNSProvider
-				lastCredentials = cloneStringMap(letsencrypt.DNSCredentials)
+				lastProvider = letsencrypt.DNS.Provider
+				lastCredentials = cloneStringMap(letsencrypt.DNS.Credentials)
 			}
 			lastEncryptionKey = c.Server.Security.EncryptionKey
 		})
 	}
 
 	// Per IDEA.md: privacy is the product — no admin web UI, no sessions,
-	// no user accounts. Operator privilege is held by anyone with server.token.
+	// no user accounts. Operator privilege is held by anyone with server.operator_token.
 
 	// Create metrics collector
 	metrics := NewMetrics(cfg)
@@ -1271,9 +1213,9 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 		}
 		return allowed, retry
 	})
-	if schemaMigrationErr != nil || databaseInitializationErr != nil {
-		s.schemaMigrationFailed.Store(true)
-		s.schemaMigrationSince.Store(time.Now().UTC().UnixNano())
+	if schemaInitializationErr != nil || databaseInitializationErr != nil {
+		s.schemaInitializationFailed.Store(true)
+		s.schemaInitializationSince.Store(time.Now().UTC().UnixNano())
 	}
 	if databaseInitializationErr != nil {
 		s.databaseInitializationFailed.Store(true)
@@ -1284,7 +1226,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	}
 	if s.maintenanceActive() {
 		reason := s.maintenanceReason()
-		if cfg.Server.MaintenanceMode && !s.schemaMigrationFailed.Load() {
+		if cfg.Server.MaintenanceMode && !s.schemaInitializationFailed.Load() {
 			reason = "operator"
 		}
 		s.recordMaintenanceEntry(reason)
@@ -1597,7 +1539,7 @@ func (s *Server) listen(port int, addr string) (net.Listener, error) {
 // readyCh must be a buffered channel (capacity ≥ 1) or nil to skip the signal.
 // The call blocks until shutdown — run it in a goroutine.
 func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
-	s.startSchemaMigrationRetry()
+	s.startSchemaInitializationRetry()
 	// PID file is already written by main.go per AI.md PART 8 step 12
 	// Do not create a duplicate PID file here
 
@@ -1943,8 +1885,8 @@ func newHTTPServer(addr string, handler http.Handler, tlsConfig *tls.Config, con
 	return server
 }
 
-func (s *Server) startSchemaMigrationRetry() {
-	if s == nil || s.dbManager == nil || !s.schemaMigrationFailed.Load() {
+func (s *Server) startSchemaInitializationRetry() {
+	if s == nil || s.dbManager == nil || !s.schemaInitializationFailed.Load() {
 		return
 	}
 	s.schemaRetryStartOnce.Do(func() {
@@ -1957,7 +1899,7 @@ func (s *Server) startSchemaMigrationRetry() {
 				if err := s.dbManager.Reconnect(); err != nil {
 					return err
 				}
-				if err := database.InitSchema(ctx, s.dbManager); err != nil {
+				if err := database.InitializeTemplateDatabase(ctx, s.dbManager); err != nil {
 					return err
 				}
 				return s.dbManager.Probe(ctx)
@@ -1969,12 +1911,12 @@ func (s *Server) startSchemaMigrationRetry() {
 				reason := s.maintenanceReason()
 				maintenanceSince := s.maintenanceStartedAt()
 				manualMaintenance := s.config.Server.MaintenanceMode
-				if err := s.recoverAfterSchemaMigration(); err != nil {
+				if err := s.recoverAfterSchemaInitialization(); err != nil {
 					return err
 				}
-				s.schemaMigrationFailed.Store(false)
+				s.schemaInitializationFailed.Store(false)
 				s.databaseInitializationFailed.Store(false)
-				s.schemaMigrationSince.Store(0)
+				s.schemaInitializationSince.Store(0)
 				if !manualMaintenance {
 					s.reportedMaintenanceSince.Store(0)
 					status := s.buildHealthInfoSnapshot().Status
@@ -2059,11 +2001,11 @@ func (s *Server) maintenanceReason() string {
 	if s.databaseInitializationFailed.Load() {
 		return "database_connection"
 	}
-	return "database_schema_migration"
+	return "schema_initialization"
 }
 
 func (s *Server) maintenanceStartedAt() time.Time {
-	if value := s.schemaMigrationSince.Load(); value != 0 {
+	if value := s.schemaInitializationSince.Load(); value != 0 {
 		return time.Unix(0, value).UTC()
 	}
 	if value := s.reportedMaintenanceSince.Load(); value != 0 {
@@ -2075,29 +2017,18 @@ func (s *Server) maintenanceStartedAt() time.Time {
 	return time.Now().UTC()
 }
 
-func (s *Server) recoverAfterSchemaMigration() error {
+func (s *Server) recoverAfterSchemaInitialization() error {
 	s.schemaRecoveryMu.Lock()
 	defer s.schemaRecoveryMu.Unlock()
 
 	if s.dbManager == nil || s.dbManager.ServerDB() == nil {
-		return errors.New("schema recovery has no server database")
+		return errors.New("schema initialization recovery has no server database")
 	}
 	ctx := context.Background()
 	serverDB := s.dbManager.ServerDB()
-	s.schemaRecoveryReloadOnce.Do(func() {
-		s.config.OnReload(func(reloaded *config.ServerConfig) {
-			if err := reloaded.ImportLegacyAppSecrets(context.Background(), serverDB); err != nil {
-				slog.Error("Failed to reload application secrets", "err", err)
-			}
-		})
-	})
 	if err := security.RecoverPGPRotation(config.GetConfigDir(), serverDB); err != nil {
 		s.securityReportsRecoveryFailed.Store(true)
 		return fmt.Errorf("PGP rotation recovery failed: %w", err)
-	}
-	if err := s.config.ImportLegacyAppSecrets(ctx, serverDB); err != nil {
-		s.securityReportsRecoveryFailed.Store(true)
-		return fmt.Errorf("legacy application secret migration failed: %w", err)
 	}
 	if s.scheduler != nil {
 		if err := s.scheduler.AttachDatabase(serverDB); err != nil {
@@ -2130,17 +2061,6 @@ func (s *Server) recoverAfterSchemaMigration() error {
 		}
 	}
 
-	var publicKey, encryptedPrivateKey string
-	if key, err := security.LoadPublicKey(config.GetConfigDir()); err == nil {
-		publicKey = key
-	}
-	if key, err := security.LoadEncryptedPrivateKey(config.GetConfigDir()); err == nil {
-		encryptedPrivateKey = key
-	}
-	if _, err := security.MigrateLegacyReportPlaintext(ctx, serverDB, currentKey, previousKey, publicKey, encryptedPrivateKey, s.config.Server.Security.InstallationSecret); err != nil {
-		s.securityReportsRecoveryFailed.Store(true)
-		return fmt.Errorf("legacy security report migration failed: %w", err)
-	}
 	if _, err := owner.ReencryptTokenCopies(ctx, serverDB, previousKey, currentKey); err != nil {
 		s.securityReportsRecoveryFailed.Store(true)
 		return fmt.Errorf("owner token encryption recovery failed: %w", err)
@@ -2165,23 +2085,6 @@ func (s *Server) recoverAfterSchemaMigration() error {
 		}
 	}
 
-	previousKey, _, err = security.EnsurePreviousEncryptionKey(ctx, serverDB, s.config.Server.Security.EncryptionKey, s.config.Server.Security.EncryptionKeyPrevious, s.config.Server.Security.EncryptionKeyPreviousExpires)
-	if err != nil {
-		s.securityReportsRecoveryFailed.Store(true)
-		return fmt.Errorf("previous encryption key could not be loaded: %w", err)
-	}
-	if migrated, err := security.MigrateLegacyReportPlaintext(ctx, serverDB, s.config.Server.Security.EncryptionKey, previousKey, publicKey, encryptedPrivateKey, s.config.Server.Security.InstallationSecret); err != nil {
-		s.securityReportsRecoveryFailed.Store(true)
-		return fmt.Errorf("legacy security report migration failed: %w", err)
-	} else if migrated > 0 {
-		slog.Info("legacy security report plaintext encrypted", "reports", migrated)
-	}
-	if created, err := security.MigrateSecurityThanks(ctx, serverDB); err != nil {
-		s.securityReportsRecoveryFailed.Store(true)
-		return fmt.Errorf("security acknowledgment migration failed: %w", err)
-	} else if created > 0 {
-		slog.Info("legacy disclosed security reports added to acknowledgments", "reports", created)
-	}
 	if rotationPending {
 		auditManager := logging.NewManagerWithAuditFilename(config.GetLogDir(), config.AuditLogFilename(s.config))
 		if audit := auditManager.Audit(); audit != nil {
@@ -2207,9 +2110,6 @@ func (s *Server) recoverAfterSchemaMigration() error {
 	}
 	if err := s.currentOwnerManager().EnsureSystemOwner(ctx); err != nil {
 		return fmt.Errorf("system owner initialization failed after database recovery: %w", err)
-	}
-	if _, err := s.currentOwnerManager().BackfillTokenLast4(ctx); err != nil {
-		return fmt.Errorf("owner token display metadata migration failed: %w", err)
 	}
 	s.securityReportsRecoveryFailed.Store(false)
 	return nil

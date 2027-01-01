@@ -4,7 +4,6 @@ package svcmgr
 
 import (
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"os/user"
@@ -43,9 +42,6 @@ func CreateSystemUser(name string) (*SystemUser, error) {
 		if err := markSystemUserOwned(name); err != nil {
 			return nil, err
 		}
-	}
-	if err := migrateLegacyMacOSAccount(name); err != nil {
-		return nil, err
 	}
 	return created, nil
 }
@@ -221,41 +217,4 @@ func macOSAccountDeleteCommands(name string) [][]string {
 		{"dscl", ".", "-delete", "/Users/" + name},
 		{"dscl", ".", "-delete", "/Groups/" + name},
 	}
-}
-
-func migrateLegacyMacOSAccount(name string) error {
-	legacyName := "_" + name
-	if _, err := exec.Command("dscl", ".", "-read", "/Users/"+legacyName).Output(); err != nil {
-		return nil
-	}
-
-	markerPath := filepath.Join(config.GetConfigDir(), ".legacy-service-account-migrated")
-	if markerData, err := os.ReadFile(markerPath); err == nil && strings.TrimSpace(string(markerData)) == legacyName {
-		return nil
-	} else if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read legacy service-account migration marker: %w", err)
-	}
-
-	for _, directory := range []string{config.GetConfigDir(), config.GetDataDir(), config.GetLogDir(), config.GetCacheDir()} {
-		if directory == "" {
-			continue
-		}
-		if _, err := os.Stat(directory); os.IsNotExist(err) {
-			continue
-		} else if err != nil {
-			return fmt.Errorf("inspect application directory %s during legacy account migration: %w", directory, err)
-		}
-		if err := exec.Command("chown", "-R", name+":"+name, directory).Run(); err != nil {
-			return fmt.Errorf("re-own %s from legacy service account %s: %w", directory, legacyName, err)
-		}
-	}
-
-	if err := os.MkdirAll(config.GetConfigDir(), 0755); err != nil {
-		return fmt.Errorf("create configuration directory for legacy account migration marker: %w", err)
-	}
-	if err := os.WriteFile(markerPath, []byte(legacyName+"\n"), 0600); err != nil {
-		return fmt.Errorf("write legacy service-account migration marker: %w", err)
-	}
-	slog.Warn("legacy macOS service account remains; remove it manually when no longer needed", "account", legacyName)
-	return nil
 }

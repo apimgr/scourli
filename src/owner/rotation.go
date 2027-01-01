@@ -8,7 +8,7 @@ import (
 	"github.com/apimgr/scourli/src/database"
 )
 
-// ReencryptTokenCopies eagerly migrates every stored owner and linked-token
+// ReencryptTokenCopies eagerly re-encrypts every stored owner and linked-token
 // ciphertext. It is restartable: rows already decryptable with newKey are
 // skipped, while any row readable only with oldKey is rewritten in batches.
 func ReencryptTokenCopies(ctx context.Context, db *database.DB, oldKey, newKey string) (int, error) {
@@ -27,10 +27,7 @@ func ReencryptTokenCopies(ctx context.Context, db *database.DB, oldKey, newKey s
 		}
 	}
 	table := database.ServerTableName(db, "api_tokens")
-	tokenIDColumn, err := database.OwnerTokenPublicIDColumn(ctx, db)
-	if err != nil {
-		return 0, fmt.Errorf("resolve owner token public identifier: %w", err)
-	}
+	tokenIDColumn := "id"
 	var cursor string
 	total := 0
 	for {

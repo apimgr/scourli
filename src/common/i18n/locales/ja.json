@@ -1153,8 +1153,7 @@
     "degraded_reason_label": "理由",
     "degraded_reasons": {
       "server_token_invalid": "サーバー運営者トークンが無効です。",
-      "secrets_unreadable": "シークレットファイルを読み取れませんでした。",
-      "config_conflict": "競合する旧設定キーは保持されました。"
+      "secrets_unreadable": "シークレットファイルを読み取れませんでした。"
     },
     "refresh": "更新",
     "pause": "一時停止",
@@ -3093,6 +3092,7 @@
       "fetch_a_direct_answer_by_slug_3b8ad6a43396": "slug によって直接の答えを取得する",
       "fetch_an_instant_answer_abf65f80fd88": "すぐに答えを得る",
       "fetch_data_for_one_widget_66b6a8e2a939": "1 つのウィジェットのデータを取得する",
+      "format_must_be_table_json_or_plain_f7c9ad2d75da": "--format は table、json、plain のいずれかです",
       "field_2e9729bdfa9d": "分野",
       "flags_f38d9950af4f": "フラグ",
       "id_3843971dcfde": "ID",
@@ -3410,7 +3410,7 @@
     "message": "このページを読み込めず、キャッシュされたコピーもありません。接続を確認して、もう一度お試しください。",
     "unavailable_title": "サイトを利用できません",
     "unavailable_heading": "このページを読み込めませんでした",
-    "unavailable_message": "サイトから応答がありません。再起動中の可能性があります。このページは自動的に再試行します。",
+    "unavailable_message": "サイトから応答がありません。再起動中の可能性があります。もう一度お試しになるには、このページを再読み込みしてください。",
     "reload": "ページを再読み込み"
   },
   "mcp": {
@@ -3545,7 +3545,6 @@
       "keypair_deleted": "キーペアが削除されました",
       "keypair_generated": "生成されたキーペア",
       "keypair_rotated": "キーペアが回転しました",
-      "legacy_report_migration_failed": "レガシー セキュリティ レポートの移行に失敗しました: {error}",
       "metadata_database_unavailable": "データベースを開けませんでした。キーペアのメタデータが記録されていません: {error}",
       "no_keypair_to_delete": "削除するキーペアがありません。",
       "no_keypair_to_rotate": "ローテーションする既存のキーペアがありません。最初に「pgp generated」を使用します。",
@@ -3708,7 +3707,7 @@
       "backup_flags_only": "--include-ssl と --include-data は --maintenance backup と併用する場合のみ有効です",
       "backup_options_failed": "{error}",
       "backup_compliance_encryption_required": "コンプライアンスモードではバックアップ暗号化が必要です",
-      "backup_compliance_password_hint": "secrets.yml の server.backup.encryption_password を設定して再試行してください。",
+      "backup_compliance_password_hint": "secrets.yml の backup.encryption.password を設定して再試行してください。",
       "backup_config_failed": "バックアップ設定を読み込めません: {error}",
       "backup_created": "バックアップを作成して検証しました: {path}",
       "backup_creating": "バックアップを作成しています...",
@@ -3912,7 +3911,7 @@
       "stdout_write_failed": "エラー: 標準出力に書き込めません: {reason}"
     },
     "help": {
-      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の server.backup.encryption_password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_DRIVER データベースドライバー\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/scourli --data /var/lib/scourli カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/scourli"
+      "full": "{binary} - プライバシーを尊重したメタ検索エンジン\n\n使用法:\n  {binary} [オプション] オプションのフラグを使用してサーバーを起動します\n  {binary} [コマンド] コマンドを実行します\n\n実行時フラグ:\n  --mode <mode> アプリケーション モードの設定 (本番|開発|デバッグ)\n  --data <dir> データディレクトリの設定\n  --config <dir> 設定ディレクトリを設定します\n  --cache <dir> キャッシュ ディレクトリの設定\n  --log <dir> ログディレクトリの設定\n  --backup <dir> バックアップディレクトリの設定\n  --pid <file> PID ファイル パスを設定します\n  --address <addr> リッスンアドレスの設定\n  --port <port[,https]> リッスン ポートを設定します\n  --baseurl <path> リバース プロキシの URL パス プレフィックスを設定します (デフォルト: /)\n  --color <mode> カラー出力モードの設定 (auto|on|off)\n  --lang <code> 出力の言語を設定します (デフォルト: auto、LANG env から)\n  --daemon デーモン化 (端末から切り離す、Unix のみ)\n  --debug デバッグ モードを有効にする (詳細ログ、デバッグ エンドポイント)\n\n情報:\n  --help, -h このヘルプ メッセージを表示します\n  --version, -v バージョン情報を表示\n  --status サーバーのステータスと正常性を表示します\n\nシェルの統合:\n  --shell 補完 [SHELL] 印刷シェル補完スクリプト\n  --shell init [SHELL] 評価用の出力シェル初期化コマンド\n  --shell --help シェルのヘルプを表示\n\nサービス管理:\n  --service <action> サービス管理 (権限が必要):\n    --install システム サービスのインストール、有効化、および開始\n    --uninstall システム サービスの停止、無効化、および削除\n    start サービスを開始します\n    stop サービスを停止します\n    再起動 サービスを再起動します\n    reload 構成のリロード (SIGHUP)\n    --disable サービスの自動起動を停止して無効にする\n    --help サービス コマンドと現在のステータスを表示します\n\nメンテナンス:--maintenance <action> メンテナンス コマンド:\n    バックアップ [ファイル] バックアップ アーカイブを作成する\n    バックアップ テスト [ファイル] バックアップを復元せずに検証します。\n                           暗号化用に secrets.yml の backup.encryption.password を構成します\n    復元 <file> バックアップから復元\n                           暗号化されている場合は、プロンプトが表示されたらパスワードを入力します\n    --update のエイリアスを更新します はい\n    モード メンテナンスモードの切り替え\n    setup 設定をデフォルトにリセットする\n    pgp <action> PGP キーペア管理 (生成/エクスポート/インポート)\n    シークレットの回転 <name> インストールまたは暗号化のシークレットをローテーションします\n    トークン リスト|<prefix> の取り消し API トークンの管理\n    データ エクスポート --owner <prefix> [--output FILE]\n                             1 人の所有者のデータをエクスポートします (FILE は標準出力の場合があります)\n    データ削除 --owner <prefix> [--yes]\n                             1 人の所有者とそのリソースを削除する\n    コンプライアンスレポート コンプライアンスの概要を印刷する\n    メール テスト [--to ADDRESS] [--dry-run]\n                           電子メールテンプレートの送信またはプレビュー\n    スケジューラ リスト|表示|実行|有効|無効|履歴\n                           スケジュールされたタスクを検査および制御する\n    --help メンテナンス コマンドの表示\n\n更新情報:\n  --update [サブコマンド] アップデート管理:\n    check 利用可能なアップデートを確認する\n    はい アップデートをダウンロードしてインストールします (デフォルト)\n    ブランチ <name> 更新ブランチを設定します (stable|beta|devel; エイリアス: daily、rolling、dev、development)\n\nTor 隠しサービス:\n  --maintenance Tor <subcommand> Tor 隠蔽サービス管理 (実行中のサービスと通信)\n                           ループバック制御エンドポイント上のサーバー):\n    ステータス Tor の非表示サービスのステータスを表示する\n    validate Tor 構成を検証する\n    再起動 Tor プロセスを再起動します\n    regenerate .onion アドレスを再生成します\n    バニティスタート <prefix> バニティアドレス検索の開始\n    vanity apply 見つかったバニティ アドレスを適用しますimport-keys <path> 既存の Tor キー ファイルをインポートします\n\n環境変数:\n  DOMAIN パブリック ホスト名の上書き\n  MODE アプリケーション モード (本番|開発|デバッグ)\n  DATABASE_URL データベース接続文字列\n  SMTP_HOST、SMTP_PORT SMTP サーバー接続\n  SMTP_USERNAME、SMTP_PASSWORD\n                           SMTP 認証\n  SMTP_FROM_NAME、SMTP_FROM_EMAIL、SMTP_TLS\n                           SMTP 送信者の ID とトランスポート\n  I2P_ENABLED I2P eepsite を有効または無効にします\n  CONFIG_DIR、DATA_DIR、LOG_DIR\n                           構成、データ、およびログのディレクトリ\n  DATABASE_DIR、BACKUP_DIR データベースとバックアップ ディレクトリ\n  PORT、LISTEN サーバー ポートとリッスン アドレス (毎回の起動時に確認)\n  APPLICATION_NAME、APPLICATION_TAGLINE\n                           初回版のタイトルと説明\n  DEBUG デバッグ機能を有効にする\n  NO_COLOR、TERM 標準端末動作\n\n例:\n  {binary} デフォルトでサーバーを起動します\n  {binary} --port 8080 ポート 8080 で開始します\n  {binary} --mode 開発 開発モードで開始\n  {binary} --config /etc/scourli --data /var/lib/scourli カスタム ディレクトリ\n  {binary} --service --install システムサービスとしてインストール\n  {binary} --service リロード 設定をリロード\n  {binary} --update チェック アップデートをチェック\n\n詳細については: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",
@@ -3992,7 +3991,6 @@
       "help_export": "  export TRACKING_ID [--output FILE]",
       "help_update": "  update TRACKING_ID [--status STATUS] [--comment TEXT] [--disclosure-date YYYY-MM-DD] [--severity LEVEL]",
       "database_open_failed": "エラー: セキュリティレポートDBを開けません: {error}",
-      "report_migration_failed": "エラー: 旧セキュリティレポートを移行できません: {error}",
       "invalid_status": "エラー: 状態が無効です",
       "list_failed": "エラー: セキュリティレポートを一覧表示できません: {error}",
       "read_failed": "エラー: セキュリティレポートを読み込めません: {error}",

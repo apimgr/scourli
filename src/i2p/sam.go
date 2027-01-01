@@ -193,18 +193,14 @@ func readSAMKeys(keysPath string) ([]byte, error) {
 		return nil, err
 	}
 	value := strings.TrimSpace(string(data))
-	if raw, decodeErr := decodeI2PBase64(value); decodeErr == nil {
-		return raw, nil
-	}
-	// Earlier releases stored the decoded key blob directly. Convert that
-	// existing identity to the canonical one-line SAM PRIV representation.
-	if _, err := destinationFromKeys(data); err != nil {
+	raw, err := decodeI2PBase64(value)
+	if err != nil {
 		return nil, fmt.Errorf("persisted I2P destination at %s is unusable: %w", keysPath, err)
 	}
-	if err := writeSAMKeys(keysPath, data); err != nil {
-		return nil, fmt.Errorf("migrate persisted I2P destination at %s: %w", keysPath, err)
+	if _, err := destinationFromKeys(raw); err != nil {
+		return nil, fmt.Errorf("persisted I2P destination at %s is unusable: %w", keysPath, err)
 	}
-	return data, nil
+	return raw, nil
 }
 
 // loadOrCreateSAMDestination returns the persisted destination when

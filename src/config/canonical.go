@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"log/slog"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,7 +12,7 @@ import (
 // canonicalRuntimeSections maps canonical root sections to runtime fields.
 // The file tree stays canonical; this mapping applies only to private copies.
 var canonicalRuntimeSections = map[string]string{
-	"cache": "cache", "ssl": "ssl", "compression": "compression",
+	"ssl": "ssl", "compression": "compression",
 	"security": "security", "restore": "restore", "backup": "backup", "compliance": "compliance",
 	"maintenance": "maintenance", "update": "update", "debug": "debug",
 	"healthz": "healthz", "geoip": "geoip", "contact": "contact",
@@ -23,66 +22,26 @@ var canonicalRuntimeSections = map[string]string{
 }
 
 func canonicalConfigPath(path string) string {
-	if path == "metrics.loki.token" {
-		return "metrics.loki.token.push"
-	}
-	if path == "server.logs" || strings.HasPrefix(path, "server.logs.") {
-		path = "log" + strings.TrimPrefix(path, "server.logs")
-		for _, kind := range []string{"access", "server", "error", "audit", "security", "debug"} {
-			path = strings.ReplaceAll(path, "log."+kind+".format", "log."+kind+".type")
-			path = strings.ReplaceAll(path, "log."+kind+".filename", "log."+kind+".file")
-		}
-		path = strings.ReplaceAll(path, "log.defaults.", "log.")
-	}
-	for _, prefix := range []struct{ old, new string }{
-		{"server.logs.remote.loki.push_url", "metrics.loki.url"},
-		{"server.logs.remote.loki.tenant_id", "metrics.loki.tenant"},
-		{"server.logs.remote.loki.auth.bearer_token", "metrics.loki.token.push"},
-		{"server.logs.remote.loki.auth.username", "metrics.loki.username"},
-		{"server.logs.remote.loki.auth.password", "metrics.loki.password"},
-		{"server.logs.remote.loki.labels.environment", "metrics.loki.environment"},
-		{"server.logs.remote.loki", "metrics.loki"},
-		{"server.metrics.auth.tokens.prometheus", "metrics.prometheus.token"},
-		{"server.metrics.auth.tokens.grafana", "metrics.grafana.token"},
-		{"server.metrics.auth.tokens.loki", "metrics.loki.token.pull"},
-		{"server.logs.remote.syslog", "log.syslog"},
-		{"server.notifications.email.smtp.host", "notify.email.smtp_host"},
-		{"server.notifications.email.smtp.port", "notify.email.smtp_port"},
-		{"server.notifications.email.smtp.username", "notify.email.smtp_username"},
-		{"server.notifications.email.smtp.password", "notify.email.smtp_password"},
-		{"server.notifications.email.smtp.tls", "notify.email.smtp_tls"},
-		{"server.csrf", "web.csrf"},
-		{"server.cors", "web.cors"},
-		{"server.backup.encryption_password", "backup.encryption.password"},
-		{"server.trusted_proxies.additional", "proxy.trusted"},
-		{"server.trusted_proxies.client_ip_header", "proxy.ip_header"},
-		{"server.proxy_chains", "proxy.chains"},
-	} {
-		if path == prefix.old || strings.HasPrefix(path, prefix.old+".") {
-			return prefix.new + strings.TrimPrefix(path, prefix.old)
+	for canonical, runtimeName := range canonicalRuntimeSections {
+		prefix := "server." + runtimeName
+		if path == prefix || strings.HasPrefix(path, prefix+".") {
+			return canonical + strings.TrimPrefix(path, prefix)
 		}
 	}
-	for legacy, canonical := range map[string]string{
-		"server.output": "output", "server.search": "search", "server.engines": "engines",
-		"server.logging": "log",
-		"server.data":    "data", "server.database": "db", "server.db": "db",
-		"server.scheduler": "scheduler", "server.web": "web", "server.cli": "cli",
-		"server.branding": "branding", "server.seo": "seo", "server.privacy": "privacy",
-		"server.config": "config", "server.import": "import", "server.third_party": "third_party",
-		"server.user": "user", "server.users": "user", "server.org": "org", "server.orgs": "org",
-		"server.cache": "cache", "server.ssl": "ssl", "server.compression": "compression",
-		"server.security": "security", "server.compliance": "compliance", "server.restore": "restore", "server.backup": "backup",
-		"server.maintenance": "maintenance", "server.update": "update", "server.debug": "debug",
-		"server.healthz": "healthz", "server.geoip": "geoip", "server.contact": "contact",
-		"server.tracking": "tracking", "server.tor": "tor", "server.i2p": "i2p",
-		"server.notifications": "notify", "server.pages": "page", "server.tokens": "token",
-		"server.trusted_proxies": "proxy", "server.url_detection": "url_detection", "server.i18n": "i18n",
-		"server.rate_limit": "limit", "server.limits": "limit", "server.logs": "log",
-		"server.metrics": "metrics",
-		"server.pidfile": "server.pid",
+	for runtimeName, canonical := range map[string]string{
+		"logs": "logging", "rate_limit": "limit", "limits": "limit", "proxy_chains": "proxy.chains",
 	} {
-		if path == legacy || strings.HasPrefix(path, legacy+".") {
-			return canonical + strings.TrimPrefix(path, legacy)
+		prefix := "server." + runtimeName
+		if path == prefix || strings.HasPrefix(path, prefix+".") {
+			return canonical + strings.TrimPrefix(path, prefix)
+		}
+	}
+	for runtimeName, canonical := range map[string]string{
+		"token": "operator_token", "baseurl": "base_path", "pidfile": "pid_file",
+	} {
+		prefix := "server." + runtimeName
+		if path == prefix || strings.HasPrefix(path, prefix+".") {
+			return "server." + canonical + strings.TrimPrefix(path, prefix)
 		}
 	}
 	return path
@@ -111,16 +70,122 @@ func canonicalToRuntimeConfig(source *yaml.Node) (*yaml.Node, error) {
 	if server.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("server configuration must be a mapping")
 	}
+	// Runtime cache settings are synthesized only from canonical cache.dir and
+	// db.cache.*. A directly supplied server.cache is not a public config path.
+	if legacyRuntimeCache := mappingValue(server, "cache"); legacyRuntimeCache != nil {
+		setMappingValue(runtimeRoot, "__unknown_server_cache", cloneYAMLNode(legacyRuntimeCache))
+		removeMappingKey(server, "cache")
+	}
+	if cache := mappingValue(runtimeRoot, "cache"); cache != nil {
+		if cache.Kind != yaml.MappingNode {
+			setMappingValue(runtimeRoot, "__unknown_root_cache", cloneYAMLNode(cache))
+			removeMappingKey(runtimeRoot, "cache")
+			cache = nil
+		}
+		if cache == nil {
+			goto cacheDone
+		}
+		unknown := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		if dir := mappingValue(cache, "dir"); dir != nil {
+			serverCache := mappingValue(server, "cache")
+			if serverCache == nil {
+				serverCache = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+				setMappingValue(server, "cache", serverCache)
+			}
+			setMappingValue(serverCache, "dir", cloneYAMLNode(dir))
+		}
+		for index := 0; index+1 < len(cache.Content); index += 2 {
+			if cache.Content[index].Value != "dir" {
+				unknown.Content = append(unknown.Content, cloneYAMLNode(cache.Content[index]), cloneYAMLNode(cache.Content[index+1]))
+			}
+		}
+		if len(unknown.Content) > 0 {
+			setMappingValue(runtimeRoot, "__unknown_root_cache", unknown)
+		}
+		removeMappingKey(runtimeRoot, "cache")
+	}
+cacheDone:
+	if dbCache := configPathValue(runtimeRoot, "db.cache"); dbCache != nil {
+		if dbCache.Kind != yaml.MappingNode {
+			setMappingValue(runtimeRoot, "__unknown_db_cache", cloneYAMLNode(dbCache))
+			removeConfigPath(runtimeRoot, "db.cache")
+			dbCache = nil
+		}
+		if dbCache == nil {
+			goto dbCacheDone
+		}
+		serverCache := mappingValue(server, "cache")
+		if serverCache == nil {
+			serverCache = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			setMappingValue(server, "cache", serverCache)
+		}
+		for _, pair := range []struct{ from, to string }{
+			{"type", "type"}, {"url", "url"}, {"host", "host"}, {"port", "port"},
+			{"user", "username"}, {"password", "password"}, {"db", "db"},
+			{"pool_size", "pool_size"}, {"timeout", "timeout"}, {"key_prefix", "prefix"},
+		} {
+			if value := mappingValue(dbCache, pair.from); value != nil {
+				setMappingValue(serverCache, pair.to, cloneYAMLNode(value))
+			}
+		}
+		if tls := mappingValue(dbCache, "tls"); tls != nil {
+			if tls.Kind != yaml.MappingNode {
+				setMappingValue(runtimeRoot, "__unknown_db_cache_tls", cloneYAMLNode(tls))
+			}
+			unknownTLS := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			if mode := mappingValue(tls, "mode"); mode != nil {
+				modeValue := strings.ToLower(strings.TrimSpace(mode.Value))
+				setMappingValue(serverCache, "tls_mode", cloneYAMLNode(mode))
+				setMappingValue(serverCache, "tls", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: fmt.Sprint(modeValue != "off")})
+				setMappingValue(serverCache, "tls_skip_verify", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: fmt.Sprint(modeValue == "require")})
+			}
+			for _, pair := range []struct{ from, to string }{{"ca", "tls_ca"}, {"cert", "tls_cert"}, {"key", "tls_key"}} {
+				if value := mappingValue(tls, pair.from); value != nil {
+					setMappingValue(serverCache, pair.to, cloneYAMLNode(value))
+				}
+			}
+			for index := 0; index+1 < len(tls.Content); index += 2 {
+				key := tls.Content[index].Value
+				if key != "mode" && key != "ca" && key != "cert" && key != "key" {
+					unknownTLS.Content = append(unknownTLS.Content, cloneYAMLNode(tls.Content[index]), cloneYAMLNode(tls.Content[index+1]))
+				}
+			}
+			if len(unknownTLS.Content) > 0 {
+				setMappingValue(runtimeRoot, "__unknown_db_cache_tls", unknownTLS)
+			}
+		}
+		unknownCache := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		knownCacheKeys := map[string]struct{}{"type": {}, "url": {}, "host": {}, "port": {}, "user": {}, "password": {}, "db": {}, "pool_size": {}, "timeout": {}, "key_prefix": {}, "tls": {}}
+		for index := 0; index+1 < len(dbCache.Content); index += 2 {
+			if _, ok := knownCacheKeys[dbCache.Content[index].Value]; !ok {
+				unknownCache.Content = append(unknownCache.Content, cloneYAMLNode(dbCache.Content[index]), cloneYAMLNode(dbCache.Content[index+1]))
+			}
+		}
+		if len(unknownCache.Content) > 0 {
+			setMappingValue(runtimeRoot, "__unknown_db_cache", unknownCache)
+		}
+		removeConfigPath(runtimeRoot, "db.cache")
+	}
+dbCacheDone:
+	if db := mappingValue(runtimeRoot, "db"); db != nil {
+		moveNodePath(db, "user", "username")
+		moveNodePath(db, "tls.mode", "sslmode")
+		moveNodePath(db, "tls.ca", "ssl_ca")
+		moveNodePath(db, "tls.cert", "ssl_cert")
+		moveNodePath(db, "tls.key", "ssl_key")
+	}
 	if proxy := mappingValue(runtimeRoot, "proxy"); proxy != nil && proxy.Kind == yaml.MappingNode {
 		if chains := mappingValue(proxy, "chains"); chains != nil {
 			setMappingValue(server, "proxy_chains", cloneYAMLNode(chains))
 			removeMappingKey(proxy, "chains")
 		}
 	}
-	if pid := mappingValue(server, "pid"); pid != nil {
+	if pid := mappingValue(server, "pid_file"); pid != nil {
 		setMappingValue(server, "pidfile", cloneYAMLNode(pid))
-		removeMappingKey(server, "pid")
+		removeMappingKey(server, "pid_file")
 	}
+	moveNodePath(server, "operator_token", "token")
+	moveNodePath(server, "base_path", "baseurl")
 	if pid := configPathValue(server, "pidfile"); pid != nil && pid.Kind == yaml.ScalarNode && pid.Tag == "!!bool" {
 		pid.Tag = "!!str"
 	}
@@ -135,6 +200,9 @@ func canonicalToRuntimeConfig(source *yaml.Node) (*yaml.Node, error) {
 			mergeMapping(existing, value)
 		}
 		removeMappingKey(runtimeRoot, section)
+	}
+	if pages := mappingValue(server, "pages"); pages != nil {
+		canonicalPageContactToRuntime(mappingValue(pages, "contact"))
 	}
 	if value := mappingValue(root, "limit"); value != nil {
 		if value.Kind != yaml.MappingNode {
@@ -175,12 +243,11 @@ func canonicalToRuntimeConfig(source *yaml.Node) (*yaml.Node, error) {
 		canonicalContactToRuntime(contact)
 	}
 	if notifications := mappingValue(server, "notifications"); notifications != nil {
-		canonicalNotifyToRuntime(notifications)
 	}
 	if backup := mappingValue(server, "backup"); backup != nil {
 		moveNodePath(backup, "encryption.password", "encryption_password")
 	}
-	if value := mappingValue(root, "metrics"); value != nil {
+	if value := mappingValue(root, "metric"); value != nil {
 		metrics, logs := canonicalMetricsToRuntime(value)
 		setMappingValue(server, "metrics", metrics)
 		if existing := mappingValue(server, "logs"); existing == nil {
@@ -190,14 +257,14 @@ func canonicalToRuntimeConfig(source *yaml.Node) (*yaml.Node, error) {
 		}
 		removeMappingKey(runtimeRoot, "metrics")
 	}
-	if value := mappingValue(root, "log"); value != nil {
+	if value := mappingValue(root, "logging"); value != nil {
 		logs := canonicalLogToRuntime(value)
 		if existing := mappingValue(server, "logs"); existing == nil {
 			setMappingValue(server, "logs", logs)
 		} else if existing.Kind == yaml.MappingNode {
 			mergeMapping(existing, logs)
 		}
-		removeMappingKey(runtimeRoot, "log")
+		removeMappingKey(runtimeRoot, "logging")
 	}
 	return out, nil
 }
@@ -213,11 +280,51 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 	if server == nil || server.Kind != yaml.MappingNode {
 		return out, nil
 	}
+	if cache := mappingValue(server, "cache"); cache != nil {
+		if dir := mappingValue(cache, "dir"); dir != nil {
+			setConfigPath(root, "cache.dir", cloneYAMLNode(dir))
+		}
+		backend := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		for _, pair := range []struct{ from, to string }{
+			{"type", "type"}, {"url", "url"}, {"host", "host"}, {"port", "port"},
+			{"username", "user"}, {"password", "password"}, {"db", "db"},
+			{"pool_size", "pool_size"}, {"timeout", "timeout"}, {"prefix", "key_prefix"},
+		} {
+			if value := mappingValue(cache, pair.from); value != nil {
+				setMappingValue(backend, pair.to, cloneYAMLNode(value))
+			}
+		}
+		tls := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		if value := mappingValue(cache, "tls_mode"); value != nil && strings.TrimSpace(value.Value) != "" {
+			setMappingValue(tls, "mode", cloneYAMLNode(value))
+		} else if value := mappingValue(cache, "tls"); value != nil {
+			mode := "off"
+			if strings.EqualFold(value.Value, "true") {
+				mode = "require"
+			}
+			setMappingValue(tls, "mode", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: mode})
+		}
+		for _, pair := range []struct{ from, to string }{{"tls_ca", "ca"}, {"tls_cert", "cert"}, {"tls_key", "key"}} {
+			if value := mappingValue(cache, pair.from); value != nil {
+				setMappingValue(tls, pair.to, cloneYAMLNode(value))
+			}
+		}
+		if len(tls.Content) > 0 {
+			setMappingValue(backend, "tls", tls)
+		}
+		if len(backend.Content) > 0 {
+			setConfigPath(root, "db.cache", backend)
+		}
+		removeMappingKey(server, "cache")
+	}
 	for section, runtimeName := range canonicalRuntimeSections {
 		if value := mappingValue(server, runtimeName); value != nil {
 			setMappingValue(root, section, cloneYAMLNode(value))
 			removeMappingKey(server, runtimeName)
 		}
+	}
+	if pages := mappingValue(root, "page"); pages != nil {
+		runtimePageContactToCanonical(mappingValue(pages, "contact"))
 	}
 	if chains := mappingValue(server, "proxy_chains"); chains != nil {
 		proxy := mappingValue(root, "proxy")
@@ -236,7 +343,6 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 		runtimeContactToCanonical(contact)
 	}
 	if notify := mappingValue(root, "notify"); notify != nil {
-		runtimeNotifyToCanonical(notify)
 	}
 	if backup := mappingValue(root, "backup"); backup != nil {
 		moveNodePath(backup, "encryption_password", "encryption.password")
@@ -246,9 +352,11 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 		if value.Kind == yaml.ScalarNode {
 			value.Tag = "!!bool"
 		}
-		setConfigPath(server, "pid", value)
+		setConfigPath(server, "pid_file", value)
 		removeConfigPath(server, "pidfile")
 	}
+	moveNodePath(server, "token", "operator_token")
+	moveNodePath(server, "baseurl", "base_path")
 	if value := mappingValue(server, "rate_limit"); value != nil {
 		setMappingValue(root, "limit", cloneYAMLNode(value))
 		removeMappingKey(server, "rate_limit")
@@ -266,7 +374,7 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 		if logs := mappingValue(server, "logs"); logs != nil {
 			mergeMapping(canonicalMetrics, runtimeLokiToCanonical(logs))
 		}
-		setMappingValue(root, "metrics", canonicalMetrics)
+		setMappingValue(root, "metric", canonicalMetrics)
 		if logs := mappingValue(server, "logs"); logs != nil {
 			removeMappingPath(logs, "remote.loki")
 		}
@@ -274,11 +382,18 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 		_ = logsMetrics
 	}
 	if value := mappingValue(server, "logs"); value != nil {
-		setMappingValue(root, "log", runtimeLogToCanonical(value))
+		setMappingValue(root, "logging", runtimeLogToCanonical(value))
 		removeMappingKey(server, "logs")
 	}
 	for _, key := range []string{"https_port", "user", "group", "cors", "auth", "image_proxy"} {
 		removeMappingKey(server, key)
+	}
+	if db := mappingValue(root, "db"); db != nil {
+		moveNodePath(db, "username", "user")
+		moveNodePath(db, "sslmode", "tls.mode")
+		moveNodePath(db, "ssl_ca", "tls.ca")
+		moveNodePath(db, "ssl_cert", "tls.cert")
+		moveNodePath(db, "ssl_key", "tls.key")
 	}
 	if len(server.Content) == 0 {
 		removeMappingKey(root, "server")
@@ -287,7 +402,6 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 }
 
 func sanitizeCanonicalConfigLayer(node **yaml.Node, winners map[string]string, shadowed map[string]struct{}) error {
-	discardLegacyCanonicalLogAliases(*node, winners)
 	runtimeNode, err := canonicalToRuntimeConfig(*node)
 	if err != nil {
 		return err
@@ -312,7 +426,7 @@ func normalizeRuntimeDirectoryPaths(node *yaml.Node, winners map[string]string, 
 		runtimeKey string
 	}{
 		{"data.dir", "data.dir"},
-		{"log.dir", "server.logs.dir"},
+		{"logging.dir", "server.logs.dir"},
 		{"cache.dir", "server.cache.dir"},
 		{"backup.dir", "server.backup.dir"},
 	} {
@@ -346,27 +460,6 @@ func normalizeRuntimeDirectoryPaths(node *yaml.Node, winners map[string]string, 
 	}
 }
 
-func discardLegacyCanonicalLogAliases(node *yaml.Node, winners map[string]string) {
-	root, err := mappingRoot(node)
-	if err != nil {
-		return
-	}
-	for _, path := range []string{
-		"log.remote", "log.defaults",
-		"log.access.format", "log.access.filename",
-		"log.server.format", "log.server.filename",
-		"log.error.format", "log.error.filename",
-		"log.audit.format", "log.audit.filename",
-		"log.security.format", "log.security.filename",
-		"log.debug.format", "log.debug.filename",
-	} {
-		if value := configPathValue(root, path); value != nil {
-			slog.Warn("unrecognized configuration key is ignored and preserved", "key", path, "source", winners[path], "line", value.Line)
-			removeConfigPath(root, path)
-		}
-	}
-}
-
 func discardNonIdentityServerKeys(node *yaml.Node) []string {
 	root, err := mappingRoot(node)
 	if err != nil {
@@ -378,7 +471,7 @@ func discardNonIdentityServerKeys(node *yaml.Node) []string {
 	}
 	allowed := map[string]struct{}{
 		"port": {}, "address": {}, "mode": {}, "fqdn": {}, "api_version": {},
-		"pid": {}, "pidfile": {}, "daemonize": {}, "baseurl": {}, "token": {}, "https_port": {},
+		"pid": {}, "pidfile": {}, "daemonize": {}, "baseurl": {}, "https_port": {}, "token": {},
 	}
 	// canonicalToRuntimeConfig places root-level sections under ServerConfig
 	// only on this private decode tree. They must survive runtime decoding even
@@ -389,6 +482,7 @@ func discardNonIdentityServerKeys(node *yaml.Node) []string {
 	for _, section := range []string{"logs", "metrics", "rate_limit", "limits", "proxy_chains"} {
 		allowed[section] = struct{}{}
 	}
+	allowed["cache"] = struct{}{}
 	var discarded []string
 	for index := 0; index+1 < len(server.Content); {
 		key := server.Content[index]
@@ -404,24 +498,22 @@ func discardNonIdentityServerKeys(node *yaml.Node) []string {
 
 func canonicalMetricsToRuntime(value *yaml.Node) (*yaml.Node, *yaml.Node) {
 	out := cloneYAMLNode(value)
-	if legacyToken := configPathValue(out, "loki.token"); legacyToken != nil && legacyToken.Kind != yaml.MappingNode {
-		removeConfigPath(out, "loki.token")
-		setConfigPath(out, "loki.token.push", cloneYAMLNode(legacyToken))
-	}
 	moveNodePath(out, "prometheus.token", "auth.tokens.prometheus")
 	moveNodePath(out, "grafana.token", "auth.tokens.grafana")
-	moveNodePath(out, "loki.token.pull", "auth.tokens.loki")
+	moveNodePath(out, "loki.status_token", "auth.tokens.loki")
 	moveNodePath(out, "allow_unauthenticated", "auth.allow_unauthenticated")
 	logs := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	for _, pair := range []struct{ source, target string }{
 		{"loki.url", "remote.loki.push_url"},
-		{"loki.enabled", "remote.loki.enabled"},
 		{"loki.debug", "remote.loki.debug"},
 		{"loki.tenant", "remote.loki.tenant_id"},
-		{"loki.username", "remote.loki.auth.username"},
+		{"loki.user", "remote.loki.auth.username"},
 		{"loki.password", "remote.loki.auth.password"},
-		{"loki.token.push", "remote.loki.auth.bearer_token"},
+		{"loki.push_token", "remote.loki.auth.bearer_token"},
 		{"loki.environment", "remote.loki.labels.environment"},
+		{"loki.batch_size", "remote.loki.batch_size"},
+		{"loki.flush_interval", "remote.loki.flush_interval"},
+		{"loki.queue_capacity", "remote.loki.queue_capacity"},
 	} {
 		moveNodePath(out, pair.source, pair.target)
 		if value := configPathValue(out, pair.target); value != nil {
@@ -448,11 +540,14 @@ func runtimeLokiToCanonical(logs *yaml.Node) *yaml.Node {
 		{"remote.loki.enabled", "loki.enabled"},
 		{"remote.loki.debug", "loki.debug"},
 		{"remote.loki.tenant_id", "loki.tenant"},
-		{"remote.loki.auth.username", "loki.username"},
+		{"remote.loki.auth.username", "loki.user"},
 		{"remote.loki.auth.password", "loki.password"},
-		{"remote.loki.auth.bearer_token", "loki.token.push"},
+		{"remote.loki.auth.bearer_token", "loki.push_token"},
 		{"remote.loki.labels.environment", "loki.environment"},
-		{"auth.tokens.loki", "loki.token.pull"},
+		{"remote.loki.batch_size", "loki.batch_size"},
+		{"remote.loki.flush_interval", "loki.flush_interval"},
+		{"remote.loki.queue_capacity", "loki.queue_capacity"},
+		{"auth.tokens.loki", "loki.status_token"},
 	} {
 		if value := configPathValue(logs, pair.source); value != nil {
 			setConfigPath(out, pair.target, cloneYAMLNode(value))
@@ -462,6 +557,71 @@ func runtimeLokiToCanonical(logs *yaml.Node) *yaml.Node {
 }
 
 func removeMappingPath(node *yaml.Node, path string) { removeConfigPath(node, path) }
+
+func removeMappingKey(mapping *yaml.Node, key string) {
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return
+	}
+	for index := 0; index+1 < len(mapping.Content); index += 2 {
+		if mapping.Content[index].Value == key {
+			mapping.Content = append(mapping.Content[:index], mapping.Content[index+2:]...)
+			return
+		}
+	}
+}
+
+func setConfigPath(document *yaml.Node, dottedPath string, value *yaml.Node) {
+	parts := strings.Split(dottedPath, ".")
+	if len(parts) == 0 || parts[len(parts)-1] == "" || value == nil {
+		return
+	}
+	current := configYAMLRoot(document)
+	if current == nil || current.Kind != yaml.MappingNode {
+		return
+	}
+	for _, part := range parts[:len(parts)-1] {
+		next := mappingValue(current, part)
+		if next == nil {
+			next = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			setMappingValue(current, part, next)
+		}
+		if next.Kind != yaml.MappingNode {
+			return
+		}
+		current = next
+	}
+	setMappingValue(current, parts[len(parts)-1], cloneYAMLNode(value))
+}
+
+func removeConfigPath(document *yaml.Node, dottedPath string) bool {
+	parts := strings.Split(dottedPath, ".")
+	if len(parts) == 0 || parts[len(parts)-1] == "" {
+		return false
+	}
+	current := configYAMLRoot(document)
+	parents := make([]*yaml.Node, 0, len(parts))
+	keys := make([]string, 0, len(parts))
+	for _, part := range parts[:len(parts)-1] {
+		if current == nil || current.Kind != yaml.MappingNode {
+			return false
+		}
+		parents = append(parents, current)
+		keys = append(keys, part)
+		current = mappingValue(current, part)
+	}
+	if current == nil || current.Kind != yaml.MappingNode || mappingValue(current, parts[len(parts)-1]) == nil {
+		return false
+	}
+	removeMappingKey(current, parts[len(parts)-1])
+	for index := len(parents) - 1; index >= 0; index-- {
+		child := mappingValue(parents[index], keys[index])
+		if child == nil || child.Kind != yaml.MappingNode || len(child.Content) > 0 {
+			break
+		}
+		removeMappingKey(parents[index], keys[index])
+	}
+	return true
+}
 
 func canonicalContactToRuntime(contact *yaml.Node) {
 	for _, role := range []string{"admin", "security", "abuse", "general"} {
@@ -481,93 +641,52 @@ func runtimeContactToCanonical(contact *yaml.Node) {
 	}
 }
 
-func canonicalNotifyToRuntime(notify *yaml.Node) {
-	for _, rename := range []struct{ old, new string }{
-		{"email.smtp_host", "email.smtp.host"},
-		{"email.smtp_port", "email.smtp.port"},
-		{"email.smtp_username", "email.smtp.username"},
-		{"email.smtp_password", "email.smtp.password"},
-		{"email.smtp_tls", "email.smtp.tls"},
-		{"email.from_name", "email.from.name"},
-		{"email.from_email", "email.from.email"},
-		{"email.events_startup", "email.events.startup"},
-		{"email.events_shutdown", "email.events.shutdown"},
-		{"email.events_backup_complete", "email.events.backup_complete"},
-		{"email.events_backup_failed", "email.events.backup_failed"},
-		{"email.events_ssl_expiring", "email.events.ssl_expiring"},
-		{"email.events_ssl_renewed", "email.events.ssl_renewed"},
-		{"email.events_ssl_renewal_failed", "email.events.ssl_renewal_failed"},
-		{"email.events_security_alert", "email.events.security_alert"},
-		{"email.events_scheduler_error", "email.events.scheduler_error"},
-		{"email.events_update_available", "email.events.update_available"},
-		{"email.events_update_installed", "email.events.update_installed"},
-		{"email.events_update_failed", "email.events.update_failed"},
-		{"email.events_update_staged", "email.events.update_staged"},
-		{"email.events_ip_blocked", "email.events.ip_blocked"},
-	} {
-		moveNodePath(notify, rename.old, rename.new)
-	}
-}
-
-func runtimeNotifyToCanonical(notify *yaml.Node) {
-	for _, rename := range []struct{ old, new string }{
-		{"email.smtp.host", "email.smtp_host"},
-		{"email.smtp.port", "email.smtp_port"},
-		{"email.smtp.username", "email.smtp_username"},
-		{"email.smtp.password", "email.smtp_password"},
-		{"email.smtp.tls", "email.smtp_tls"},
-		{"email.from.name", "email.from_name"},
-		{"email.from.email", "email.from_email"},
-		{"email.events.startup", "email.events_startup"},
-		{"email.events.shutdown", "email.events_shutdown"},
-		{"email.events.backup_complete", "email.events_backup_complete"},
-		{"email.events.backup_failed", "email.events_backup_failed"},
-		{"email.events.ssl_expiring", "email.events_ssl_expiring"},
-		{"email.events.ssl_renewed", "email.events_ssl_renewed"},
-		{"email.events.ssl_renewal_failed", "email.events_ssl_renewal_failed"},
-		{"email.events.security_alert", "email.events_security_alert"},
-		{"email.events.scheduler_error", "email.events_scheduler_error"},
-		{"email.events.update_available", "email.events_update_available"},
-		{"email.events.update_installed", "email.events_update_installed"},
-		{"email.events.update_failed", "email.events_update_failed"},
-		{"email.events.update_staged", "email.events_update_staged"},
-		{"email.events.ip_blocked", "email.events_ip_blocked"},
-	} {
-		moveNodePath(notify, rename.old, rename.new)
-	}
-}
-
 func canonicalLogToRuntime(value *yaml.Node) *yaml.Node {
 	out := cloneYAMLNode(value)
-	for _, kind := range []string{"access", "server", "error", "audit", "security", "debug"} {
-		moveNodePath(out, kind+".type", kind+".format")
-		moveNodePath(out, kind+".file", kind+".filename")
+	for _, pair := range []struct{ canonical, runtime string }{
+		{"access_log", "access"}, {"server_log", "server"}, {"error_log", "error"},
+		{"audit_log", "audit"}, {"security_log", "security"}, {"debug_log", "debug"},
+	} {
+		moveNodePath(out, pair.canonical, pair.runtime)
+		moveNodePath(out, pair.runtime+".file", pair.runtime+".filename")
+		moveNodePath(out, pair.runtime+".pattern", pair.runtime+".custom")
 	}
-	moveNodePath(out, "custom", "defaults.custom")
 	moveNodePath(out, "rotate", "defaults.rotate")
-	moveNodePath(out, "keep", "defaults.keep")
+	moveNodePath(out, "retention", "defaults.keep")
+	moveNodePath(out, "audit_log.retention", "audit.keep")
 	moveNodePath(out, "syslog", "remote.syslog")
-	moveNodePath(out, "remote.syslog.tls_verify_peer", "remote.syslog.tls.verify_peer")
-	moveNodePath(out, "remote.syslog.tls_ca_file", "remote.syslog.tls.ca_file")
-	moveNodePath(out, "remote.syslog.tls_client_cert_file", "remote.syslog.tls.client_cert_file")
-	moveNodePath(out, "remote.syslog.tls_client_key_file", "remote.syslog.tls.client_key_file")
+	moveNodePath(out, "remote.syslog.debug", "remote.syslog.forward_debug")
+	moveNodePath(out, "remote.syslog.tls.verify", "remote.syslog.tls.verify_peer")
+	moveNodePath(out, "remote.syslog.tls.ca", "remote.syslog.tls.ca_file")
+	moveNodePath(out, "remote.syslog.tls.cert", "remote.syslog.tls.client_cert_file")
+	moveNodePath(out, "remote.syslog.tls.key", "remote.syslog.tls.client_key_file")
+	for _, path := range []string{"remote.syslog.enabled", "remote.syslog.app_name", "access_log.enabled", "audit_log.enabled", "audit_logging.compress", "debug_log.enabled", "server_log.format", "error_log.format", "debug_log.format"} {
+		removeConfigPath(out, path)
+	}
 	return out
 }
 
 func runtimeLogToCanonical(value *yaml.Node) *yaml.Node {
 	out := cloneYAMLNode(value)
-	for _, kind := range []string{"access", "server", "error", "audit", "security", "debug"} {
-		moveNodePath(out, kind+".format", kind+".type")
-		moveNodePath(out, kind+".filename", kind+".file")
+	for _, pair := range []struct{ runtime, canonical string }{
+		{"access", "access_log"}, {"server", "server_log"}, {"error", "error_log"},
+		{"audit", "audit_log"}, {"security", "security_log"}, {"debug", "debug_log"},
+	} {
+		moveNodePath(out, pair.runtime, pair.canonical)
+		moveNodePath(out, pair.canonical+".filename", pair.canonical+".file")
+		moveNodePath(out, pair.canonical+".custom", pair.canonical+".pattern")
 	}
-	moveNodePath(out, "defaults.custom", "custom")
 	moveNodePath(out, "defaults.rotate", "rotate")
-	moveNodePath(out, "defaults.keep", "keep")
+	moveNodePath(out, "defaults.keep", "retention")
 	moveNodePath(out, "remote.syslog", "syslog")
-	moveNodePath(out, "syslog.tls.verify_peer", "syslog.tls_verify_peer")
-	moveNodePath(out, "syslog.tls.ca_file", "syslog.tls_ca_file")
-	moveNodePath(out, "syslog.tls.client_cert_file", "syslog.tls_client_cert_file")
-	moveNodePath(out, "syslog.tls.client_key_file", "syslog.tls_client_key_file")
+	moveNodePath(out, "syslog.forward_debug", "syslog.debug")
+	moveNodePath(out, "syslog.tls.verify_peer", "syslog.tls.verify")
+	moveNodePath(out, "syslog.tls.ca_file", "syslog.tls.ca")
+	moveNodePath(out, "syslog.tls.client_cert_file", "syslog.tls.cert")
+	moveNodePath(out, "syslog.tls.client_key_file", "syslog.tls.key")
+	for _, path := range []string{"file", "format", "defaults.custom", "access.enabled", "audit.enabled", "audit.compress", "debug.enabled", "server.format", "error.format", "debug.format", "remote.syslog.enabled", "remote.syslog.app_name"} {
+		removeConfigPath(out, path)
+	}
 	return out
 }
 
@@ -624,4 +743,43 @@ func moveNodePath(node *yaml.Node, source, destination string) {
 		setConfigPath(node, destination, cloneYAMLNode(value))
 	}
 	removeConfigPath(node, source)
+}
+
+func canonicalPageContactToRuntime(contact *yaml.Node) {
+	if contact == nil || contact.Kind != yaml.MappingNode {
+		return
+	}
+	captcha := mappingValue(contact, "captcha")
+	if captcha == nil || captcha.Kind != yaml.MappingNode {
+		return
+	}
+	removeMappingKey(contact, "captcha")
+	for _, field := range []struct{ from, to string }{
+		{"provider", "captcha"}, {"site_key", "captcha_site_key"}, {"secret_key", "captcha_secret_key"},
+	} {
+		if value := mappingValue(captcha, field.from); value != nil {
+			setMappingValue(contact, field.to, cloneYAMLNode(value))
+		}
+	}
+}
+
+func runtimePageContactToCanonical(contact *yaml.Node) {
+	if contact == nil || contact.Kind != yaml.MappingNode {
+		return
+	}
+	if captchaValue := mappingValue(contact, "captcha"); captchaValue != nil && captchaValue.Kind == yaml.MappingNode {
+		return
+	}
+	captcha := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	for _, field := range []struct{ from, to string }{
+		{"captcha", "provider"}, {"captcha_site_key", "site_key"}, {"captcha_secret_key", "secret_key"},
+	} {
+		if value := mappingValue(contact, field.from); value != nil {
+			setMappingValue(captcha, field.to, cloneYAMLNode(value))
+			removeMappingKey(contact, field.from)
+		}
+	}
+	if len(captcha.Content) > 0 {
+		setMappingValue(contact, "captcha", captcha)
+	}
 }

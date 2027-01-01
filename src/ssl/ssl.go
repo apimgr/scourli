@@ -86,8 +86,6 @@ type Manager struct {
 	acmeGateMu   sync.Mutex
 	acmeGate     chan struct{}
 	certificates map[string]tls.Certificate
-	// For credential decryption
-	secretKey            string
 	encryptionKey        string
 	dnsValidatedAt       string
 	dnsValidatedAtWriter func(string) error
@@ -106,7 +104,7 @@ func (u *legoUser) GetPrivateKey() crypto.Signer           { return u.key }
 
 // NewManager creates a new TLS manager
 func NewManager(cfg *config.SSLConfig, dataDir string) *Manager {
-	return NewManagerWithSecret(cfg, dataDir, "")
+	return NewManagerWithEncryptionKey(cfg, dataDir, "")
 }
 
 // leafOf returns the parsed leaf certificate of a loaded key pair.
@@ -225,33 +223,34 @@ func (m *Manager) CertificateSearchPaths() []string {
 	return paths
 }
 
-// NewManagerWithSecret creates a new TLS manager with a secret key for DNS-01 credential decryption
-func NewManagerWithSecret(cfg *config.SSLConfig, dataDir, secretKey string) *Manager {
-	return NewManagerWithSecretAndHost(cfg, dataDir, secretKey, "")
+// NewManagerWithEncryptionKey creates a TLS manager using the configured
+// encryption key for DNS-01 credentials.
+func NewManagerWithEncryptionKey(cfg *config.SSLConfig, dataDir, encryptionKey string) *Manager {
+	return NewManagerWithEncryptionKeyAndHost(cfg, dataDir, encryptionKey, "")
 }
 
-// NewManagerWithSecretAndHost initializes TLS using the server's configured
-// public host for certificate validation and ACME name resolution.
-func NewManagerWithSecretAndHost(cfg *config.SSLConfig, dataDir, secretKey, host string) *Manager {
-	return newManagerWithKeysAndHost(cfg, dataDir, secretKey, "", host)
+// NewManagerWithEncryptionKeyAndHost initializes TLS using the server's
+// configured public host for certificate validation and ACME name resolution.
+func NewManagerWithEncryptionKeyAndHost(cfg *config.SSLConfig, dataDir, encryptionKey, host string) *Manager {
+	return newManagerWithEncryptionKeyAndHost(cfg, dataDir, encryptionKey, host)
 }
 
-func newManagerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
-	return newManagerWithKeysAndHostAndListeners(cfg, dataDir, secretKey, encryptionKey, host, false, true)
+func newManagerWithEncryptionKeyAndHost(cfg *config.SSLConfig, dataDir, encryptionKey, host string) *Manager {
+	return newManagerWithEncryptionKeyAndHostAndListeners(cfg, dataDir, encryptionKey, host, false, true)
 }
 
-// NewManagerForHTTPSListenerWithKeysAndHost initializes TLS for a listener
+// NewManagerForHTTPSListenerWithEncryptionKeyAndHost initializes TLS for a listener
 // whose port configuration requires HTTPS even when ssl.enabled is false.
-func NewManagerForHTTPSListenerWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string) *Manager {
-	return NewManagerForListenersWithKeysAndHost(cfg, dataDir, secretKey, encryptionKey, host, true, true)
+func NewManagerForHTTPSListenerWithEncryptionKeyAndHost(cfg *config.SSLConfig, dataDir, encryptionKey, host string) *Manager {
+	return NewManagerForListenersWithEncryptionKeyAndHost(cfg, dataDir, encryptionKey, host, true, true)
 }
 
-// NewManagerForListenersWithKeysAndHost initializes TLS for the configured listener set.
-func NewManagerForListenersWithKeysAndHost(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
-	return newManagerWithKeysAndHostAndListeners(cfg, dataDir, secretKey, encryptionKey, host, httpsListenerActive, httpListenerActive)
+// NewManagerForListenersWithEncryptionKeyAndHost initializes TLS for the configured listener set.
+func NewManagerForListenersWithEncryptionKeyAndHost(cfg *config.SSLConfig, dataDir, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
+	return newManagerWithEncryptionKeyAndHostAndListeners(cfg, dataDir, encryptionKey, host, httpsListenerActive, httpListenerActive)
 }
 
-func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secretKey, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
+func newManagerWithEncryptionKeyAndHostAndListeners(cfg *config.SSLConfig, dataDir, encryptionKey, host string, httpsListenerActive, httpListenerActive bool) *Manager {
 	fqdn := host
 	if fqdn == "" {
 		fqdn = GetFQDN(config.ProjectName, mode.IsAppModeDev())
@@ -262,7 +261,6 @@ func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secre
 		sslDir:              config.GetSSLDir(),
 		fqdn:                fqdn,
 		httpsListenerActive: httpsListenerActive,
-		secretKey:           secretKey,
 		encryptionKey:       encryptionKey,
 		certificates:        make(map[string]tls.Certificate),
 	}
@@ -348,12 +346,6 @@ func newManagerWithKeysAndHostAndListeners(cfg *config.SSLConfig, dataDir, secre
 	}
 
 	return m
-}
-
-// NewManagerWithKeysAndHost supplies separate keys for legacy credential
-// migration and current AES-GCM DNS credential storage.
-func NewManagerWithKeysAndHost(cfg *config.SSLConfig, dataDir, legacySecretKey, encryptionKey, host string) *Manager {
-	return newManagerWithKeysAndHost(cfg, dataDir, legacySecretKey, encryptionKey, host)
 }
 
 // SetDNSValidatedAtWriter persists successful DNS-01 issuance metadata. If
@@ -641,15 +633,12 @@ func (m *Manager) initDNS01() error {
 }
 
 func (m *Manager) dnsProviderName() string {
-	if m.config.LetsEncrypt.DNSProvider != "" {
-		return m.config.LetsEncrypt.DNSProvider
-	}
-	return m.config.DNS01.Provider
+	return m.config.LetsEncrypt.DNS.Provider
 }
 
 func (m *Manager) configuredDNSProvider() (challenge.Provider, error) {
-	if providerID := m.config.LetsEncrypt.DNSProvider; providerID != "" {
-		if len(m.config.LetsEncrypt.DNSCredentials) == 0 {
+	if providerID := m.config.LetsEncrypt.DNS.Provider; providerID != "" {
+		if len(m.config.LetsEncrypt.DNS.Credentials) == 0 {
 			return nil, fmt.Errorf("DNS credentials are required for provider %s", providerID)
 		}
 		m.mu.RLock()
@@ -658,8 +647,8 @@ func (m *Manager) configuredDNSProvider() (challenge.Provider, error) {
 		if encryptionKey == "" {
 			return nil, fmt.Errorf("server.security.encryption_key is required for DNS credentials")
 		}
-		credentials := make(map[string]string, len(m.config.LetsEncrypt.DNSCredentials))
-		for name, value := range m.config.LetsEncrypt.DNSCredentials {
+		credentials := make(map[string]string, len(m.config.LetsEncrypt.DNS.Credentials))
+		for name, value := range m.config.LetsEncrypt.DNS.Credentials {
 			if !strings.HasPrefix(value, "enc:v1:") {
 				return nil, fmt.Errorf("DNS credential %s is not encrypted", name)
 			}
@@ -675,23 +664,7 @@ func (m *Manager) configuredDNSProvider() (challenge.Provider, error) {
 		}
 		return provider, nil
 	}
-	if m.config.DNS01.Provider == "" {
-		return nil, fmt.Errorf("dns01.provider is required for DNS-01 challenge")
-	}
-	if m.config.DNS01.CredentialsEncrypted == "" {
-		return nil, fmt.Errorf("dns01.credentials_encrypted is required for DNS-01 challenge")
-	}
-	if m.secretKey == "" {
-		return nil, fmt.Errorf("secret key is required for DNS-01 credential decryption")
-	}
-	credentials, err := DecryptCredentials(m.config.DNS01.CredentialsEncrypted, m.secretKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt legacy DNS credentials")
-	}
-	if err := ValidateCredentials(m.config.DNS01.Provider, credentials); err != nil {
-		return nil, fmt.Errorf("DNS provider credential validation failed: %w", err)
-	}
-	return CreateDNSProvider(m.config.DNS01.Provider, credentials)
+	return nil, fmt.Errorf("ssl.letsencrypt.dns.provider is required for DNS-01 challenge")
 }
 
 // loadOrCreateAccountKey loads or creates an ACME account private key
@@ -776,7 +749,7 @@ func (m *Manager) obtainCertificateDNS01Context(ctx context.Context) error {
 		return err
 	}
 	if err := m.legoClient.Challenge.SetDNS01Provider(provider); err != nil {
-		return fmt.Errorf("set DNS provider %s: %w", m.config.LetsEncrypt.DNSProvider, err)
+		return fmt.Errorf("set DNS provider %s: %w", m.config.LetsEncrypt.DNS.Provider, err)
 	}
 
 	// Request new certificate
@@ -812,7 +785,7 @@ func (m *Manager) obtainCertificateDNS01Context(ctx context.Context) error {
 	m.tlsConfig = m.createTLSConfig(cert)
 	m.owner = certOwnerApp
 	m.mu.Unlock()
-	if m.config.LetsEncrypt.DNSProvider != "" {
+	if m.config.LetsEncrypt.DNS.Provider != "" {
 		if err := m.recordDNSValidation(); err != nil {
 			return fmt.Errorf("certificate issued but DNS validation timestamp could not be stored: %w", err)
 		}

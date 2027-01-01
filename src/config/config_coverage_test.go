@@ -13,11 +13,11 @@ import (
 
 func TestEncryptDNSCredentialsAtRest(t *testing.T) {
 	cfg := DefaultServerConfig()
-	cfg.Server.SSL.LetsEncrypt.DNSCredentials = map[string]string{"CF_DNS_API_TOKEN": "test-token-value"}
+	cfg.Server.SSL.LetsEncrypt.DNS.Credentials = map[string]string{"CF_DNS_API_TOKEN": "test-token-value"}
 	if err := cfg.encryptDNSCredentials(); err != nil {
 		t.Fatalf("encryptDNSCredentials() error = %v", err)
 	}
-	encoded := cfg.Server.SSL.LetsEncrypt.DNSCredentials["CF_DNS_API_TOKEN"]
+	encoded := cfg.Server.SSL.LetsEncrypt.DNS.Credentials["CF_DNS_API_TOKEN"]
 	if !strings.HasPrefix(encoded, "enc:v1:") || strings.Contains(encoded, "test-token-value") {
 		t.Fatalf("DNS credential was not encrypted: %q", encoded)
 	}
@@ -27,6 +27,19 @@ func TestEncryptDNSCredentialsAtRest(t *testing.T) {
 	}
 	if string(plaintext) != "test-token-value" || !cfg.needsSave {
 		t.Fatalf("decrypted credential = %q, needsSave = %t", plaintext, cfg.needsSave)
+	}
+}
+
+func TestSSLConfigUsesNestedDNSProviderAndCredentials(t *testing.T) {
+	var cfg SSLConfig
+	if err := yaml.Unmarshal([]byte("letsencrypt:\n  dns:\n    provider: cloudflare\n    credentials:\n      CF_DNS_API_TOKEN: encrypted-value\n"), &cfg); err != nil {
+		t.Fatalf("yaml.Unmarshal() error = %v", err)
+	}
+	if cfg.LetsEncrypt.DNS.Provider != "cloudflare" {
+		t.Fatalf("DNS provider = %q, want cloudflare", cfg.LetsEncrypt.DNS.Provider)
+	}
+	if got := cfg.LetsEncrypt.DNS.Credentials["CF_DNS_API_TOKEN"]; got != "encrypted-value" {
+		t.Fatalf("DNS credential = %q, want encrypted-value", got)
 	}
 }
 
@@ -81,19 +94,19 @@ func TestHTTPSOnlyPortConfigRoundTrip(t *testing.T) {
 	}
 }
 
-func TestConfigSaveMigratesGeneratedSecretsAndPreservesOperatorSecrets(t *testing.T) {
+func TestConfigSaveExtractsGeneratedSecretsAndPreservesOperatorSecrets(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
 	secretPath := filepath.Join(dir, "secrets.yml")
 	generatedToken := "adm_" + strings.Repeat("a", 32)
-	if err := os.WriteFile(path, []byte("server:\n  token: "+generatedToken+"\n  pages:\n    contact:\n      captcha_secret_key: operator-captcha-secret\n  backup:\n    encryption_password: backup-key-material\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  operator_token: "+generatedToken+"\npage:\n  contact:\n    captcha:\n      secret_key: operator-captcha-secret\nbackup:\n  encryption:\n    password: backup-key-material\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(secretPath, []byte("server:\n  notifications:\n    email:\n      smtp:\n        password: smtp-password\n"), 0o600); err != nil {
+	if err := os.WriteFile(secretPath, []byte("notify:\n  email:\n    smtp:\n      password: smtp-password\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if changed, err := migrateLegacyConfiguration(path); err != nil || !changed {
-		t.Fatalf("migrateLegacyConfiguration() = %t, %v", changed, err)
+	if changed, err := extractCredentialsFromFiles(path); err != nil || !changed {
+		t.Fatalf("extractCredentialsFromFiles() = %t, %v", changed, err)
 	}
 	cfg, err := LoadServerConfigFromFile(path)
 	if err != nil {
@@ -160,11 +173,11 @@ func TestConfigSavePreservesOperatorTokenInServerConfig(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
 	const operatorToken = "adm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if err := os.WriteFile(path, []byte("server:\n  token: "+operatorToken+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("server:\n  operator_token: "+operatorToken+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if changed, err := migrateLegacyConfiguration(path); err != nil || !changed {
-		t.Fatalf("migrateLegacyConfiguration() = %t, %v", changed, err)
+	if changed, err := extractCredentialsFromFiles(path); err != nil || !changed {
+		t.Fatalf("extractCredentialsFromFiles() = %t, %v", changed, err)
 	}
 	cfg, err := LoadServerConfigFromFile(path)
 	if err != nil {
@@ -231,9 +244,9 @@ func TestInitialConfigWritesOnlyNonDefaultValues(t *testing.T) {
 	if err := yaml.Unmarshal(data, &document); err != nil {
 		t.Fatalf("parse server.yml: %v", err)
 	}
-	logs := mappingValue(document.Content[0], "log")
+	logs := mappingValue(document.Content[0], "logging")
 	if got := mappingValue(logs, "level"); got == nil || got.Value != "debug" {
-		t.Fatalf("log.level = %#v, want debug", got)
+		t.Fatalf("logging.level = %#v, want debug", got)
 	}
 	if mappingValue(logs, "defaults") != nil {
 		t.Fatalf("default log settings should not be written: %#v", logs)
@@ -245,7 +258,7 @@ func TestInitialConfigWritesOnlyNonDefaultValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load saved config: %v", err)
 	}
-	if loaded.Server.Logs.Defaults.Rotate != "weekly,50MB" || loaded.Server.Logs.Defaults.Keep != "none" || loaded.Server.Logs.Access.Rotate != "monthly" || !loaded.Server.Logs.Audit.Enabled || loaded.Server.Logs.Audit.Rotate != "daily" {
+	if loaded.Server.Logs.Defaults.Rotate != "weekly,50MB" || loaded.Server.Logs.Defaults.Keep != "none" || loaded.Server.Logs.Access.Rotate != "monthly" || loaded.Server.Logs.Audit.Rotate != "daily" {
 		t.Fatalf("shared log defaults or overrides were not restored: %#v", loaded.Server.Logs)
 	}
 }
@@ -350,14 +363,14 @@ func TestPeekServerAddressReadsOnlyAddressValue(t *testing.T) {
 func TestPeekConfigDirectoriesMergesOnlyServerFiles(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "server.yml")
-	if err := os.WriteFile(path, []byte("data:\n  dir: /var/lib/search\nlog:\n  dir: /var/log/search\ncache:\n  dir: /var/cache/search\nbackup:\n  dir: /var/backups/search\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("data:\n  dir: /var/lib/search\nlogging:\n  dir: /var/log/search\ncache:\n  dir: /var/cache/search\nbackup:\n  dir: /var/backups/search\n"), 0o600); err != nil {
 		t.Fatalf("write server.yml: %v", err)
 	}
 	dropInDir := filepath.Join(dir, "server.d")
 	if err := os.Mkdir(dropInDir, 0o700); err != nil {
 		t.Fatalf("create server.d: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dropInDir, "20-directories.yml"), []byte("data:\n  dir: /srv/search-data\ncache:\n  dir: /srv/scourli-cache\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dropInDir, "20-directories.yml"), []byte("data:\n  dir: /srv/search-data\ncache:\n  dir: /srv/scourli-cache\nlogging:\n  dir: /srv/scourli-log\n"), 0o600); err != nil {
 		t.Fatalf("write directory drop-in: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "secrets.yml"), []byte("backup:\n  dir: /secrets-must-not-be-read\n"), 0o600); err != nil {
@@ -368,7 +381,7 @@ func TestPeekConfigDirectoriesMergesOnlyServerFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PeekConfigDirectories() error = %v", err)
 	}
-	if data != "/srv/search-data" || log != "/var/log/search" || cache != "/srv/scourli-cache" || backup != "/var/backups/search" {
+	if data != "/srv/search-data" || log != "/srv/scourli-log" || cache != "/srv/scourli-cache" || backup != "/var/backups/search" {
 		t.Fatalf("PeekConfigDirectories() = (%q, %q, %q, %q), want merged server files only", data, log, cache, backup)
 	}
 }
@@ -380,7 +393,7 @@ func TestEarlyDirectoryPeekRejectsUnsafeOverridesAndUsesLowerLayer(t *testing.T)
 	baseLog := filepath.Join(dir, "base-log")
 	baseCache := filepath.Join(dir, "base-cache")
 	baseBackup := filepath.Join(dir, "base-backup")
-	content := "data:\n  dir: " + baseData + "\nlog:\n  dir: " + baseLog + "\ncache:\n  dir: " + baseCache + "\nbackup:\n  dir: " + baseBackup + "\n"
+	content := "data:\n  dir: " + baseData + "\nlogging:\n  dir: " + baseLog + "\ncache:\n  dir: " + baseCache + "\nbackup:\n  dir: " + baseBackup + "\n"
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("write server.yml: %v", err)
 	}
@@ -388,7 +401,7 @@ func TestEarlyDirectoryPeekRejectsUnsafeOverridesAndUsesLowerLayer(t *testing.T)
 	if err := os.Mkdir(dropInDir, 0o700); err != nil {
 		t.Fatalf("create server.d: %v", err)
 	}
-	unsafe := "data:\n  dir: ../outside\nlog:\n  dir: \"bad\\u0001path\"\n"
+	unsafe := "data:\n  dir: ../outside\nlogging:\n  dir: \"bad\\u0001path\"\n"
 	if err := os.WriteFile(filepath.Join(dropInDir, "20-unsafe.yml"), []byte(unsafe), 0o600); err != nil {
 		t.Fatalf("write unsafe directory drop-in: %v", err)
 	}

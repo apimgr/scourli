@@ -16,6 +16,7 @@ import (
 	"github.com/apimgr/scourli/src/model"
 	"github.com/apimgr/scourli/src/owner"
 	"github.com/apimgr/scourli/src/search"
+	"github.com/apimgr/scourli/src/swagger"
 	_ "modernc.org/sqlite"
 )
 
@@ -384,5 +385,78 @@ func TestHandleCreateAlertRateLimitsInvalidOptionalOwnerToken(t *testing.T) {
 	handler.handleCreateAlert(response, request)
 	if response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") != "30" {
 		t.Fatalf("invalid optional owner-token response = %d, Retry-After %q; want 429 and 30: %s", response.Code, response.Header().Get("Retry-After"), response.Body.String())
+	}
+}
+
+func TestHandleListAlertsUsesBoundedPagination(t *testing.T) {
+	handler, manager, db := newAlertAPIHandler(t)
+	defer db.Close()
+	for _, query := range []string{"privacy one", "privacy two", "privacy three"} {
+		if _, err := manager.CreateAlert(t.Context(), alert.CreateRequest{
+			Query: query, Category: "general", Language: "en", Frequency: alert.FrequencyDaily,
+			Email: "alerts@example.com", DeliverRSS: true,
+		}); err != nil {
+			t.Fatalf("create alert %q: %v", query, err)
+		}
+	}
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	handler.config.Server.Token = operatorToken
+	request := httptest.NewRequest(http.MethodGet, APIPrefix+"/alerts?page=2&limit=1", nil)
+	request.Header.Set("Authorization", "Bearer "+operatorToken)
+	response := httptest.NewRecorder()
+	handler.handleAlerts(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("list alerts status = %d, want %d: %s", response.Code, http.StatusOK, response.Body.String())
+	}
+	var body struct {
+		OK         bool              `json:"ok"`
+		Data       alertListResponse `json:"data"`
+		Pagination *Pagination       `json:"pagination"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode paginated alert list: %v", err)
+	}
+	if !body.OK || body.Pagination == nil || body.Pagination.Page != 2 || body.Pagination.Limit != 1 || body.Pagination.Total != 3 || body.Pagination.Pages != 3 || len(body.Data.Alerts) != 1 {
+		t.Fatalf("paginated alert list = ok:%t pagination:%+v items:%d; want page 2/3, one item", body.OK, body.Pagination, len(body.Data.Alerts))
+	}
+	invalid := httptest.NewRequest(http.MethodGet, APIPrefix+"/alerts?limit=251", nil)
+	invalid.Header.Set("Authorization", "Bearer "+operatorToken)
+	invalidResponse := httptest.NewRecorder()
+	handler.handleAlerts(invalidResponse, invalid)
+	if invalidResponse.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid alert page limit status = %d, want %d", invalidResponse.Code, http.StatusUnprocessableEntity)
+	}
+}
+
+func TestHeadAlertListDoesNotTouchOwnerToken(t *testing.T) {
+	handler, _, db := newAlertAPIHandler(t)
+	defer db.Close()
+	operatorToken := "adm_" + "Abcdefgh23456789Abcdefgh23456789"
+	handler.config.Server.Token = operatorToken
+	if err := handler.ownerManager.EnsureSystemOwner(t.Context()); err != nil {
+		t.Fatalf("initialize system owner: %v", err)
+	}
+	identity, ok := owner.OperatorIdentity(operatorToken, operatorToken)
+	if !ok {
+		t.Fatal("configured operator token did not resolve")
+	}
+	_, linkedToken, err := handler.ownerManager.CreateLinkedWithScope(t.Context(), identity, "read only", owner.ScopeRead, nil)
+	if err != nil {
+		t.Fatalf("create system-owner read token: %v", err)
+	}
+	var before int
+	if err := db.ServerDB().QueryRow(t.Context(), `SELECT COUNT(*) FROM api_tokens WHERE token_prefix = ? AND last_used_at IS NOT NULL`, linkedToken[:12]).Scan(&before); err != nil {
+		t.Fatalf("check token last-used state before HEAD: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodHead, APIPrefix+"/alerts", nil)
+	request.Header.Set("Authorization", "Bearer "+linkedToken)
+	response := httptest.NewRecorder()
+	handler.handleAlerts(response, swagger.AsHeadOnlyGET(request))
+	var after int
+	if err := db.ServerDB().QueryRow(t.Context(), `SELECT COUNT(*) FROM api_tokens WHERE token_prefix = ? AND last_used_at IS NOT NULL`, linkedToken[:12]).Scan(&after); err != nil {
+		t.Fatalf("check token last-used state after HEAD: %v", err)
+	}
+	if before != after {
+		t.Fatalf("HEAD changed linked-token last-used state from %d rows to %d", before, after)
 	}
 }

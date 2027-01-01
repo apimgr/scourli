@@ -118,8 +118,8 @@ func printCompletions(shell string) error {
 
 // completionFlags lists the flags offered for completion (without leading --).
 var completionFlags = []string{
-	"config", "server", "token", "token-file", "user", "output",
-	"color", "shell", "lang", "timeout", "debug", "page", "limit",
+	"config", "server", "token", "token-file", "format",
+	"color", "shell", "lang", "debug", "page", "limit",
 	"maintenance", "update", "help", "version",
 }
 
@@ -144,7 +144,7 @@ _%[1]s_completions() {
         COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
         return 0
     fi
-    if [[ "$prev" == "--output" ]]; then
+    if [[ "$prev" == "--format" ]]; then
         COMPREPLY=( $(compgen -W "json table plain" -- "$cur") )
         return 0
     fi

@@ -259,7 +259,7 @@ rotation.
 Encryption-key rotation re-encrypts owner and linked API token copies,
 AES-encrypted security reports and contacts, QR short-link destinations, and
 DNS provider credentials. The previous key is stored wrapped in the database
-for a 30-day grace period; interrupted migrations resume at server startup.
+for a 30-day grace period; interrupted re-encryption resumes at server startup.
 Another rotation is refused while that grace period is active.
 
 Backup creation uses `backup.encryption.password` from `secrets.yml`
@@ -284,7 +284,7 @@ omitted unless `--include-data` is supplied. The optional `{config_dir}/ssl/`
 tree is omitted unless `--include-ssl` is supplied. Referenced cache TLS files
 and external manually configured server certificates are included
 automatically; unrelated files directly under `{config_dir}` are not archived.
-The backup copy of `secrets.yml` blanks `server.token` and
+The backup copy of `secrets.yml` blanks `server.operator_token` and
 `backup.encryption.password`; other configured credentials remain
 available for restoring service configuration. Restore preserves the target
 server's operator token and does not import an archived token. If the target
@@ -472,7 +472,7 @@ update:
 
 Set `auth.token` in `cli.yml` for protected commands. Public searches do not
 require a token. The client also accepts `--server`, `--token`, `--token-file`,
-`--output`, `--page`, and `--limit` flags. Token lookup uses `--token`,
+`--format`, `--page`, and `--limit` flags. Token lookup uses `--token`,
 `SCOURLI_TOKEN`, `TOKEN`, then `auth.token`; `--token-file` is an explicit
 one-run source. A supplied `--token` is saved only after the server confirms it
 with `/api/{api_version}/server/auth/check`, and it replaces a configured token only after
@@ -528,7 +528,7 @@ scourli-cli "privacy tools"
 scourli-cli --page 2 --limit 5 "privacy"
 
 # Render JSON output
-scourli-cli --output json "privacy"
+scourli-cli --format json "privacy"
 
 # Start the automatically selected GUI or TUI
 scourli-cli
@@ -663,7 +663,7 @@ Output:
 #### JSON
 
 ```bash
-scourli-cli --output json "privacy"
+scourli-cli --format json "privacy"
 ```
 
 Output:

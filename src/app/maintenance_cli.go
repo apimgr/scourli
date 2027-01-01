@@ -8,7 +8,7 @@ package app
 //	--maintenance data export|delete       AI.md PART 12 GDPR/CCPA
 //	--maintenance compliance report        AI.md PART 12 "Compliance Routes"
 //
-// Every action here is authorized exactly like the pgp actions: server.token
+// Every action here is authorized exactly like the pgp actions: server.operator_token
 // OR root (AI.md PART 5 "Sensitive Operations"). Secret rotation additionally
 // runs the typed-confirmation flow.
 
@@ -134,9 +134,6 @@ func rotateInstallationSecret(cfg *config.ServerConfig, reasonText string) error
 		return fmt.Errorf("open app secrets database: %w", err)
 	}
 	defer closeutil.Close(dm)
-	if err := cfg.ImportLegacyAppSecrets(context.Background(), dm.ServerDB()); err != nil {
-		return fmt.Errorf("import legacy app secrets: %w", err)
-	}
 	oldSecret := cfg.Server.Security.InstallationSecret
 	if oldSecret == "" {
 		return fmt.Errorf("current installation secret is unavailable")
@@ -186,7 +183,7 @@ func rotateInstallationSecret(cfg *config.ServerConfig, reasonText string) error
 }
 
 // rotateEncryptionKey rotates the canonical at-rest AES key and eagerly
-// migrates every dependent ciphertext before recording the audit event.
+// re-encrypts every dependent ciphertext before recording the audit event.
 func rotateEncryptionKey(cfg *config.ServerConfig, reasonText string) error {
 	ctx := context.Background()
 	oldKey := cfg.Server.Security.EncryptionKey
@@ -199,18 +196,12 @@ func rotateEncryptionKey(cfg *config.ServerConfig, reasonText string) error {
 	}
 	defer closeutil.Close(dm)
 	db := dm.ServerDB()
-	if err := cfg.ImportLegacyAppSecrets(ctx, db); err != nil {
-		return fmt.Errorf("import legacy secrets: %w", err)
-	}
-	previousKey, previousUntil, err := security.EnsurePreviousEncryptionKey(ctx, db, oldKey, cfg.Server.Security.EncryptionKeyPrevious, cfg.Server.Security.EncryptionKeyPreviousExpires)
+	previousKey, previousUntil, err := security.EnsurePreviousEncryptionKey(ctx, db, oldKey)
 	if err != nil {
 		return fmt.Errorf("load previous encryption key: %w", err)
 	}
 	if _, err := owner.ReencryptTokenCopies(ctx, db, previousKey, oldKey); err != nil {
 		return fmt.Errorf("finish prior owner-token rotation: %w", err)
-	}
-	if err := pgpMigrateLegacyReports(cfg, dm); err != nil {
-		return fmt.Errorf("migrate legacy security reports: %w", err)
 	}
 	if _, err := security.ReencryptAESReportData(ctx, db, oldKey, previousKey); err != nil {
 		return fmt.Errorf("finish prior security-report rotation: %w", err)
@@ -224,7 +215,7 @@ func rotateEncryptionKey(cfg *config.ServerConfig, reasonText string) error {
 	}
 	if changed {
 		if err := cfg.SaveServerConfigToFile(config.GetConfigPath()); err != nil {
-			return fmt.Errorf("save migrated DNS credentials: %w", err)
+			return fmt.Errorf("save re-encrypted DNS credentials: %w", err)
 		}
 	}
 	if previousKey != "" {
@@ -248,9 +239,6 @@ func rotateEncryptionKey(cfg *config.ServerConfig, reasonText string) error {
 	cfg.Server.Security.EncryptionKeyPreviousExpires = ""
 	if err := cfg.SaveServerConfigToFile(config.GetConfigPath()); err != nil {
 		return fmt.Errorf("persist new encryption key; rotation will resume at next startup: %w", err)
-	}
-	if err := pgpMigrateLegacyReports(cfg, dm); err != nil {
-		return fmt.Errorf("migrate legacy security reports: %w", err)
 	}
 	tokenCount, err := owner.ReencryptTokenCopies(ctx, db, oldKey, newKey)
 	if err != nil {

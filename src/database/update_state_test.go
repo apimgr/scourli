@@ -26,7 +26,7 @@ func TestUpdateCheckStatePersistsAndLoadsLatestTaskFailure(t *testing.T) {
 	}
 	taskLastRun := checkedAt.Add(time.Hour)
 	if _, err := db.Exec(ctx, `INSERT INTO scheduler_tasks (id, name, schedule, last_run, last_status, last_error)
-		VALUES ('update_check', 'Update Check', '0 6 * * *', ?, 'failed', 'release source unavailable')`, taskLastRun); err != nil {
+		VALUES ('update_check', 'Update Check', '0 6 * * *', ?, 'failed', 'release source unavailable')`, taskLastRun.Unix()); err != nil {
 		t.Fatalf("insert task state: %v", err)
 	}
 

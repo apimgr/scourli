@@ -491,96 +491,6 @@ func TestGetCertInfoNilLeaf(t *testing.T) {
 	}
 }
 
-// TestDecryptCredentialsErrorPaths covers error branches in DecryptCredentials.
-func TestDecryptCredentialsErrorPaths(t *testing.T) {
-	// Pre-encrypt data for the "wrong password" case.
-	enc, err := EncryptCredentials(map[string]string{"k": "v"}, "correctpassword")
-	if err != nil {
-		t.Fatalf("EncryptCredentials setup: %v", err)
-	}
-
-	tests := []struct {
-		name      string
-		encrypted string
-		password  string
-		wantErr   string
-	}{
-		{
-			name:      "invalid base64",
-			encrypted: "not-valid-base64!!@#",
-			password:  "any",
-			wantErr:   "failed to decode",
-		},
-		{
-			name:      "too short after decode",
-			encrypted: "c2hvcnQ=",
-			password:  "any",
-			wantErr:   "too short",
-		},
-		{
-			// Exactly 20 bytes decoded → passes 16-byte guard but missing nonce (need 28).
-			// base64("12345678901234567890") = "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA="
-			name: "missing nonce",
-			// 20 bytes of valid base64-encoded data: more than 16, less than 28 (16+nonceSize).
-			encrypted: "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
-			password:  "any",
-			wantErr:   "missing nonce",
-		},
-		{
-			name:      "wrong password",
-			encrypted: enc,
-			password:  "wrongpassword",
-			wantErr:   "failed to decrypt",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := DecryptCredentials(tt.encrypted, tt.password)
-			if err == nil {
-				t.Fatal("DecryptCredentials() expected error, got nil")
-			}
-			if !containsSubstring(err.Error(), tt.wantErr) {
-				t.Errorf("DecryptCredentials() error = %q, want it to contain %q", err.Error(), tt.wantErr)
-			}
-		})
-	}
-}
-
-// TestEncryptDecryptDifferentCiphertexts verifies two encryptions of the same plaintext
-// produce different ciphertexts (random salt/nonce) but both decrypt correctly.
-func TestEncryptDecryptDifferentCiphertexts(t *testing.T) {
-	creds := map[string]string{"apiKey": "secret-value"}
-	password := "testpassword"
-
-	enc1, err := EncryptCredentials(creds, password)
-	if err != nil {
-		t.Fatalf("first EncryptCredentials: %v", err)
-	}
-	enc2, err := EncryptCredentials(creds, password)
-	if err != nil {
-		t.Fatalf("second EncryptCredentials: %v", err)
-	}
-
-	// Different random salts → different ciphertexts.
-	if enc1 == enc2 {
-		t.Error("two encryptions should produce different ciphertexts (random salt)")
-	}
-
-	dec1, err := DecryptCredentials(enc1, password)
-	if err != nil {
-		t.Fatalf("decrypt 1: %v", err)
-	}
-	dec2, err := DecryptCredentials(enc2, password)
-	if err != nil {
-		t.Fatalf("decrypt 2: %v", err)
-	}
-	if dec1["apiKey"] != "secret-value" || dec2["apiKey"] != "secret-value" {
-		t.Errorf("decrypted values wrong: dec1=%v dec2=%v", dec1, dec2)
-	}
-}
-
-// TestGetAllDomainsMultiple verifies GetAllDomains parses a comma-separated DOMAIN value.
 func TestGetAllDomainsMultiple(t *testing.T) {
 	original := os.Getenv("DOMAIN")
 	defer os.Setenv("DOMAIN", original)
@@ -618,75 +528,6 @@ func TestGetWildcardDomainWithEnv(t *testing.T) {
 	}
 }
 
-// TestCreateDNSProviderWithCredentials exercises the provider-constructor lines
-// (after credential validation passes) for several providers.  The constructors
-// may return an error (e.g. invalid TTL) but the return statement IS executed,
-// which is the coverage target.
-func TestCreateDNSProviderWithCredentials(t *testing.T) {
-	tests := []struct {
-		name        string
-		provider    string
-		credentials map[string]string
-	}{
-		{
-			name:     "cloudflare with token",
-			provider: "cloudflare",
-			credentials: map[string]string{
-				"api_token": "some-valid-looking-token",
-			},
-		},
-		{
-			name:     "cloudflare_legacy with key and email",
-			provider: "cloudflare_legacy",
-			credentials: map[string]string{
-				"api_key": "some-key",
-				"email":   "test@example.com",
-			},
-		},
-		{
-			name:     "digitalocean with token",
-			provider: "digitalocean",
-			credentials: map[string]string{
-				"auth_token": "some-do-token",
-			},
-		},
-		{
-			name:     "godaddy with key and secret",
-			provider: "godaddy",
-			credentials: map[string]string{
-				"api_key":    "some-gd-key",
-				"api_secret": "some-gd-secret",
-			},
-		},
-		{
-			name:     "namecheap with user key ip",
-			provider: "namecheap",
-			credentials: map[string]string{
-				"api_user":  "ncuser",
-				"api_key":   "nckey",
-				"client_ip": "1.2.3.4",
-			},
-		},
-		{
-			name:     "route53 with key and secret",
-			provider: "route53",
-			credentials: map[string]string{
-				"access_key_id":     "some-access-key",
-				"secret_access_key": "some-secret-key",
-				"region":            "us-east-1",
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// We call the provider constructor — it may succeed or fail validation,
-			// but the return statement on the constructor line IS executed.
-			_, _ = CreateDNSProvider(tt.provider, tt.credentials)
-		})
-	}
-}
-
 // TestIsDevTLDKnownValues verifies IsDevTLD returns correct values for known TLDs.
 func TestIsDevTLDKnownValues(t *testing.T) {
 	tests := []struct {
@@ -712,58 +553,6 @@ func TestIsDevTLDKnownValues(t *testing.T) {
 	}
 }
 
-// TestInitDNS01ErrorPaths exercises each early-return error in initDNS01.
-func TestInitDNS01ErrorPaths(t *testing.T) {
-	// Case 1: missing dns01 provider.
-	t.Run("missing dns01 provider", func(t *testing.T) {
-		cfg := &config.SSLConfig{}
-		cfg.LetsEncrypt.Enabled = true
-		cfg.LetsEncrypt.Challenge = "dns-01"
-		m := &Manager{config: cfg, dataDir: t.TempDir(), secretKey: "any"}
-		err := m.initDNS01()
-		if err == nil {
-			t.Fatal("initDNS01() expected error, got nil")
-		}
-		if !containsSubstring(err.Error(), "dns01.provider is required") {
-			t.Errorf("unexpected error: %q", err)
-		}
-	})
-
-	// Case 2: provider set but no credentials_encrypted.
-	t.Run("missing credentials_encrypted", func(t *testing.T) {
-		cfg := &config.SSLConfig{}
-		cfg.LetsEncrypt.Enabled = true
-		cfg.LetsEncrypt.Challenge = "dns-01"
-		cfg.DNS01.Provider = "route53"
-		m := &Manager{config: cfg, dataDir: t.TempDir(), secretKey: "any"}
-		err := m.initDNS01()
-		if err == nil {
-			t.Fatal("initDNS01() expected error, got nil")
-		}
-		if !containsSubstring(err.Error(), "dns01.credentials_encrypted is required") {
-			t.Errorf("unexpected error: %q", err)
-		}
-	})
-
-	// Case 3: credentials_encrypted set but no secret key.
-	t.Run("missing secret key", func(t *testing.T) {
-		cfg := &config.SSLConfig{}
-		cfg.LetsEncrypt.Enabled = true
-		cfg.LetsEncrypt.Challenge = "dns-01"
-		cfg.DNS01.Provider = "route53"
-		cfg.DNS01.CredentialsEncrypted = "someencrypteddata"
-		m := &Manager{config: cfg, dataDir: t.TempDir(), secretKey: ""}
-		err := m.initDNS01()
-		if err == nil {
-			t.Fatal("initDNS01() expected error, got nil")
-		}
-		if !containsSubstring(err.Error(), "secret key is required") {
-			t.Errorf("unexpected error: %q", err)
-		}
-	})
-}
-
-// containsSubstring is a local helper to check substring containment.
 func containsSubstring(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || len(sub) == 0 ||
 		func() bool {
@@ -980,23 +769,6 @@ func TestLoadOrCreateAccountKeyCorruptedFile(t *testing.T) {
 	}
 }
 
-// TestNewManagerWithSecretDNS01DoesNotFallback verifies that invalid dns-01
-// configuration remains selected instead of changing challenge type.
-func TestNewManagerWithSecretDNS01DoesNotFallback(t *testing.T) {
-	cfg := &config.SSLConfig{Enabled: true}
-	cfg.LetsEncrypt.Enabled = true
-	cfg.LetsEncrypt.Challenge = "dns-01"
-	cfg.LetsEncrypt.Domains = []string{"example.com"}
-
-	m := NewManagerWithSecret(cfg, t.TempDir(), "")
-	if m == nil {
-		t.Fatal("NewManagerWithSecret returned nil")
-	}
-	if m.legoClient != nil {
-		t.Error("DNS-01 initialization failure must not silently initialize HTTP-01")
-	}
-}
-
 // TestGetFQDNUnresolvedDoesNotGuess tests that an unresolved host is not guessed.
 func TestGetFQDNUnresolvedDoesNotGuess(t *testing.T) {
 	originalDomain := os.Getenv("DOMAIN")
@@ -1145,3 +917,94 @@ func TestNamecheapProviderUsesDiscoveredPublicIPv4(t *testing.T) {
 		t.Fatal("CreateDNSProviderFromEnv() returned a nil provider")
 	}
 }
+
+func TestDecryptCredentialsErrorPaths(t *testing.T) {
+	// Pre-encrypt data for the "wrong password" case.
+	enc, err := EncryptCredentials(map[string]string{"k": "v"}, "correctpassword")
+	if err != nil {
+		t.Fatalf("EncryptCredentials setup: %v", err)
+	}
+
+	tests := []struct {
+		name      string
+		encrypted string
+		password  string
+		wantErr   string
+	}{
+		{
+			name:      "invalid base64",
+			encrypted: "not-valid-base64!!@#",
+			password:  "any",
+			wantErr:   "failed to decode",
+		},
+		{
+			name:      "too short after decode",
+			encrypted: "c2hvcnQ=",
+			password:  "any",
+			wantErr:   "too short",
+		},
+		{
+			// Exactly 20 bytes decoded → passes 16-byte guard but missing nonce (need 28).
+			// base64("12345678901234567890") = "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA="
+			name: "missing nonce",
+			// 20 bytes of valid base64-encoded data: more than 16, less than 28 (16+nonceSize).
+			encrypted: "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+			password:  "any",
+			wantErr:   "missing nonce",
+		},
+		{
+			name:      "wrong password",
+			encrypted: enc,
+			password:  "wrongpassword",
+			wantErr:   "failed to decrypt",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := DecryptCredentials(tt.encrypted, tt.password)
+			if err == nil {
+				t.Fatal("DecryptCredentials() expected error, got nil")
+			}
+			if !containsSubstring(err.Error(), tt.wantErr) {
+				t.Errorf("DecryptCredentials() error = %q, want it to contain %q", err.Error(), tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestEncryptDecryptDifferentCiphertexts verifies two encryptions of the same plaintext
+// produce different ciphertexts (random salt/nonce) but both decrypt correctly.
+
+func TestEncryptDecryptDifferentCiphertexts(t *testing.T) {
+	creds := map[string]string{"apiKey": "secret-value"}
+	password := "testpassword"
+
+	enc1, err := EncryptCredentials(creds, password)
+	if err != nil {
+		t.Fatalf("first EncryptCredentials: %v", err)
+	}
+	enc2, err := EncryptCredentials(creds, password)
+	if err != nil {
+		t.Fatalf("second EncryptCredentials: %v", err)
+	}
+
+	// Different random salts → different ciphertexts.
+	if enc1 == enc2 {
+		t.Error("two encryptions should produce different ciphertexts (random salt)")
+	}
+
+	dec1, err := DecryptCredentials(enc1, password)
+	if err != nil {
+		t.Fatalf("decrypt 1: %v", err)
+	}
+	dec2, err := DecryptCredentials(enc2, password)
+	if err != nil {
+		t.Fatalf("decrypt 2: %v", err)
+	}
+	if dec1["apiKey"] != "secret-value" || dec2["apiKey"] != "secret-value" {
+		t.Errorf("decrypted values wrong: dec1=%v dec2=%v", dec1, dec2)
+	}
+}
+
+// TestGetAllDomainsMultiple verifies GetAllDomains parses a comma-separated DOMAIN value.

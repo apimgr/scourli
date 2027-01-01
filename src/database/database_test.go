@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
 
@@ -391,6 +390,8 @@ func TestNormalizeDriver(t *testing.T) {
 		{"  sqlite  ", "sqlite"},
 		{"libsql", "libsql"},
 		{"turso", "libsql"},
+		{"pgsql", "pgx"},
+		{"postgresql", "pgx"},
 		{"LIBSQL", "libsql"},
 		{"TURSO", "libsql"},
 		{"postgres", "pgx"},
@@ -762,6 +763,7 @@ func TestInitSchema_CreatesAllTables(t *testing.T) {
 
 	// Verify a representative set of tables exist
 	expectedTables := []string{
+		"server_state",
 		"scheduler_tasks",
 		"scheduler_history",
 		"update_check_state",
@@ -787,6 +789,15 @@ func TestInitSchema_CreatesAllTables(t *testing.T) {
 			}
 		})
 	}
+	stateColumns, err := tableColumns(ctx, dm.ServerDB(), "server_state")
+	if err != nil {
+		t.Fatalf("inspect server_state columns: %v", err)
+	}
+	for _, column := range []string{"key", "value", "updated_at"} {
+		if _, ok := stateColumns[column]; !ok {
+			t.Errorf("fresh server_state schema is missing column %q", column)
+		}
+	}
 
 	columns, err := tableColumns(ctx, dm.ServerDB(), "scheduler_tasks")
 	if err != nil {
@@ -795,11 +806,6 @@ func TestInitSchema_CreatesAllTables(t *testing.T) {
 	for _, column := range []string{"id", "name"} {
 		if _, ok := columns[column]; !ok {
 			t.Errorf("fresh scheduler_tasks schema is missing canonical column %q", column)
-		}
-	}
-	for _, legacy := range []string{"task_id", "task_name"} {
-		if _, ok := columns[legacy]; ok {
-			t.Errorf("fresh scheduler_tasks schema contains legacy column %q", legacy)
 		}
 	}
 	blockColumns, err := tableColumns(ctx, dm.ServerDB(), "ip_blocks")
@@ -823,65 +829,6 @@ func TestInitSchema_CreatesAllTables(t *testing.T) {
 			t.Errorf("fresh scheduler_history schema is missing canonical column %q", column)
 		}
 	}
-	if _, ok := historyColumns["success"]; ok {
-		t.Error("fresh scheduler_history schema contains legacy success column")
-	}
-	var legacyIPBlockCount int
-	if err := dm.ServerDB().QueryRow(ctx,
-		"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='blocked_ips'",
-	).Scan(&legacyIPBlockCount); err != nil {
-		t.Fatalf("query legacy blocked_ips table: %v", err)
-	}
-	if legacyIPBlockCount != 0 {
-		t.Error("fresh schema created legacy blocked_ips table")
-	}
-	for _, legacyTable := range []string{"config", "config_meta"} {
-		t.Run("legacy_table_not_created_"+legacyTable, func(t *testing.T) {
-			var count int
-			if err := dm.ServerDB().QueryRow(ctx,
-				"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", legacyTable,
-			).Scan(&count); err != nil {
-				t.Fatalf("query legacy table %q: %v", legacyTable, err)
-			}
-			if count != 0 {
-				t.Errorf("legacy config table %q was created", legacyTable)
-			}
-		})
-	}
-}
-
-func TestInitSchemaPreservesLegacyConfigTablesWithoutCreatingThem(t *testing.T) {
-	dm := newManagerTempDir(t)
-	ctx := context.Background()
-
-	for _, statement := range []string{
-		"CREATE TABLE config (key TEXT PRIMARY KEY, value TEXT)",
-		"CREATE TABLE config_meta (key TEXT PRIMARY KEY, default_value TEXT)",
-		"INSERT INTO config (key, value) VALUES ('legacy', 'preserved')",
-		"INSERT INTO config_meta (key, default_value) VALUES ('legacy', 'preserved')",
-	} {
-		if _, err := dm.ServerDB().Exec(ctx, statement); err != nil {
-			t.Fatalf("prepare legacy config tables: %v", err)
-		}
-	}
-	if err := InitSchema(ctx, dm); err != nil {
-		t.Fatalf("InitSchema() error = %v", err)
-	}
-	for _, legacyTable := range []struct {
-		name   string
-		column string
-	}{
-		{name: "config", column: "value"},
-		{name: "config_meta", column: "default_value"},
-	} {
-		var value string
-		if err := dm.ServerDB().QueryRow(ctx, "SELECT "+legacyTable.column+" FROM "+legacyTable.name+" WHERE key='legacy'").Scan(&value); err != nil {
-			t.Fatalf("legacy table %q was not preserved: %v", legacyTable.name, err)
-		}
-		if value != "preserved" {
-			t.Errorf("legacy table %q value = %q, want preserved", legacyTable.name, value)
-		}
-	}
 }
 
 func TestInitSchema_Idempotent(t *testing.T) {
@@ -897,238 +844,6 @@ func TestInitSchema_Idempotent(t *testing.T) {
 	}
 }
 
-func TestInitSchemaMigratesActiveLegacyIPBlocks(t *testing.T) {
-	dm := newManagerTempDir(t)
-	ctx := context.Background()
-	if _, err := dm.ServerDB().ExecWithTimeout(ctx, TimeoutMigration, `CREATE TABLE blocked_ips (
-		ip_address TEXT UNIQUE NOT NULL,
-		reason TEXT,
-		blocked_by TEXT,
-		expires_at DATETIME,
-		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-	)`); err != nil {
-		t.Fatalf("create legacy blocked_ips table: %v", err)
-	}
-	if _, err := dm.ServerDB().ExecWithTimeout(ctx, TimeoutMigration, `INSERT INTO blocked_ips (ip_address, reason, expires_at, created_at) VALUES
-		('192.0.2.1', 'request flood', datetime('now', '+1 hour'), datetime('now', '-1 minute')),
-		('192.0.2.2', 'expired', datetime('now', '-1 hour'), datetime('now', '-2 hours'))`); err != nil {
-		t.Fatalf("insert legacy IP blocks: %v", err)
-	}
-	if err := InitSchema(ctx, dm); err != nil {
-		t.Fatalf("InitSchema: %v", err)
-	}
-	var blockType, reason string
-	if err := dm.ServerDB().QueryRow(ctx, `SELECT type, reason FROM ip_blocks WHERE ip = ?`, "192.0.2.1").Scan(&blockType, &reason); err != nil {
-		t.Fatalf("read migrated active block: %v", err)
-	}
-	if blockType != "temporary" || reason != "request flood" {
-		t.Errorf("migrated block = (%q, %q), want (temporary, request flood)", blockType, reason)
-	}
-	var expiredCount int
-	if err := dm.ServerDB().QueryRow(ctx, `SELECT COUNT(*) FROM ip_blocks WHERE ip = ?`, "192.0.2.2").Scan(&expiredCount); err != nil {
-		t.Fatalf("count migrated expired blocks: %v", err)
-	}
-	if expiredCount != 0 {
-		t.Errorf("migrated expired block count = %d, want 0", expiredCount)
-	}
-	var legacyCount int
-	if err := dm.ServerDB().QueryRow(ctx, `SELECT COUNT(*) FROM blocked_ips`).Scan(&legacyCount); err != nil {
-		t.Fatalf("read legacy blocked_ips table: %v", err)
-	}
-	if legacyCount != 2 {
-		t.Errorf("legacy blocked_ips row count = %d, want preserved 2", legacyCount)
-	}
-}
-
-func TestInitSchemaRenamesLegacySchedulerTaskColumnsInPlace(t *testing.T) {
-	db := newInMemoryDB(t)
-	ctx := context.Background()
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `CREATE TABLE scheduler_tasks (
-		task_id TEXT PRIMARY KEY, task_name TEXT, schedule TEXT, last_run DATETIME,
-		last_status TEXT, last_error TEXT, next_run DATETIME, run_count INTEGER DEFAULT 0,
-		fail_count INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1, retry_count INTEGER DEFAULT 0,
-		next_retry DATETIME, locked_by TEXT, locked_at DATETIME)`); err != nil {
-		t.Fatalf("create legacy scheduler_tasks schema: %v", err)
-	}
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `INSERT INTO scheduler_tasks(task_id, task_name, schedule) VALUES ('backup_daily', 'Daily Backup', '0 2 * * *')`); err != nil {
-		t.Fatalf("insert legacy scheduler task: %v", err)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("migrate legacy scheduler schema: %v", err)
-	}
-	columns, err := tableColumns(ctx, db, "scheduler_tasks")
-	if err != nil {
-		t.Fatalf("inspect migrated scheduler_tasks columns: %v", err)
-	}
-	for _, column := range []string{"id", "name"} {
-		if _, ok := columns[column]; !ok {
-			t.Errorf("migrated scheduler_tasks schema is missing canonical column %q", column)
-		}
-	}
-	for _, legacy := range []string{"task_id", "task_name"} {
-		if _, ok := columns[legacy]; ok {
-			t.Errorf("migrated scheduler_tasks schema retains legacy column %q", legacy)
-		}
-	}
-	var id, name string
-	if err := db.QueryRow(ctx, "SELECT id, name FROM scheduler_tasks").Scan(&id, &name); err != nil {
-		t.Fatalf("read migrated task row: %v", err)
-	}
-	if id != "backup_daily" || name != "Daily Backup" {
-		t.Errorf("migrated task = (%q, %q), want (backup_daily, Daily Backup)", id, name)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("repeat legacy scheduler migration: %v", err)
-	}
-}
-
-func TestInitSchemaAddsOwnerTokenColumnsBeforeCreatingIndexes(t *testing.T) {
-	db := newInMemoryDB(t)
-	ctx := context.Background()
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `CREATE TABLE api_tokens (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		token_hash TEXT NOT NULL,
-		token_prefix TEXT NOT NULL)`); err != nil {
-		t.Fatalf("create legacy api_tokens schema: %v", err)
-	}
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `INSERT INTO api_tokens (token_hash, token_prefix) VALUES ('legacy-hash', 'legacy')`); err != nil {
-		t.Fatalf("insert legacy api token: %v", err)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("upgrade legacy api_tokens schema: %v", err)
-	}
-	columns, err := tableColumns(ctx, db, "api_tokens")
-	if err != nil {
-		t.Fatalf("inspect upgraded api_tokens schema: %v", err)
-	}
-	for _, column := range []string{"owner_id", "kind", "name", "scope", "revoked_at"} {
-		if _, ok := columns[column]; !ok {
-			t.Errorf("upgraded api_tokens is missing column %q", column)
-		}
-	}
-	var indexCount int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name IN (
-		'idx_api_tokens_primary_owner', 'idx_api_tokens_linked_name', 'api_tokens_public_id')`).Scan(&indexCount); err != nil {
-		t.Fatalf("inspect api_tokens indexes: %v", err)
-	}
-	if indexCount != 3 {
-		t.Errorf("api_tokens canonical indexes = %d, want 3", indexCount)
-	}
-}
-
-func TestInitSchemaRenamesLegacySchedulerHistoryColumnsInPlace(t *testing.T) {
-	db := newInMemoryDB(t)
-	ctx := context.Background()
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `CREATE TABLE scheduler_history (
-		id TEXT PRIMARY KEY, task_id TEXT NOT NULL, ran_at DATETIME NOT NULL,
-		finished_at DATETIME, success INTEGER NOT NULL DEFAULT 0, error TEXT)`); err != nil {
-		t.Fatalf("create legacy scheduler_history schema: %v", err)
-	}
-	if _, err := db.ExecWithTimeout(ctx, TimeoutMigration, `INSERT INTO scheduler_history(id, task_id, ran_at, finished_at, success, error)
-		VALUES ('legacy-row-id', 'backup_daily', '2026-01-02 03:04:05', '2026-01-02 03:04:06', 1, '')`); err != nil {
-		t.Fatalf("insert legacy scheduler history: %v", err)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("migrate legacy scheduler history: %v", err)
-	}
-	columns, err := tableColumns(ctx, db, "scheduler_history")
-	if err != nil {
-		t.Fatalf("inspect migrated scheduler_history columns: %v", err)
-	}
-	for _, column := range []string{"id", "task_id", "started_at", "finished_at", "status", "error", "duration_ms"} {
-		if _, ok := columns[column]; !ok {
-			t.Errorf("migrated scheduler_history schema is missing canonical column %q", column)
-		}
-	}
-	if _, ok := columns["ran_at"]; ok {
-		t.Error("migrated scheduler_history schema retains ran_at")
-	}
-	var id, status, started string
-	var duration int64
-	if err := db.QueryRow(ctx, "SELECT id, status, started_at, duration_ms FROM scheduler_history").Scan(&id, &status, &started, &duration); err != nil {
-		t.Fatalf("read migrated scheduler history: %v", err)
-	}
-	if id != "legacy-row-id" || status != "success" || started != "2026-01-02T03:04:05Z" || duration < 900 || duration > 1100 {
-		t.Errorf("migrated history = (%q, %q, %q, %d ms), want preserved id/start, success, and about 1000 ms", id, status, started, duration)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("repeat legacy scheduler history migration: %v", err)
-	}
-}
-
-func TestInitSchemaPreservesLegacyOwnerTokenKeysAndAddsPublicIDs(t *testing.T) {
-	db := newInMemoryDB(t)
-	ctx := context.Background()
-	for _, statement := range []string{
-		`CREATE TABLE owners (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL)`,
-		`CREATE TABLE api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, token_prefix TEXT NOT NULL, active INTEGER DEFAULT 1, expires_at INTEGER, created_at INTEGER, owner_id TEXT, kind TEXT NOT NULL, token_enc TEXT NOT NULL, rotated_at INTEGER, last_used_at INTEGER, revoked_at INTEGER, revoked_reason TEXT)`,
-		`CREATE TABLE token_references (id INTEGER PRIMARY KEY, token_id INTEGER NOT NULL REFERENCES api_tokens(id))`,
-		`INSERT INTO owners(id,created_at,last_seen_at) VALUES ('owner-1',1,1)`,
-		`INSERT INTO api_tokens(id,name,token_hash,token_prefix,active,expires_at,created_at,owner_id,kind,token_enc) VALUES (7,'legacy','hash-1','own_12345678',1,NULL,10,'owner-1','linked','ciphertext-1')`,
-		`INSERT INTO api_tokens(id,name,token_hash,token_prefix,active,expires_at,created_at,owner_id,kind,token_enc) VALUES (8,'primary','hash-2','own_87654321',1,NULL,10,'owner-1','primary','primary-ciphertext')`,
-		`INSERT INTO token_references(id,token_id) VALUES (1,7)`,
-	} {
-		if _, err := db.Exec(ctx, statement); err != nil {
-			t.Fatalf("prepare legacy token schema: %v; statement=%s", err, statement)
-		}
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("migrate legacy token schema: %v", err)
-	}
-	var databaseID int64
-	var publicID, tokenHash, tokenPrefix, tokenLast4, encrypted, scope string
-	if err := db.QueryRow(ctx, `SELECT id,public_id,token_hash,token_prefix,token_last4,token_enc,scope FROM api_tokens WHERE id=7`).Scan(&databaseID, &publicID, &tokenHash, &tokenPrefix, &tokenLast4, &encrypted, &scope); err != nil {
-		t.Fatalf("read migrated token: %v", err)
-	}
-	parsed, err := uuid.Parse(publicID)
-	if err != nil || parsed.Version() != 7 {
-		t.Fatalf("public token id = %q, want UUIDv7 (parse error %v)", publicID, err)
-	}
-	if databaseID != 7 || tokenHash != "hash-1" || tokenPrefix != "own_12345678" || tokenLast4 != "" || encrypted != "ciphertext-1" || scope != "read-write" {
-		t.Fatalf("migrated token lost legacy data: id=%d hash=%q prefix=%q last4=%q ciphertext=%q scope=%q", databaseID, tokenHash, tokenPrefix, tokenLast4, encrypted, scope)
-	}
-	if err := db.QueryRow(ctx, `SELECT scope FROM api_tokens WHERE id=8`).Scan(&scope); err != nil || scope != "global" {
-		t.Fatalf("migrated primary scope = %q, error=%v; want global", scope, err)
-	}
-	var referencedID int64
-	if err := db.QueryRow(ctx, `SELECT t.id FROM token_references r JOIN api_tokens t ON t.id=r.token_id WHERE r.id=1`).Scan(&referencedID); err != nil || referencedID != 7 {
-		t.Fatalf("legacy foreign-key reference = %d, error=%v", referencedID, err)
-	}
-	columns, err := tableColumns(ctx, db, "api_tokens")
-	if err != nil {
-		t.Fatalf("inspect migrated token columns: %v", err)
-	}
-	if !strings.Contains(strings.ToUpper(columns["id"]), "INT") || columns["public_id"] == "" {
-		t.Fatalf("legacy key migration changed id type or omitted public_id: id=%q public_id=%q", columns["id"], columns["public_id"])
-	}
-	if _, exists := columns["legacy_id"]; exists {
-		t.Fatal("legacy key migration renamed id to legacy_id")
-	}
-	publicIDColumn, err := OwnerTokenPublicIDColumn(ctx, db)
-	if err != nil || publicIDColumn != "public_id" {
-		t.Fatalf("OwnerTokenPublicIDColumn() = %q, %v; want public_id", publicIDColumn, err)
-	}
-	if err := initServerSchema(ctx, db); err != nil {
-		t.Fatalf("repeat owner-token schema migration: %v", err)
-	}
-}
-
-// --- RemoteDBConfig ---
-
-// --- GetSupportedDrivers / IsRemoteDriver ---
-
-// --- MigrationManager (source = in-memory SQLite, no real remote) ---
-
-// --- convertSchema ---
-
-// --- MixedModeManager ---
-
-// --- MixedDB methods ---
-
-// --- RemoteDB direct construction (no network) ---
-
-// --- connectDatabase error path for libsql (no network) ---
-
 func TestConnectDatabase_LibSQL_EmptyDSN(t *testing.T) {
 	dir := t.TempDir()
 	dm := &DatabaseManager{dataDir: dir}
@@ -1138,8 +853,6 @@ func TestConnectDatabase_LibSQL_EmptyDSN(t *testing.T) {
 		t.Error("expected error for libsql with empty DSN")
 	}
 }
-
-// --- MigrationProgress struct fields ---
 
 // --- MixedDB.Close idempotent ---
 

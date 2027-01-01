@@ -347,7 +347,7 @@ curl -q -LSsf -H 'Accept: text/plain' http://localhost:$(__port)/server/healthz 
 
 echo "=== Operator-token Authentication Tests ==="
 SECRETS_FILE="/etc/${INTERNAL_ORG}/${INTERNAL_NAME}/secrets.yml"
-OPERATOR_TOKEN=$(awk '/^server:/ {s=1; next} /^[^[:space:]#]/ {s=0} s && /^[[:space:]]+token:/ {sub(/^[[:space:]]+token:[[:space:]]*/, ""); gsub(/^\047|\047$|^\042|\042$/, ""); print; exit}' "$SECRETS_FILE")
+OPERATOR_TOKEN=$(awk '/^server:/ {s=1; next} /^[^[:space:]#]/ {s=0} s && /^[[:space:]]+operator_token:/ {sub(/^[[:space:]]+operator_token:[[:space:]]*/, ""); gsub(/^\047|\047$|^\042|\042$/, ""); print; exit}' "$SECRETS_FILE")
 OPERATOR_ROUTE="$(__api_base)/alerts"
 __http_status() {
     local label="$1" want="$2" url="$3" token="${4:-}" status

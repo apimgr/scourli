@@ -9,7 +9,7 @@ import (
 
 func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 	var source yaml.Node
-	if err := yaml.Unmarshal([]byte("server:\n  port: 8080\ndb:\n  driver: postgres\n  host: db.example.test\n  port: \"5432\"\n  name: searchdb\n  username: searchuser\n  password: secret-value\n  sslmode: verify-full\n  ssl_ca: ca.pem\n  ssl_cert: client.pem\n  ssl_key: client-key.pem\ncache:\n  type: redis\nssl:\n  enabled: true\nlimit:\n  read:\n    requests: 9\n  max_body_size: 2MB\nproxy:\n  trusted: [127.0.0.1]\n  chains:\n    research:\n      hops:\n        - address: proxy.example:1080\n          username: operator\n          password: secret\ntor:\n  contact_email: tor@example.test\nlog:\n  access:\n    type: nginx\n  syslog:\n    forward_debug: true\nmetrics:\n  loki:\n    debug: true\n  prometheus:\n    token: metrics-token\n"), &source); err != nil {
+	if err := yaml.Unmarshal([]byte("server:\n  port: 8080\n  operator_token: adm_0123456789ABCDEFGHIJKLMNOPQRSTUV\n  base_path: /search\ndb:\n  driver: postgres\n  host: db.example.test\n  port: \"5432\"\n  name: searchdb\n  user: searchuser\n  password: secret-value\n  tls:\n    mode: verify-full\n    ca: ca.pem\n    cert: client.pem\n    key: client-key.pem\n  cache:\n    type: redis\n    key_prefix: \"test:\"\ncache:\n  dir: /tmp/cache\nssl:\n  enabled: true\nlimit:\n  read:\n    requests: 9\n  max_body_size: 2MB\nproxy:\n  trusted: [127.0.0.1]\n  chains:\n    research:\n      hops:\n        - address: proxy.example:1080\n          username: operator\n          password: secret\ntor:\n  contact_email: tor@example.test\nlogging:\n  access_log:\n    format: nginx\n  syslog:\n    debug: true\nmetric:\n  loki:\n    debug: true\n  prometheus:\n    token: metrics-token\n"), &source); err != nil {
 		t.Fatal(err)
 	}
 	runtimeNode, err := canonicalToRuntimeConfig(&source)
@@ -20,7 +20,7 @@ func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 	if err := runtimeNode.Decode(&cfg); err != nil {
 		t.Fatalf("decode adapted configuration: %v", err)
 	}
-	if cfg.Server.Port != 8080 || cfg.Server.Cache.Type != "redis" || !cfg.Server.SSL.Enabled {
+	if cfg.Server.Port != 8080 || cfg.Server.Cache.Type != "redis" || cfg.Server.Cache.Prefix != "test:" || cfg.Server.Cache.Dir != "/tmp/cache" || !cfg.Server.SSL.Enabled {
 		t.Fatalf("identity/cache/TLS values were not adapted: server=%#v", cfg.Server)
 	}
 	if cfg.Database.Driver != "postgres" || cfg.Database.Host != "db.example.test" || cfg.Database.Port != "5432" || cfg.Database.Name != "searchdb" || cfg.Database.Username != "searchuser" || cfg.Database.Password != "secret-value" || cfg.Database.SSLMode != "verify-full" || cfg.Database.SSLCA != "ca.pem" || cfg.Database.SSLCert != "client.pem" || cfg.Database.SSLKey != "client-key.pem" {
@@ -37,16 +37,19 @@ func TestCanonicalRootConfigurationAdaptsToRuntimeFields(t *testing.T) {
 		t.Fatalf("canonical proxy.chains did not adapt: %#v", chain)
 	}
 	if cfg.Server.Logs.Access.Format != "nginx" {
-		t.Fatalf("canonical log.access.type = %q, want nginx", cfg.Server.Logs.Access.Format)
+		t.Fatalf("canonical logging.access_log.format = %q, want nginx", cfg.Server.Logs.Access.Format)
+	}
+	if cfg.Server.Token != "adm_0123456789ABCDEFGHIJKLMNOPQRSTUV" || cfg.Server.BaseURL != "/search" {
+		t.Fatalf("canonical server keys were not adapted: token=%q base_path=%q", cfg.Server.Token, cfg.Server.BaseURL)
 	}
 	if cfg.Server.Metrics.Auth.Tokens.Prometheus != "metrics-token" {
-		t.Fatalf("canonical metrics.prometheus.token was not adapted: %#v", cfg.Server.Metrics.Auth.Tokens)
+		t.Fatalf("canonical metric.prometheus.token was not adapted: %#v", cfg.Server.Metrics.Auth.Tokens)
 	}
 	if !cfg.Server.Logs.Remote.Loki.Debug {
-		t.Fatal("canonical metrics.loki.debug was not adapted")
+		t.Fatal("canonical metric.loki.debug was not adapted")
 	}
 	if !cfg.Server.Logs.Remote.Syslog.ForwardDebug {
-		t.Fatal("canonical log.syslog.forward_debug was not adapted")
+		t.Fatal("canonical logging.syslog.debug was not adapted")
 	}
 	canonical, err := runtimeToCanonicalConfig(runtimeNode)
 	if err != nil {
@@ -110,7 +113,7 @@ func TestAuditCompressOptionalOverrideRoundTrips(t *testing.T) {
 
 func TestCanonicalAuditUserAgentSettingRoundTrips(t *testing.T) {
 	var source yaml.Node
-	if err := yaml.Unmarshal([]byte("log:\n  audit:\n    include_user_agent: false\n"), &source); err != nil {
+	if err := yaml.Unmarshal([]byte("logging:\n  audit_log:\n    include_user_agent: false\n"), &source); err != nil {
 		t.Fatal(err)
 	}
 	runtimeNode, err := canonicalToRuntimeConfig(&source)
@@ -122,20 +125,20 @@ func TestCanonicalAuditUserAgentSettingRoundTrips(t *testing.T) {
 		t.Fatalf("decode adapted configuration: %v", err)
 	}
 	if cfg.Server.Logs.Audit.IncludeUserAgent {
-		t.Fatal("canonical log.audit.include_user_agent false was not adapted")
+		t.Fatal("canonical logging.audit_log.include_user_agent false was not adapted")
 	}
 	canonical, err := runtimeToCanonicalConfig(runtimeNode)
 	if err != nil {
 		t.Fatalf("runtimeToCanonicalConfig() error = %v", err)
 	}
-	if value := configPathValue(canonical, "log.audit.include_user_agent"); value == nil || value.Value != "false" {
+	if value := configPathValue(canonical, "logging.audit_log.include_user_agent"); value == nil || value.Value != "false" {
 		t.Fatalf("canonical include_user_agent = %#v, want false", value)
 	}
 }
 
 func TestCanonicalAccessCustomFormats(t *testing.T) {
 	var source yaml.Node
-	input := "log:\n  custom: '{method}'\n  access:\n    type: custom\n    custom: '{path}'\n"
+	input := "logging:\n  access_log:\n    format: custom\n    pattern: '{path}'\n"
 	if err := yaml.Unmarshal([]byte(input), &source); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +150,7 @@ func TestCanonicalAccessCustomFormats(t *testing.T) {
 	if err := runtimeNode.Decode(&cfg); err != nil {
 		t.Fatalf("decode adapted configuration: %v", err)
 	}
-	if cfg.Server.Logs.Access.Format != "custom" || cfg.Server.Logs.Access.Custom != "{path}" || cfg.Server.Logs.Defaults.Custom != "{method}" {
+	if cfg.Server.Logs.Access.Format != "custom" || cfg.Server.Logs.Access.Custom != "{path}" {
 		t.Fatalf("custom access formats were not adapted: %#v", cfg.Server.Logs)
 	}
 }
@@ -158,7 +161,7 @@ func TestCanonicalDatabaseConnectionFieldsAreSecretsWhereRequired(t *testing.T) 
 			t.Errorf("configSecretPath(%q) = false, want true", path)
 		}
 	}
-	for _, path := range []string{"db.driver", "db.host", "db.port", "db.name", "db.username", "db.sslmode"} {
+	for _, path := range []string{"db.driver", "db.host", "db.port", "db.name", "db.user", "db.tls.mode"} {
 		if configSecretPath(path) {
 			t.Errorf("configSecretPath(%q) = true, want false", path)
 		}
@@ -210,6 +213,8 @@ func TestServerCanonicalSectionOnlyKeepsIdentityKeys(t *testing.T) {
 func TestConfigNodeFromServerEmitsCanonicalRootSections(t *testing.T) {
 	cfg := DefaultServerConfig()
 	cfg.Server.Cache.Type = "redis"
+	cfg.Server.Cache.Prefix = "test:"
+	cfg.Server.Cache.Dir = "/tmp/cache"
 	cfg.Server.SSL.Enabled = true
 	cfg.Server.Tor.ContactEmail = "tor@example.test"
 	cfg.Server.Logs.Access.Format = "nginx"
@@ -232,33 +237,35 @@ func TestConfigNodeFromServerEmitsCanonicalRootSections(t *testing.T) {
 		t.Fatalf("configNodeFromServer() error = %v", err)
 	}
 	for path, expected := range map[string]string{
-		"cache.type":                   "redis",
+		"db.cache.type":                "redis",
+		"db.cache.key_prefix":          "test:",
+		"cache.dir":                    "/tmp/cache",
 		"ssl.enabled":                  "true",
 		"tor.contact_email":            "tor@example.test",
-		"log.access.type":              "nginx",
-		"metrics.prometheus.token":     "mtr_0123456789ABCDEFGHIJKLMNOPQRSTUV",
+		"logging.access_log.format":    "nginx",
+		"metric.prometheus.token":      "mtr_0123456789ABCDEFGHIJKLMNOPQRSTUV",
 		"db.driver":                    "postgres",
 		"db.host":                      "db.example.test",
 		"db.port":                      "5432",
 		"db.name":                      "searchdb",
-		"db.username":                  "searchuser",
+		"db.user":                      "searchuser",
 		"db.password":                  "db-password",
-		"db.sslmode":                   "verify-full",
-		"db.ssl_ca":                    "ca.pem",
-		"db.ssl_cert":                  "client.pem",
-		"db.ssl_key":                   "client-key.pem",
-		"metrics.loki.debug":           "true",
-		"log.syslog.forward_debug":     "true",
-		"log.audit.include_user_agent": "true",
+		"db.tls.mode":                  "verify-full",
+		"db.tls.ca":                    "ca.pem",
+		"db.tls.cert":                  "client.pem",
+		"db.tls.key":                   "client-key.pem",
+		"metric.loki.debug":            "true",
+		"logging.syslog.debug":         "true",
+		"logging.audit_log.include_user_agent": "true",
 	} {
 		value := configPathValue(node, path)
 		if value == nil || value.Value != expected {
 			t.Errorf("canonical path %s = %#v, want %q", path, value, expected)
 		}
 	}
-	for _, legacy := range []string{"server.cache", "server.ssl", "server.tor", "server.logs", "server.metrics"} {
-		if configPathValue(node, legacy) != nil {
-			t.Errorf("serialized config retains legacy nested path %q", legacy)
+	for _, unsupportedNested := range []string{"server.cache", "server.ssl", "server.tor", "server.logs", "server.metrics"} {
+		if configPathValue(node, unsupportedNested) != nil {
+			t.Errorf("serialized config retains unsupported nested path %q", unsupportedNested)
 		}
 	}
 	for _, unsupported := range []string{"server.user", "server.group", "server.cors", "server.auth", "server.proxy_chains", "server.image_proxy", "server.https_port"} {
@@ -275,125 +282,5 @@ func TestConfigNodeFromServerEmitsCanonicalRootSections(t *testing.T) {
 	}
 	if strings.Contains(string(encoded), "server:\n  cache:") {
 		t.Fatalf("serialized YAML contains nested runtime sections: %s", encoded)
-	}
-}
-
-func TestLegacyServerSectionMigratesToCanonicalRootWithCanonicalValueWins(t *testing.T) {
-	var document yaml.Node
-	input := "server:\n  cache:\n    type: memory\n  notifications:\n    email:\n      smtp:\n        host: legacy.example.test\ncache:\n  type: redis\n"
-	if err := yaml.Unmarshal([]byte(input), &document); err != nil {
-		t.Fatal(err)
-	}
-	changed, err := migrateLegacyKeysWithHigherPaths(&document, "", &legacyDNSMigrationContext{names: map[string]struct{}{}}, map[string]struct{}{})
-	if err != nil {
-		t.Fatalf("migrateLegacyKeysWithHigherPaths() error = %v", err)
-	}
-	if !changed {
-		t.Fatal("migration did not report changes")
-	}
-	if got := configScalarValue(&document, "cache.type"); got != "redis" {
-		t.Fatalf("canonical cache.type = %q, want redis", got)
-	}
-	if got := configScalarValue(&document, "notify.email.smtp_host"); got != "legacy.example.test" {
-		t.Fatalf("migrated SMTP host = %q", got)
-	}
-	if configPathValue(&document, "server.cache") != nil || configPathValue(&document, "server.notifications") != nil {
-		t.Fatal("legacy server sections remain after migration")
-	}
-}
-
-func TestLegacyServerSectionsCoverCanonicalRootSections(t *testing.T) {
-	var document yaml.Node
-	input := "server:\n  data:\n    security_dir: legacy-security\n  search:\n    safe:\n      enabled: false\n  engines:\n    brave:\n      enabled: false\n  scheduler:\n    timezone: UTC\n  cli:\n    binary_download:\n      require_auth: true\n  output:\n    color: never\n  import:\n    max_files: 7\n  third_party:\n    maps:\n      enabled: true\n  users:\n    enabled: true\n  orgs:\n    enabled: true\n  proxy_chains:\n    research:\n      hops:\n        - address: proxy.example:1080\n"
-	if err := yaml.Unmarshal([]byte(input), &document); err != nil {
-		t.Fatal(err)
-	}
-	changed, err := migrateLegacyKeysWithHigherPaths(&document, "", &legacyDNSMigrationContext{names: map[string]struct{}{}}, map[string]struct{}{})
-	if err != nil {
-		t.Fatalf("migrateLegacyKeysWithHigherPaths() error = %v", err)
-	}
-	if !changed {
-		t.Fatal("migration did not report changes")
-	}
-	for _, path := range []string{
-		"data.security_dir", "search.safe.enabled", "engines.brave.enabled",
-		"scheduler.timezone", "cli.binary_download.require_auth", "output.color",
-		"import.max_files", "third_party.maps.enabled", "user.enabled", "org.enabled", "proxy.chains.research.hops",
-	} {
-		if configPathValue(&document, path) == nil {
-			t.Errorf("legacy key did not migrate to %s", path)
-		}
-	}
-	if configPathValue(&document, "server") != nil {
-		t.Fatalf("legacy server section remains: %#v", configPathValue(&document, "server"))
-	}
-}
-
-func TestLegacyLokiSettingsMigrateFromLogsToMetrics(t *testing.T) {
-	var document yaml.Node
-	input := "server:\n  logs:\n    remote:\n      loki:\n        push_url: https://loki.example.test/api/v1/push\n        enabled: true\n        tenant_id: tenant-a\n        auth:\n          bearer_token: push-secret\n"
-	if err := yaml.Unmarshal([]byte(input), &document); err != nil {
-		t.Fatal(err)
-	}
-	changed, err := migrateLegacyKeysWithHigherPaths(&document, "", &legacyDNSMigrationContext{names: map[string]struct{}{}}, map[string]struct{}{})
-	if err != nil {
-		t.Fatalf("migrateLegacyKeysWithHigherPaths() error = %v", err)
-	}
-	if !changed {
-		t.Fatal("migration did not report changes")
-	}
-	for path, expected := range map[string]string{
-		"metrics.loki.url":        "https://loki.example.test/api/v1/push",
-		"metrics.loki.tenant":     "tenant-a",
-		"metrics.loki.token.push": "push-secret",
-	} {
-		if got := configScalarValue(&document, path); got != expected {
-			t.Errorf("%s = %q, want %q", path, got, expected)
-		}
-	}
-	enabled := configPathValue(&document, "metrics.loki.enabled")
-	var enabledValue bool
-	if enabled == nil || enabled.Decode(&enabledValue) != nil || !enabledValue {
-		t.Fatalf("metrics.loki.enabled = %#v, want true", enabled)
-	}
-	if configPathValue(&document, "server.logs") != nil || configPathValue(&document, "log.remote.loki") != nil {
-		t.Fatal("legacy Loki section remains under logs")
-	}
-}
-
-func TestCanonicalLegacyLokiTokenIsPushToken(t *testing.T) {
-	if got := canonicalConfigPath("metrics.loki.token"); got != "metrics.loki.token.push" {
-		t.Fatalf("canonicalConfigPath(metrics.loki.token) = %q, want metrics.loki.token.push", got)
-	}
-	if got := canonicalConfigPath("metrics.loki.token.pull"); got != "metrics.loki.token.pull" {
-		t.Fatalf("canonicalConfigPath(metrics.loki.token.pull) = %q, want unchanged pull token", got)
-	}
-	var source yaml.Node
-	if err := yaml.Unmarshal([]byte("metrics:\n  loki:\n    token: legacy-push\n"), &source); err != nil {
-		t.Fatal(err)
-	}
-	runtimeNode, err := canonicalToRuntimeConfig(&source)
-	if err != nil {
-		t.Fatalf("canonicalToRuntimeConfig() error = %v", err)
-	}
-	var cfg ServerConfig
-	if err := runtimeNode.Decode(&cfg); err != nil {
-		t.Fatalf("decode adapted configuration: %v", err)
-	}
-	if got := cfg.Server.Logs.Remote.Loki.Auth.BearerToken; got != "legacy-push" {
-		t.Fatalf("runtime Loki push token = %q, want legacy token", got)
-	}
-}
-
-func TestCanonicalLogAliasesAreRejectedBeforeRuntimeAdaptation(t *testing.T) {
-	var document yaml.Node
-	if err := yaml.Unmarshal([]byte("log:\n  access:\n    format: apache\n    filename: access.log\n  remote:\n    loki:\n      push_url: https://loki.example.test/api/v1/push\n"), &document); err != nil {
-		t.Fatal(err)
-	}
-	discardLegacyCanonicalLogAliases(&document, map[string]string{})
-	for _, path := range []string{"log.access.format", "log.access.filename", "log.remote"} {
-		if configPathValue(&document, path) != nil {
-			t.Errorf("noncanonical log key %q was retained", path)
-		}
 	}
 }

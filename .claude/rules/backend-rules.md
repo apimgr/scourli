@@ -12,7 +12,7 @@
 ## CRITICAL - ALWAYS DO
 - Use the PART 9 error envelope, status, retry, cache TTL, invalidation, and failure behavior.
 - Treat the PART 9 per-content TTL table as fixed; `cache.ttl` applies only to project-owned entries that specify no TTL, and API response caching is limited to identical public responses.
-- Keep all database operations parameterized and behind the specified store/schema/migration layer.
+- Keep all database operations parameterized and behind the specified store and final-schema layer; do not add schema migrations.
 - Support SQLite plus only the remote drivers and aliases listed in PART 10; remote drivers use the specified local SQLite mirror and recovery behavior.
 - Hash account login passwords with Argon2id where accounts exist, encrypt backup passwords at rest, and hash API tokens with SHA-256.
 - Redact secrets from diagnostics; apply CSRF, XSS, SSRF, IDOR, and path-traversal protections.

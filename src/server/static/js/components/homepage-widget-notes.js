@@ -33,50 +33,20 @@ function writeWidgetNote(database, value) {
   });
 }
 
-async function readAndMigrateWidgetNote(database) {
-  const value = await readWidgetNote(database);
-  if (typeof value === 'string') return value;
-  let legacyDatabase;
-  try {
-    legacyDatabase = await openWidgetNotes('search-offline-data', false);
-    const legacy = await readWidgetNote(legacyDatabase);
-    if (typeof legacy !== 'string') return undefined;
-    await writeWidgetNote(database, legacy);
-    return legacy;
-  } catch {
-    return undefined;
-  } finally {
-    legacyDatabase?.close();
-  }
-}
-
 async function setupWidgetNotes(widget) {
   const textarea = widget.querySelector('[data-widget-notes]');
   if (!textarea) return false;
   const error = widget.querySelector('[data-notes-error]');
-  let legacyNotes = '';
-  let hasLegacyNotes = false;
-  try {
-    const legacy = JSON.parse(localStorage.getItem('search_widget_notes') || '{}');
-    if (typeof legacy.notes === 'string') {
-      legacyNotes = legacy.notes;
-      hasLegacyNotes = true;
-    }
-  } catch {}
   try {
     const database = await openWidgetNotes('scourli-offline-data');
     let value;
     try {
-      value = await readAndMigrateWidgetNote(database);
-      if (typeof value !== 'string' && hasLegacyNotes) {
-        await writeWidgetNote(database, legacyNotes);
-      }
+      value = await readWidgetNote(database);
     } finally {
       database.close();
     }
-    textarea.value = typeof value === 'string' ? value : legacyNotes;
+    textarea.value = typeof value === 'string' ? value : '';
     textarea.hidden = false;
-    if (hasLegacyNotes) localStorage.removeItem('search_widget_notes');
     let timer;
     textarea.addEventListener('input', () => {
       window.clearTimeout(timer);
@@ -94,7 +64,7 @@ async function setupWidgetNotes(widget) {
       }, 250);
     });
   } catch {
-    textarea.value = legacyNotes;
+    textarea.value = '';
     textarea.hidden = false;
     error.hidden = false;
   }

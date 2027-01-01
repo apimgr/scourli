@@ -26,6 +26,7 @@ import (
 
 	"golang.org/x/term"
 
+	cachebackend "github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/backup"
 	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/common/display"
@@ -859,6 +860,25 @@ func runServerServiceBody() {
 		// Parent exits in daemonize(), only child continues
 	}
 	configureStartupPIDFile()
+	pidFile := config.GetPIDFile()
+	if pidFile != "" {
+		running, existingPID, pidErr := server.ReadPIDFileStatus(pidFile)
+		if pidErr != nil {
+			slog.Error("PID file check failed", "err", pidErr)
+			exitFunc(1)
+			return
+		}
+		if running {
+			slog.Error("Server already running", "pid", existingPID)
+			exitFunc(1)
+			return
+		}
+	}
+	if err := config.ResetInstallationForStartup(clearResetCacheKeys); err != nil {
+		slog.Error("installation reset failed", "err", err)
+		exitFunc(1)
+		return
+	}
 
 	// Resolve pending updates before changing privilege or applying another
 	// staged version. A corrupt pending record fails startup closed.
@@ -889,6 +909,7 @@ func runServerServiceBody() {
 			return
 		}
 	}
+	configureStartupPIDFile()
 
 	// Per AI.md PART 8 and PART 26: root performs privileged setup and then
 	// drops to the dedicated service account on hosts and inside containers.
@@ -989,14 +1010,6 @@ func runServerServiceBody() {
 	// Step 11: Check PID file for existing running instance (stale PID detection)
 	// Per AI.md PART 8: Startup sequence step 11 — check before writing
 	if pidFile := config.GetPIDFile(); pidFile != "" {
-		if running, existingPID, err := server.CheckPIDFile(pidFile); err != nil {
-			slog.Error("PID file check failed", "err", err)
-			exitFunc(1)
-		} else if running {
-			slog.Error("Server already running", "pid", existingPID)
-			exitFunc(1)
-		}
-
 		if err := server.WritePIDFile(pidFile); err != nil {
 			slog.Error("Failed to write PID file", "err", err)
 			exitFunc(1)
@@ -1031,7 +1044,7 @@ func runServerServiceBody() {
 	// Show the operator token once, at first creation, so it can be saved.
 	setupToken := setupTokenForBanner(cfg.Server.Token, cfg.ServerTokenRegenerated())
 	if cfg.Server.Backup.EncryptionPassword == "" && !cfg.Server.Compliance.AnyEnabled() {
-		slog.Warn("backup encryption is not configured; backup archives are unencrypted", "setting", "server.backup.encryption_password")
+		slog.Warn("backup encryption is not configured; backup archives are unencrypted", "setting", "backup.encryption.password")
 	}
 
 	// Create server (initialises DB, scheduler, etc. — steps 13-16 per AI.md PART 8)
@@ -1179,6 +1192,44 @@ func runServerServiceBody() {
 	if !cancelled {
 		exitFunc(sigsvc.ShutdownExitCode())
 	}
+}
+
+func clearResetCacheKeys(settings config.CacheConfig) error {
+	cacheType := strings.ToLower(strings.TrimSpace(settings.Type))
+	if cacheType == "" && settings.URL != "" {
+		switch strings.ToLower(strings.TrimSpace(strings.SplitN(settings.URL, ":", 2)[0])) {
+		case "valkey", "valkeys":
+			cacheType = "valkey"
+		case "redis", "rediss":
+			cacheType = "redis"
+		}
+	}
+	if cacheType != "redis" && cacheType != "valkey" {
+		return nil
+	}
+	timeout := 5 * time.Second
+	if value := strings.TrimSpace(settings.Timeout); value != "" {
+		parsed, err := time.ParseDuration(value)
+		if err != nil {
+			return fmt.Errorf("parse cache timeout: %w", err)
+		}
+		timeout = parsed
+	}
+	store, err := cachebackend.NewRedisCache(&cachebackend.RedisConfig{
+		Type: cacheType, URL: settings.URL, Host: settings.Host, Port: settings.Port,
+		Username: settings.Username, Password: settings.Password, DB: settings.DB,
+		TLS: settings.TLS, TLSSkipVerify: settings.TLSSkipVerify,
+		TLSCA: settings.TLSCA, TLSCert: settings.TLSCert, TLSKey: settings.TLSKey,
+		SSLDir: config.GetSSLDir(), PoolSize: settings.PoolSize, MinIdle: settings.MinIdle,
+		Timeout: timeout, Prefix: settings.Prefix,
+	})
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return store.Clear(ctx, "*")
 }
 
 type updateFailureNotifier interface {
@@ -2286,7 +2337,7 @@ func runMaintenance(action string) {
 
 		// Per AI.md PART 8 Restore Authorization: restore is destructive and requires
 		// authorization — an empty database or root is allowed; the service
-		// user needs the operator token (server.token); any other user is denied.
+		// user needs the operator token (server.operator_token); any other user is denied.
 		authCfg, err := config.InitializeServerConfig()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.maintenance.restore_config_failed", "error", err))

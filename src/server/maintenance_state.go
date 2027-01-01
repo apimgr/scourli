@@ -239,7 +239,7 @@ func (s *Server) maintenanceActive() bool {
 	if s == nil {
 		return false
 	}
-	return (s.config != nil && s.config.Server.MaintenanceMode) || s.schemaMigrationFailed.Load() || s.databaseInitializationFailed.Load()
+	return (s.config != nil && s.config.Server.MaintenanceMode) || s.schemaInitializationFailed.Load() || s.databaseInitializationFailed.Load()
 }
 
 func (s *Server) completeOperatorRestartRecovery() {

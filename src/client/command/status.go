@@ -32,7 +32,7 @@ Exits with code 0 if healthy, 1 if unhealthy.
 
 Examples:
   ` + getBinaryName() + ` status
-  ` + getBinaryName() + ` status --output json`,
+  ` + getBinaryName() + ` status --format json`,
 		run: func(args []string) error {
 			return runStatus()
 		},

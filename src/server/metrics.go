@@ -162,7 +162,7 @@ func NewMetrics(cfg *config.ServerConfig) *Metrics {
 		panic(err)
 	}
 
-	// Duration and size buckets come from server.yml (server.metrics.
+	// Duration and size buckets come from server.yml (server.metric.
 	// duration_buckets / size_buckets) per AI.md PART 20 "Configuration",
 	// falling back to the spec defaults when unset or empty.
 	durationBuckets := cfg.Server.Metrics.DurationBuckets
@@ -689,9 +689,9 @@ func (m *Metrics) updateSystemMetrics() {
 	}
 }
 
-// collectSystemMetrics collects current system, runtime and uptime metrics.
-// Runtime and system groups are gated on server.metrics.include_runtime and
-// server.metrics.include_system per AI.md PART 20.
+// collectSystemMetrics collects current system, runtime and uptime metric.
+// Runtime and system groups are gated on server.metric.include_runtime and
+// server.metric.include_system per AI.md PART 20.
 func (m *Metrics) collectSystemMetrics() {
 	m.refreshDatabaseStats()
 	m.refreshCacheStats()

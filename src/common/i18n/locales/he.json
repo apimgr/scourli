@@ -1153,8 +1153,7 @@
     "degraded_reason_label": "סיבה",
     "degraded_reasons": {
       "server_token_invalid": "אסימון מפעיל השרת אינו תקין.",
-      "secrets_unreadable": "לא ניתן לקרוא את קובץ הסודות.",
-      "config_conflict": "מפתחות התצורה הישנים והסותרים נשמרו."
+      "secrets_unreadable": "לא ניתן לקרוא את קובץ הסודות."
     },
     "refresh": "רענון",
     "pause": "השהיה",
@@ -3093,6 +3092,7 @@
       "fetch_a_direct_answer_by_slug_3b8ad6a43396": "קבל תשובה ישירה על ידי שבלול",
       "fetch_an_instant_answer_abf65f80fd88": "תביא תשובה מיידית",
       "fetch_data_for_one_widget_66b6a8e2a939": "אחזר נתונים עבור ווידג'ט אחד",
+      "format_must_be_table_json_or_plain_f7c9ad2d75da": "--format חייב להיות table, json או plain",
       "field_2e9729bdfa9d": "שָׂדֶה",
       "flags_f38d9950af4f": "דגלים",
       "id_3843971dcfde": "תְעוּדַת זֶהוּת",
@@ -3410,7 +3410,7 @@
     "message": "לא ניתן לטעון את הדף הזה ואין עותק שמור במטמון. יש לבדוק את החיבור ולנסות שוב.",
     "unavailable_title": "האתר אינו זמין",
     "unavailable_heading": "לא ניתן לטעון את הדף הזה",
-    "unavailable_message": "האתר לא הגיב. ייתכן שהוא מופעל מחדש; הדף הזה ינסה שוב באופן אוטומטי.",
+    "unavailable_message": "האתר לא הגיב. ייתכן שהוא מופעל מחדש; טענו מחדש את הדף כדי לנסות שוב.",
     "reload": "טעינת הדף מחדש"
   },
   "mcp": {
@@ -3545,7 +3545,6 @@
       "keypair_deleted": "צמד המקשים נמחק",
       "keypair_generated": "נוצר צמד מפתחות",
       "keypair_rotated": "צמד המקשים הסתובב",
-      "legacy_report_migration_failed": "העברת דוחות אבטחה מדור קודם נכשלה: {error}",
       "metadata_database_unavailable": "פתיחת מסד הנתונים נכשלה, מטא נתונים של צמד מפתחות לא נרשמו: {error}",
       "no_keypair_to_delete": "אין צמד מפתחות למחיקה.",
       "no_keypair_to_rotate": "אין צמד מפתחות קיים לסובב. השתמש תחילה ב'pgp generate'.",
@@ -3708,7 +3707,7 @@
       "backup_flags_only": "--include-ssl ו--include-data תקפים רק עם --maintenance backup",
       "backup_options_failed": "{error}",
       "backup_compliance_encryption_required": "מצב תאימות דורש הצפנת גיבוי",
-      "backup_compliance_password_hint": "הגדר server.backup.encryption_password בקובץ secrets.yml ונסה שוב.",
+      "backup_compliance_password_hint": "הגדר backup.encryption.password בקובץ secrets.yml ונסה שוב.",
       "backup_config_failed": "טעינת התצורה לגיבוי נכשלה: {error}",
       "backup_created": "הגיבוי נוצר ואומת: {path}",
       "backup_creating": "יוצר גיבוי...",
@@ -3912,7 +3911,7 @@
       "stdout_write_failed": "שגיאה: לא ניתן לכתוב לפלט התקני: {reason}"
     },
     "help": {
-      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את server.backup.encryption_password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  מנהל ההתקן של מסד נתונים DATABASE_DRIVER\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/scourli --data /var/lib/scourli ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/scourli"
+      "full": "{binary} - מנוע מטא-חיפוש המכבד פרטיות\n\nשימוש:\n  {binary} [אפשרויות] הפעל את השרת עם דגלים אופציונליים\n  {binary} [פקודה] בצע פקודה\n\nדגלים בזמן ריצה:\n  --mode <mode> הגדר מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  --data <dir> הגדר ספריית נתונים\n  --config <dir> הגדר ספריית הגדרות\n  --cache <dir> הגדר את ספריית המטמון\n  --log <dir> הגדר ספריית יומן\n  --backup <dir> הגדר ספריית גיבוי\n  --pid <file> הגדר נתיב קובץ PID\n  --address <addr> הגדר כתובת האזנה\n  --port <port[,https]> הגדר יציאות האזנה\n  --baseurl <path> הגדר קידומת נתיב URL עבור פרוקסי הפוך (ברירת מחדל: /)\n  --color <mode> הגדר מצב פלט צבעוני (auto|on|off)\n  --lang <code> הגדר שפה לפלט (ברירת מחדל: אוטומטי, מ-LANG env)\n  --daemon דהמוניזציה (ניתוק מהמסוף, יוניקס בלבד)\n  --debug אפשר מצב ניפוי באגים (רישום מלא, ניפוי נקודות קצה)\n\nמידע:\n  --help, -h הצג הודעת עזרה זו\n  --version, -v הצג מידע גרסה\n  --status הצג מצב שרת ותקינות\n\nשילוב מעטפת:\n  --shell השלמות [SHELL] סקריפט השלמות מעטפת הדפסה\n  --shell init [SHELL] פקודת הדפסת מעטפת init עבור eval\n  --shell --help הצג עזרה של מעטפת\n\nניהול שירות:\n  --service <action> ניהול שירות (דורש הרשאות):\n    --install התקן, הפעל והפעל את שירות המערכת\n    --uninstall עצור, השבת והסר את שירות המערכת\n    התחל התחל את השירות\n    להפסיק להפסיק את השירות\n    הפעל מחדש הפעל מחדש את השירות\n    טען מחדש טען מחדש תצורה (SIGHUP)\n    --disable עצור והשבת את ההפעלה האוטומטית של השירות\n    --help הצג פקודות שירות ומצב נוכחי\n\nתחזוקה:--maintenance <action> פקודות תחזוקה:\n    גיבוי [קובץ] צור ארכיון גיבוי\n    בדיקת גיבוי [קובץ] אמת גיבוי מבלי לשחזר אותו\n                           הגדר את backup.encryption.password ב-secrets.yml להצפנה\n    שחזור <file> שחזור מגיבוי\n                           הזן את הסיסמה כאשר תתבקש אם מוצפן\n    עדכון כינוי עבור --update כן\n    מצב החלפת מצב תחזוקה\n    הגדרה אפס את התצורה לברירות המחדל\n    pgp <action> PGP ניהול צמד מפתחות (יצירה/ייצוא/ייבוא)\n    סיבוב סודי <name> סובב סוד התקנה או הצפנה\n    רשימת אסימונים|בטל <prefix> נהל אסימוני API\n    ייצוא נתונים --owner <prefix> [--output FILE]\n                             ייצוא נתונים של בעלים אחד (ייתכן כי FILE - עבור סטדout)\n    מחיקת נתונים --owner <prefix> [--yes]\n                             מחק בעלים אחד והמשאבים שלו\n    דוח ציות הדפס סיכום ציות\n    בדיקת דוא\"ל [--to ADDRESS] [--dry-run]\n                           שלח או תצוגה מקדימה של תבניות דוא\"ל\n    רשימת מתזמן|הצג|הפעל|הפעל|השבת|היסטוריה\n                           בדוק ובקרה על משימות מתוזמנות\n    --help הצג פקודות תחזוקה\n\nעדכונים:\n  --update [תת-פקודה] ניהול עדכונים:\n    סמן בדוק אם קיימים עדכונים זמינים\n    כן הורד והתקן עדכון (ברירת מחדל)\n    branch <name> ענף עדכון סט (יציב|בטא|פיתוח; כינויים: יומי, מתגלגל, פיתוח, פיתוח)\n\nשירות נסתר Tor:\n  --maintenance tor <subcommand> Tor ניהול שירות נסתר (מדבר עם פועל\n                           שרת דרך נקודת הקצה שלו בקרה חוזרת:\n    סטטוס הצג סטטוס שירות מוסתר של Tor\n    לאמת את תצורת Tor\n    הפעל מחדש הפעל מחדש את תהליך Tor\n    regenerate צור מחדש את כתובת ה-.onion\n    התחל יהירות <prefix> התחל חיפוש כתובות יהירות\n    יהירות החלה החל את כתובת יהירות שנמצאהייבוא מפתחות <path> ייבא קובץ מפתח Tor קיים\n\nמשתני סביבה:\n  DOMAIN עקיפה של שם מארח ציבורי\n  MODE מצב יישום (ייצור|פיתוח|ניפוי באגים)\n  DATABASE_URL מחרוזת חיבור למסד נתונים\n  SMTP_HOST, SMTP_PORT SMTP חיבור שרת\n  SMTP_USERNAME, SMTP_PASSWORD\n                           אימות SMTP\n  SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_TLS\n                           SMTP זהות השולח והובלה\n  I2P_ENABLED הפעל או השבת את האתר I2P eepsite\n  CONFIG_DIR, DATA_DIR, LOG_DIR\n                           ספריות תצורה, נתונים ויומן\n  DATABASE_DIR, BACKUP_DIR מסד נתונים וספריות גיבוי\n  PORT, LISTEN יציאת השרת וכתובת ההאזנה, נבדקות בכל הפעלה\n  APPLICATION_NAME, APPLICATION_TAGLINE\n                           כותרת ותיאור של הפעלה ראשונה\n  DEBUG אפשר תכונות ניפוי באגים\n  NO_COLOR, TERM התנהגות מסוף סטנדרטית\n\nדוגמאות:\n  {binary} התחל שרת עם ברירות מחדל\n  {binary} --port 8080 התחל ביציאה 8080\n  {binary} --mode פיתוח התחל במצב פיתוח\n  {binary} --config /etc/scourli --data /var/lib/scourli ספריות מותאמות אישית\n  {binary} --service --install התקן כשירות מערכת\n  {binary} --service טען מחדש תצורה\n  {binary} --update בדוק בדוק אם קיימים עדכונים\n\nלמידע נוסף: https://github.com/apimgr/scourli"
     },
     "version": {
       "binary": "{binary} {version}",
@@ -3992,7 +3991,6 @@
       "help_export": "  export TRACKING_ID [--output FILE]",
       "help_update": "  update TRACKING_ID [--status STATUS] [--comment TEXT] [--disclosure-date YYYY-MM-DD] [--severity LEVEL]",
       "database_open_failed": "שגיאה: פתיחת מסד נתוני דוחות האבטחה נכשלה: {error}",
-      "report_migration_failed": "שגיאה: העברת דוחות אבטחה ישנים נכשלה: {error}",
       "invalid_status": "שגיאה: סטטוס לא תקין",
       "list_failed": "שגיאה: הצגת דוחות אבטחה נכשלה: {error}",
       "read_failed": "שגיאה: קריאת דוח אבטחה נכשלה: {error}",

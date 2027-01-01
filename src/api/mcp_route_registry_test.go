@@ -24,7 +24,7 @@ func TestMCPToolsUseCallableRouteRegistryEntries(t *testing.T) {
 			strings.Contains(route.Path, "/server/preferences/tokens") || strings.Contains(route.Path, "/server/mcp") {
 			continue
 		}
-		if route.Auth == "operator" {
+		if route.Auth == "operator" || route.Auth == "operator_or_owner" {
 			continue
 		}
 		key := route.Method + " " + route.Path

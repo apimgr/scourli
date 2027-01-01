@@ -13,7 +13,7 @@ func TestSchemaRetryRetriesUntilSuccess(t *testing.T) {
 	succeeded := make(chan struct{})
 	retry := startSchemaRetry(context.Background(), time.Millisecond, 3, func(context.Context) error {
 		if calls.Add(1) == 1 {
-			return errors.New("temporary migration failure")
+			return errors.New("temporary database recovery failure")
 		}
 		return nil
 	}, nil, func() error { close(succeeded); return nil })
@@ -49,7 +49,7 @@ func TestSchemaRetryRetriesUntilSuccess(t *testing.T) {
 func TestSchemaRetryStopsAtAttemptLimit(t *testing.T) {
 	var failures atomic.Int32
 	retry := startSchemaRetry(context.Background(), time.Millisecond, 2, func(context.Context) error {
-		return errors.New("migration remains unavailable")
+		return errors.New("database recovery remains unavailable")
 	}, func(attempt int, _ error) {
 		if attempt != int(failures.Add(1)) {
 			t.Errorf("failure callback attempt = %d", attempt)
@@ -85,7 +85,7 @@ func TestSchemaRetryStopsAtAttemptLimit(t *testing.T) {
 func TestSchemaRetryStopsWhenContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	retry := startSchemaRetry(ctx, time.Hour, 0, func(context.Context) error {
-		return errors.New("migration failed")
+		return errors.New("database recovery failed")
 	}, nil, nil)
 	cancel()
 	t.Cleanup(retry.StopSchemaRetries)

@@ -250,9 +250,6 @@ func openLocalMirror(path string, maxOpen int, interval, maxAge time.Duration) (
 	)`); err != nil {
 		return nil, errors.Join(fmt.Errorf("create mirror journal: %w", err), db.Close())
 	}
-	if err := ensureMirrorJournalBaseRow(ctx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("migrate mirror journal base row: %w", err), db.Close())
-	}
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS mirror_dirty (
 		table_name TEXT PRIMARY KEY,
 		marked_at TEXT NOT NULL
@@ -275,38 +272,6 @@ func (mirror *localMirror) auditRowKey(rowKey string) string {
 	mac := hmac.New(sha256.New, mirror.auditKey[:])
 	_, _ = mac.Write([]byte(rowKey))
 	return "hmac-sha256:" + hex.EncodeToString(mac.Sum(nil))
-}
-
-func ensureMirrorJournalBaseRow(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `PRAGMA table_info(mirror_journal)`)
-	if err != nil {
-		return err
-	}
-	found := false
-	for rows.Next() {
-		var index, notNull, primary int
-		var name, kind string
-		var defaultValue any
-		if err := rows.Scan(&index, &name, &kind, &notNull, &defaultValue, &primary); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if name == "base_row" {
-			found = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	if found {
-		return nil
-	}
-	_, err = db.ExecContext(ctx, `ALTER TABLE mirror_journal ADD COLUMN base_row TEXT`)
-	return err
 }
 
 func (mirror *localMirror) close() error {

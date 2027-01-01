@@ -34,6 +34,19 @@ func sameExecutableName(path string) bool {
 // Returns (isRunning bool, pid int, err error).
 // Per AI.md PART 8: Stale PID detection is REQUIRED on every startup.
 func CheckPIDFile(pidPath string) (bool, int, error) {
+	info, err := os.Lstat(pidPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, 0, nil
+	}
+	if err != nil {
+		return false, 0, fmt.Errorf("inspect pid file: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		if err := os.Remove(pidPath); err != nil && !os.IsNotExist(err) {
+			return false, 0, fmt.Errorf("remove pid file symlink: %w", err)
+		}
+		return false, 0, nil
+	}
 	data, err := os.ReadFile(pidPath)
 	if os.IsNotExist(err) {
 		// No PID file — not running
@@ -75,6 +88,16 @@ func CheckPIDFile(pidPath string) (bool, int, error) {
 
 // ReadPIDFileStatus checks PID-file state without removing or changing the file.
 func ReadPIDFileStatus(pidPath string) (bool, int, error) {
+	info, err := os.Lstat(pidPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, 0, nil
+	}
+	if err != nil {
+		return false, 0, fmt.Errorf("inspect pid file: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return false, 0, nil
+	}
 	data, err := os.ReadFile(pidPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, 0, nil

@@ -15,7 +15,7 @@
 - Validate values and cross-field constraints at startup and reload; ignore invalid configuration values with the specified single warning and lower-layer fallback, keeping startup available except for the explicitly fatal file permission/path cases.
 - Keep `cache.ttl` separate from the fixed per-content cache TTLs, honor kind-specific `log.*.custom` formats before `log.custom`, and use the documented fallback layout with one warning when a custom format is empty.
 - Treat `MODE=debug` as an explicit mode that defaults the separate debug flag on; explicit `--debug` or non-empty `DEBUG` wins, and every debug route remains operator-token protected.
-- Preserve safe migration behavior and align sample config, docs, schema, and tests.
+- Use only current configuration keys and final database schemas; old settings are not migrated and installations below the active reset cutoff are reset for operator reconfiguration.
 - Follow mode-specific behavior from PART 6 and process identity/privilege boundaries from PART 12.
 
 ## KEY DECISIONS (pre-answered)
@@ -37,7 +37,7 @@
 
 ## QUICK REFERENCE
 - Read the PART 5 key reference before changing configuration behavior.
-- Preserve exact path, ownership, mode, reload, and migration requirements.
+- Preserve exact path, ownership, mode, reload, and reset requirements.
 - This file is a concise index; read the current complete applicable AI.md PARTs before acting.
 
 ---

@@ -258,7 +258,6 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 		"DB_HOST",
 		"DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD",
 		"DB_TOKEN",
-		"DATABASE_DRIVER",
 		"DATABASE_URL",
 		"CACHE_URL",
 		"CACHE_TYPE", "CACHE_HOST", "CACHE_PORT", "CACHE_DB", "CACHE_USER", "CACHE_PASSWORD",
@@ -286,7 +285,6 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	// Set test values per AI.md PART 5
 	os.Setenv("DOMAIN", "example.com,www.example.com")
 	os.Setenv("MODE", "development")
-	os.Setenv("DATABASE_DRIVER", "sqlite")
 	os.Setenv("DB_TYPE", "sqlite")
 	os.Setenv("DB_HOST", "/test/data/db/server.db")
 	os.Setenv("DB_PORT", "55432")
@@ -327,9 +325,6 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	}
 	if cfg.Mode != "development" {
 		t.Errorf("Mode = %q, want %q", cfg.Mode, "development")
-	}
-	if cfg.DatabaseDriver != "sqlite" {
-		t.Errorf("DatabaseDriver = %q, want %q", cfg.DatabaseDriver, "sqlite")
 	}
 	if cfg.DatabaseType != "sqlite" || cfg.DatabaseHost != "/test/data/db/server.db" || cfg.DatabaseToken != "db-token-test-value" {
 		t.Error("DB_TYPE, DB_HOST, and DB_TOKEN were not loaded from the environment")
@@ -395,6 +390,22 @@ func TestLoadFromEnvWithEnvVars(t *testing.T) {
 	}
 	if cfg.ApplicationTagline != "Test tagline" {
 		t.Errorf("ApplicationTagline = %q, want %q", cfg.ApplicationTagline, "Test tagline")
+	}
+}
+
+func TestLoadInitFromEnvIgnoresRemovedDatabaseDriverAlias(t *testing.T) {
+	t.Setenv("DATABASE_DRIVER", "postgres")
+	t.Setenv("DB_TYPE", "")
+	t.Setenv("DB_HOST", "")
+	t.Setenv("DB_PORT", "")
+	t.Setenv("DB_NAME", "")
+	t.Setenv("DB_USER", "")
+	t.Setenv("DB_PASSWORD", "")
+	t.Setenv("DB_TOKEN", "")
+	t.Setenv("DATABASE_URL", "")
+
+	if got := LoadInitFromEnv().DatabaseType; got != "" {
+		t.Fatalf("DB_TYPE = %q with only removed DATABASE_DRIVER set; want empty", got)
 	}
 }
 

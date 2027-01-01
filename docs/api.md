@@ -330,6 +330,19 @@ token, the response also returns an `owner_token`; save it if you want to manage
 linked alerts through owner-scoped operations. The separate `manage_token` in the
 response manages only that alert.
 
+#### `GET /api/{api_version}/alerts`
+
+List alerts for operator moderation. `page` defaults to `1`; `limit` defaults to
+`250` and cannot exceed `250`. Both values must be positive integers.
+
+```json
+{
+  "ok": true,
+  "data": { "alerts": [] },
+  "pagination": { "page": 1, "limit": 250, "total": 0, "pages": 0 }
+}
+```
+
 #### `POST /api/{api_version}/alerts`
 
 Create an alert subscription for a query.
@@ -424,7 +437,7 @@ Return the private RSS feed for an alert.
 
 ## Server Management API
 
-Most server management endpoints require the operator token (`server.token` in `secrets.yml`). Health checks are public and do not require a token.
+Most server management endpoints require the operator token (`server.operator_token` in `secrets.yml`). Health checks are public and do not require a token.
 
 ### Authentication
 

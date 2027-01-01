@@ -494,6 +494,22 @@ func TestLookupLoadDatabasesNilConfig(t *testing.T) {
 	}
 }
 
+func TestLoadDatabasesLeavesUnrecognizedFilesUntouched(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "whois.mmdb")
+	if err := os.WriteFile(path, []byte("operator file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lookup := NewLookup(&GeoIPConfig{Dir: dir})
+	if err := lookup.LoadDatabases(); err != nil {
+		t.Fatalf("LoadDatabases: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "operator file" {
+		t.Fatalf("unrecognized GeoIP file after load = %q, %v; want preserved", data, err)
+	}
+}
+
 func TestLookupUpdateDatabasesNilConfig(t *testing.T) {
 	l := &Lookup{}
 	if err := l.UpdateDatabases(context.Background()); err == nil {
@@ -1090,9 +1106,7 @@ func TestLookupWithCityLoaded(t *testing.T) {
 	dir := t.TempDir()
 	writeRecordMMDB(t, dir, "user-country.mmdb", "country", map[string]string{"country.iso_code": "US"})
 	// AI.md PART 19 publishes city data as one database per IP version
-	// (dbip-city-ipv4.mmdb / dbip-city-ipv6.mmdb). The retired single "city.mmdb" name is in
-	// legacyFiles and is deleted on load — writing it here leaves nothing to load
-	// and sends the loader off to download the real database over the network.
+	// (dbip-city-ipv4.mmdb / dbip-city-ipv6.mmdb).
 	writeRecordMMDB(t, dir, "dbip-city-ipv4.mmdb", "city ipv4", map[string]string{"city": "New York"})
 
 	cfg := &GeoIPConfig{Dir: dir, Country: true, ASN: false, City: true}

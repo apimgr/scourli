@@ -130,8 +130,6 @@ type Client struct {
 	BaseURL    string
 	Token      string
 	APIVersion string
-	// Per AI.md PART 32: --user flag for user/org context
-	UserContext   string
 	HTTPClient    *http.Client
 	responseCache ResponseCache
 	// Debug enables verbose request/response tracing to stderr.
@@ -1060,15 +1058,6 @@ func (c *Client) GetMetrics() (string, error) {
 		return "", apiDiagnostic("client.api.invalid_response", err)
 	}
 	return string(body), nil
-}
-
-// SetUserContext sets the user or org context for API requests
-// Per AI.md PART 32 Client Flag Reference: --user supplies user or organization context.
-// @name = force user context
-// +name = force org context
-// name = auto-detect
-func (c *Client) SetUserContext(ctx string) {
-	c.UserContext = ctx
 }
 
 // SetDebug enables or disables verbose request/response tracing to stderr.

@@ -20,7 +20,7 @@ import (
 // Tor process. Per AI.md PART 31: "No REST API for Tor configuration" means
 // no PUBLIC REST API — these endpoints are loopback-gated, never documented,
 // versioned, or reachable through /api/{api_version}/**, and sit at the same
-// internal tier as /server/metrics.
+// internal tier as /server/metric.
 func (s *Server) registerTorInternalRoutes(r chi.Router) {
 	if s.apiHandler == nil {
 		s.apiHandler = &api.Handler{}

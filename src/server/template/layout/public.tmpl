@@ -4,7 +4,6 @@
   {{if .Flash}}
   <div class="alert alert-{{.Flash.Type}} cluster" role="alert">
     {{.Flash.Message}}
-    <button type="button" class="btn-icon" aria-label="{{t "common.close"}}">&times;</button>
   </div>
   {{end}}
   {{block "content" .}}{{end}}

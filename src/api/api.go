@@ -295,7 +295,7 @@ func (h *Handler) SetHealthMetrics(metrics HealthMetrics) {
 	h.healthMetrics = metrics
 }
 
-// SetAuthMetrics connects bounded API authentication outcomes to server metrics.
+// SetAuthMetrics connects bounded API authentication outcomes to server metric.
 func (h *Handler) SetAuthMetrics(metrics AuthMetrics) {
 	h.managerMu.Lock()
 	h.authMetrics = metrics
@@ -3990,7 +3990,11 @@ func (h *Handler) operatorAuthError(r *http.Request) error {
 		}
 	}
 	if h.currentOwnerManager() != nil {
-		if _, err := h.currentOwnerManager().Resolve(r.Context(), presented); err == nil {
+		resolve := h.currentOwnerManager().Resolve
+		if isHEADOnlyRequest(r) {
+			resolve = h.currentOwnerManager().ResolveReadOnly
+		}
+		if _, err := resolve(r.Context(), presented); err == nil {
 			h.recordAuthAttempt("owner_token", "success")
 			return finishFailure("owner_token_insufficient_scope", errOwnerTokenCannotAuthorizeOperator)
 		}
@@ -4045,7 +4049,11 @@ func (h *Handler) requireSystemOwnerResourceRead(next http.HandlerFunc) http.Han
 			token := bearerToken(r)
 			manager := h.currentOwnerManager()
 			if token != "" && manager != nil {
-				identity, resolveErr := manager.Resolve(r.Context(), token)
+				resolve := manager.Resolve
+				if isHEADOnlyRequest(r) {
+					resolve = manager.ResolveReadOnly
+				}
+				identity, resolveErr := resolve(r.Context(), token)
 				if resolveErr == nil && identity.OwnerID == owner.SystemOwnerID && identity.Kind == "linked" && owner.ScopeAllows(identity.Scope, owner.ScopeRead) {
 					if auditErr := manager.AuditResource(r.Context(), identity, "resource.alerts.list", "alerts", ""); auditErr != nil {
 						h.writeError(w, r, "INTERNAL_ERROR", "Failed to audit operator resource access", http.StatusInternalServerError)

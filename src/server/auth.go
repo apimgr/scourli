@@ -3,7 +3,7 @@
 // Per AI.md: there is NO admin web UI, NO sessions, NO user accounts.
 // Two-tier auth:
 //
-//  1. Operator/server token — configured via server.token in server.yml
+//  1. Operator/server token — configured via server.operator_token in server.yml
 //     (auto-generated on first run). Sent as: Authorization: Bearer <token>
 //     Compared via SHA-256 + subtle.ConstantTimeCompare.
 //
@@ -32,7 +32,7 @@ import (
 // SHA-256 digests so that timing leaks do not reveal token bytes.
 //
 // Returns false (without error) if:
-//   - server.token is empty in the configuration (no operator configured)
+//   - server.operator_token is empty in the configuration (no operator configured)
 //   - the Authorization header is missing or malformed
 //   - the token does not match
 func ValidateOperatorToken(r *http.Request, cfg *config.ServerConfig) bool {

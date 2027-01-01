@@ -51,6 +51,9 @@ func restoreServerDatabaseFromSQLite(ctx context.Context, sqlitePath string, des
 	err = WithTransaction(ctx, destination, func(tx Tx) error {
 		empty := true
 		for _, table := range tables {
+			if _, generated := restoreGeneratedTables[strings.TrimPrefix(table, "srv_")]; generated {
+				continue
+			}
 			var count int64
 			query := "SELECT COUNT(*) FROM " + quoteIdentifier(ServerTableName(destination, table))
 			if err := tx.QueryRowContext(ctx, query).Scan(&count); err != nil {
@@ -62,6 +65,12 @@ func restoreServerDatabaseFromSQLite(ctx context.Context, sqlitePath string, des
 			}
 		}
 		if empty {
+			for index := len(ordered) - 1; index >= 0; index-- {
+				table := ordered[index]
+				if _, err := tx.ExecContext(ctx, "DELETE FROM "+quoteIdentifier(ServerTableName(destination, table))); err != nil {
+					return fmt.Errorf("clear generated destination table %s: %w", table, err)
+				}
+			}
 			for _, table := range ordered {
 				if err := copySQLiteTable(ctx, source, tx, table, ServerTableName(destination, table)); err != nil {
 					return err

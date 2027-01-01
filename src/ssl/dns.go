@@ -17,12 +17,6 @@ import (
 
 	"github.com/go-acme/lego/v5/challenge"
 	legoDNS "github.com/go-acme/lego/v5/providers/dns"
-	"github.com/go-acme/lego/v5/providers/dns/cloudflare"
-	"github.com/go-acme/lego/v5/providers/dns/digitalocean"
-	"github.com/go-acme/lego/v5/providers/dns/dnsupdate"
-	"github.com/go-acme/lego/v5/providers/dns/godaddy"
-	"github.com/go-acme/lego/v5/providers/dns/namecheap"
-	"github.com/go-acme/lego/v5/providers/dns/route53"
 
 	commonhttputil "github.com/apimgr/scourli/src/common/httputil"
 	"github.com/apimgr/scourli/src/config"
@@ -194,121 +188,6 @@ func GetProviderByID(id string) *DNSProviderInfo {
 	return nil
 }
 
-// CreateDNSProvider creates a lego DNS provider from credentials
-// Per AI.md: Credentials are encrypted JSON stored in config
-func CreateDNSProvider(providerID string, credentials map[string]string) (challenge.Provider, error) {
-	switch providerID {
-	case "cloudflare":
-		// AI.md PART 15 documents cloudflare as accepting api_token OR
-		// (api_key + email), so both credential shapes are handled here.
-		token := credentials["api_token"]
-		if token != "" {
-			return cloudflare.NewDNSProviderConfig(&cloudflare.Config{
-				AuthToken: token,
-			})
-		}
-		apiKey := credentials["api_key"]
-		email := credentials["email"]
-		if apiKey == "" || email == "" {
-			return nil, fmt.Errorf("cloudflare: api_token or api_key and email are required")
-		}
-		return cloudflare.NewDNSProviderConfig(&cloudflare.Config{
-			AuthEmail: email,
-			AuthKey:   apiKey,
-		})
-
-	case "cloudflare_legacy":
-		apiKey := credentials["api_key"]
-		email := credentials["email"]
-		if apiKey == "" || email == "" {
-			return nil, fmt.Errorf("cloudflare_legacy: api_key and email are required")
-		}
-		return cloudflare.NewDNSProviderConfig(&cloudflare.Config{
-			AuthEmail: email,
-			AuthKey:   apiKey,
-		})
-
-	case "route53":
-		accessKey := credentials["access_key_id"]
-		secretKey := credentials["secret_access_key"]
-		if accessKey == "" || secretKey == "" {
-			return nil, fmt.Errorf("route53: access_key_id and secret_access_key are required")
-		}
-		cfg := &route53.Config{
-			AccessKeyID:     accessKey,
-			SecretAccessKey: secretKey,
-		}
-		if region := credentials["region"]; region != "" {
-			cfg.Region = region
-		}
-		return route53.NewDNSProviderConfig(cfg)
-
-	case "digitalocean":
-		token := credentials["auth_token"]
-		if token == "" {
-			return nil, fmt.Errorf("digitalocean: auth_token is required")
-		}
-		return digitalocean.NewDNSProviderConfig(&digitalocean.Config{
-			AuthToken: token,
-		})
-
-	case "godaddy":
-		apiKey := credentials["api_key"]
-		apiSecret := credentials["api_secret"]
-		if apiKey == "" || apiSecret == "" {
-			return nil, fmt.Errorf("godaddy: api_key and api_secret are required")
-		}
-		return godaddy.NewDNSProviderConfig(&godaddy.Config{
-			APIKey:    apiKey,
-			APISecret: apiSecret,
-		})
-
-	case "namecheap":
-		apiUser := credentials["api_user"]
-		apiKey := credentials["api_key"]
-		clientIP := getGlobalIPv4()
-		if apiUser == "" || apiKey == "" || clientIP == "" {
-			return nil, fmt.Errorf("namecheap: api_user and api_key are required, and a public IPv4 address must be discoverable")
-		}
-		return namecheap.NewDNSProviderConfig(&namecheap.Config{
-			APIUser:  apiUser,
-			APIKey:   apiKey,
-			ClientIP: clientIP,
-		})
-
-	case "rfc2136":
-		nameserver := credentials["nameserver"]
-		tsigKey := credentials["tsig_key"]
-		tsigSecret := credentials["tsig_secret"]
-		if nameserver == "" {
-			return nil, fmt.Errorf("rfc2136: nameserver is required")
-		}
-		if (tsigKey == "") != (tsigSecret == "") {
-			return nil, fmt.Errorf("rfc2136: tsig_key and tsig_secret must be set together")
-		}
-		algorithm := credentials["tsig_algorithm"]
-		if algorithm == "" {
-			algorithm = "hmac-sha256."
-		}
-		if !strings.HasSuffix(algorithm, ".") {
-			algorithm += "."
-		}
-		return dnsupdate.NewDNSProviderConfig(&dnsupdate.Config{
-			Nameserver:    nameserver,
-			TSIGKey:       tsigKey,
-			TSIGSecret:    tsigSecret,
-			TSIGAlgorithm: algorithm,
-		})
-
-	default:
-		info := GetProviderByID(providerID)
-		if info == nil {
-			return nil, fmt.Errorf("dns provider %s is not supported; supported providers: %s", providerID, strings.Join(SupportedProviderIDs(), ", "))
-		}
-		return createLegoDNSProvider(providerID, info, credentials)
-	}
-}
-
 // CreateDNSProviderFromEnv constructs a lego provider with a temporary, isolated
 // credential environment. The provider catalog supplies the variable names so
 // this path does not maintain a provider-specific field list.
@@ -388,52 +267,6 @@ func CreateDNSProviderFromEnv(providerID string, credentials map[string]string) 
 	return provider, nil
 }
 
-func createLegoDNSProvider(providerID string, info *DNSProviderInfo, credentials map[string]string) (result challenge.Provider, resultErr error) {
-	legoProviderEnvMu.Lock()
-	defer legoProviderEnvMu.Unlock()
-	original := make(map[string]*string, len(info.Fields))
-	for _, field := range info.Fields {
-		value, exists := os.LookupEnv(field.Name)
-		if exists {
-			copy := value
-			original[field.Name] = &copy
-		} else {
-			original[field.Name] = nil
-		}
-	}
-	defer func() {
-		var restoreErr error
-		for name, value := range original {
-			if value == nil {
-				restoreErr = errors.Join(restoreErr, os.Unsetenv(name))
-			} else {
-				restoreErr = errors.Join(restoreErr, os.Setenv(name, *value))
-			}
-		}
-		if restoreErr != nil {
-			result = nil
-			resultErr = errors.Join(resultErr, fmt.Errorf("restore lego DNS credential environment: %w", restoreErr))
-		}
-	}()
-	for _, field := range info.Fields {
-		if err := os.Unsetenv(field.Name); err != nil {
-			return nil, fmt.Errorf("clear lego DNS credential %s: %w", field.Name, err)
-		}
-	}
-	for _, field := range info.Fields {
-		if value := credentials[field.Name]; value != "" {
-			if err := os.Setenv(field.Name, value); err != nil {
-				return nil, fmt.Errorf("set lego DNS credential %s: %w", field.Name, err)
-			}
-		}
-	}
-	provider, err := legoDNS.NewDNSChallengeProviderByName(providerID)
-	if err != nil {
-		return nil, fmt.Errorf("initialize DNS provider %s: %w", providerID, err)
-	}
-	return provider, nil
-}
-
 // SupportedProviderIDs returns the identifiers of every DNS-01 provider this
 // build can construct, in registry order.
 func SupportedProviderIDs() []string {
@@ -443,52 +276,6 @@ func SupportedProviderIDs() []string {
 		ids = append(ids, provider.ID)
 	}
 	return ids
-}
-
-// ValidateCredentials verifies that a provider's required credentials are
-// present. AI.md PART 15 requires the server to validate DNS-01 credentials on
-// startup and again before every certificate request. An unknown provider is
-// rejected; a known provider is checked against its declared required fields.
-func ValidateCredentials(providerID string, credentials map[string]string) error {
-	if providerID == "" {
-		return fmt.Errorf("dns provider is required")
-	}
-
-	// Cloudflare accepts either credential shape per AI.md PART 15.
-	if providerID == "cloudflare" {
-		if credentials["api_token"] == "" && (credentials["api_key"] == "" || credentials["email"] == "") {
-			return fmt.Errorf("cloudflare: api_token or api_key and email are required")
-		}
-		return nil
-	}
-
-	info := GetProviderByID(providerID)
-	if info == nil {
-		return fmt.Errorf("dns provider %s is not supported; supported providers: %s",
-			providerID, strings.Join(SupportedProviderIDs(), ", "))
-	}
-	if !isExplicitDNSProvider(providerID) {
-		_, err := CreateDNSProvider(providerID, credentials)
-		return err
-	}
-	if providerID == "rfc2136" && ((credentials["tsig_key"] == "") != (credentials["tsig_secret"] == "")) {
-		return fmt.Errorf("rfc2136: tsig_key and tsig_secret must be set together")
-	}
-	for _, field := range info.Fields {
-		if field.Required && strings.TrimSpace(credentials[field.Name]) == "" {
-			return fmt.Errorf("%s: %s is required", providerID, field.Name)
-		}
-	}
-	return nil
-}
-
-func isExplicitDNSProvider(providerID string) bool {
-	switch providerID {
-	case "cloudflare", "cloudflare_legacy", "route53", "digitalocean", "godaddy", "namecheap", "rfc2136":
-		return true
-	default:
-		return false
-	}
 }
 
 // EncryptCredentials encrypts credentials JSON using AES-256-GCM

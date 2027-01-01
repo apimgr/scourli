@@ -164,11 +164,7 @@ func runMaintenanceSecurity(action string, args []string) {
 		return
 	}
 	defer closeutil.Close(dm)
-	if err := pgpMigrateLegacyReports(cfg, dm); err != nil {
-		fmt.Fprintln(os.Stderr, serverCLITf("server_cli.security.report_migration_failed", "error", err))
-		exitFunc(1)
-		return
-	}
+
 	db := dm.ServerDB()
 	table := database.ServerTableName(db, "security_reports")
 	switch action {

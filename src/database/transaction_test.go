@@ -26,7 +26,7 @@ func TestPART10QueryTimeoutDefaults(t *testing.T) {
 		{name: "write", got: TimeoutWrite, want: 10 * time.Second},
 		{name: "transaction", got: TimeoutTransaction, want: 30 * time.Second},
 		{name: "bulk", got: TimeoutBulk, want: 60 * time.Second},
-		{name: "migration", got: TimeoutMigration, want: 5 * time.Minute},
+		{name: "database operation", got: TimeoutDatabaseOperation, want: 5 * time.Minute},
 		{name: "report", got: TimeoutReport, want: 2 * time.Minute},
 	}
 	for _, test := range tests {
@@ -49,10 +49,10 @@ func TestPART10ReadTimeoutIncludesMirrorRouting(t *testing.T) {
 	}
 	defer handle.Close()
 	database := &DB{
-		db:      handle,
-		mirror:  &localMirror{db: handle, maxAge: time.Hour},
-		driver:  "postgres",
-		ready:   true,
+		db:     handle,
+		mirror: &localMirror{db: handle, maxAge: time.Hour},
+		driver: "postgres",
+		ready:  true,
 	}
 
 	assertDeadline := func(name string, run func() error) {

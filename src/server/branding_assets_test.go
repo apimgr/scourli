@@ -83,17 +83,16 @@ func TestAnswerSanitizerAllowsOnlySafeGeneratedSVGDownloads(t *testing.T) {
 	}
 }
 
-func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
+func TestBrandingAssetStoreCachesConfiguredLocalImagePrivately(t *testing.T) {
 	root := t.TempDir()
 	configDir := filepath.Join(root, "config")
 	dataDir := filepath.Join(root, "data")
 	cacheDir := filepath.Join(root, "cache")
-	legacyAssetsDir := filepath.Join(configDir, "assets")
 	assetsDir := filepath.Join(dataDir, "assets")
-	if err := os.MkdirAll(legacyAssetsDir, 0o700); err != nil {
+	if err := os.MkdirAll(assetsDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(legacyAssetsDir, "logo.png"), validBrandingPNG(t), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(assetsDir, "logo.png"), validBrandingPNG(t), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,13 +118,8 @@ func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
 	if info, err := os.Stat(assetsDir); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("assets directory mode/info = %v, %v; want 700", info, err)
 	}
-	if _, err := os.Stat(filepath.Join(assetsDir, "logo.png")); err != nil {
-		t.Errorf("migrated branding asset missing: %v", err)
-	} else if info, err := os.Stat(filepath.Join(assetsDir, "logo.png")); err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("migrated branding asset mode/info = %v, %v; want 600", info, err)
-	}
-	if _, err := os.Stat(legacyAssetsDir); !os.IsNotExist(err) {
-		t.Errorf("legacy assets directory still exists: %v", err)
+	if info, err := os.Stat(filepath.Join(assetsDir, "logo.png")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("configured branding asset mode/info = %v, %v; want 600", info, err)
 	}
 	name = filepath.Base(strings.SplitN(variants["50"], "?", 2)[0])
 	if _, err := os.Stat(filepath.Join(cacheDir, "branding", name)); err != nil {
@@ -155,6 +149,31 @@ func TestBrandingAssetStoreCachesLocalImagePrivately(t *testing.T) {
 	}
 	if got := ogImage.Bounds().Size(); got.X != 1200 || got.Y != 630 {
 		t.Errorf("OpenGraph image dimensions = %v, want 1200x630", got)
+	}
+}
+
+func TestBrandingAssetStoreIgnoresConfigAssetsDirectory(t *testing.T) {
+	root := t.TempDir()
+	configDir := filepath.Join(root, "config")
+	dataDir := filepath.Join(root, "data")
+	cacheDir := filepath.Join(root, "cache")
+	configAssetsDir := filepath.Join(configDir, "assets")
+	if err := os.MkdirAll(configAssetsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configAssetsDir, "logo.png"), validBrandingPNG(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := newBrandingAssetStore(dataDir, configDir, cacheDir)
+	if got := store.resolve(context.Background(), "branding.logo", "logo.png", "/default.svg"); got != "/default.svg" {
+		t.Fatalf("config-directory asset resolved to %q, want embedded fallback", got)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "assets", "logo.png")); !os.IsNotExist(err) {
+		t.Fatalf("config-directory asset appeared in the data asset directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(configAssetsDir, "logo.png")); err != nil {
+		t.Fatalf("config-directory asset was changed or removed: %v", err)
 	}
 }
 

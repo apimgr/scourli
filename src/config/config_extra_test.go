@@ -166,7 +166,7 @@ func TestAddConfigCommentsServerSubsections(t *testing.T) {
   title: Test
   port: 8080
   mode: production
-  token: abc123
+  operator_token: abc123
   ssl:
     enabled: false
 `
@@ -200,7 +200,7 @@ func TestAddConfigCommentsServerSubsections(t *testing.T) {
 			}
 		}
 
-		expectedCommented := []string{"title", "port", "mode", "token", "ssl"}
+		expectedCommented := []string{"title", "port", "mode", "operator_token", "ssl"}
 		for _, k := range expectedCommented {
 			if !commentedKeys[k] {
 				t.Errorf("addConfigComments() did not set HeadComment on server.%s", k)
@@ -229,36 +229,6 @@ func TestAddConfigCommentsServerValueNotMappingNode(t *testing.T) {
 	addConfigComments(doc)
 }
 
-// TestMigrateYamlToYmlReadError verifies migrateYamlToYml returns error when source is unreadable.
-func TestMigrateYamlToYmlReadError(t *testing.T) {
-	err := migrateYamlToYml("/nonexistent/path/server.yaml", "/tmp/server.yml")
-	if err == nil {
-		t.Error("migrateYamlToYml() with missing source should return error")
-	}
-}
-
-// TestMigrateYamlToYmlWriteError verifies migrateYamlToYml returns error when destination is unwritable.
-func TestMigrateYamlToYmlWriteError(t *testing.T) {
-	tmpDir, err := os.MkdirTemp("", "migrate-test-*")
-	if err != nil {
-		t.Fatalf("MkdirTemp() error = %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	yamlPath := tmpDir + "/server.yaml"
-	if err := os.WriteFile(yamlPath, []byte("server:\n  port: 8080\n"), 0644); err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
-	}
-
-	// Write to a non-existent directory to trigger write error
-	badDest := "/nonexistent/directory/server.yml"
-	err = migrateYamlToYml(yamlPath, badDest)
-	if err == nil {
-		t.Error("migrateYamlToYml() with unwritable destination should return error")
-	}
-}
-
-// TestValidateAndApplyDefaultsEmptyMode verifies empty mode gets set to production.
 func TestValidateAndApplyDefaultsEmptyMode(t *testing.T) {
 	cfg := DefaultServerConfig()
 	cfg.Server.Mode = ""
@@ -311,37 +281,6 @@ func TestLoadOrCreateWithExistingFile(t *testing.T) {
 	}
 }
 
-// TestLoadOrCreateMigrationError verifies LoadOrCreateServerConfig returns an error when migration fails.
-func TestLoadOrCreateMigrationError(t *testing.T) {
-	tmpDir, err := os.MkdirTemp("", "loadorcreate-migrate-*")
-	if err != nil {
-		t.Fatalf("MkdirTemp() error = %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	// Create a directory where server.yaml exists alongside the server.yml target path.
-	// To force a migration write failure: create a regular file named server.yml so that
-	// os.WriteFile cannot write (it is a directory-as-blocker trick won't work as root).
-	// Instead create the .yml target as a directory — WriteFile on a directory path fails.
-	if err := os.MkdirAll(tmpDir+"/server.yml", 0755); err != nil {
-		t.Fatalf("MkdirAll(server.yml) error = %v", err)
-	}
-
-	// Write server.yaml adjacent so migration is triggered
-	yamlPath := tmpDir + "/server.yaml"
-	if err := os.WriteFile(yamlPath, []byte("server:\n  port: 8080\n"), 0644); err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
-	}
-
-	ymlPath := tmpDir + "/server.yml"
-	_, _, err = LoadOrCreateServerConfig(ymlPath)
-	// Migration write to ymlPath (which is a directory) should fail
-	if err == nil {
-		t.Error("LoadOrCreateServerConfig() with migration target that is a directory should return error")
-	}
-}
-
-// TestLoadOrCreateSaveErrorOnNewFile verifies LoadOrCreateServerConfig returns error when Save fails for a new config.
 func TestLoadOrCreateSaveErrorOnNewFile(t *testing.T) {
 	tmpDir, err := os.MkdirTemp("", "loadorcreate-save-err-*")
 	if err != nil {

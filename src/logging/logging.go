@@ -2412,7 +2412,6 @@ type AuditLogger struct {
 	retention             AuditRetentionPolicy
 	retentionConfigured   bool
 	includeUserAgent      bool
-	enabled               bool
 	mirrorSink            func(AuditEntry) error
 	pendingIntegrityIssue *AuditIntegrityIssue
 	integrityReported     bool
@@ -2484,7 +2483,6 @@ func NewAuditLogger(path string) *AuditLogger {
 		entropy:          rand.Reader,
 		retention:        DefaultAuditRetentionPolicy(),
 		includeUserAgent: true,
-		enabled:          true,
 	}
 	reportLoggingError("open audit log", l.openFile())
 	l.reportPendingIntegrityIssue()
@@ -2558,13 +2556,6 @@ func (l *AuditLogger) SetIncludeUserAgent(enabled bool) {
 	l.includeUserAgent = enabled
 }
 
-// SetEnabled applies log.audit.enabled without changing the hash-chain state.
-func (l *AuditLogger) SetEnabled(enabled bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.enabled = enabled
-}
-
 // SetMirrorSink registers the best-effort database mirror used after the
 // authoritative audit file append has been synchronized.
 func (l *AuditLogger) SetMirrorSink(sink func(AuditEntry) error) {
@@ -2586,10 +2577,6 @@ func (l *AuditLogger) LogQuiet(entry AuditEntry) {
 
 func (l *AuditLogger) log(entry AuditEntry, printConsole bool) {
 	l.mu.Lock()
-	if !l.enabled {
-		l.mu.Unlock()
-		return
-	}
 
 	// Generate ULID if not set
 	if !validAuditID(entry.ID) {
@@ -2752,11 +2739,6 @@ func (l *AuditLogger) LogBackupRestore(user, ip, filename string, success bool) 
 // Rotate rotates the audit log file
 func (l *AuditLogger) Rotate() error {
 	l.mu.Lock()
-	if !l.enabled {
-		l.mu.Unlock()
-		return nil
-	}
-
 	if l.file == nil {
 		l.mu.Unlock()
 		return nil

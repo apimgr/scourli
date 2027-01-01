@@ -204,7 +204,7 @@ func ExecuteClientSurfaceCommand(ctx context.Context, client *api.Client, comman
 		defer cancel()
 	}
 
-	args := []string{"--server", client.BaseURL, "--output", "plain"}
+	args := []string{"--server", client.BaseURL, "--format", "plain"}
 	if client.Token != "" {
 		projectTempDir, err := config.EnsureTempDir()
 		if err != nil {
@@ -227,9 +227,6 @@ func ExecuteClientSurfaceCommand(ctx context.Context, client *api.Client, comman
 			return "", fmt.Errorf("%s: %w", Text("client.surface.write_token_file"), err)
 		}
 		args = append(args, "--token-file", tokenFile)
-	}
-	if client.UserContext != "" {
-		args = append(args, "--user", client.UserContext)
 	}
 	args = append(args, command.Path...)
 	args = append(args, commandArgs...)

@@ -890,6 +890,52 @@ func (m *Manager) ListAll(ctx context.Context) ([]*Alert, error) {
 	return alerts, rows.Err()
 }
 
+// ListAllPage returns one bounded page of alerts and the total number of rows.
+func (m *Manager) ListAllPage(ctx context.Context, page, limit int) ([]*Alert, int, error) {
+	if page < 1 || limit < 1 || limit > 250 || page-1 > int(^uint(0)>>1)/limit {
+		return nil, 0, ErrInvalidInput
+	}
+	table := m.tableName("search_alerts")
+	var total int
+	if err := database.QueryRowContext(ctx, m.db, database.TimeoutSimpleQuery,
+		fmt.Sprintf(`SELECT COUNT(*) FROM %s`, table)).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count alerts: %w", err)
+	}
+	offset := (page - 1) * limit
+	query := fmt.Sprintf(`
+		SELECT id, email, query, category, language, region, engines_json, safe_search, frequency,
+		       deliver_email, deliver_rss, deliver_webhook, webhook_url,
+		       status, base_url, last_checked_at, last_sent_at,
+		       last_error, created_from_ip, created_at, paused_at
+		FROM %s
+		ORDER BY created_at DESC, id DESC
+	`, table)
+	args := []any{limit, offset}
+	if m.writer != nil && m.writer.Driver() == "sqlserver" {
+		query += " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY"
+		args = []any{offset, limit}
+	} else {
+		query += " LIMIT ? OFFSET ?"
+	}
+	rows, err := database.QueryContext(ctx, m.db, database.TimeoutSimpleQuery, query, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("load alert page: %w", err)
+	}
+	defer closeutil.Close(rows)
+	items := make([]*Alert, 0, limit)
+	for rows.Next() {
+		item, err := scanAlert(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
 // ListByOwner returns the API-shaped alerts belonging to one anonymous owner.
 func (m *Manager) ListByOwner(ctx context.Context, ownerID string) ([]*Alert, error) {
 	if strings.TrimSpace(ownerID) == "" {

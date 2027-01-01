@@ -32,7 +32,7 @@ func TestReencryptTokenCopiesIsRestartable(t *testing.T) {
 	}
 	count, err := ReencryptTokenCopies(ctx, dm.ServerDB(), oldKey, newKey)
 	if err != nil || count != 1 {
-		t.Fatalf("first migration = %d, %v", count, err)
+		t.Fatalf("first token rotation = %d, %v", count, err)
 	}
 	rotated, err := NewManagerWithDB(dm.ServerDB(), newKey, 5)
 	if err != nil {
@@ -44,6 +44,6 @@ func TestReencryptTokenCopiesIsRestartable(t *testing.T) {
 	}
 	count, err = ReencryptTokenCopies(ctx, dm.ServerDB(), oldKey, newKey)
 	if err != nil || count != 0 {
-		t.Fatalf("resume migration = %d, %v; want no changed rows", count, err)
+		t.Fatalf("resume token rotation = %d, %v; want no changed rows", count, err)
 	}
 }

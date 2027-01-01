@@ -27,7 +27,7 @@ import (
 	"github.com/apimgr/scourli/src/config"
 )
 
-// BackupMetadata contains the current manifest fields and legacy import state.
+// BackupMetadata contains the fields stored in manifest.json.
 type BackupMetadata struct {
 	Type         string               `json:"type,omitempty"`
 	SnapshotAt   time.Time            `json:"snapshot_at,omitempty"`
@@ -47,21 +47,13 @@ type BackupMetadata struct {
 	AppVersion string `json:"app_version"`
 	// List of files/directories in backup
 	Contents []string `json:"contents"`
-	// Legacy checksum map, retained only for importing older archives.
-	Checksums map[string]string `json:"-"`
-	// Legacy checksum field, retained only for importing older archives.
-	Checksum string `json:"-"`
 	// Whether the archive content is encrypted.
 	Encrypted bool `json:"encrypted"`
 	// "AES-256-GCM" if encrypted
 	EncryptionMethod string `json:"encryption_method"`
-	// Legacy fields for backwards compatibility
-	// Server title (optional)
+	// Optional display metadata.
 	ServerTitle string `json:"server_title,omitempty"`
-	// Total size in bytes (optional)
 	Size int64 `json:"size,omitempty"`
-	// Legacy string-list representation accepted only while importing older archives.
-	Files []string `json:"-"`
 }
 
 // BackupFileMetadata stores the source state represented by one archive entry.
@@ -83,31 +75,26 @@ func (m BackupFileMetadata) MarshalJSON() ([]byte, error) {
 	}{Path: m.Path, Size: m.Size, MTime: m.ModifiedAt.Unix(), SHA256: m.SHA256})
 }
 
-// UnmarshalJSON accepts current file records and the previous timestamp field
-// spelling so existing backups remain restorable.
+// UnmarshalJSON reads the PART 21 file record representation.
 func (m *BackupFileMetadata) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Path       string          `json:"path"`
 		Size       int64           `json:"size"`
 		MTime      json.RawMessage `json:"mtime"`
-		ModifiedAt json.RawMessage `json:"modified_at"`
 		SHA256     string          `json:"sha256"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	*m = BackupFileMetadata{Path: raw.Path, Size: raw.Size, SHA256: raw.SHA256}
-	if len(raw.MTime) > 0 && string(raw.MTime) != "null" {
-		var seconds int64
-		if err := json.Unmarshal(raw.MTime, &seconds); err != nil {
-			return fmt.Errorf("invalid manifest mtime: %w", err)
-		}
-		m.ModifiedAt = time.Unix(seconds, 0).UTC()
-	} else if len(raw.ModifiedAt) > 0 && string(raw.ModifiedAt) != "null" {
-		if err := json.Unmarshal(raw.ModifiedAt, &m.ModifiedAt); err != nil {
-			return fmt.Errorf("invalid legacy manifest modified_at: %w", err)
-		}
+	if len(raw.MTime) == 0 || string(raw.MTime) == "null" {
+		return fmt.Errorf("manifest file record is missing mtime")
 	}
+	*m = BackupFileMetadata{Path: raw.Path, Size: raw.Size, SHA256: raw.SHA256}
+	var seconds int64
+	if err := json.Unmarshal(raw.MTime, &seconds); err != nil {
+		return fmt.Errorf("invalid manifest mtime: %w", err)
+	}
+	m.ModifiedAt = time.Unix(seconds, 0).UTC()
 	return nil
 }
 
@@ -116,37 +103,22 @@ func (m BackupMetadata) MarshalJSON() ([]byte, error) {
 	type manifestBase BackupMetadata
 	return json.Marshal(struct {
 		manifestBase
-		Files []BackupFileMetadata `json:"files,omitempty"`
+		Files []BackupFileMetadata `json:"files"`
 	}{manifestBase: manifestBase(m), Files: m.FileManifest})
 }
 
-// UnmarshalJSON reads the current manifest and the older checksum/file-list
-// encodings written by previous versions of this project.
+// UnmarshalJSON reads only the current PART 21 manifest format.
 func (m *BackupMetadata) UnmarshalJSON(data []byte) error {
 	type manifestBase BackupMetadata
 	var raw struct {
 		manifestBase
-		Files        json.RawMessage      `json:"files"`
-		FileManifest []BackupFileMetadata `json:"file_manifest"`
-		Checksums    map[string]string    `json:"checksums"`
-		Checksum     string               `json:"checksum"`
+		Files []BackupFileMetadata `json:"files"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	*m = BackupMetadata(raw.manifestBase)
-	m.Checksums = raw.Checksums
-	m.Checksum = raw.Checksum
-	if len(raw.Files) > 0 && string(raw.Files) != "null" {
-		if err := json.Unmarshal(raw.Files, &m.FileManifest); err != nil {
-			if err := json.Unmarshal(raw.Files, &m.Files); err != nil {
-				return fmt.Errorf("invalid backup manifest files: %w", err)
-			}
-		}
-	}
-	if len(m.FileManifest) == 0 && len(raw.FileManifest) > 0 {
-		m.FileManifest = raw.FileManifest
-	}
+	m.FileManifest = raw.Files
 	return nil
 }
 
@@ -957,7 +929,7 @@ func readOperatorToken(configDir string) (string, error) {
 		return "", nil
 	}
 	if token.Kind != yaml.ScalarNode || token.Tag != "!!str" {
-		return "", errors.New("target secrets.yml server.token must be a string")
+		return "", errors.New("target secrets.yml server.operator_token must be a string")
 	}
 	return token.Value, nil
 }
@@ -1235,15 +1207,8 @@ func (m *Manager) buildArchiveAt(snapshotAt time.Time) ([]byte, error) {
 		AppVersion: config.Version,
 		// Per PART 25: list of contents
 		Contents:  files,
-		Checksums: checksums,
-		// Per PART 25: overall checksum
-		Checksum: "sha256:" + overallChecksum,
-		// Legacy/optional
 		ServerTitle: serverTitle,
-		// Legacy/optional
 		Size: totalSize,
-		// Legacy/deprecated: use Contents
-		Files: files,
 	}
 
 	// Add metadata to archive as manifest.json
@@ -1637,7 +1602,7 @@ func (m *Manager) CreateEncryptedIncrementalAt(filename string, snapshotAt time.
 		return "", err
 	}
 	if m.password == "" {
-		return "", fmt.Errorf("encryption password not set; configure server.backup.encryption_password")
+		return "", fmt.Errorf("encryption password not set; configure backup.encryption.password")
 	}
 	target, err := m.backupTarget()
 	if err != nil {
@@ -1853,9 +1818,6 @@ func (m *Manager) buildIncrementalArchiveFromFull(fullArchive []byte, base *Back
 	for _, entry := range changedManifest {
 		current.Contents = append(current.Contents, entry.Path)
 	}
-	current.Files = append([]string(nil), current.Contents...)
-	current.Checksums = checksums
-	current.Checksum = "sha256:" + computeOverallChecksum(checksums)
 	current.SHA256 = computeOverallChecksum(checksums)
 	current.Size = size
 	archive, err := replaceArchiveManifestContext(m.operationContext(), fullArchive, current, changed)
@@ -1890,7 +1852,7 @@ func replaceArchiveManifestContext(ctx context.Context, data []byte, metadata *B
 			_ = gzIn.Close()
 			return nil, err
 		}
-		if header.Name == "manifest.json" || header.Name == "backup.json" {
+		if header.Name == "manifest.json" {
 			continue
 		}
 		if included != nil && !included[filepath.ToSlash(header.Name)] {
@@ -2096,21 +2058,6 @@ func computeOverallChecksum(checksums map[string]string) string {
 	hash := sha256.New()
 	for _, k := range keys {
 		_, _ = io.WriteString(hash, checksums[k]+"  "+k+"\n")
-	}
-	return hex.EncodeToString(hash.Sum(nil))
-}
-
-// computeLegacyOverallChecksum verifies manifests produced before PART 21
-// standardized the canonical checksum line format.
-func computeLegacyOverallChecksum(checksums map[string]string) string {
-	keys := make([]string, 0, len(checksums))
-	for path := range checksums {
-		keys = append(keys, path)
-	}
-	sort.Strings(keys)
-	hash := sha256.New()
-	for _, path := range keys {
-		_, _ = io.WriteString(hash, path+checksums[path])
 	}
 	return hex.EncodeToString(hash.Sum(nil))
 }
@@ -2607,8 +2554,8 @@ func (m *Manager) applyArchiveToStaging(data []byte, staging map[string]string) 
 			return fmt.Errorf("error reading tar: %w", err)
 		}
 
-		// Skip metadata file (manifest.json or legacy backup.json)
-		if header.Name == "manifest.json" || header.Name == "backup.json" {
+		// Skip the manifest metadata file.
+		if header.Name == "manifest.json" {
 			continue
 		}
 
@@ -2957,7 +2904,7 @@ func fullBackupFilenameDate(filename string) (time.Time, bool) {
 }
 
 // GetMetadata reads metadata from a backup archive
-// Looks for manifest.json (per AI.md PART 26) or legacy backup.json
+// Reads the manifest.json archive entry.
 func (m *Manager) GetMetadata(backupPath string) (*BackupMetadata, error) {
 	data, err := m.readArchive(backupPath)
 	if err != nil {
@@ -3444,7 +3391,7 @@ func (m *Manager) CreateEncryptedAt(filename string, snapshotAt time.Time) (stri
 		return "", err
 	}
 	if m.password == "" {
-		return "", fmt.Errorf("encryption password not set; configure server.backup.encryption_password")
+		return "", fmt.Errorf("encryption password not set; configure backup.encryption.password")
 	}
 
 	target, err := m.backupTarget()
@@ -3659,23 +3606,14 @@ func (m *Manager) verifyBackup(backupPath string, enforceRestoreLimits bool) (*V
 		}
 
 		// Check 4: Checksum valid (verify stored checksum)
-		if metadata.Checksum != "" && metadata.Checksums != nil {
-			expectedChecksum := computeLegacyOverallChecksum(metadata.Checksums)
-			storedChecksum := strings.TrimPrefix(metadata.Checksum, "sha256:")
-			if expectedChecksum == storedChecksum && (metadata.SHA256 == "" || expectedChecksum == metadata.SHA256) {
-				result.ChecksumValid = true
-			} else {
-				result.Errors = append(result.Errors, "checksum mismatch: backup may be corrupted")
-			}
-		} else if metadata.SHA256 != "" && len(metadata.FileManifest) > 0 {
+		if metadata.SHA256 != "" && (len(metadata.FileManifest) > 0 || metadata.Type == "incremental") {
 			if checksumFromManifest(metadata.FileManifest) == metadata.SHA256 {
 				result.ChecksumValid = true
 			} else {
 				result.Errors = append(result.Errors, "checksum mismatch: backup may be corrupted")
 			}
 		} else {
-			// Legacy backups without checksums - pass with warning
-			result.ChecksumValid = true
+			result.Errors = append(result.Errors, "manifest is missing required files or sha256 fields")
 		}
 	}
 	limitsValid := true
@@ -3888,7 +3826,7 @@ func (m *Manager) verifyContentAndDatabase(data []byte, expectedFiles []BackupFi
 				errs = append(errs, fmt.Sprintf("content extraction failed: %v", closeErr))
 			}
 			manifestPath := filepath.ToSlash(filepath.Clean(filepath.FromSlash(header.Name)))
-			if manifestPath != "manifest.json" && manifestPath != "backup.json" && len(expected) > 0 {
+			if manifestPath != "manifest.json" {
 				entry, ok := expected[manifestPath]
 				if !ok {
 					contentValid = false
@@ -3970,7 +3908,7 @@ func (m *Manager) verifyManifestFromData(data []byte) (*BackupMetadata, error) {
 			return nil, fmt.Errorf("error reading tar: %w", err)
 		}
 
-		if header.Name == "manifest.json" || header.Name == "backup.json" {
+		if header.Name == "manifest.json" {
 			var metadata BackupMetadata
 			if err := json.NewDecoder(tarReader).Decode(&metadata); err != nil {
 				return nil, fmt.Errorf("invalid manifest JSON: %w", err)

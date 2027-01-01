@@ -120,7 +120,7 @@ func configuredLogSecrets(value reflect.Value, key string) []string {
 func isSensitiveConfigKey(key string) bool {
 	lower := strings.ToLower(key)
 	path := "." + lower
-	for _, marker := range []string{"secret", "password", "token", "credential", "client_key", "private_key", "api_key", "dns_credentials"} {
+	for _, marker := range []string{"secret", "password", "token", "credential", "client_key", "private_key", "api_key"} {
 		if strings.Contains(lower, marker) {
 			return true
 		}

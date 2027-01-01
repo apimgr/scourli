@@ -15,7 +15,7 @@ func TestParseSearchArgumentsIncludesFilters(t *testing.T) {
 	options, err := parseSearchArguments([]string{
 		"privacy", "tools", "category=news", "language=fr", "region=ca", "engines=google,bing",
 		"safe_search=2", "time_range=custom", "time_from=2026-12-01", "time_to=2026-12-27",
-		"--page", "3", "--limit=40", "--output", "json",
+		"--page", "3", "--limit=40", "--format", "json",
 	})
 	if err != nil {
 		t.Fatalf("parseSearchArguments() error = %v", err)
@@ -36,7 +36,7 @@ func TestParseSearchArgumentsRejectsInvalidValues(t *testing.T) {
 		{"safe_search=3", "privacy"},
 		{"page=0", "privacy"},
 		{"limit=251", "privacy"},
-		{"--output=csv", "privacy"},
+		{"--format=csv", "privacy"},
 		{"category=news"},
 	} {
 		if _, err := parseSearchArguments(args); err == nil {

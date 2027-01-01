@@ -24,11 +24,11 @@ const STATIC_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const LARGE_CACHE_CHECK_BYTES = 1024 * 1024;
 const API_PATH_ALIASES = new Set(['/graphql', '/api/graphql', '/mcp', '/api/mcp']);
 const DEFAULT_STRINGS = {
-  lang: 'en', dir: 'ltr', title: 'Offline', heading: 'You are offline',
+  lang: 'en', dir: 'ltr', theme: 'dark', title: 'Offline', heading: 'You are offline',
   message: 'This page could not be loaded and no cached copy is available. Check your connection and try again.',
   unavailable_title: 'Site unavailable',
   unavailable_heading: 'This page could not be loaded',
-  unavailable_message: 'The site did not respond. It may be restarting; this page tries again automatically.',
+  unavailable_message: 'The site did not respond. Select Reload page to try again.',
   reload: 'Reload page'
 };
 const STATIC_ASSETS = [
@@ -271,15 +271,19 @@ async function offlineFallbackResponse(request, clientId) {
   const title = offline ? strings.title : strings.unavailable_title;
   const heading = offline ? strings.heading : strings.unavailable_heading;
   const message = offline ? strings.message : strings.unavailable_message;
+  const theme = ['dark', 'light', 'auto'].includes(strings.theme) ? strings.theme : 'dark';
   return new Response(
-    '<!doctype html><html lang="' + escapeHtml(strings.lang) + '" dir="' + escapeHtml(strings.dir) + '"><head><meta charset="utf-8">'
+    '<!doctype html><html lang="' + escapeHtml(strings.lang) + '" dir="' + escapeHtml(strings.dir) + '" class="theme-' + theme + '"><head><meta charset="utf-8">'
       + '<meta name="viewport" content="width=device-width,initial-scale=1">'
       + '<meta name="color-scheme" content="dark light">'
-      + '<meta http-equiv="refresh" content="10">'
-      + '<title>' + escapeHtml(title) + '</title></head><body><main>'
-      + '<h1>' + escapeHtml(heading) + '</h1><p>' + escapeHtml(message) + '</p>'
-      + '<p><a href="' + escapeHtml(new URL(request.url).pathname + new URL(request.url).search) + '">' + escapeHtml(strings.reload) + '</a></p>'
-      + '</main></body></html>',
+      + '<link rel="stylesheet" href="/static/css/common.css?v=' + encodeURIComponent(CACHE_VERSION) + '">'
+      + '<link rel="stylesheet" href="/static/css/components.css?v=' + encodeURIComponent(CACHE_VERSION) + '">'
+      + '<link rel="stylesheet" href="/static/css/public.css?v=' + encodeURIComponent(CACHE_VERSION) + '">'
+      + '<title>' + escapeHtml(title) + '</title></head><body>'
+      + '<main id="main-content" class="site-main container stack"><section class="section-card stack" role="alert">'
+      + '<h1 class="page-title">' + escapeHtml(heading) + '</h1><p>' + escapeHtml(message) + '</p>'
+      + '<p><a class="btn btn-primary" href="' + escapeHtml(new URL(request.url).pathname + new URL(request.url).search) + '">' + escapeHtml(strings.reload) + '</a></p>'
+      + '</section></main></body></html>',
     { status: 503, statusText: 'Service Unavailable',
       headers: { 'Content-Type': 'text/html; charset=utf-8' } }
   );

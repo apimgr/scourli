@@ -656,7 +656,7 @@ func TestGetTokenIgnoresUndeclaredLegacySources(t *testing.T) {
 	os.Unsetenv("SCOURLI_TOKEN")
 	os.Unsetenv("TOKEN")
 	clicfg.SetCLIConfigValue("auth.token_file", filepath.Join(t.TempDir(), "legacy-token"))
-	clicfg.SetCLIConfigValue("server.token", "operator-token-is-not-a-client-token")
+	clicfg.SetCLIConfigValue("server.operator_token", "operator-token-is-not-a-client-token")
 
 	// Set HOME to temp directory per AI.md PART 13 (test data goes to temp dirs)
 	tempDir := t.TempDir()
@@ -829,30 +829,6 @@ func TestInitClientWithServer(t *testing.T) {
 	server = ""
 }
 
-func TestInitClientWithUserContext(t *testing.T) {
-	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "scourli", "version": "1.0.0"}})
-	}))
-	defer testServer.Close()
-
-	clicfg.Reset()
-	server = testServer.URL
-	userCtx = "@testuser"
-	apiClient = nil
-
-	err := initClient()
-	if err != nil {
-		t.Fatalf("initClient() error = %v", err)
-	}
-
-	if apiClient.UserContext != "@testuser" {
-		t.Errorf("UserContext = %q, want '@testuser'", apiClient.UserContext)
-	}
-
-	server = ""
-	userCtx = ""
-}
-
 func TestInitClientWithTimeout(t *testing.T) {
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "data": map[string]interface{}{"name": "scourli", "version": "1.0.0"}})
@@ -861,7 +837,7 @@ func TestInitClientWithTimeout(t *testing.T) {
 
 	clicfg.Reset()
 	server = testServer.URL
-	timeout = 60
+	t.Setenv("SCOURLI_SERVER_TIMEOUT", "60")
 	apiClient = nil
 
 	err := initClient()
@@ -869,8 +845,10 @@ func TestInitClientWithTimeout(t *testing.T) {
 		t.Fatalf("initClient() error = %v", err)
 	}
 
+	if got := apiClient.HTTPClient.Timeout.Seconds(); got != 60 {
+		t.Errorf("configured HTTP timeout = %.0f, want 60 seconds", got)
+	}
 	server = ""
-	timeout = 0
 }
 
 // Tests for backgroundAutodiscover
@@ -1470,11 +1448,16 @@ func TestRootCmdLong(t *testing.T) {
 func TestRootCmdFlags(t *testing.T) {
 	// Verify flags are registered
 	// Per AI.md PART 8: shared flags ALL binaries must have include --color, --shell, --lang
-	flags := []string{"config", "server", "token", "token-file", "user", "output", "color", "shell", "lang", "timeout", "debug", "page", "limit"}
+	flags := []string{"config", "server", "token", "token-file", "format", "color", "shell", "lang", "debug", "page", "limit"}
 
 	for _, flag := range flags {
 		if rootCmd.PersistentFlags().Lookup(flag) == nil {
 			t.Errorf("Flag --%s should be registered", flag)
+		}
+	}
+	for _, flag := range []string{"output", "user", "timeout"} {
+		if rootCmd.PersistentFlags().Lookup(flag) != nil {
+			t.Errorf("undocumented global flag --%s is registered", flag)
 		}
 	}
 }

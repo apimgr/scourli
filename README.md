@@ -218,8 +218,25 @@ On first run, Scourli creates a minimal `server.yml` and stores credentials in
 `secrets.yml`. The final startup banner shows the operator token once when this start generated it, including in container stdout. Any
 non-secret setting may be stored in `server.yml` or an ordered `server.d/`
 drop-in. The server does not split files or move ordinary settings between
-them. Existing `yaml.d/` directories are renamed to `server.d/` at startup
-when the new directory does not exist.
+them. Secret values written in another configuration file are moved to
+`secrets.yml` on startup, as described in the configuration guide.
+
+### Existing installation reset
+
+The project is running without configuration or database migrations. On the
+first server start, an installation with application state whose node or
+database record is missing or older than `202612311937` is reset and must be
+configured again. The reset drops the application's database
+tables and removes other files from the configuration, data, database, cache,
+log, and backup directories. This includes saved settings, drop-ins, backups,
+and local database mirror state. Configured data, database, cache, log, or
+backup paths outside the app-owned directory tree are left untouched and
+listed in one warning. The reset does not make a backup to restore later.
+
+The reset keeps database connection settings, `{config_dir}/ssl/`, Tor and I2P
+state directories, and the audit log, its anchor, and `{log_dir}/audit/` when
+present. Back up anything you need outside those directories before starting
+an older installation with this version.
 
 Optional URL reputation providers for `safe:` direct answers are configured
 under `search.safe` in `secrets.yml`: `google_safe_browsing_api_key` and
@@ -285,8 +302,8 @@ to seed files. Their values are ignored on subsequent starts.
 There is **no admin web UI**. Configuration is file-driven: changes to
 `server.yml`, `server.d/`, and `secrets.yml` are hot-reloaded automatically via a
 file watcher (no signal required). The operator bearer token is stored at
-`server.token` in `secrets.yml`; generated metrics tokens are under
-`server.metrics.auth.tokens` in the same file.
+`server.operator_token` in `secrets.yml`; generated metrics tokens are under
+`server.metric.auth.tokens` in the same file.
 The operator token uses the `adm_` prefix, metrics tokens use `mtr_`, and new
 owner tokens use `own_`; previously issued `tok_` owner tokens remain valid.
 Scheduled task settings under `scheduler.{task}` in
@@ -323,7 +340,7 @@ scourli --maintenance secret rotate encryption_key
 Encryption-key rotation re-encrypts owner and linked API token copies,
 AES-encrypted security reports and contacts, QR short-link destinations, and
 DNS provider credentials. The previous key is stored wrapped in the database
-for a 30-day grace period; interrupted migrations resume at server startup.
+for a 30-day grace period; interrupted re-encryption resumes at server startup.
 
 ## API
 
@@ -493,7 +510,7 @@ server:
 ### Monitoring
 
 Metrics endpoints require a per-service bearer token generated at startup and
-stored in `secrets.yml` under `server.metrics.auth.tokens`. Read the Prometheus
+stored in `secrets.yml` under `server.metric.auth.tokens`. Read the Prometheus
 token from that file and supply it in the `Authorization` header; do not expose
 metrics endpoints to the public internet.
 
@@ -622,7 +639,7 @@ DEBUG=true scourli
 ```
 
 Every `/debug/*` request also requires the operator Bearer token configured as
-`server.token`. `/debug/error500` renders the standard localized server error
+`server.operator_token`. `/debug/error500` renders the standard localized server error
 page for UI verification. Debug routes are root diagnostics and are not part
 of the versioned REST API.
 

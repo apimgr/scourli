@@ -155,6 +155,25 @@ func TestOpenAPIMetricsServiceDocumentsLokiStatusContract(t *testing.T) {
 	}
 }
 
+func TestOpenAPIOperatorOrOwnerAuthDocumentsEitherBearerToken(t *testing.T) {
+	operation := OpenAPIOperation(Route{
+		Method: http.MethodGet, Path: "/api/v1/alerts", OperationID: "getAlerts",
+		Summary: "List alerts", Auth: "operator_or_owner",
+	})
+	if len(operation.Security) != 2 {
+		t.Fatalf("security requirements = %#v, want operator and owner alternatives", operation.Security)
+	}
+	got := make(map[string]bool, len(operation.Security))
+	for _, requirement := range operation.Security {
+		for scheme := range requirement {
+			got[scheme] = true
+		}
+	}
+	if !got["operatorToken"] || !got["ownerBearer"] {
+		t.Fatalf("security alternatives = %#v, want operatorToken and ownerBearer", got)
+	}
+}
+
 func TestOpenAPIRoutesAreDerivedFromListedRegistryEntries(t *testing.T) {
 	routes := testRoutes()
 	spec := GenerateSpec(&config.ServerConfig{}, "http://localhost", routes)

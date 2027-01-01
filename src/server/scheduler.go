@@ -1405,9 +1405,9 @@ func (s *Server) performScheduledBackup(ctx context.Context, backupType string) 
 	if complianceEnabled {
 		if backupPassword == "" {
 			// Per AI.md PART 22: Scheduled backups skip with audit log warning
-			slog.Warn("compliance mode enabled but server.backup.encryption_password not set, backup skipped")
+			slog.Warn("compliance mode enabled but backup.encryption.password not set, backup skipped")
 			s.logAuditEventContext(ctx, "backup.skipped", "Compliance mode requires backup encryption but password not set")
-			err := fmt.Errorf("compliance mode requires backup encryption; set server.backup.encryption_password in secrets.yml")
+			err := fmt.Errorf("compliance mode requires backup encryption; set backup.encryption.password in secrets.yml")
 			s.setScheduledFailureDetails(taskID, scheduledTaskFailureDetails{
 				BackupType: backupType, BackupError: err.Error(),
 			})

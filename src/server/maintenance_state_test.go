@@ -19,7 +19,7 @@ import (
 func TestMaintenanceStatePersistsAndClaimsOnce(t *testing.T) {
 	dataDir := t.TempDir()
 	startedAt := time.Date(2026, time.December, 13, 12, 30, 0, 0, time.FixedZone("test", -5*60*60))
-	created, err := storeMaintenanceState(dataDir, "database_schema_migration", startedAt)
+	created, err := storeMaintenanceState(dataDir, "schema_initialization", startedAt)
 	if err != nil {
 		t.Fatalf("store maintenance state: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestMaintenanceStatePersistsAndClaimsOnce(t *testing.T) {
 	if !found || claimed == nil {
 		t.Fatal("claim did not return the persisted maintenance state")
 	}
-	if claimed.Reason != "database_schema_migration" || !claimed.StartedAt.Equal(startedAt.UTC()) {
+	if claimed.Reason != "schema_initialization" || !claimed.StartedAt.Equal(startedAt.UTC()) {
 		t.Fatalf("claimed state = %#v, want persisted reason and UTC start time", claimed)
 	}
 	claimed, found, err = claimMaintenanceState(dataDir)

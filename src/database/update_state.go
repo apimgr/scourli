@@ -68,14 +68,14 @@ func (db *DB) LoadUpdateCheckState(ctx context.Context) (*UpdateCheckState, erro
 	var state UpdateCheckState
 	var available int
 	var checkedAt int64
-	var taskLastRun sql.NullTime
+	var taskLastRun sql.NullInt64
 	if err := row.Scan(&state.Branch, &state.CurrentVersion, &state.LatestVersion, &available, &checkedAt,
 		&state.TaskStatus, &state.TaskError, &taskLastRun); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			taskQuery := fmt.Sprintf(`SELECT last_status, last_error, last_run FROM %s WHERE id = 'update_check'`, ServerTableName(db, "scheduler_tasks"))
 			taskRow := db.QueryRow(ctx, taskQuery)
 			var taskState UpdateCheckState
-			var lastRun sql.NullTime
+			var lastRun sql.NullInt64
 			taskErr := taskRow.Scan(&taskState.TaskStatus, &taskState.TaskError, &lastRun)
 			if errors.Is(taskErr, sql.ErrNoRows) {
 				return nil, nil
@@ -84,7 +84,7 @@ func (db *DB) LoadUpdateCheckState(ctx context.Context) (*UpdateCheckState, erro
 				return nil, fmt.Errorf("load update task state: %w", taskErr)
 			}
 			if lastRun.Valid {
-				taskState.TaskLastRun = lastRun.Time.UTC()
+				taskState.TaskLastRun = time.Unix(lastRun.Int64, 0).UTC()
 			}
 			return &taskState, nil
 		}
@@ -93,7 +93,7 @@ func (db *DB) LoadUpdateCheckState(ctx context.Context) (*UpdateCheckState, erro
 	state.Available = available != 0
 	state.CheckedAt = time.Unix(checkedAt, 0).UTC()
 	if taskLastRun.Valid {
-		state.TaskLastRun = taskLastRun.Time.UTC()
+		state.TaskLastRun = time.Unix(taskLastRun.Int64, 0).UTC()
 	}
 	return &state, nil
 }

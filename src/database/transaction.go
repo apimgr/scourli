@@ -25,8 +25,8 @@ const (
 	TimeoutWrite = 10 * time.Second
 	// TimeoutBulk bounds bulk operations over large data sets.
 	TimeoutBulk = 60 * time.Second
-	// TimeoutMigration bounds schema changes.
-	TimeoutMigration = 5 * time.Minute
+	// TimeoutDatabaseOperation bounds long database operations such as schema setup.
+	TimeoutDatabaseOperation = 5 * time.Minute
 	// TimeoutReport bounds aggregation/report queries.
 	TimeoutReport = 2 * time.Minute
 	// TimeoutTransaction bounds a whole remote transaction; SQLite writes use TimeoutWrite.

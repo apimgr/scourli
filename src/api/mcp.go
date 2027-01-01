@@ -336,6 +336,12 @@ func (h *Handler) baseMCPTools(r *http.Request) []mcpTool {
 		if route.Auth == "operator" && h.operatorAuthError(r) != nil {
 			continue
 		}
+		if route.Auth == "operator_or_owner" && h.operatorAuthError(r) != nil {
+			identity, err := h.resolveMCPOwner(r)
+			if err != nil || identity.OwnerID != owner.SystemOwnerID || identity.Kind != "linked" || !owner.ScopeAllows(identity.Scope, owner.ScopeRead) {
+				continue
+			}
+		}
 		tools = append(tools, mcpTool{Name: route.OperationID, Description: route.Summary, InputSchema: mcpInputSchema(operation), Annotations: mcpToolAnnotations(method), Path: path, Method: method, Operation: operation})
 	}
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })

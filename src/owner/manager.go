@@ -129,10 +129,6 @@ func NewManagerWithDB(db *database.DB, encryptionKey string, maxLinked int) (*Ma
 	if db == nil {
 		return nil, errors.New("owner token database is unavailable")
 	}
-	tokenIDColumn, err := database.OwnerTokenPublicIDColumn(context.Background(), db)
-	if err != nil {
-		return nil, fmt.Errorf("resolve owner token public identifier: %w", err)
-	}
 	manager, err := newManager(
 		db.Read(context.Background()),
 		database.ServerTableName(db, "api_tokens"),
@@ -142,7 +138,7 @@ func NewManagerWithDB(db *database.DB, encryptionKey string, maxLinked int) (*Ma
 		maxLinked,
 	)
 	if err == nil {
-		manager.tokenIDColumn = tokenIDColumn
+		manager.tokenIDColumn = "id"
 		manager.writer = db
 	}
 	return manager, err
@@ -496,50 +492,6 @@ func (m *Manager) Mask(ctx context.Context, identity Identity, tokenID string) (
 		return "", ErrInvalidToken
 	}
 	return "own_••••••••••••••••••••••••••••" + last4, nil
-}
-
-// BackfillTokenLast4 derives display metadata from encrypted credentials after
-// any pending encryption-key rotation has completed. It never stores plaintext.
-func (m *Manager) BackfillTokenLast4(ctx context.Context) (int, error) {
-	rows, err := database.QueryContext(ctx, m.db, database.TimeoutBulk, `SELECT `+m.tokenIDColumn+`, token_enc FROM `+m.table+` WHERE owner_id IS NOT NULL AND token_last4 = '' AND token_enc <> '' ORDER BY `+m.tokenIDColumn)
-	if err != nil {
-		return 0, fmt.Errorf("read owner token metadata to backfill last four: %w", err)
-	}
-	type rowData struct{ id, encrypted string }
-	var pending []rowData
-	for rows.Next() {
-		var row rowData
-		if err := rows.Scan(&row.id, &row.encrypted); err != nil {
-			return 0, errors.Join(err, rows.Close())
-		}
-		pending = append(pending, row)
-	}
-	if err := rows.Err(); err != nil {
-		return 0, errors.Join(err, rows.Close())
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-	updated := 0
-	for _, row := range pending {
-		token, err := m.decrypt(row.encrypted)
-		if err != nil {
-			return updated, fmt.Errorf("decrypt owner token metadata for row %s: %w", row.id, err)
-		}
-		if !validToken(token) {
-			return updated, fmt.Errorf("owner token metadata for row %s is invalid", row.id)
-		}
-		result, err := m.execWrite(ctx, `UPDATE `+m.table+` SET token_last4 = ? WHERE `+m.tokenIDColumn+` = ? AND token_last4 = ''`, token[len(token)-4:], row.id)
-		if err != nil {
-			return updated, fmt.Errorf("write owner token metadata for row %s: %w", row.id, err)
-		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return updated, fmt.Errorf("read owner token metadata write result for row %s: %w", row.id, err)
-		}
-		updated += int(affected)
-	}
-	return updated, nil
 }
 
 func (m *Manager) Rotate(ctx context.Context, identity Identity, tokenID string) (string, error) {

@@ -226,12 +226,12 @@ func TestOverlappingDueOccurrenceIsSkippedWithoutShiftingSchedule(t *testing.T) 
 	if want := scheduled.Add(time.Second); !nextRun.Equal(want) {
 		t.Fatalf("next run = %s, want anchored next occurrence %s", nextRun, want)
 	}
-	var persistedNextRun time.Time
+	var persistedNextRun int64
 	if err := db.QueryRow(`SELECT next_run FROM scheduler_tasks WHERE id = ?`, "overlap.test").Scan(&persistedNextRun); err != nil {
 		t.Fatalf("read persisted next run: %v", err)
 	}
-	if !persistedNextRun.Equal(scheduled.Add(time.Second)) {
-		t.Fatalf("persisted next run = %s, want anchored next occurrence %s", persistedNextRun, scheduled.Add(time.Second))
+	if persistedNextRun != scheduled.Add(time.Second).Unix() {
+		t.Fatalf("persisted next run = %d, want anchored next occurrence %d", persistedNextRun, scheduled.Add(time.Second).Unix())
 	}
 	if got := runs.Load(); got != 0 {
 		t.Fatalf("overlapping handler ran %d times, want 0", got)
@@ -317,8 +317,8 @@ func TestSchedulerTaskMetricsCallbacksRecordExecutionResult(t *testing.T) {
 		run func(context.Context) error
 		bad bool
 	}{
-		{id: "metrics.success", run: func(context.Context) error { return nil }},
-		{id: "metrics.failure", run: func(context.Context) error { return errors.New("task failed") }, bad: true},
+		{id: "metric.success", run: func(context.Context) error { return nil }},
+		{id: "metric.failure", run: func(context.Context) error { return errors.New("task failed") }, bad: true},
 	} {
 		if err := s.Register(&Task{ID: test.id, Name: string(test.id), Schedule: "@hourly", Enabled: true, RetryDisabled: true, Run: test.run}); err != nil {
 			t.Fatalf("register %s: %v", test.id, err)
@@ -335,7 +335,7 @@ func TestSchedulerTaskMetricsCallbacksRecordExecutionResult(t *testing.T) {
 	if len(started) != 2 || len(ended) != 2 {
 		t.Fatalf("metrics callbacks: starts=%v ends=%v, want two paired executions", started, ended)
 	}
-	for i, want := range []TaskID{"metrics.success", "metrics.failure"} {
+	for i, want := range []TaskID{"metric.success", "metric.failure"} {
 		if started[i] != string(want) || ended[i].task != string(want) {
 			t.Errorf("callback task at index %d = start %q/end %q, want %q", i, started[i], ended[i].task, want)
 		}
@@ -414,7 +414,7 @@ func TestSchedulerRecoversAbandonedRunningTaskAsInterrupted(t *testing.T) {
 	handler := &TaskHandlers{BackupDaily: func(context.Context) error { return nil }}
 	first := newTestScheduler(t, db, "node1")
 	first.RegisterBuiltinTasks(handler)
-	if _, err := db.Exec(`UPDATE scheduler_tasks SET last_status = 'running', last_error = 'preserve me', fail_count = 4, locked_by = 'node1', locked_at = ? WHERE id = ?`, time.Now().Add(-3*time.Hour), TaskBackupDaily); err != nil {
+	if _, err := db.Exec(`UPDATE scheduler_tasks SET last_status = 'running', last_error = 'preserve me', fail_count = 4, locked_by = 'node1', locked_at = ? WHERE id = ?`, time.Now().Add(-3*time.Hour).Unix(), TaskBackupDaily); err != nil {
 		t.Fatalf("seed running task: %v", err)
 	}
 
@@ -452,10 +452,10 @@ func TestSchedulerNormalizesUnknownStatusesOnlyAfterLockOwnershipCheck(t *testin
 	for _, seed := range []struct {
 		id       string
 		lockedBy string
-		lockedAt time.Time
+		lockedAt int64
 	}{
-		{id: "legacy.own", lockedBy: "node1", lockedAt: remoteLock},
-		{id: "legacy.remote", lockedBy: "node2", lockedAt: remoteLock},
+		{id: "legacy.own", lockedBy: "node1", lockedAt: remoteLock.Unix()},
+		{id: "legacy.remote", lockedBy: "node2", lockedAt: remoteLock.Unix()},
 	} {
 		if _, err := db.Exec(`UPDATE scheduler_tasks SET last_status = 'retrying', last_error = 'keep this', fail_count = 3, locked_by = ?, locked_at = ? WHERE id = ?`, seed.lockedBy, seed.lockedAt, seed.id); err != nil {
 			t.Fatalf("seed %s: %v", seed.id, err)
@@ -524,107 +524,6 @@ func TestSchedulerAttachesDatabaseAfterStartupAndPersistsTasks(t *testing.T) {
 	}
 	if name != "Reconnected" {
 		t.Fatalf("persisted task name = %q, want Reconnected", name)
-	}
-}
-
-func TestSchedulerInitRenamesLegacyTaskColumnsWithoutLosingState(t *testing.T) {
-	db, err := openSchedulerTestDB(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`CREATE TABLE scheduler_tasks (
-		task_id TEXT PRIMARY KEY, task_name TEXT NOT NULL, schedule TEXT NOT NULL,
-		last_run DATETIME, last_status TEXT, last_error TEXT, next_run DATETIME,
-		run_count INTEGER DEFAULT 0, fail_count INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1,
-		retry_count INTEGER DEFAULT 0, next_retry DATETIME, locked_by TEXT, locked_at DATETIME)`); err != nil {
-		t.Fatalf("create legacy scheduler table: %v", err)
-	}
-	if _, err := db.Exec(`INSERT INTO scheduler_tasks (task_id, task_name, schedule, run_count)
-		VALUES ('backup_daily', 'Daily Backup', '0 2 * * *', 7)`); err != nil {
-		t.Fatalf("insert legacy task row: %v", err)
-	}
-
-	_ = newTestScheduler(t, db, "node1")
-	columns, err := db.Query(`PRAGMA table_info(scheduler_tasks)`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	seen := make(map[string]bool)
-	for columns.Next() {
-		var cid, notNull, primaryKey int
-		var name, columnType string
-		var defaultValue any
-		if err := columns.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			columns.Close()
-			t.Fatal(err)
-		}
-		seen[name] = true
-	}
-	if err := errors.Join(columns.Err(), columns.Close()); err != nil {
-		t.Fatalf("read scheduler columns: %v", err)
-	}
-	for _, name := range []string{"id", "name"} {
-		if !seen[name] {
-			t.Errorf("canonical scheduler_tasks column %q missing", name)
-		}
-	}
-	for _, name := range []string{"task_id", "task_name"} {
-		if seen[name] {
-			t.Errorf("legacy scheduler_tasks column %q remains", name)
-		}
-	}
-	var id, name string
-	var runs int
-	if err := db.QueryRow(`SELECT id, name, run_count FROM scheduler_tasks`).Scan(&id, &name, &runs); err != nil {
-		t.Fatalf("read migrated task: %v", err)
-	}
-	if id != "backup_daily" || name != "Daily Backup" || runs != 7 {
-		t.Errorf("migrated row = (%q, %q, %d), want (backup_daily, Daily Backup, 7)", id, name, runs)
-	}
-}
-
-func TestSchedulerInitPreservesLegacyHistoryKeyAndReadsCanonicalFields(t *testing.T) {
-	db, err := openSchedulerTestDB(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`CREATE TABLE scheduler_history (
-		id TEXT PRIMARY KEY, task_id TEXT NOT NULL, ran_at DATETIME NOT NULL,
-		finished_at DATETIME, success INTEGER NOT NULL DEFAULT 0, error TEXT)`); err != nil {
-		t.Fatalf("create legacy history table: %v", err)
-	}
-	if _, err := db.Exec(`INSERT INTO scheduler_history(id, task_id, ran_at, finished_at, success, error)
-		VALUES ('legacy-history-id', 'backup_daily', '2026-01-02 03:04:05', '2026-01-02 03:04:06', 1, '')`); err != nil {
-		t.Fatalf("insert legacy history row: %v", err)
-	}
-
-	s := newTestScheduler(t, db, "node1")
-	entries, err := s.GetHistory(TaskBackupDaily, 10)
-	if err != nil {
-		t.Fatalf("read migrated history: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Status != string(StatusSuccess) || !entries[0].Success || entries[0].Duration != time.Second {
-		t.Fatalf("migrated history entries = %#v, want one successful one-second run", entries)
-	}
-	now := time.Now()
-	s.recordHistory(&Task{ID: TaskBackupDaily}, now, now.Add(25*time.Millisecond), StatusSuccess, "")
-	var successRows int
-	if err := db.QueryRow("SELECT COUNT(*) FROM scheduler_history WHERE success = 1 AND status = 'success'").Scan(&successRows); err != nil {
-		t.Fatalf("read appended legacy history: %v", err)
-	}
-	if successRows != 2 {
-		t.Fatalf("legacy success rows = %d, want 2 including appended run", successRows)
-	}
-	columns, err := s.inspectTableColumns(context.Background(), "scheduler_history")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if columns["ran_at"] != "" || columns["started_at"] == "" || columns["duration_ms"] == "" {
-		t.Errorf("history migration columns = %v, want canonical started_at/duration_ms without ran_at", columns)
 	}
 }
 
@@ -2324,7 +2223,7 @@ func TestSchedulerLockTakeoverExpired(t *testing.T) {
 
 	// Simulate expired lock by updating locked_at in the past
 	db.Exec("UPDATE scheduler_tasks SET locked_at = ? WHERE id = ?",
-		time.Now().Add(-10*time.Minute), "takeover.test")
+		time.Now().Add(-10*time.Minute).Unix(), "takeover.test")
 
 	s1.StopTaskScheduler()
 
@@ -2518,55 +2417,6 @@ func TestSchedulerTaskSuccessNoNotification(t *testing.T) {
 	}
 }
 
-func TestSchedulerInitDatabaseMigration(t *testing.T) {
-	db, err := openSchedulerTestDB(t)
-	if err != nil {
-		t.Fatalf("Failed to open database: %v", err)
-	}
-	defer db.Close()
-
-	// Create old schema without retry columns
-	_, err = db.Exec(`
-		CREATE TABLE scheduler_tasks (
-			task_id TEXT PRIMARY KEY,
-			task_name TEXT NOT NULL,
-			schedule TEXT NOT NULL,
-			last_run DATETIME,
-			last_status TEXT,
-			last_error TEXT,
-			next_run DATETIME,
-			run_count INTEGER DEFAULT 0,
-			fail_count INTEGER DEFAULT 0,
-			enabled INTEGER DEFAULT 1,
-			locked_by TEXT,
-			locked_at DATETIME
-		)
-	`)
-	if err != nil {
-		t.Fatalf("Failed to create old schema: %v", err)
-	}
-
-	// Insert a row
-	_, err = db.Exec("INSERT INTO scheduler_tasks (task_id, task_name, schedule) VALUES (?, ?, ?)",
-		"test.task", "Test", "@every 1h")
-	if err != nil {
-		t.Fatalf("Failed to insert test row: %v", err)
-	}
-
-	// Create scheduler - should migrate schema
-	s := newTestScheduler(t, db, "node1")
-	s.StartTaskScheduler()
-	s.StopTaskScheduler()
-
-	// Verify columns were added (no error means columns exist)
-	_, err = db.Exec("UPDATE scheduler_tasks SET retry_count = 0, next_retry = NULL WHERE id = ?", "test.task")
-	if err != nil {
-		t.Errorf("Migration failed - retry columns not added: %v", err)
-	}
-}
-
-// Edge cases and error handling
-
 func TestSchedulerIsRunningConcurrent(t *testing.T) {
 	s := NewScheduler(nil, "node1")
 
@@ -2647,7 +2497,7 @@ func TestSchedulerLoadTaskStateWithFutureNextRun(t *testing.T) {
 	// The scheduler is deliberately left stopped: StopTaskScheduler persists
 	// in-memory state over every row, so seeding the row out-of-band while it
 	// runs would be clobbered on shutdown (AI.md PART 18 "Shutdown Behavior").
-	futureTime := time.Now().Add(2 * time.Hour)
+	futureTime := time.Now().Add(2 * time.Hour).Unix()
 	_, err = db.Exec("UPDATE scheduler_tasks SET next_run = ? WHERE id = ?", futureTime, "future.test")
 	if err != nil {
 		t.Fatalf("Failed to update next_run: %v", err)
@@ -2695,7 +2545,7 @@ func TestSchedulerLoadTaskStateWithPastNextRun(t *testing.T) {
 	s.Register(task)
 
 	// Save state with past next_run
-	pastTime := time.Now().Add(-2 * time.Hour)
+	pastTime := time.Now().Add(-2 * time.Hour).Unix()
 	_, err = db.Exec("UPDATE scheduler_tasks SET next_run = ? WHERE id = ?", pastTime, "past.test")
 	if err != nil {
 		t.Fatalf("Failed to update next_run: %v", err)
@@ -2749,12 +2599,11 @@ func TestSchedulerLoadTaskStateWithAllFields(t *testing.T) {
 	// the row out-of-band while it runs would be clobbered on shutdown
 	// (AI.md PART 18 "Shutdown Behavior").
 	now := time.Now()
-	futureRetry := now.Add(10 * time.Minute)
 	_, err = db.Exec(`UPDATE scheduler_tasks SET
 		last_run = ?, last_status = ?, last_error = ?,
-		run_count = ?, fail_count = ?, retry_count = ?, next_retry = ?
+		run_count = ?, fail_count = ?
 		WHERE id = ?`,
-		now, "failed", "test error", 5, 2, 1, futureRetry, "allfields.test")
+		now.Unix(), "failed", "test error", 5, 2, "allfields.test")
 	if err != nil {
 		t.Fatalf("Failed to update fields: %v", err)
 	}
@@ -2782,9 +2631,6 @@ func TestSchedulerLoadTaskStateWithAllFields(t *testing.T) {
 	}
 	if t2.FailCount != 2 {
 		t.Errorf("FailCount = %d, want 2", t2.FailCount)
-	}
-	if t2.RetryCount != 1 {
-		t.Errorf("RetryCount = %d, want 1", t2.RetryCount)
 	}
 	if t2.LastError != "test error" {
 		t.Errorf("LastError = %q, want %q", t2.LastError, "test error")

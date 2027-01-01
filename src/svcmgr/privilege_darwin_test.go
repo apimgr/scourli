@@ -32,7 +32,7 @@ func TestFindAvailableMacOSSystemID(t *testing.T) {
 }
 
 func TestParseMacOSAccountIDsIncludesUserAndGroupIDs(t *testing.T) {
-	got := parseMacOSAccountIDs("_legacy 398\nscourli 397\n", "_legacy 396\nscourli 395\n")
+	got := parseMacOSAccountIDs("system-account 398\nscourli 397\n", "system-account 396\nscourli 395\n")
 	want := map[int]bool{395: true, 396: true, 397: true, 398: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("parseMacOSAccountIDs() = %#v, want %#v", got, want)

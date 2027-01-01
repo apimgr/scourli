@@ -49,8 +49,6 @@ var (
 	token   string
 	// Per AI.md PART 32: --token-file flag
 	tokenFile string
-	// Per AI.md PART 32: --user flag for user/org context
-	userCtx string
 	output  string
 	// Per AI.md PART 8: --color {auto|on|off} (not --no-color bool)
 	colorMode string
@@ -59,7 +57,6 @@ var (
 	// Per AI.md PART 8: --lang flag for output language
 	langFlag    string
 	updateFlag  string
-	timeout     int
 	debugMode   bool
 	showHelp    bool
 	showVersion bool
@@ -210,8 +207,7 @@ func newRootCommand() *command {
 	fs.StringVar(&server, "server", "", "server address")
 	fs.StringVar(&token, "token", "", "API token")
 	fs.StringVar(&tokenFile, "token-file", "", "read token from file")
-	fs.StringVar(&userCtx, "user", "", "user or org context (@user, +org, or auto-detect)")
-	fs.StringVar(&output, "output", "", "output format: table, json, plain")
+	fs.StringVar(&output, "format", "", "output format: table, json, plain")
 	// Per AI.md PART 8: --color {auto|on|off} (not --no-color bool).
 	fs.StringVar(&colorMode, "color", "auto", "color output: auto, on, off")
 	// Per AI.md PART 8: --shell flag for shell completions (mirrors server binary)
@@ -219,7 +215,6 @@ func newRootCommand() *command {
 	// Per AI.md PART 8: --lang flag for output language
 	fs.StringVar(&langFlag, "lang", "", "output language code (e.g. en, es, zh, fr, ar, de, ja)")
 	fs.StringVar(&updateFlag, "update", "", "check for or install a client update: check|yes")
-	fs.IntVar(&timeout, "timeout", 0, "request timeout in seconds")
 	fs.Var(truthyBoolFlag{value: &debugMode}, "debug", "enable debug output")
 	fs.IntVar(&page, "page", 1, "page number")
 	fs.IntVar(&limit, "limit", 20, "results per page")
@@ -483,16 +478,13 @@ func initClient() error {
 		return localizedFailure{message: surface.Text("client.api.token_file_failed"), cause: err}
 	}
 
-	// Timeout resolution (highest to lowest): --timeout flag → SCOURLI_SERVER_TIMEOUT env → server.timeout config → default.
+	// Timeout resolution follows the documented environment and cli.yml settings.
 	// Per AI.md PART 32: env var mapping {PROJECT_NAME}_SERVER_TIMEOUT.
 	timeoutVal := clicfg.GetInt("server.timeout")
 	if envTimeout := os.Getenv("SCOURLI_SERVER_TIMEOUT"); envTimeout != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(envTimeout)); err == nil && n > 0 {
 			timeoutVal = n
 		}
-	}
-	if timeout > 0 {
-		timeoutVal = timeout
 	}
 	if timeoutVal == 0 {
 		timeoutVal = 30
@@ -514,11 +506,6 @@ func initClient() error {
 
 	// Per AI.md PART 32: debug mode enables verbose request/response tracing.
 	apiClient.SetDebug(debugMode)
-
-	// Set user context if provided
-	if userCtx != "" {
-		apiClient.SetUserContext(userCtx)
-	}
 
 	// Per AI.md PART 32 line 42834: Save --server flag to config if empty
 	if shouldSave {
@@ -1164,8 +1151,8 @@ func executeArgs(args []string) error {
 		fmt.Print(versionString())
 		return nil
 	}
-	if hasLongFlag(args, "output") && !supportedOutputFormat(output) {
-		return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--output must be table, json, or plain"))
+	if hasLongFlag(args, "format") && !supportedOutputFormat(output) {
+		return fmt.Errorf("%w: %s", ErrUsage, localizedCLIText("--format must be table, json, or plain"))
 	}
 	if err := applyPaginationDefaults(args); err != nil {
 		return err
@@ -1228,8 +1215,8 @@ func printRootHelp() error {
 	shortNames := map[string]string{"help": "h", "version": "v"}
 	argumentNames := map[string]string{
 		"config": "NAME", "server": "URL", "token": "TOKEN", "token-file": "FILE",
-		"user": "USER", "output": "FORMAT", "color": "MODE", "shell": "ACTION [SHELL]",
-		"lang": "CODE", "update": "check|yes", "timeout": "SECONDS", "page": "N", "limit": "N",
+		"format": "FORMAT", "color": "MODE", "shell": "ACTION [SHELL]",
+		"lang": "CODE", "update": "check|yes", "page": "N", "limit": "N",
 	}
 	var writeErr error
 	rootCmd.flags.VisitAll(func(flag *flag.Flag) {
@@ -1253,12 +1240,10 @@ func printRootHelp() error {
 			} else {
 				usage += " (default: from cli.yml)"
 			}
-		} else if flag.Name == "output" {
+		} else if flag.Name == "format" {
 			usage += " (default: from output.format in cli.yml; table)"
 		} else if flag.Name == "lang" {
 			usage += " (default: auto-detect from LANG)"
-		} else if flag.Name == "timeout" {
-			usage += " (default: from server.timeout in cli.yml)"
 		} else if flag.DefValue != "" && flag.DefValue != "false" && flag.DefValue != "0" && flag.Name != "shell" && flag.Name != "update" {
 			usage += " (default: " + flag.DefValue + ")"
 		}
@@ -1346,10 +1331,10 @@ func initConfig() error {
 	clicfg.SetDefault("tui.unicode", true)
 
 	// Logging defaults - Per AI.md PART 32 lines 42749-42755.
-	clicfg.SetDefault("log.level", "warn")
+	clicfg.SetDefault("logging.level", "warn")
 	clicfg.SetDefault("log.file", "")
-	clicfg.SetDefault("log.rotate", "weekly,50MB")
-	clicfg.SetDefault("log.keep", "none")
+	clicfg.SetDefault("logging.rotate", "weekly,50MB")
+	clicfg.SetDefault("logging.retention", "none")
 
 	// Cache defaults - Per AI.md PART 32 lines 42756-42760.
 	clicfg.SetDefault("cache.enabled", true)
@@ -1414,7 +1399,7 @@ func getBinaryName() string {
 }
 
 // getOutputFormat resolves the output format (highest to lowest priority):
-// --output flag → SCOURLI_OUTPUT_FORMAT env → output.format config.
+// --format flag → SCOURLI_OUTPUT_FORMAT env → output.format config.
 // Per AI.md PART 32: env var mapping {PROJECT_NAME}_OUTPUT_FORMAT.
 func getOutputFormat() string {
 	if output != "" {

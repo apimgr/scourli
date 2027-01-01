@@ -2106,7 +2106,7 @@ func (db *DB) Read(ctx context.Context) Reader {
 }
 
 // QueryMetricLabels returns a bounded operation/table pair for CRUD statements.
-// Statements outside the supported query classes are excluded from query metrics.
+// Statements outside the supported query classes are excluded from query metric.
 func QueryMetricLabels(query string) (operation, table string) {
 	query = stripLeadingSQLComments(strings.TrimSpace(query))
 	parts := strings.Fields(strings.ToUpper(query))

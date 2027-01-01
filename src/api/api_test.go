@@ -2138,7 +2138,7 @@ func TestHealthProviderOverridesChecksAndStatus(t *testing.T) {
 		Uptime: "snapshot-uptime", Mode: "snapshot-mode", Timestamp: time.Date(2026, time.November, 27, 12, 0, 0, 0, time.UTC),
 		Features: FeaturesInfo{GeoIP: "active"}, RequestsTotal: 42, Requests24h: 17,
 		Maintenance: &MaintenanceInfo{
-			Reason: "schema_migration", Message: "Database schema migration failed", Since: "2026-11-27T12:00:00Z",
+			Reason: "schema_initialization", Message: "Database schema initialization failed", Since: "2026-11-27T12:00:00Z",
 			SelfHealing: SelfHealingInfo{Enabled: true, Attempts: 2},
 		},
 		Checks: ChecksInfo{Database: "error", Cache: "ok", Disk: "ok", Scheduler: "ok"},
@@ -2172,7 +2172,7 @@ func TestHealthProviderOverridesChecksAndStatus(t *testing.T) {
 	if body.Project.Name != "snapshot-name" || body.Version != "snapshot-version" || body.GoVersion != "snapshot-go" || body.Build.Commit != "snapshot-commit" || body.Uptime != "snapshot-uptime" || body.Mode != "snapshot-mode" || body.Timestamp.Format(time.RFC3339) != "2026-11-27T12:00:00Z" || body.Features.GeoIP != "active" || body.Stats.RequestsTotal != 42 || body.Stats.Requests24h != 17 {
 		t.Fatalf("health response did not preserve complete provider snapshot: %+v", body)
 	}
-	if body.Maintenance == nil || body.Maintenance.Reason != "schema_migration" || body.Maintenance.SelfHealing.Attempts != 2 {
+	if body.Maintenance == nil || body.Maintenance.Reason != "schema_initialization" || body.Maintenance.SelfHealing.Attempts != 2 {
 		t.Fatalf("health response dropped maintenance details: %+v", body.Maintenance)
 	}
 }

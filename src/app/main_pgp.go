@@ -41,7 +41,7 @@ func pgpActor() string {
 // entries — there is no network request to read a real address from.
 const pgpAuditIP = "cli-local"
 
-// pgpAuthorized implements the "server.token OR root" gate required by
+// pgpAuthorized implements the "server.operator_token OR root" gate required by
 // AI.md PART 5 "Sensitive Operations" for every --maintenance pgp <action>.
 // A caller running as root is always authorized. Otherwise the current
 // operator bearer token must be entered interactively.
@@ -174,31 +174,8 @@ func pgpOpenDB(cfg *config.ServerConfig) (*database.DatabaseManager, error) {
 		return nil, errors.Join(err, dm.Close())
 	}
 	audit := pgpAuditLogger()
-	audit.SetEnabled(cfg.Server.Logs.Audit.Enabled)
 	configureMaintenanceAuditMirror(audit, dm.ServerDB())
 	return dm, nil
-}
-
-func pgpMigrateLegacyReports(cfg *config.ServerConfig, dm *database.DatabaseManager) error {
-	if cfg == nil || dm == nil || dm.ServerDB() == nil {
-		return fmt.Errorf("security report migration requires initialized config and database")
-	}
-	previousEncryptionKey, _, err := security.EnsurePreviousEncryptionKey(context.Background(), dm.ServerDB(), cfg.Server.Security.EncryptionKey, cfg.Server.Security.EncryptionKeyPrevious, cfg.Server.Security.EncryptionKeyPreviousExpires)
-	if err != nil {
-		return fmt.Errorf("load previous encryption key: %w", err)
-	}
-	var publicKey, encryptedPrivateKey string
-	if value, err := security.LoadPublicKey(config.GetConfigDir()); err == nil {
-		publicKey = value
-	}
-	if value, err := security.LoadEncryptedPrivateKey(config.GetConfigDir()); err == nil {
-		encryptedPrivateKey = value
-	}
-	if _, err := security.MigrateLegacyReportPlaintext(context.Background(), dm.ServerDB(), cfg.Server.Security.EncryptionKey, previousEncryptionKey, publicKey, encryptedPrivateKey, cfg.Server.Security.InstallationSecret); err != nil {
-		return err
-	}
-	_, err = security.MigrateSecurityThanks(context.Background(), dm.ServerDB())
-	return err
 }
 
 // pgpInsertKeypairRow records a freshly generated (or rotated) keypair in
@@ -476,11 +453,7 @@ func runPGPRotate() {
 			slog.Warn("failed to close PGP metadata database", "error", err)
 		}
 	}()
-	if err := pgpMigrateLegacyReports(cfg, dm); err != nil {
-		fmt.Fprintln(os.Stderr, display.Emoji("❌", "[ERROR]")+" "+serverCLITf("server_cli.pgp.legacy_report_migration_failed", "error", err))
-		exitFunc(1)
-		return
-	}
+
 	serverDB := dm.ServerDB()
 	keyTable := database.ServerTableName(serverDB, "pgp_keypair")
 	rotatedAt := time.Now().UTC()

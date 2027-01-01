@@ -100,6 +100,29 @@ func TestDatabaseRuntimeConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("config aliases normalize to canonical drivers", func(t *testing.T) {
+		for alias, want := range map[string]string{
+			"sqlite2": "sqlite", "sqlite3": "sqlite", "turso": "libsql",
+			"pgsql": "postgres", "postgresql": "postgres", "mariadb": "mysql",
+		} {
+			got := DatabaseRuntimeConfig(DatabaseDriverConfig{Driver: alias}, "/var/lib/search/db")
+			if got.Driver != want {
+				t.Errorf("DatabaseRuntimeConfig(%q).Driver = %q, want %q", alias, got.Driver, want)
+			}
+		}
+	})
+
+	t.Run("turso alias preserves separate auth token", func(t *testing.T) {
+		got := DatabaseRuntimeConfig(DatabaseDriverConfig{Driver: "turso", Host: "db.example.test", Token: "test-token"}, "/var/lib/search/db")
+		parsed, err := url.Parse(got.DSN)
+		if err != nil {
+			t.Fatalf("parse DSN: %v", err)
+		}
+		if got.Driver != "libsql" || parsed.Query().Get("authToken") != "test-token" {
+			t.Fatalf("DatabaseRuntimeConfig(turso) = %#v", got)
+		}
+	})
+
 	t.Run("explicit query token is preserved", func(t *testing.T) {
 		got := DatabaseRuntimeConfig(DatabaseDriverConfig{URL: "libsql://db.example.test?authToken=url-token", Token: "config-token"}, "/var/lib/search/db")
 		parsed, err := url.Parse(got.DSN)
@@ -111,16 +134,9 @@ func TestDatabaseRuntimeConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("remote mirror configuration", func(t *testing.T) {
-		got := DatabaseRuntimeConfig(DatabaseDriverConfig{
-			URL: "libsql://db.example.test",
-			Cache: DatabaseMirrorConfig{
-				Path:         "mirror/cache.db",
-				SyncInterval: "45s",
-				MaxAge:       "2h",
-			},
-		}, "/var/lib/search/db")
-		if got.MirrorPath != filepath.Join("/var/lib/search/db", "mirror/cache.db") || got.MirrorSyncInterval.String() != "45s" || got.MirrorMaxAge.String() != "2h0m0s" {
+	t.Run("remote mirror uses fixed runtime defaults", func(t *testing.T) {
+		got := DatabaseRuntimeConfig(DatabaseDriverConfig{URL: "libsql://db.example.test"}, "/var/lib/search/db")
+		if got.MirrorPath != filepath.Join("/var/lib/search/db", "cache.db") || got.MirrorSyncInterval.String() != "30s" || got.MirrorMaxAge.String() != "1h0m0s" {
 			t.Fatalf("DatabaseRuntimeConfig(remote mirror) = %#v", got)
 		}
 	})

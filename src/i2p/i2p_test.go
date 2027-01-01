@@ -473,35 +473,30 @@ func TestLoadOrCreateSAMDestinationReusesPersistedKey(t *testing.T) {
 	}
 }
 
-func TestLoadOrCreateSAMDestinationMigratesLegacyBinaryKey(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "site-keys.dat")
-	blob := newTestKeyBlob(4, 640)
-	if err := os.WriteFile(path, blob, 0o600); err != nil {
-		t.Fatalf("write legacy key fixture: %v", err)
-	}
-	dest, err := loadOrCreateSAMDestination(nil, bufio.NewReader(strings.NewReader("")), path, 7)
-	if err != nil {
-		t.Fatalf("loadOrCreateSAMDestination: %v", err)
-	}
-	if dest.priv != i2pBase64.EncodeToString(blob) {
-		t.Fatal("legacy key identity changed during migration")
-	}
-	persisted, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read migrated key: %v", err)
-	}
-	if string(persisted) != dest.priv {
-		t.Fatalf("migrated key file = %q, want one SAM PRIV base64 line without a newline", persisted)
-	}
-}
-
-func TestLoadOrCreateSAMDestinationRejectsCorruptKey(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "site-keys.dat")
-	if err := writeSAMKeys(path, []byte("too short")); err != nil {
-		t.Fatalf("writeSAMKeys: %v", err)
-	}
-	if _, err := loadOrCreateSAMDestination(nil, bufio.NewReader(strings.NewReader("")), path, 7); err == nil {
-		t.Error("expected an error for a corrupt persisted destination")
+func TestLoadOrCreateSAMDestinationRejectsNoncanonicalKey(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		data []byte
+	}{
+		{name: "corrupt encoded key", data: []byte(i2pBase64.EncodeToString([]byte("too short")))},
+		{name: "raw binary key", data: newTestKeyBlob(4, 640)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "site-keys.dat")
+			if err := os.WriteFile(path, test.data, 0o600); err != nil {
+				t.Fatalf("write key fixture: %v", err)
+			}
+			if _, err := loadOrCreateSAMDestination(nil, bufio.NewReader(strings.NewReader("")), path, 7); err == nil {
+				t.Fatal("accepted a key that is not in the current persisted format")
+			}
+			persisted, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("read rejected key: %v", err)
+			}
+			if string(persisted) != string(test.data) {
+				t.Fatal("rejected key was rewritten")
+			}
+		})
 	}
 }
 
@@ -1179,8 +1174,8 @@ func TestManagerEepsiteAddressAvailableDuringStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := newTestKeyBlob(4, 640)
-	if err := os.WriteFile(keysPath, keys, 0o600); err != nil {
-		t.Fatal(err)
+	if err := writeSAMKeys(keysPath, keys); err != nil {
+		t.Fatalf("write persisted I2P keys: %v", err)
 	}
 	destination, err := destinationFromKeys(keys)
 	if err != nil {

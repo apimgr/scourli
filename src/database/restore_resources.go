@@ -16,6 +16,7 @@ var restoreGeneratedTables = map[string]struct{}{
 	"scheduler_tasks":             {},
 	"schema_version":              {},
 	"search_stats":                {},
+	"server_state":                {},
 	"server_request_stats_hourly": {},
 	"token_view_nonces":           {},
 	"update_check_state":          {},

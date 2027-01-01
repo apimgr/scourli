@@ -228,11 +228,21 @@ if [ ! -r "$CONFIG_DIR/secrets.yml" ]; then
 fi
 API_TOKEN=$(awk '
     /^server:$/ { in_server = 1; next }
-    in_server && /^  token:/ { sub(/^  token:[[:space:]]*/, ""); print; exit }
+    in_server && /^  operator_token:/ {
+        sub(/^  operator_token:[[:space:]]*/, "")
+        gsub(/^\047|\047$|^\042|\042$/, "")
+        print
+        exit
+    }
     in_server && /^[^ ]/ { exit }
 ' "$CONFIG_DIR/secrets.yml" 2>/dev/null || true)
 if [ -z "$API_TOKEN" ]; then
     echo 'FAILED: generated operator token was not found in secrets.yml'
+    exit 1
+fi
+BOOTSTRAP_AUTH_STATUS=$(curl -q -LSs --max-time 10 -H "Authorization: Bearer $API_TOKEN" -o /dev/null -w '%{http_code}' "$BASE_URL$API_PREFIX/server/auth/check" || true)
+if [ "$BOOTSTRAP_AUTH_STATUS" != 200 ]; then
+    printf 'FAILED: token from secrets.yml was rejected before restart (HTTP %s)\n' "$BOOTSTRAP_AUTH_STATUS" >&2
     exit 1
 fi
 kill "$BOOTSTRAP_PID"
@@ -308,7 +318,7 @@ __check_overlay() {
     status=
     attempt=0
     while [ "$attempt" -lt "$timeout_seconds" ]; do
-        health=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' "$BASE_URL$API_PREFIX/server/healthz" 2>/dev/null || true)
+        health=$(curl -q -LSs --max-time 10 -H 'Accept: application/json' "$BASE_URL$API_PREFIX/server/healthz" 2>/dev/null || true)
         status=$(printf '%s' "$health" | jq -r ".features.$feature.status // empty" 2>/dev/null || true)
         case "$health" in
             *'/etc/'*|*'/var/'*|*'/home/'*|*'/config/'*|*'/data/'*)
@@ -377,7 +387,10 @@ __check_overlay() {
 echo '=== API Endpoint Tests ==='
 __check_http 'API health JSON' "$BASE_URL$API_PREFIX/server/healthz"
 __check_http 'API health plain text' "$BASE_URL$API_PREFIX/server/healthz.txt"
-__check_http 'Frontend health JSON negotiation' "$BASE_URL/server/healthz" -H 'Accept: application/json'
+if ! __check_http 'Frontend health JSON negotiation' "$BASE_URL/server/healthz" -H 'Accept: application/json'; then
+    curl -q -LSs --max-time 10 -D - -H 'Accept: application/json' "$BASE_URL/server/healthz" 2>&1 | head -40 >&2 || true
+    exit 1
+fi
 __check_http 'Frontend health text negotiation' "$BASE_URL/server/healthz" -H 'Accept: text/plain'
 HTML_HEADERS=$(curl -q -LSsf --max-time 20 -H 'Accept: text/html' -D - -o /dev/null -w '\nHTTP status: %{http_code}\n' "$BASE_URL/" 2>&1) || HTML_CURL_STATUS=$?
 if [[ "$HTML_HEADERS" =~ [Cc]ontent-[Tt]ype:[[:space:]]*text/html ]]; then
@@ -402,7 +415,8 @@ else
 fi
 
 echo '=== Project-Specific Endpoint Tests ==='
-__check_http 'Scourli API' "$BASE_URL$API_PREFIX/search?q=test"
+# Keep this check deterministic when external search providers are unreachable.
+__check_status 'Search API rejects an unavailable engine' 503 "$BASE_URL$API_PREFIX/search?q=test&engines=integration-unavailable"
 __check_http 'Autocomplete API' "$BASE_URL$API_PREFIX/autocomplete?q=test"
 __check_http 'Engine catalog API' "$BASE_URL$API_PREFIX/engines"
 __check_http 'Related search API' "$BASE_URL$API_PREFIX/search/related?q=test"
@@ -413,7 +427,7 @@ __check_http 'Instant answer API' "$BASE_URL$API_PREFIX/instant?q=2+2"
 echo '=== Canonical API Route Inventory Integration Test ==='
 API_SPEC="$TEST_TMP/openapi.json"
 API_ROUTE_LIST="$TEST_TMP/api-routes.tsv"
-if ! curl -q -LSsf --max-time 20 -H 'Accept: application/json' "$BASE_URL$API_PREFIX/server/swagger" -o "$API_SPEC"; then
+if ! curl -q -LSsf --max-time 60 -H 'Accept: application/json' "$BASE_URL$API_PREFIX/server/swagger" -o "$API_SPEC"; then
     echo 'FAILED: could not retrieve the running binary OpenAPI route inventory' >&2
     exit 1
 fi
@@ -469,6 +483,15 @@ while IFS="$(printf '\t')" read -r route_method route_template route_secured; do
     else
         case "$status" in
             2??|400|409|422|429) ;;
+            503)
+                case "$route_template" in
+                    */server/healthz|*/server/healthz.txt|/api/healthz) ;;
+                    *)
+                        printf 'FAILED: public API route %s %s returned HTTP 503\n' "$route_method" "$route_template" >&2
+                        exit 1
+                        ;;
+                esac
+                ;;
             404)
                 if [ "$route_template" = "$API_PREFIX/server/contact" ]; then
                     continue

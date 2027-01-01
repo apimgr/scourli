@@ -12,7 +12,7 @@ import (
 // DatabaseRuntimeConfig converts the configured database settings into the
 // connection settings used by the server and maintenance commands.
 func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *database.DatabaseConfig {
-	driver := strings.TrimSpace(settings.Driver)
+	driver := normalizeDatabaseDriver(settings.Driver)
 	urlValue := strings.TrimSpace(settings.URL)
 	if urlValue != "" {
 		if schemeDriver := databaseURLDriver(urlValue); schemeDriver != "" {
@@ -30,12 +30,7 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 	if pool.MaxIdle == 0 {
 		pool.MaxIdle = 5
 	}
-	mirrorPath := strings.TrimSpace(settings.Cache.Path)
-	if mirrorPath == "" {
-		mirrorPath = filepath.Join(defaultDir, "cache.db")
-	} else if !filepath.IsAbs(mirrorPath) {
-		mirrorPath = filepath.Join(defaultDir, mirrorPath)
-	}
+	mirrorPath := filepath.Join(defaultDir, "cache.db")
 	dbConfig := &database.DatabaseConfig{
 		Driver:             driver,
 		DSN:                urlValue,
@@ -55,8 +50,8 @@ func DatabaseRuntimeConfig(settings DatabaseDriverConfig, defaultDir string) *da
 		Lifetime:           int(parseDatabasePoolDuration(pool.MaxLifetime, 5*time.Minute) / time.Second),
 		IdleTime:           int(parseDatabasePoolDuration(pool.MaxIdleTime, time.Minute) / time.Second),
 		MirrorPath:         mirrorPath,
-		MirrorSyncInterval: parseDatabasePoolDuration(settings.Cache.SyncInterval, 30*time.Second),
-		MirrorMaxAge:       parseDatabasePoolDuration(settings.Cache.MaxAge, time.Hour),
+		MirrorSyncInterval: 30 * time.Second,
+		MirrorMaxAge:       time.Hour,
 	}
 	if urlValue == "" && driver == "sqlite" {
 		dbConfig.Host = filepath.Join(defaultDir, "server.db")

@@ -50,7 +50,7 @@ func ResumeEncryptionKeyRotation(ctx context.Context, db *database.DB, currentKe
 	}
 	row, err := database.GetSecret(ctx, db, database.SecretEncryptionKeyRotationPending)
 	if errors.Is(err, sql.ErrNoRows) {
-		previousKey, until, err = EnsurePreviousEncryptionKey(ctx, db, currentKey, "", "")
+		previousKey, until, err = EnsurePreviousEncryptionKey(ctx, db, currentKey)
 		return currentKey, previousKey, until, "", false, err
 	}
 	if err != nil {
@@ -71,7 +71,7 @@ func ResumeEncryptionKeyRotation(ctx context.Context, db *database.DB, currentKe
 		}
 		return plan.NewKey, currentKey, until.UTC(), plan.Reason, true, nil
 	}
-	previousKey, until, err = EnsurePreviousEncryptionKey(ctx, db, currentKey, "", "")
+	previousKey, until, err = EnsurePreviousEncryptionKey(ctx, db, currentKey)
 	if err != nil {
 		return "", "", time.Time{}, "", false, err
 	}
@@ -131,7 +131,7 @@ func CleanupExpiredPreviousEncryptionKey(ctx context.Context, db *database.DB, c
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
-	for _, name := range []string{database.SecretEncryptionKeyPrevious, database.SecretEncryptionKeyPreviousUntil, "encryption_key_previous_expires"} {
+	for _, name := range []string{database.SecretEncryptionKeyPrevious, database.SecretEncryptionKeyPreviousUntil} {
 		if err := database.DeleteAppSecretValue(ctx, db, name); err != nil {
 			return false, err
 		}
@@ -139,7 +139,7 @@ func CleanupExpiredPreviousEncryptionKey(ctx context.Context, db *database.DB, c
 	return true, nil
 }
 
-// ReencryptQRShortlinks migrates encrypted QR destinations to currentKey in
+// ReencryptQRShortlinks re-encrypts QR destinations with currentKey in
 // bounded batches, resuming safely when a row already uses the current key.
 func ReencryptQRShortlinks(ctx context.Context, db *database.DB, currentKey, previousKey string) (int, error) {
 	if db == nil || currentKey == "" {

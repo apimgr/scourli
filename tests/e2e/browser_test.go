@@ -1861,38 +1861,16 @@ func TestBrowserHomepageWidgets(t *testing.T) {
 	requireNoFailures(t, pf, "homepage widget controls")
 }
 
-func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
+func TestBrowserNotesIgnorePreResetStorageAndPersistCurrentNotes(t *testing.T) {
 	site := newTestSite(t)
 	ctx := newBrowserContextWithTimeout(t, 2*time.Minute)
-	var notesValue, migratedSettings, clearedValue string
-	var migrationFailureKeptNote, migrationLoadedNote, noLocalStorageFallback bool
+	var ignoredPreviousValue, currentValue, reloadedValue, oldLocalStorageValue string
+	var previousStorageIgnored bool
 	if err := chromedp.Run(ctx,
 		chromedp.ActionFunc(func(ctx context.Context) error {
 			return network.SetCookie("search_widgets", "notes").WithURL(site.URL).WithPath("/").Do(ctx)
 		}),
 		chromedp.ActionFunc(func(ctx context.Context) error { return grantPreferenceConsent(ctx, site.URL) }),
-		chromedp.ActionFunc(func(ctx context.Context) error {
-			_, err := page.AddScriptToEvaluateOnNewDocument(`(() => {
-				const nativeIndexedDB = window.indexedDB;
-				const failOpen = {
-					open: function() {
-						const request = {};
-						setTimeout(function() {
-							request.error = new Error('IndexedDB fixture failure');
-							if (request.onerror) request.onerror(new Event('error'));
-						}, 0);
-						return request;
-					}
-				};
-				Object.defineProperty(window, 'indexedDB', {
-					configurable: true,
-					get: function() {
-						return localStorage.getItem('failNotesIndexedDB') === '1' ? failOpen : nativeIndexedDB;
-					}
-				});
-			})()`).Do(ctx)
-			return err
-		}),
 		chromedp.Navigate(site.URL+"/"),
 		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
 		chromedp.Evaluate(`new Promise((resolve, reject) => {
@@ -1902,62 +1880,51 @@ func TestBrowserNotesMigrateToIndexedDBWithoutDataLoss(t *testing.T) {
 			request.onsuccess = () => {
 				const database = request.result;
 				const transaction = database.transaction('widgets', 'readwrite');
-				transaction.objectStore('widgets').put('legacy offline note', 'notes');
+				transaction.objectStore('widgets').put('previous offline note', 'notes');
 				transaction.oncomplete = () => { database.close(); resolve(true); };
 				transaction.onerror = () => reject(transaction.error);
 			};
 		})`, nil),
+		chromedp.Evaluate(`localStorage.setItem('search_widget_notes', JSON.stringify({notes: 'previous offline note'}))`, nil),
+		chromedp.Reload(),
+		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === ''`, &previousStorageIgnored, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`document.querySelector('[data-widget-notes]').value`, &ignoredPreviousValue),
+	); err != nil {
+		t.Fatalf("ignore previous notes storage: %v", err)
+	}
+	if !previousStorageIgnored || ignoredPreviousValue != "" {
+		t.Fatalf("previous notes value = %q, want empty current store", ignoredPreviousValue)
+	}
+	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(`(() => {
-			localStorage.setItem('search_widget_notes', JSON.stringify({notes: 'legacy offline note'}));
-			localStorage.setItem('failNotesIndexedDB', '1');
+			const notes = document.querySelector('[data-widget-notes]');
+			notes.value = 'current offline note';
+			notes.dispatchEvent(new Event('input', {bubbles: true}));
 		})()`, nil),
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
-		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === 'legacy offline note'`, &migrationFailureKeptNote, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_widget_notes') || '{}').notes || ''`, &notesValue),
-	); err != nil {
-		t.Fatalf("retain Notes when IndexedDB migration fails: %v", err)
-	}
-	if notesValue != "legacy offline note" {
-		t.Fatalf("legacy notes after failed migration = %q, want note preserved", notesValue)
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Evaluate(`localStorage.removeItem('failNotesIndexedDB'); localStorage.removeItem('search_widget_notes')`, nil),
-		chromedp.Navigate(site.URL+"/"),
-		chromedp.WaitVisible(`#widget-grid [data-widget="notes"] [data-widget-notes]`, chromedp.ByQuery),
-		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === 'legacy offline note'`, &migrationLoadedNote, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Evaluate(`JSON.stringify({legacy: JSON.parse(localStorage.getItem('search_widget_notes') || '{}'), value: document.querySelector('[data-widget-notes]').value})`, &migratedSettings),
-	); err != nil {
-		t.Fatalf("migrate Notes into IndexedDB: %v", err)
-	}
-	if strings.Contains(migratedSettings, `"notes":"legacy offline note"`) {
-		t.Fatalf("migrated note remains in localStorage: %s", migratedSettings)
-	}
-	if err := chromedp.Run(ctx,
+		chromedp.Sleep(500*time.Millisecond),
 		chromedp.Evaluate(`new Promise((resolve, reject) => {
 			const request = indexedDB.open('scourli-offline-data', 1);
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => {
 				const database = request.result;
-				const transaction = database.transaction('widgets', 'readwrite');
-				transaction.objectStore('widgets').delete('notes');
-				transaction.oncomplete = () => {
-					database.close();
-					const deletion = indexedDB.deleteDatabase('search-offline-data');
-					deletion.onsuccess = () => resolve(true);
-					deletion.onerror = () => reject(deletion.error);
-				};
-				transaction.onerror = () => reject(transaction.error);
+				const read = database.transaction('widgets', 'readonly').objectStore('widgets').get('notes');
+				read.onsuccess = () => { database.close(); resolve(read.result || ''); };
+				read.onerror = () => reject(read.error);
 			};
-		})`, nil),
+		})`, &currentValue),
 		chromedp.Reload(),
-		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === ''`, &noLocalStorageFallback, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
-		chromedp.Evaluate(`document.querySelector('[data-widget-notes]').value`, &clearedValue),
+		chromedp.Poll(`document.querySelector('[data-widget-notes]')?.value === 'current offline note'`, &previousStorageIgnored, chromedp.WithPollingInterval(25*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`document.querySelector('[data-widget-notes]').value`, &reloadedValue),
+		chromedp.Evaluate(`JSON.parse(localStorage.getItem('search_widget_notes') || '{}').notes || ''`, &oldLocalStorageValue),
 	); err != nil {
-		t.Fatalf("verify Notes no longer fall back to localStorage: %v", err)
+		t.Fatalf("persist current notes in IndexedDB: %v", err)
 	}
-	if clearedValue != "" {
-		t.Errorf("notes value after clearing IndexedDB = %q, want empty without legacy fallback", clearedValue)
+	if currentValue != "current offline note" || reloadedValue != currentValue {
+		t.Fatalf("current notes = %q, reloaded notes = %q", currentValue, reloadedValue)
+	}
+	if oldLocalStorageValue != "previous offline note" {
+		t.Errorf("previous localStorage notes = %q, want untouched old data", oldLocalStorageValue)
 	}
 }
 
