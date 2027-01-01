@@ -16,7 +16,8 @@ import (
 
 func (s *Server) contentNegotiationMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/server/metrics") || r.URL.Path == "/metrics" || strings.HasPrefix(r.URL.Path, "/metrics/") || strings.HasPrefix(r.URL.Path, "/.well-known/") || strings.HasPrefix(r.URL.Path, "/static/") || strings.HasSuffix(r.URL.Path, ".xml") || r.URL.Path == "/robots.txt" || r.URL.Path == "/llms.txt" {
+		rootHealthAlias := s != nil && s.config != nil && s.config.Server.Healthz.Root.Enabled && (r.URL.Path == "/healthz" || r.URL.Path == "/healthz.txt")
+		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" || r.URL.Path == "/server/healthz" || rootHealthAlias || strings.HasPrefix(r.URL.Path, "/server/metrics") || r.URL.Path == "/metrics" || strings.HasPrefix(r.URL.Path, "/metrics/") || strings.HasPrefix(r.URL.Path, "/.well-known/") || strings.HasPrefix(r.URL.Path, "/static/") || strings.HasSuffix(r.URL.Path, ".xml") || r.URL.Path == "/robots.txt" || r.URL.Path == "/llms.txt" {
 			next.ServeHTTP(w, r)
 			return
 		}

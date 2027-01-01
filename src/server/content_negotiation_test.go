@@ -190,6 +190,17 @@ func TestServerHealthFrontendJSONNegotiation(t *testing.T) {
 	if !json.Valid(response.Body.Bytes()) {
 		t.Fatalf("frontend health response is not JSON: %q", response.Body.String())
 	}
+	var health struct {
+		Checks map[string]string `json:"checks"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &health); err != nil {
+		t.Fatalf("decode frontend health response: %v", err)
+	}
+	for _, key := range []string{"database", "cache", "scheduler"} {
+		if health.Checks[key] != "ok" {
+			t.Errorf("startup health check %s = %q, want ok", key, health.Checks[key])
+		}
+	}
 }
 
 func TestHomeExplicitHTMLAcceptOverridesHTTPToolUserAgent(t *testing.T) {
@@ -416,9 +427,16 @@ func TestOperationalAPIAliasesMatchCanonicalResponses(t *testing.T) {
 
 func TestRootOperationalAliasesMatchCanonicalHandlers(t *testing.T) {
 	server := newTestServer(t)
+	previousHealthAlias := server.config.Server.Healthz.Root.Enabled
+	previousMetricsAlias := server.config.Server.Metrics.Root.Enabled
 	server.config.Server.Healthz.Root.Enabled = true
 	server.config.Server.Metrics.Root.Enabled = true
-	handler := server.Handler()
+	handler := server.rebuildHTTPHandler()
+	t.Cleanup(func() {
+		server.config.Server.Healthz.Root.Enabled = previousHealthAlias
+		server.config.Server.Metrics.Root.Enabled = previousMetricsAlias
+		server.rebuildHTTPHandler()
+	})
 	request := func(path string) *httptest.ResponseRecorder {
 		req := contentNegotiationRequest(http.MethodGet, path, nil)
 		req.Header.Set("Accept", "application/json")

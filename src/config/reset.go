@@ -18,8 +18,8 @@ import (
 
 const (
 	AppReset       = true
-	AppResetCutoff = "202612311937"
-	specVersion    = "202701010041"
+	AppResetCutoff = "202701010946"
+	specVersion    = "202701010946"
 	resetCutoff    = AppResetCutoff
 )
 
@@ -239,7 +239,7 @@ func readInstallConfiguration(path string) (installVersionFile, error) {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || !(strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".yaml")) {
+		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".yml") && !strings.HasSuffix(name, ".yaml") {
 			continue
 		}
 		dropInRoot, err := readResetConfigNode(filepath.Join(dropInDir, name))

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const SpecVersion = "202701010041"
+const SpecVersion = "202701010946"
 
 var templateStateTableCandidates = []string{
 	"server_state",
@@ -92,7 +92,7 @@ func SpecVersionState(ctx context.Context, dm *DatabaseManager) (string, bool, e
 	return "", true, nil
 }
 
-func ReadSQLiteSpecVersion(ctx context.Context, path string) (string, bool, error) {
+func ReadSQLiteSpecVersion(ctx context.Context, path string) (version string, exists bool, err error) {
 	path = strings.TrimSpace(path)
 	if path == "" || path == ":memory:" {
 		return "", false, nil
@@ -114,15 +114,19 @@ func ReadSQLiteSpecVersion(ctx context.Context, path string) (string, bool, erro
 	if err != nil {
 		return "", false, fmt.Errorf("open SQLite template state read-only: %w", err)
 	}
-	defer reader.Close()
+	defer func() {
+		if closeErr := reader.Close(); closeErr != nil && err == nil {
+			version, exists, err = "", false, fmt.Errorf("close SQLite template state reader: %w", closeErr)
+		}
+	}()
 	if err := reader.PingContext(ctx); err != nil {
 		return "", false, fmt.Errorf("read SQLite template state: %w", err)
 	}
-	var version string
+	var storedVersion string
 	err = reader.QueryRowContext(ctx,
-		"SELECT value FROM server_state WHERE key = ?", "server.spec_version").Scan(&version)
+		"SELECT value FROM server_state WHERE key = ?", "server.spec_version").Scan(&storedVersion)
 	if err == nil {
-		return version, true, nil
+		return storedVersion, true, nil
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", true, nil

@@ -225,7 +225,7 @@ them. Secret values written in another configuration file are moved to
 
 The project is running without configuration or database migrations. On the
 first server start, an installation with application state whose node or
-database record is missing or older than `202612311937` is reset and must be
+database record is missing or older than `202701010946` is reset and must be
 configured again. The reset drops the application's database
 tables and removes other files from the configuration, data, database, cache,
 log, and backup directories. This includes saved settings, drop-ins, backups,

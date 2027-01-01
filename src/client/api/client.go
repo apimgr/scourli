@@ -532,7 +532,7 @@ func (c *Client) SearchWithOptions(options SearchOptions) (*SearchResponse, erro
 
 // Health checks server health using the canonical /server/healthz endpoint per AI.md PART 13
 func (c *Client) Health() (*HealthResponse, error) {
-	resp, err := c.get(c.apiPrefix() + "/server/healthz")
+	resp, err := c.doRequestWithStatus("GET", c.apiPrefix()+"/server/healthz", nil, "application/json", true)
 	if err != nil {
 		return nil, err
 	}
@@ -1171,6 +1171,10 @@ func (c *Client) doRequest(method, path string, body interface{}) (*http.Respons
 }
 
 func (c *Client) doRequestWithAccept(method, path string, body interface{}, accept string) (*http.Response, error) {
+	return c.doRequestWithStatus(method, path, body, accept, false)
+}
+
+func (c *Client) doRequestWithStatus(method, path string, body interface{}, accept string, allowHealthUnavailable bool) (*http.Response, error) {
 	var bodyReader io.Reader
 	if body != nil {
 		bodyBytes, err := json.Marshal(body)
@@ -1235,7 +1239,7 @@ func (c *Client) doRequestWithAccept(method, path string, body interface{}, acce
 		log.Printf("debug: response %s %s -> %d in %s", method, debugRequestURL(req.URL), resp.StatusCode, time.Since(start))
 	}
 
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= 400 && !(allowHealthUnavailable && resp.StatusCode == http.StatusServiceUnavailable) {
 		bodyData, _ := io.ReadAll(resp.Body)
 		closeutil.Close(resp.Body)
 

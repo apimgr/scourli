@@ -424,6 +424,34 @@ func TestRunStatusHealthyStatus(t *testing.T) {
 	output = ""
 }
 
+func TestRunStatusUnavailableHealthResponse(t *testing.T) {
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		if err := json.NewEncoder(w).Encode(api.HealthResponse{
+			Status: "unhealthy",
+			Checks: map[string]interface{}{"database": "error"},
+		}); err != nil {
+			t.Errorf("encode health response: %v", err)
+		}
+	}))
+	defer testServer.Close()
+
+	clicfg.Reset()
+	server = testServer.URL
+	apiClient = api.NewClient(testServer.URL, "", 30)
+	output = "json"
+	t.Cleanup(func() {
+		server = ""
+		apiClient = nil
+		output = ""
+	})
+
+	err := runStatus()
+	if !errors.Is(err, ErrUnhealthy) {
+		t.Fatalf("runStatus() error = %v, want ErrUnhealthy after rendering the 503 health body", err)
+	}
+}
+
 // Tests for existing client
 
 func TestRunStatusExistingClient(t *testing.T) {

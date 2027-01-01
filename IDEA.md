@@ -2369,6 +2369,9 @@ Preference sync transfers only the allowlisted values marked portable above; it 
 - Results without an absolute HTTP or HTTPS destination URL are omitted
 - Search alerts are opt-in and store only the minimum data required for scheduling, deduplication, and delivery
 
+#### Configuration
+- Breaking server configuration changes do not migrate saved settings. When a reset cutoff applies, operators configure Scourli again after startup.
+
 #### Search Alerts
 - Alerts activate at creation without email verification flows, following AI.md PART 17
 - Alerts may be delivered by email, private RSS, webhook, or any enabled combination

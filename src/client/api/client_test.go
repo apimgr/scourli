@@ -743,6 +743,25 @@ func TestHealthServerError(t *testing.T) {
 	}
 }
 
+func TestHealthUnavailableResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		if err := json.NewEncoder(w).Encode(HealthResponse{Status: "unhealthy"}); err != nil {
+			t.Errorf("encode health response: %v", err)
+		}
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, "", 30)
+	health, err := client.Health()
+	if err != nil {
+		t.Fatalf("Health() error = %v, want the documented 503 health body", err)
+	}
+	if health.Status != "unhealthy" {
+		t.Errorf("Health().Status = %q, want unhealthy", health.Status)
+	}
+}
+
 // Test GetVersion with error from Health
 func TestGetVersionError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

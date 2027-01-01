@@ -1322,6 +1322,7 @@ func newServer(cfg *config.ServerConfig, providers []string, startScheduler, loa
 	} else {
 		s.initScheduler(schedulerDB, false)
 	}
+	s.refreshCoreHealth()
 	s.apiHandler.SetHealthProvider(s)
 
 	// Attach the scheduler health provider; task management is CLI-only.
@@ -1600,6 +1601,7 @@ func (s *Server) StartHTTPServer(readyCh chan<- struct{}) error {
 	}
 
 	s.startTime = time.Now()
+	s.refreshCoreHealth()
 
 	// HTTPS configurations must never silently fall back to plaintext HTTP
 	// when their certificate is unavailable.

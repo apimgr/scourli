@@ -26,8 +26,8 @@ import (
 
 	"golang.org/x/term"
 
-	cachebackend "github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/backup"
+	cachebackend "github.com/apimgr/scourli/src/cache"
 	"github.com/apimgr/scourli/src/common/closeutil"
 	"github.com/apimgr/scourli/src/common/display"
 	localizedformat "github.com/apimgr/scourli/src/common/format"
@@ -1226,10 +1226,11 @@ func clearResetCacheKeys(settings config.CacheConfig) error {
 	if err != nil {
 		return err
 	}
-	defer store.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	return store.Clear(ctx, "*")
+	clearErr := store.Clear(ctx, "*")
+	closeErr := store.Close()
+	return errors.Join(clearErr, closeErr)
 }
 
 type updateFailureNotifier interface {

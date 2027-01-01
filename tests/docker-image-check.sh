@@ -232,10 +232,15 @@ while true; do
   compact_health=$(printf '%s' "$health" | tr -d '[:space:]')
   status=$(printf '%s' "$compact_health" | sed -n 's/.*"features":{.*"tor":{[^}]*"status":"\([^"]*\)".*/\1/p')
   server_status=$(printf '%s' "$health" | jq -r '.status // empty' 2>/dev/null || true)
+  core_ready=$(jq -e '.checks.database == "ok" and .checks.cache == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok"' "$health_response_file" >/dev/null 2>&1 && printf true || printf false)
   case "$server_status" in
     healthy | degraded | restart_required | unhealthy | maintenance | shutting_down)
       case "$status" in
-        healthy | starting | unavailable) break ;;
+        healthy | starting | unavailable)
+          if [ "$status" != healthy ] || [ "$core_ready" = true ]; then
+            break
+          fi
+          ;;
       esac
       ;;
   esac
@@ -294,11 +299,12 @@ fi
 
 if [ "$status" = healthy ]; then
   if ! jq -e '
-    .checks.database == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok" and
+    .checks.database == "ok" and .checks.cache == "ok" and .checks.disk == "ok" and .checks.scheduler == "ok" and
     .features.tor.enabled == true and .features.tor.status == "healthy"
   ' "$health_response_file" >/dev/null; then
     echo "FAILED: $IMAGE has a core health failure while Tor is healthy (overall status: ${server_status:-missing})" >&2
     jq '{status, degraded_reasons, checks, features}' "$health_response_file" >&2 || true
+    __print_app_logs
     exit 1
   fi
   echo "✓ $IMAGE Tor hidden service is healthy"

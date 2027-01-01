@@ -45,7 +45,12 @@ func newHealthRegistry(server *Server) *health.Registry {
 		}
 	}
 	registerCore("database", func() string {
-		if server.schemaInitializationFailed.Load() || server.dbManager == nil {
+		if server.schemaInitializationFailed.Load() {
+			slog.Warn("health probe failed", "check", "database", "reason", "schema initialization failed")
+			return "error"
+		}
+		if server.dbManager == nil {
+			slog.Warn("health probe failed", "check", "database", "reason", "database manager unavailable")
 			return "error"
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -58,6 +63,7 @@ func newHealthRegistry(server *Server) *health.Registry {
 	})
 	registerCore("cache", func() string {
 		if server.cacheProbeBackend == nil {
+			slog.Warn("health probe failed", "check", "cache", "reason", "probe backend unavailable")
 			return "error"
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -71,6 +77,7 @@ func newHealthRegistry(server *Server) *health.Registry {
 	registerCore("disk", func() string {
 		dataDir := config.GetDataDir()
 		if dataDir == "" {
+			slog.Warn("health probe failed", "check", "disk", "reason", "data directory unavailable")
 			return "error"
 		}
 		if err := probeHealthDisk(dataDir); err != nil {
@@ -80,8 +87,12 @@ func newHealthRegistry(server *Server) *health.Registry {
 		return "ok"
 	})
 	registerCore("scheduler", func() string {
-		if server.scheduler == nil || !server.scheduler.Healthy(time.Now()) {
-			slog.Warn("health probe failed", "check", "scheduler", "reason", "heartbeat is stale or scheduler is stopped")
+		if server.scheduler == nil {
+			slog.Warn("health probe failed", "check", "scheduler", "reason", "scheduler unavailable")
+			return "error"
+		}
+		if !server.scheduler.Healthy(time.Now()) {
+			slog.Warn("health probe failed", "check", "scheduler", "reason", "heartbeat is stale")
 			return "error"
 		}
 		return "ok"

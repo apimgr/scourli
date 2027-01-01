@@ -139,7 +139,8 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 		{id: "notify.email_send", url: "smtp://{configured-smtp-host}:{port}", skipReason: "email delivery changes remote state; runtime calls are the only verification"},
 	}
 	nvdBaseURL := "https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-"
-	for year := 2002; year <= time.Now().Year(); year++ {
+	currentYear := time.Now().Year()
+	for year := 2002; year <= currentYear; year++ {
 		name := fmt.Sprintf("%d", year)
 		sources = append(sources,
 			remoteSourceURL{id: "cve.nvd." + name + ".meta", url: nvdBaseURL + name + ".meta"},
@@ -205,6 +206,7 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 	var responses int
 	var inaccessible []string
 	var gone []string
+	var unpublishedCurrentYearNVDFeeds []string
 	var skippedCredentials []string
 	var skippedByPolicy []string
 	for result := range results {
@@ -225,6 +227,11 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 		}
 		switch result.status {
 		case http.StatusNotFound, http.StatusGone:
+			currentYearNVDPrefix := fmt.Sprintf("cve.nvd.%d.", currentYear)
+			if result.status == http.StatusNotFound && strings.HasPrefix(result.source.id, currentYearNVDPrefix) {
+				unpublishedCurrentYearNVDFeeds = append(unpublishedCurrentYearNVDFeeds, result.source.id)
+				continue
+			}
 			gone = append(gone, fmt.Sprintf("%s: HTTP %d for %s", result.source.id, result.status, result.source.url))
 		case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusNotImplemented:
 			inaccessible = append(inaccessible, fmt.Sprintf("%s (%s): HTTP %d indicates missing credentials or unsupported method", result.source.id, result.source.url, result.status))
@@ -238,6 +245,9 @@ func TestDefaultRemoteSourceURLs(t *testing.T) {
 	}
 	for _, message := range skippedByPolicy {
 		t.Logf("default source URL verification skipped for side-effecting source: %s", message)
+	}
+	for _, sourceID := range unpublishedCurrentYearNVDFeeds {
+		t.Logf("current-year NVD feed is not published yet: %s", sourceID)
 	}
 	if len(skippedByPolicy) != 5 {
 		t.Fatalf("skipped %d side-effecting sources, want two keyserver upload endpoints, Reddit OAuth token issuance, webhook delivery, and SMTP email delivery", len(skippedByPolicy))

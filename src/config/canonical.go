@@ -242,8 +242,6 @@ dbCacheDone:
 	if contact := mappingValue(server, "contact"); contact != nil {
 		canonicalContactToRuntime(contact)
 	}
-	if notifications := mappingValue(server, "notifications"); notifications != nil {
-	}
 	if backup := mappingValue(server, "backup"); backup != nil {
 		moveNodePath(backup, "encryption.password", "encryption_password")
 	}
@@ -341,8 +339,6 @@ func runtimeToCanonicalConfig(source *yaml.Node) (*yaml.Node, error) {
 	}
 	if contact := mappingValue(root, "contact"); contact != nil {
 		runtimeContactToCanonical(contact)
-	}
-	if notify := mappingValue(root, "notify"); notify != nil {
 	}
 	if backup := mappingValue(root, "backup"); backup != nil {
 		moveNodePath(backup, "encryption_password", "encryption.password")

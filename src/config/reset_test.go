@@ -456,13 +456,13 @@ func TestResetDatabaseWhenOnlyDatabaseRecordIsStale(t *testing.T) {
 	useResetTestDirectories(t, root)
 	configDir := filepath.Join(root, "config")
 	configPath := filepath.Join(configDir, "server.yml")
-	writeResetFile(t, configPath, "server:\n  spec_version: '202612311937'\ndb:\n  driver: sqlite\n")
+	writeResetFile(t, configPath, "server:\n  spec_version: '202701010946'\ndb:\n  driver: sqlite\n")
 	createStaleResetDatabase(t, root, "202612300001")
 	reset, err := resetStaleInstallation(configPath)
 	if err != nil || !reset {
 		t.Fatalf("resetStaleInstallation() = %t, %v; want database reset", reset, err)
 	}
-	if data, err := os.ReadFile(configPath); err != nil || !strings.Contains(string(data), "202612311937") {
+	if data, err := os.ReadFile(configPath); err != nil || !strings.Contains(string(data), "202701010946") {
 		t.Fatalf("current node config after database reset = %q, %v", data, err)
 	}
 	manager, err := database.NewRecoverableDatabaseManager(&database.DatabaseConfig{

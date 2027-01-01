@@ -92,7 +92,7 @@ func TestDatabaseCompatibility(t *testing.T) {
 		if gotSeconds != unixSeconds {
 			t.Fatalf("%s epoch round trip = %d, want %d", driver, gotSeconds, unixSeconds)
 		}
-		gotTime, err := parseSecurityReportCreatedAt(rawTime)
+		gotTime, err := parseCompatibilityDateTime(rawTime)
 		if err != nil {
 			t.Fatalf("%s parse date/time for epoch %d: %v", driver, unixSeconds, err)
 		}
@@ -190,4 +190,38 @@ func compatibilityDateTimeType(driver, dataType string) bool {
 	default:
 		return false
 	}
+}
+
+func parseCompatibilityDateTime(value any) (time.Time, error) {
+	if parsed, ok := value.(time.Time); ok {
+		return parsed.UTC(), nil
+	}
+	var text string
+	switch parsed := value.(type) {
+	case string:
+		text = parsed
+	case []byte:
+		text = string(parsed)
+	default:
+		return time.Time{}, fmt.Errorf("unexpected timestamp type %T", value)
+	}
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	} {
+		var parsed time.Time
+		var err error
+		if strings.Contains(layout, "Z07:00") {
+			parsed, err = time.Parse(layout, text)
+		} else {
+			parsed, err = time.ParseInLocation(layout, text, time.UTC)
+		}
+		if err == nil {
+			return parsed.UTC(), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("unsupported timestamp format %q", text)
 }

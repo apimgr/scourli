@@ -93,7 +93,7 @@ layer.
 ### First-start reset
 
 This build has the reset enabled by `SPEC.md`, with cutoff
-`202612311937`. On server startup, an application database or node record
+`202701010946`. On server startup, an application database or node record
 that is missing or older than the cutoff triggers the reset. A first-time
 configuration with no saved install record is left intact.
 

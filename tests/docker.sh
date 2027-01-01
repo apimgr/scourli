@@ -265,7 +265,7 @@ SERVER_PID=$!
 attempt=0
 ready=false
 while [ "$attempt" -lt "$TOR_WAIT" ]; do
-    status=$(curl -q -LSsf --max-time 1 -o /dev/null -w '%{http_code}' "$BASE_URL$API_PREFIX/server/healthz" 2>/dev/null || true)
+    status=$(curl -q -LSs --max-time 1 -o "$TEST_TMP/health-response" -w '%{http_code}' "$BASE_URL$API_PREFIX/server/healthz" 2>/dev/null || true)
     case "$status" in
         2??)
             ready=true
@@ -281,7 +281,9 @@ while [ "$attempt" -lt "$TOR_WAIT" ]; do
     attempt=$((attempt + 1))
 done
 if [ "$ready" != true ]; then
-    sed -E 's/(Operator Token: ).*/\1[REDACTED]/' "$SERVER_LOG" | tail -40
+    printf 'Last health response (HTTP %s):\n' "${status:-unavailable}" >&2
+    jq '{status, degraded_reasons, checks, features}' "$TEST_TMP/health-response" >&2 || true
+    sed -E -e 's/(Operator Token: ).*/\1xxxxx/' -e 's/((manage_token|rss_token|owner_token|operator_token|token|password|secret)["= :]+)[^",[:space:]]+/\1xxxxx/Ig' "$SERVER_LOG" | tail -40 >&2
     echo "FAILED: server did not become ready within ${TOR_WAIT}s"
     exit 1
 fi
@@ -293,6 +295,14 @@ __check_http() {
     status=$(curl -q -LSsf --max-time 20 "$@" -o /dev/null -w '%{http_code}' "$url") || true
     case "$status" in
         2??) printf '✓ %s (%s)\n' "$label" "$status" ;;
+        503)
+            case "$url" in
+                */server/healthz|*/server/healthz.txt|*/healthz|*/healthz.txt)
+                    printf '✓ %s (%s; health unavailable)\n' "$label" "$status"
+                    ;;
+                *) printf 'FAILED: %s returned HTTP %s\n' "$label" "$status" >&2; return 1 ;;
+            esac
+            ;;
         *) printf 'FAILED: %s returned HTTP %s\n' "$label" "$status" >&2; return 1 ;;
     esac
 }
@@ -308,6 +318,14 @@ __check_status() {
         return 1
     fi
     printf '✓ %s (%s)\n' "$label" "$status"
+}
+
+__print_server_log_tail() {
+    sed -E \
+        -e 's/(Admin token \(shown once\): ).*/\1xxxxx/' \
+        -e 's/(Operator Token: ).*/\1xxxxx/' \
+        -e 's/(token: ).*(shown once)/\1xxxxx (shown once)/' \
+        "$SERVER_LOG" | tail -80 >&2 || true
 }
 
 __check_overlay() {
@@ -429,6 +447,7 @@ API_SPEC="$TEST_TMP/openapi.json"
 API_ROUTE_LIST="$TEST_TMP/api-routes.tsv"
 if ! curl -q -LSsf --max-time 60 -H 'Accept: application/json' "$BASE_URL$API_PREFIX/server/swagger" -o "$API_SPEC"; then
     echo 'FAILED: could not retrieve the running binary OpenAPI route inventory' >&2
+    __print_server_log_tail
     exit 1
 fi
 jq -r '
@@ -506,6 +525,7 @@ while IFS="$(printf '\t')" read -r route_method route_template route_secured; do
                 ;;
             *)
                 printf 'FAILED: public API route %s %s returned HTTP %s\n' "$route_method" "$route_template" "$status" >&2
+                __print_server_log_tail
                 exit 1
                 ;;
         esac
@@ -608,12 +628,26 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
     printf '%s' "$LINKED_TOKEN" >"$TEST_TMP/cli-token"
     chmod 600 "$TEST_TMP/cli-token"
     TEST_CLIENT_IP=2001:db8::4
-    if ! health_response=$(curl -q -LSsf --max-time 10 -H 'Accept: application/json' -H "Authorization: Bearer $LINKED_TOKEN" "$BASE_URL$API_PREFIX/server/healthz" 2>&1); then
-        printf 'FAILED: server health preflight before CLI status: %s\n' "$health_response" >&2
+    health_http_status=$(curl -q -LSs --max-time 10 -o "$TEST_TMP/health-response" -w '%{http_code}' -H 'Accept: application/json' -H "Authorization: Bearer $LINKED_TOKEN" "$BASE_URL$API_PREFIX/server/healthz" 2>&1) || {
+        printf 'FAILED: server health preflight before CLI status (HTTP %s)\n' "$health_http_status" >&2
         sed -E 's/(Operator Token: ).*/\1[REDACTED]/' "$SERVER_LOG" | tail -40 >&2
+        exit 1
+    }
+    health_response=$(cat "$TEST_TMP/health-response")
+    if [[ "$health_http_status" != 200 && "$health_http_status" != 503 ]]; then
+        printf 'FAILED: server health returned unexpected HTTP %s before CLI status\n' "$health_http_status" >&2
+        printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2 || true
         exit 1
     fi
     expected_health=$(printf '%s\n' "$health_response" | jq -er '.status | select(type == "string" and length > 0)')
+    case "$expected_health:$health_http_status" in
+        healthy:200|degraded:200|restart_required:200|unhealthy:503|maintenance:503|shutting_down:503) ;;
+        *)
+            printf 'FAILED: server health status %s does not match HTTP %s before CLI status\n' "$expected_health" "$health_http_status" >&2
+            printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2 || true
+            exit 1
+            ;;
+    esac
     set +e
     cli_status_output=$("/app/$PROJECTNAME-cli" --server "$BASE_URL" --token-file "$TEST_TMP/cli-token" status 2>&1)
     cli_status_code=$?
@@ -621,6 +655,7 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
     printf '%s\n' "$cli_status_output" >"$TEST_TMP/cli-status"
     if ! grep -Eq -- "status[[:space:]]+$expected_health" "$TEST_TMP/cli-status"; then
         printf 'FAILED: CLI status did not report server health %s (exit %s)\n' "$expected_health" "$cli_status_code" >&2
+        printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2 || true
         printf '%s\n' "$cli_status_output" >&2
         exit 1
     fi
@@ -651,6 +686,18 @@ if [ -f "/app/$PROJECTNAME-cli" ]; then
                 printf '%s\n' "$cli_status_output" >&2
                 exit 1
             fi
+            ;;
+        unhealthy)
+            if [ "$cli_status_code" -ne 1 ] || [[ "$cli_status_output" != *Error:* ]]; then
+                echo 'FAILED: unhealthy CLI status did not report the health failure with exit 1' >&2
+                printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2
+                printf '%s\n' "$cli_status_output" >&2
+                exit 1
+            fi
+            echo 'FAILED: server health fixture is unhealthy' >&2
+            printf '%s\n' "$health_response" | jq '{status, degraded_reasons, checks, features}' >&2
+            printf '%s\n' "$cli_status_output" >&2
+            exit 1
             ;;
         *)
             printf 'FAILED: CLI health fixture returned unexpected status %s\n' "$expected_health" >&2
