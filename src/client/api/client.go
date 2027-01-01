@@ -1239,7 +1239,7 @@ func (c *Client) doRequestWithStatus(method, path string, body interface{}, acce
 		log.Printf("debug: response %s %s -> %d in %s", method, debugRequestURL(req.URL), resp.StatusCode, time.Since(start))
 	}
 
-	if resp.StatusCode >= 400 && !(allowHealthUnavailable && resp.StatusCode == http.StatusServiceUnavailable) {
+	if resp.StatusCode >= 400 && (!allowHealthUnavailable || resp.StatusCode != http.StatusServiceUnavailable) {
 		bodyData, _ := io.ReadAll(resp.Body)
 		closeutil.Close(resp.Body)
 
